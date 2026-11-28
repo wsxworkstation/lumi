@@ -23,18 +23,20 @@
     COOL:4000,COUNT:3000,AWAY:10000,MAX_PLAYERS:40,
     WARM:15000,                                       // the first 15 s: a few slow small meteors to learn aiming
     LEN:{short:180000,std:300000,long:420000},        // then the Meteor King
-    DIFF:{easy:0.7,std:1,hard:1.35},                  // the teacher's difficulty: how hard the director pushes, UFOs, fleets, the King
+    // the teacher's difficulty: how hard the director pushes, UFOs, fleets, the King. (A class of 10 found the old standard (1) too easy:
+    // real students shoot better than the robots used to tune it, so everything moved up.)
+    DIFF:{easy:1,std:1.4,hard:1.8},
     WAVES:[0,0.3,0.62],                               // wave 2 starts at 30 % of that time, wave 3 at 62 %
     // What each wave sends (weights): s level 1 · m level 2 · l level 3 · p split · r rage · x bomb · g golden
     MIX:[{s:50,m:28,p:17,g:5},{s:28,m:22,p:12,r:16,x:12,g:5},{s:20,m:20,l:10,p:12,r:14,x:12,g:5}],
     COST:{s:1,m:3,p:4,r:2,x:2,g:1},                   // in hits (a split one counts its three pieces); level 3: its own hits
-    // the Meteor King's hits: 0.8 × the class's hits in the last minute + 1.5 a student. It throws meteors every 5 s.
-    BOSS:{WARN:4000,T:80000,SPIT:5000,DMG:60,RATE:0.8,PER:1.5},
+    // the Meteor King's hits: (0.95 × the class's hits in the last minute + 2 a student) × difficulty. It throws meteors every 5 s.
+    BOSS:{WARN:4000,T:80000,SPIT:5000,DMG:60,RATE:0.95,PER:2},
     // D: hits' worth of meteors per student per minute, checked every 5 s against the last 20 s: the base lost over HURT % → ×EASE,
     // over OK % → ×LESS; otherwise the class holds over 45 % of the bullet limit each → ×MORE; the base wasn't touched → ×CALM; over 28 % → ×LITTLE.
     // So every class gets close calls: it settles where the base takes a small hit now and then (about 1–3 % every 20 s).
     // (Counting only the bullets earned doesn't work: with an empty sky nobody needs to answer, so fewer meteors come and the sky empties.)
-    DIRECTOR:{START:1.5,MIN:0.4,MAX:9,MORE:1.08,CALM:1.04,LITTLE:1.02,EASE:0.85,LESS:0.93,HURT:6,OK:3},
+    DIRECTOR:{START:1.5,MIN:0.4,MAX:9,MORE:1.1,CALM:1.06,LITTLE:1.03,EASE:0.85,LESS:0.93,HURT:6,OK:3},
     // r radius, hp hits to break (0: worked out from the class), T how long it takes to reach the ring, dmg to the base
     KIND:{
       s:{r:16,hp:1,T:[15000,19000],dmg:4,pts:1},     // level 1, pink

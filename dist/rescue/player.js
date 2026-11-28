@@ -238,8 +238,10 @@
   }
 
   /* ── The question card (reloading) ── Opens by itself when the bullets run out, or with 装弹. No time limit.
-     Redrawn only when the question changes, so typing is never lost. */
-  let qKey='',busyAns=false,ansAt=0,needAt=0,autoClose=0;
+     It stays open after a right answer (the next question comes) until the student goes back to shooting: it never
+     closes by itself, so taps meant for the next question can't turn into wasted shots (the teacher's playtest).
+     When the bullets are full it says so and waits for 回去战斗. Redrawn only when it changes, so typing is never lost. */
+  let qKey='',busyAns=false,ansAt=0,needAt=0,flash=null;
   // (For 0.7 s after opening the card ignores touches: a student still tapping to shoot must not pick an answer by accident.)
   let armTimer=0;
   function openAsk(){if(!mine||S?.ph!=='play')return;const box=$('#ask');box.classList.remove('hidden');box.classList.add('arming');
@@ -248,6 +250,7 @@
   $('#reload').onclick=()=>{R.sfx.unlock();if($('#ask').classList.contains('hidden'))openAsk();else if(ammo()>0)closeAsk();};
   function askState(){
     if(!mine)return 'none';
+    if(flash&&now()<flash.until)return 'flash:'+flash.n;   // "right! +3" for a moment, then the next question
     if(mine.ammo>=C.AMMO.MAX)return 'full';
     if(gameNow()<mine.cd)return 'cool:'+mine.q;
     if(mine.q<0)return 'none';
@@ -258,20 +261,26 @@
     const box=$('#ask');if(box.classList.contains('hidden')||!S)return;
     const key=askState();
     if(key.startsWith('load')&&now()-needAt>1500){needAt=now();send({k:'need',q:mine.q});}
-    if(key===qKey){if(key.startsWith('cool'))setText($('#coolN'),String(Math.max(0,Math.ceil((mine.cd-gameNow())/1000))));return;}
+    if(key===qKey){if(key.startsWith('cool'))setText($('#coolN'),String(Math.max(0,Math.ceil((mine.cd-gameNow())/1000))));
+      const ca=box.querySelector('.card-ammo'),a=ammo();if(ca&&ca.dataset.n!==String(a)){ca.dataset.n=a;ca.querySelectorAll('i').forEach((el,i)=>el.classList.toggle('on',i<a));setText(ca.querySelector('em'),`${a}/${C.AMMO.MAX}`);}
+      return;}
     qKey=key;busyAns=false;
-    const close=ammo()>0?`<button class="ghost close" id="askClose">回去战斗 ✕</button>`:'';
-    if(key==='full')box.innerHTML=`<div class="card center"><h2>子弹满了！</h2><p class="sub">最多 ${C.AMMO.MAX} 发，先去打陨石。</p><button class="big-btn" id="askBack">回去战斗</button></div>`;
-    else if(key.startsWith('cool'))box.innerHTML=`<div class="card center">${close}<div class="wrong-face">✗</div><h2>答错了</h2><p class="sub">这题等一下会再出现。This question will come back.</p><p class="cool"><b id="coolN">${Math.max(0,Math.ceil((mine.cd-gameNow())/1000))}</b> 秒后下一题</p></div>`;
-    else if(key.startsWith('load')||key==='none')box.innerHTML=`<div class="card center">${close}<p class="sub dots">题目加载中 Loading</p></div>`;
-    else{const q=qs[mine.q];box.innerHTML=`<div class="card">${close}<p class="tag">装弹：答对 +${C.AMMO.ANSWER} 发${(mine.streak||0)%C.AMMO.STREAK===C.AMMO.STREAK-1?'（再对一题多 1 发！）':''}</p>${questionHtml(q)}</div>`;wireQuestion(q,mine.q);}
+    // the top strip: bullets so far (pips) and the way back to shooting
+    const a=ammo(),bonus=(mine.streak||0)%C.AMMO.STREAK===C.AMMO.STREAK-1;
+    const top=`<div class="card-top"><b>装弹 RELOAD</b><span class="card-ammo">${Array.from({length:C.AMMO.MAX},(_,i)=>`<i class="${i<a?'on':''}"></i>`).join('')}<em>${a}/${C.AMMO.MAX}</em></span>
+      ${a>0&&key!=='full'?'<button class="back" id="askClose">回去战斗 ✕</button>':''}</div>`;
+    if(key.startsWith('flash'))box.innerHTML=`<div class="card">${top}<div class="state ok"><div class="mark">✓</div><h2>答对了！+${flash.gain} 发</h2><p>${flash.gain>C.AMMO.ANSWER?'连对奖励！':'下一题来了…'}</p></div></div>`;
+    else if(key==='full')box.innerHTML=`<div class="card">${top}<div class="state full"><div class="mark">${C.AMMO.MAX}</div><h2>子弹满了！</h2><p>去打陨石吧，用掉了再回来答题。<br>Full: go and shoot!</p><button class="big-go" id="askBack">回去战斗 ▸</button></div></div>`;
+    else if(key.startsWith('cool'))box.innerHTML=`<div class="card">${top}<div class="state bad"><div class="mark">✗</div><h2>答错了</h2><p>这题等一下会再出现。This question will come back.</p><p class="cool"><b id="coolN">${Math.max(0,Math.ceil((mine.cd-gameNow())/1000))}</b> 秒后下一题</p></div></div>`;
+    else if(key.startsWith('load')||key==='none')box.innerHTML=`<div class="card">${top}<div class="state"><p class="dots">题目加载中 Loading</p></div></div>`;
+    else{const q=qs[mine.q];box.innerHTML=`<div class="card">${top}<p class="tag">答对 +${C.AMMO.ANSWER} 发${bonus?' · 再对一题多 1 发！':''}</p>${questionHtml(q)}</div>`;wireQuestion(q,mine.q);}
     $('#askClose')&&($('#askClose').onclick=closeAsk);$('#askBack')&&($('#askBack').onclick=closeAsk);
   }
   const setText=(el,t)=>{if(el&&el.textContent!==t)el.textContent=t;};
   function questionHtml(q){
     const letter=k=>'ABCDE'[k];
     const body=q.type==='fill'?`<div class="fill-row"><input class="fill" id="fill" autocomplete="off" autocapitalize="off" placeholder="写答案 Your answer"><button class="go" id="send">确定</button></div>`
-      :`<div class="opts ${q.options.every(o=>String(o).length<=18)?'two':''}">${q.options.map((o,k)=>`<button class="opt" data-n="${k+1}"><span class="k">${letter(k)}</span><span>${esc(o)}</span></button>`).join('')}</div>${q.type==='multi'?'<button class="go wide" id="send" disabled>确定 Check</button>':''}`;
+      :`<div class="opts ${q.options.every(o=>String(o).length<=18)?'two':''}">${q.options.map((o,k)=>`<button class="opt c${k}" data-n="${k+1}"><span class="k">${letter(k)}</span><span>${esc(o)}</span></button>`).join('')}</div>${q.type==='multi'?'<button class="go wide" id="send" disabled>确定 Check</button>':''}`;
     return `<p class="q">${esc(q.text)}</p>${q.img?`<img class="q-img" src="${esc(q.img)}" alt="">`:''}${q.type==='multi'?'<p class="hint">选出全部正确答案 Choose all correct answers</p>':''}${body}<p class="msg" id="msg"></p>`;
   }
   function wireQuestion(q,i){
@@ -288,8 +297,8 @@
   }
   function result(m){
     busyAns=false;qKey='';
-    if(m.rk===1){note(`装弹 +${m.gain} 发！${m.gain>C.AMMO.ANSWER?' 连对奖励':''}`,'good');R.sfx.reload();buzz(30);
-      clearTimeout(autoClose);autoClose=setTimeout(()=>{if(ammo()>0)closeAsk();},550);}   // back to shooting
+    if(m.rk===1){R.sfx.reload();buzz(30);flash={n:m.rs,gain:m.gain,until:now()+650};setTimeout(drawAsk,680);
+      if($('#ask').classList.contains('hidden'))note(`装弹 +${m.gain} 发！`,'good');}
     else if(m.rk===0){R.sfx.wrong();buzz(90);}
     drawAsk();
   }

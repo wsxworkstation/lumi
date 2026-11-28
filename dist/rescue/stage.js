@@ -11,6 +11,14 @@
   const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55'};
   const SPIN={s:1.6,f:2.4,m:0.9,l:0.45,p:1.2,r:1.8,x:1,g:2,d:0,b:0.12};
 
+  /* Pictures (Codex): put the files in ./img/ and list them here (key → file). Keys: bg (background), s m l p r x g f b
+     (meteors by kind; b = the Meteor King), u (UFO), a0 a1 (alien, two frames), d (alien bomb). Until a picture has
+     loaded, that thing is drawn in code, so a missing or slow file never breaks the game. See docs/star-ring-art.md. */
+  const ART_FILES={};
+  const ART=new Map();let artRev=0;
+  if(typeof Image==='function'&&typeof document!=='undefined'){const base=new URL('./img/',document.currentScript?.src||location.href);
+    for(const [k,f] of Object.entries(ART_FILES)){const im=new Image();im.decoding='async';im.onload=()=>{ART.set(k,im);artRev++;};im.src=new URL(f,base).href;}}
+  const art=k=>ART.get(k);
   function viewport(cw,ch,o={}){
     const top=o.top||0,l=o.padL||0,r=o.padR||0,aw=cw-l-r,ah=ch-top,k=Math.min(aw/W,ah/H);
     return {k,ox:l+(aw-W*k)/2,oy:top+(ah-H*k)/2};
@@ -23,24 +31,27 @@
   }
 
   /* ── The still picture: space and the station's body under the ring ── */
-  let bg=null,bgScale=0;
+  let bg=null,bgScale=0,bgRev=-1;
   function scenery(scale){
     const cv=document.createElement('canvas');cv.width=Math.ceil(W*scale);cv.height=Math.ceil(H*scale);const c=cv.getContext('2d');c.scale(scale,scale);
-    const sky=c.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#02030a');sky.addColorStop(0.6,'#060718');sky.addColorStop(1,'#0b0a26');c.fillStyle=sky;c.fillRect(0,0,W,H);
-    for(const [x,y,r,col] of [[230,170,360,'rgba(120,40,200,.10)'],[980,120,300,'rgba(20,120,220,.09)'],[620,560,520,'rgba(0,220,255,.07)']]){
+    const pic=art('bg');
+    if(pic){const k=Math.max(W/pic.naturalWidth,H/pic.naturalHeight),w=pic.naturalWidth*k,h=pic.naturalHeight*k;c.drawImage(pic,(W-w)/2,(H-h)/2,w,h);}
+    else{
+    // twilight space: deep blue to violet with soft pink and blue clouds (not black — the teacher found black too dark)
+    const sky=c.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#17205c');sky.addColorStop(0.55,'#2a2a7a');sky.addColorStop(1,'#3f2f80');c.fillStyle=sky;c.fillRect(0,0,W,H);
+    for(const [x,y,r,col] of [[230,170,420,'rgba(255,110,200,.20)'],[980,120,380,'rgba(80,170,255,.24)'],[620,600,560,'rgba(46,230,255,.16)'],[700,260,300,'rgba(150,110,255,.12)']]){
       const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,W,H);}
     const rnd=R.rng(11);
     for(let i=0;i<260;i++){const x=rnd()*W,y=rnd()*H*0.9,s=rnd()<0.08?1.6:rnd()*0.9+0.3;c.globalAlpha=0.25+rnd()*0.6;
       c.fillStyle=rnd()<0.15?'#9fe8ff':rnd()<0.25?'#ffb3f4':'#ffffff';c.fillRect(x,y,s,s);}
-    c.globalAlpha=1;
+    c.globalAlpha=1;}
     // the station's body below the ring, with a faint hex grid
     c.save();c.beginPath();c.ellipse(RING.x,RING.y,RING.rx,RING.ry,0,0,TAU);c.clip();
-    const body=c.createLinearGradient(0,RING.y-RING.ry,0,H);body.addColorStop(0,'#0b1630');body.addColorStop(1,'#04060f');c.fillStyle=body;c.fillRect(0,0,W,H);
-    c.strokeStyle='rgba(46,242,255,.08)';c.lineWidth=1;
+    const body=c.createLinearGradient(0,RING.y-RING.ry,0,H);body.addColorStop(0,'#24357a');body.addColorStop(1,'#141c4c');c.fillStyle=body;c.fillRect(0,0,W,H);
+    c.strokeStyle='rgba(120,230,255,.14)';c.lineWidth=1;
     for(let y=RING.y-RING.ry;y<H+20;y+=18)for(let x=(Math.round(y/18)%2)*16;x<W;x+=32){c.beginPath();for(let k=0;k<6;k++){const a=k*TAU/6;k?c.lineTo(x+Math.cos(a)*9,y+Math.sin(a)*9):c.moveTo(x+9,y);}c.closePath();c.stroke();}
     c.restore();
     // scan lines
-    c.fillStyle='rgba(255,255,255,.018)';for(let y=0;y<H;y+=3)c.fillRect(0,y,W,1);
     return cv;
   }
 
@@ -65,7 +76,7 @@
     glow(c,barrel,col,me?4:3);
     const dome=()=>{c.beginPath();c.arc(T.x,T.y+2,me?13:11,Math.PI,TAU);c.closePath();c.stroke();};
     glow(c,dome,col,2);
-    c.globalCompositeOperation='source-over';c.fillStyle='#05060f';c.beginPath();c.arc(T.x,T.y+2,(me?13:11)-2,Math.PI,TAU);c.closePath();c.fill();
+    c.globalCompositeOperation='source-over';c.fillStyle='#1b2462';c.beginPath();c.arc(T.x,T.y+2,(me?13:11)-2,Math.PI,TAU);c.closePath();c.fill();
     c.fillStyle=col;c.beginPath();c.arc(T.x,T.y-2,3,0,TAU);c.fill();
     c.restore();
   }
@@ -90,7 +101,8 @@
       c.beginPath();c.moveTo(P.x,P.y+10);c.lineTo(tx,ty);c.stroke();c.setLineDash([]);
       c.lineWidth=2.5;c.beginPath();c.arc(tx,ty,26-k*14,0,TAU);c.stroke();c.beginPath();c.moveTo(tx-34+k*14,ty);c.lineTo(tx+34-k*14,ty);c.moveTo(tx,ty-30+k*12);c.lineTo(tx,ty+12);c.stroke();
       const g=c.createRadialGradient(P.x,P.y+8,0,P.x,P.y+8,20+k*16);g.addColorStop(0,`rgba(255,80,100,${0.5*k})`);g.addColorStop(1,'rgba(255,0,60,0)');c.fillStyle=g;c.globalAlpha=1;c.beginPath();c.arc(P.x,P.y+8,20+k*16,0,TAU);c.fill();c.restore();}
-    c.save();c.fillStyle='#04120a';c.beginPath();c.ellipse(P.x,P.y+2,30,10,0,0,TAU);c.fill();
+    const pic=art('u');if(pic){c.drawImage(pic,P.x-40,P.y-20,80,40);c.save();pips(c,{x:P.x,y:P.y-6},24,m,col);c.restore();return P;}
+    c.save();c.fillStyle='#143a30';c.beginPath();c.ellipse(P.x,P.y+2,30,10,0,0,TAU);c.fill();
     c.globalCompositeOperation='lighter';
     glow(c,()=>{c.beginPath();c.ellipse(P.x,P.y+2,30,10,0,0,TAU);c.stroke();},col,2.2);
     glow(c,()=>{c.beginPath();c.arc(P.x,P.y-2,13,Math.PI,TAU);c.stroke();},'#7ff7ff',1.8);
@@ -102,7 +114,8 @@
   const INV=[['..x.....x..','...x...x...','..xxxxxxx..','.xx.xxx.xx.','xxxxxxxxxxx','x.xxxxxxx.x','x.x.....x.x','...xx.xx...'],
              ['..x.....x..','x..x...x..x','x.xxxxxxx.x','xxx.xxx.xxx','xxxxxxxxxxx','.xxxxxxxxx.','..x.....x..','.x.......x.']];
   function alien(c,m,ct,now){
-    const P=R.aPos(m,ct),col=COL.a,frame=INV[Math.abs(Math.floor(now/400+m.ox/62))%2],s=3;
+    const P=R.aPos(m,ct),col=COL.a,f=Math.abs(Math.floor(now/400+m.ox/62))%2,frame=INV[f],s=3,pic=art('a'+f);
+    if(pic){c.drawImage(pic,P.x-22,P.y-17,44,33);c.save();pips(c,P,16,m,col);c.restore();return P;}
     c.save();c.globalCompositeOperation='lighter';c.fillStyle=col;c.shadowColor=col;c.shadowBlur=0;
     c.globalAlpha=0.35;c.fillRect(P.x-19,P.y-14,38,27);c.globalAlpha=1;
     frame.forEach((row,y)=>{for(let x=0;x<row.length;x++)if(row[x]==='x')c.fillRect(P.x-16.5+x*s,P.y-12+y*s,s,s);});
@@ -113,6 +126,8 @@
     if(m.k==='u')return ufo(c,m,ct,now);
     if(m.k==='a')return alien(c,m,ct,now);
     const P=R.mPos(m,ct),K=C.KIND[m.k],r=K.r,raging=m.k==='r'&&m.rt&&ct>=m.rt,col=raging?'#ff4040':COL[m.k],rot=m.s*TAU+ct/1000*SPIN[m.k]*(raging?3:1),sh=shapeOf(m);
+    const pic=art(m.k);
+    if(m.k==='d'&&pic){c.drawImage(pic,P.x-8,P.y-12,16,24);return P;}
     if(m.k==='d'){c.save();c.globalCompositeOperation='lighter';   // an alien's bomb: a red diamond falling
       glow(c,()=>{c.beginPath();c.moveTo(P.x,P.y-10);c.lineTo(P.x+7,P.y);c.lineTo(P.x,P.y+10);c.lineTo(P.x-7,P.y);c.closePath();c.stroke();},col,2);
       c.globalAlpha=0.5;c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(P.x,P.y-12);c.lineTo(P.x,P.y-34);c.stroke();c.restore();return P;}
@@ -121,7 +136,11 @@
     const tr=c.createLinearGradient(Q.x,Q.y,P.x,P.y);tr.addColorStop(0,'rgba(0,0,0,0)');tr.addColorStop(1,col);
     c.strokeStyle=tr;c.globalAlpha=raging?0.85:0.5;c.lineWidth=r*(raging?1.3:0.9);c.lineCap='round';c.beginPath();c.moveTo(Q.x+(Q.x-P.x)*(raging?3:1.5),Q.y+(Q.y-P.y)*(raging?3:1.5));c.lineTo(P.x,P.y);c.stroke();c.restore();
     const path=()=>{c.beginPath();sh.forEach(([a,d],i)=>{const x=P.x+Math.cos(a+rot)*r*d,y=P.y+Math.sin(a+rot)*r*d;i?c.lineTo(x,y):c.moveTo(x,y);});c.closePath();};
-    path();c.fillStyle='#090512';c.fill();
+    if(pic){   // Codex's picture: turning; a raging one still glows red
+      if(raging){const g=c.createRadialGradient(P.x,P.y,0,P.x,P.y,r*1.7);g.addColorStop(0,`rgba(255,60,60,${0.5+0.3*Math.sin(now/60)})`);g.addColorStop(1,'rgba(255,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(P.x,P.y,r*1.7,0,TAU);c.fill();}
+      c.save();c.translate(P.x,P.y);c.rotate(rot);c.drawImage(pic,-r*1.3,-r*1.3,r*2.6,r*2.6);c.restore();c.save();}
+    else{
+    path();c.fillStyle='#21183f';c.fill();
     // what makes the special ones easy to tell apart (not only by colour)
     if(m.k==='x'){c.save();path();c.clip();c.strokeStyle='#ffd400';c.globalAlpha=0.55;c.lineWidth=5;
       for(let i=-3;i<=3;i++){c.beginPath();c.moveTo(P.x+i*12-r,P.y-r);c.lineTo(P.x+i*12+r,P.y+r);c.stroke();}c.restore();
@@ -133,7 +152,8 @@
     if(m.k==='b'){const p=0.6+0.4*Math.sin(now/180),g=c.createRadialGradient(P.x,P.y,0,P.x,P.y,r*0.7);g.addColorStop(0,`rgba(255,60,90,${0.55*p})`);g.addColorStop(1,'rgba(255,0,60,0)');c.fillStyle=g;c.beginPath();c.arc(P.x,P.y,r*0.7,0,TAU);c.fill();
       c.save();c.globalCompositeOperation='lighter';c.strokeStyle='#ff5c7a';c.lineWidth=2;c.globalAlpha=0.7*p;
       for(let i=0;i<6;i++){const a=rot*1.3+i*TAU/6;c.beginPath();c.moveTo(P.x+Math.cos(a)*r*0.2,P.y+Math.sin(a)*r*0.2);c.lineTo(P.x+Math.cos(a+0.3)*r*0.55,P.y+Math.sin(a+0.3)*r*0.55);c.lineTo(P.x+Math.cos(a)*r*0.8,P.y+Math.sin(a)*r*0.8);c.stroke();}c.restore();}
-    c.save();c.globalCompositeOperation='lighter';glow(c,()=>{path();c.stroke();},col,m.k==='b'?3.5:2.2);
+    c.save();c.globalCompositeOperation='lighter';glow(c,()=>{path();c.stroke();},col,m.k==='b'?3.5:2.2);}
+    c.globalCompositeOperation='lighter';
     if(m.k==='g'){c.fillStyle='#fff7b0';for(let i=0;i<4;i++){const a=now/300+i*TAU/4;c.globalAlpha=0.8;c.beginPath();c.arc(P.x+Math.cos(a)*(r+8),P.y+Math.sin(a)*(r+8),2.2,0,TAU);c.fill();}c.globalAlpha=1;}
     // hits still needed: little marks around it (the Meteor King's bar is on the screen's top)
     if(m.max>1&&m.k!=='b')pips(c,P,r,m,col);
@@ -178,8 +198,8 @@
      opts: {top, padL, padR, me (my id), aim (my aim angle while aiming), mine (my bullets not yet confirmed)} */
   function render(ctx,cw,ch,dpr,V,now,o={}){
     const {k,ox,oy}=viewport(cw,ch,o),scale=k*dpr;
-    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#02030a';ctx.fillRect(0,0,cw,ch);
-    if(!bg||Math.abs(bgScale-scale)>0.01){bg=scenery(scale);bgScale=scale;}
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#17205c';ctx.fillRect(0,0,cw,ch);
+    if(!bg||Math.abs(bgScale-scale)>0.01||bgRev!==artRev){bg=scenery(scale);bgScale=scale;bgRev=artRev;}
     // the base being hit, big meteors breaking and bomb blasts shake the picture for a moment
     let shake=0;for(const f of V.fx){const age=V.ct-f.at;if(age<0)continue;
       if(f.k==='ring'&&age<450)shake=Math.max(shake,(1-age/450)*(Number(f.w)>=20?12:Number(f.w)>=10?7:4));
