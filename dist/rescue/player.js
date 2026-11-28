@@ -46,7 +46,7 @@
     const best=new Map();for(const r of rooms.values()){if(Date.now()-r.at>=6000||r.ph==='closed')continue;const o=best.get(r.room);if(!o||r.at>o.at)best.set(r.room,r);}
     const list=[...best.values()].sort((a,b)=>a.room<b.room?-1:1),down=net.downFor()>4000;
     const key='rooms:'+(down?'down':list.map(r=>r.room+'/'+r.n+'/'+(r.hid||'')).join(','));
-    if(!screen(`${brand('STAR RING')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
+    if(!screen(`<div class="cover-art" aria-hidden="true"></div>${brand('STAR RING')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
       :down?`<p class="sub"><b class="warn">连不上网络</b><br>请检查 Wi-Fi 或流量<br><small>Can't connect. Check your internet.</small></p>`
       :`<p class="sub dots">等老师开房间 Waiting for the teacher</p>`}`,key))return;
     ui.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>pickRoom(b.dataset.room,b.dataset.hid));
@@ -163,7 +163,7 @@
       else if(f.k==='hit'&&mineFx)R.sfx.hit();
       else if(f.k==='ring'){R.sfx.ring();buzz(Number(f.w)>=20?150:60);}
       else if(f.k==='gold'){note(mineFx?'你打碎金色陨石！全员 +2 发':'金色陨石！全员 +2 发','gold');R.sfx.gold();buzz(40);}
-      else if(f.k==='wave'){note(WAVE_NOTE[f.w]||`第 ${f.w} 波`,'gold');R.sfx.wave();buzz(60);waveAt=now();}
+      else if(f.k==='wave'){if(!$('#ask').classList.contains('hidden'))note(WAVE_NOTE[f.w]||`第 ${f.w} 波`,'gold');R.sfx.wave();buzz(60);waveAt=now();}   // (the big words show it when the card is closed)
       else if(f.k==='ufo')R.sfx.ufo();
       else if(f.k==='laser'){R.sfx.zap();buzz(40);}
       else if(f.k==='blast'){R.sfx.blast();buzz(mineFx?120:40);if(mineFx)note('轰！连旁边的一起炸掉了','gold');}
@@ -312,7 +312,7 @@
   function drawHud(){
     const a=ammo(),col=C.COLORS[mine?.col]||'#2ef2ff',B=S.m.find(m=>m.k==='b');
     const key=[Math.ceil(S.hull),S.sc,a,col,S.st,S.wv,now()-waveAt<4000,B?B.hp:'',S.ph,$('#ask').classList.contains('hidden')].join('|');if(key===hudKey)return;hudKey=key;
-    setText($('#hWave'),S.st==='main'?String(S.wv||1):'王');
+    waveBar();
     const h=$('#hHull');h.querySelector('i').style.width=R.clamp(S.hull,0,100)+'%';setText(h.querySelector('b'),Math.ceil(S.hull)+'%');h.className='mini'+(S.hull<=30?' low':S.hull<=60?' mid':'');
     setText($('#hKills'),String(S.sc||0));
     $('#game').style.setProperty('--me',col);
@@ -320,9 +320,23 @@
     $('#pips').innerHTML=Array.from({length:C.AMMO.MAX},(_,i)=>`<i class="${i<a?'on':''}"></i>`).join('');
     $('#reload').classList.toggle('glow',a===0);
     $('#boss').classList.toggle('hidden',!B);if(B){$('#boss i').style.width=(B.hp/B.max*100)+'%';setText($('#bossHp'),`${B.hp}/${B.max}`);}
-    const ban=S.ph==='play'&&S.ct<C.WARM?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ 陨石王正在接近！':S.st==='main'&&S.wv&&now()-waveAt<4000?WAVE_NOTE[S.wv]:'';
+    const ban=S.ph==='play'&&S.ct<C.WARM?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ 陨石王正在接近！':'';
     setText($('#banner'),ban);$('#banner').classList.toggle('hidden',!ban);$('#banner').classList.toggle('hot',S.st==='warn');
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
+  }
+
+  /* The wave bar (1 · 2 · 3 · King) and the big words in the middle: WAVE N when a wave starts, a countdown in the calm
+     seconds before the next one (the same as the big screen, from the game clock). */
+  const WAVE_BIG={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟来袭！小心它锁定基地'],3:['WAVE 3','外星舰队来袭！']};
+  function waveBar(){
+    const t=gameNow(),B=R.waveBounds(S.len),wi=R.waveInfo(t,S.len),segs=$('#hWaves').children;
+    for(let i=0;i<3;i++){const [s,e]=B[i],f=R.clamp((t-(i?s:0))/((e-(i?s:0))||1),0,1);segs[i].firstChild.style.width=f*100+'%';segs[i].classList.toggle('on',S.st==='main'&&wi.wave===i+1);}
+    segs[3].firstChild.style.width=S.st==='main'?'0%':'100%';segs[3].classList.toggle('on',S.st!=='main');
+    let big='';
+    if(S.ph==='play'&&S.st==='main'&&$('#ask').classList.contains('hidden')){
+      if(wi.calm){const n=Math.ceil(wi.left/1000),nx=wi.wave+1;big=`<small>${nx<=3?'下一波':'最后'}</small><b>${nx<=3?'WAVE '+nx:'陨石王'}</b><em>${n}</em>`;}
+      else if(now()-waveAt<2600&&WAVE_BIG[S.wv]){const [a,b]=WAVE_BIG[S.wv];big=`<b class="in">${a}</b><span>${b}</span>`;}}
+    const el=$('#waveBig');if(el.dataset.h!==big){el.dataset.h=big;el.innerHTML=big;el.classList.toggle('hidden',!big);el.classList.toggle('calm',big.includes('<em>'));}
   }
 
   /* ── Screens by phase ── */
@@ -364,7 +378,7 @@
       {padR:SIDE,me:myId(),aim:aim?aim.a:null,mine:myShots});
   }
   requestAnimationFrame(frame);
-  setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();}},250);
+  setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();waveBar();}},250);
 
   findRooms();
   const ver=R.freshen(()=>!!room);if(ver)$('#ver').textContent='版本 '+ver;

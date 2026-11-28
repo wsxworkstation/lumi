@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#17205c">
+  <title>星环防线 声音试听</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./rescue.css?v=__V__">
+  <style>
+    .listen{max-width:880px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:16px}
+    .listen header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+    .snd{display:grid;gap:12px}
+    .item{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:center}
+    .item b{font-size:15px}
+    .vers{display:flex;gap:8px;flex-wrap:wrap}
+    .vers .btn.on{border-color:#6a4fe0;background:#efeaff;color:#3f2aa8}
+    .vers .btn.playing{background:#6a4fe0;color:#fff;border-color:#6a4fe0}
+    #summary{font-size:15px;line-height:1.7;background:#f1f3ff;border-radius:12px;padding:10px 14px;margin:0 0 10px;word-break:break-all}
+    #startBox{text-align:center}
+    @media (max-width:560px){.item{grid-template-columns:1fr}}
+  </style>
+</head>
+<body class="host">
+  <main class="listen">
+    <header><h1 class="logo">星环防线</h1><span class="logo-en" style="margin:0">声音试听</span></header>
+    <section class="panel">
+      <p class="msgs" style="margin-top:0">点一个按钮就会播放，同时选中那个版本（紫色框）。音乐会一直播，再点一次就停。</p>
+      <p class="msgs">「程序版」是电脑现场做的声音（每次都不太一样）；有「Codex 1、2…」的就是 Codex 做的声音文件。选好以后，把最下面「我的选择」那一行复制给 Claude。</p>
+      <div id="startBox"><button class="big-btn" id="start">开始试听</button></div>
+    </section>
+    <section class="panel hidden" data-part><h2>音乐（老师电脑播）</h2><div class="snd" id="music"></div></section>
+    <section class="panel hidden" data-part><h2>结束和倒数</h2><div class="snd" id="end"></div></section>
+    <section class="panel hidden" data-part><h2>音效（老师电脑和学生手机）</h2><div class="snd" id="sfx"></div></section>
+    <section class="panel hidden" data-part><h2>我的选择</h2><p id="summary"></p><button class="btn primary" id="copy">复制</button> <span class="msgs" id="copied"></span></section>
+  </main>
+  <script src="./audio.js?v=__V__"></script>
+  <script>
+  (()=>{
+    'use strict';
+    const A=window.RescueAudio,$=s=>document.querySelector(s);
+    A.setup({key:'lumi-rescue-host-sound',music:0.4,preload:'all'});
+    let choice={},playing='';
+    try{choice=JSON.parse(localStorage.getItem('lumi-rescue-sound-pick')||'{}')||{};}catch{}
+    const vName=v=>v===0?'程序版':'Codex '+v;
+    const row=n=>{const vs=[...Array(A.versions(n)).keys()];
+      return `<div class="item"><b>${A.LABEL[n]||n}</b><div class="vers">${vs.map(v=>`<button class="btn" data-name="${n}" data-v="${v}">${vName(v)}</button>`).join('')}</div></div>`;};
+    function render(){
+      for(const part of ['music','end','sfx'])$('#'+part).innerHTML=A.SLOTS[part].map(row).join('');
+      document.querySelectorAll('.vers .btn').forEach(b=>{const n=b.dataset.name,v=Number(b.dataset.v);
+        b.classList.toggle('on',(choice[n]??0)===v);b.classList.toggle('playing',playing===n+'|'+v);});
+      const all=[...A.SLOTS.music,...A.SLOTS.end,...A.SLOTS.sfx].filter(n=>A.versions(n)>1);
+      $('#summary').textContent=all.length?'星环防线声音：'+all.map(n=>`${A.LABEL[n]}=${vName(choice[n]??0)}`).join('，'):'现在全部都是程序版（还没有 Codex 的声音文件）。听了觉得哪里不好，直接告诉 Claude 就可以。';
+    }
+    document.addEventListener('click',e=>{const b=e.target.closest('.vers .btn');if(!b)return;
+      const n=b.dataset.name,v=Number(b.dataset.v),isMusic=A.SLOTS.music.includes(n);A.unlock();
+      choice[n]=v;try{localStorage.setItem('lumi-rescue-sound-pick',JSON.stringify(choice));}catch{}
+      if(isMusic){if(playing===n+'|'+v){A.stopAudition();playing='';}else{A.audition(n,v);playing=n+'|'+v;}}
+      else A.audition(n,v);
+      render();});
+    $('#start').onclick=()=>{A.unlock();$('#start').textContent='载入中…';
+      A.loadAll().then(()=>{$('#startBox').classList.add('hidden');document.querySelectorAll('[data-part]').forEach(s=>s.classList.remove('hidden'));render();});};
+    $('#copy').onclick=()=>{const t=$('#summary').textContent;
+      (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>$('#copied').textContent='已复制',()=>$('#copied').textContent='请自己选取上面那行复制');};
+  })();
+  </script>
+</body>
+</html>

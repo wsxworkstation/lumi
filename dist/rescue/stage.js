@@ -14,10 +14,11 @@
   /* Pictures (Codex): put the files in ./img/ and list them here (key → file). Keys: bg (background), s m l p r x g f b
      (meteors by kind; b = the Meteor King), u (UFO), a0 a1 (alien, two frames), d (alien bomb). Until a picture has
      loaded, that thing is drawn in code, so a missing or slow file never breaks the game. See docs/star-ring-art.md. */
-  const ART_FILES={};
+  // 2026-11-29: Codex's pictures (originals and prompts in design-samples/star-ring-2026-11-29/).
+  const ART_FILES={bg:'bg.webp',s:'s.png',m:'m.png',l:'l.png',p:'p.png',r:'r.png',x:'x.png',g:'g.png',f:'f.png',b:'b.png',u:'u.png',a0:'a0.png',a1:'a1.png',d:'d.png'};
   const ART=new Map();let artRev=0;
-  if(typeof Image==='function'&&typeof document!=='undefined'){const base=new URL('./img/',document.currentScript?.src||location.href);
-    for(const [k,f] of Object.entries(ART_FILES)){const im=new Image();im.decoding='async';im.onload=()=>{ART.set(k,im);artRev++;};im.src=new URL(f,base).href;}}
+  if(typeof Image==='function'&&typeof document!=='undefined'){const src=document.currentScript?.src||location.href,base=new URL('./img/',src),v=new URL(src).searchParams.get('v');
+    for(const [k,f] of Object.entries(ART_FILES)){const im=new Image();im.decoding='async';im.onload=()=>{ART.set(k,im);artRev++;};const u=new URL(f,base);if(v)u.searchParams.set('v',v);im.src=u.href;}}
   const art=k=>ART.get(k);
   function viewport(cw,ch,o={}){
     const top=o.top||0,l=o.padL||0,r=o.padR||0,aw=cw-l-r,ah=ch-top,k=Math.min(aw/W,ah/H);

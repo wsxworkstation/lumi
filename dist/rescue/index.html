@@ -18,13 +18,14 @@
   <div id="game" class="hidden">
     <canvas id="cv"></canvas>
     <div id="hud">
-      <div class="hud-l"><div class="mini" id="hHull"><span>基地</span><div class="track"><i></i></div><b></b></div><div class="kills"><small>波</small><b id="hWave">1</b></div><div class="kills"><small>击碎</small><b id="hKills">0</b></div></div>
+      <div class="hud-l"><div class="mini" id="hHull"><span>基地</span><div class="track"><i></i></div><b></b></div><div class="wv-bar mini" id="hWaves"><i><b></b><span>1</span></i><i><b></b><span>2</span></i><i><b></b><span>3</span></i><i class="king"><b></b><span>王</span></i></div><div class="kills"><small>击碎</small><b id="hKills">0</b></div></div>
       <div id="banner" class="banner hidden"></div>
       <div class="hud-r"><button class="icon-btn" id="flip" data-quiet aria-label="画面翻转 Flip" title="画面上下颠倒就按这里"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg></button><button class="icon-btn" id="mute" data-quiet aria-label="声音 Sound"></button></div>
     </div>
     <div id="boss" class="boss-bar hidden"><span>陨石王</span><div class="track"><i></i></div><b id="bossHp"></b></div>
     <div id="side"><div class="ammo"><b id="ammoN">0</b><small>子弹 AMMO</small><div class="pips" id="pips"></div></div><button class="reload" id="reload" data-quiet><span>装弹</span><small>答题 RELOAD</small></button></div>
     <div id="ask" class="hidden"></div>
+    <div id="waveBig" class="wave-big hidden"></div>
     <div id="count" class="hidden"></div>
     <div id="pause" class="pause-cover hidden"><div><b>老师暂停了</b><small>Paused by the teacher</small></div></div>
     <div id="note"></div>

@@ -27,6 +27,9 @@
     // real students shoot better than the robots used to tune it, so everything moved up.)
     DIFF:{easy:1,std:1.4,hard:1.8},
     WAVES:[0,0.3,0.62],                               // wave 2 starts at 30 % of that time, wave 3 at 62 %
+    // Each wave builds up (few at first, more and more), then the last BREAK ms of it are calm (nothing new comes, a countdown
+    // to the next wave): the class can reload and see the rhythm. (The teacher found the old flow uneven: sometimes few, sometimes many.)
+    BREAK:6000,
     // What each wave sends (weights): s level 1 · m level 2 · l level 3 · p split · r rage · x bomb · g golden
     MIX:[{s:50,m:28,p:17,g:5},{s:28,m:22,p:12,r:16,x:12,g:5},{s:20,m:20,l:10,p:12,r:14,x:12,g:5}],
     COST:{s:1,m:3,p:4,r:2,x:2,g:1},                   // in hits (a split one counts its three pieces); level 3: its own hits
@@ -89,6 +92,14 @@
   const fireAt=(u,i)=>u.t0+i*(C.UFO.TRAVEL+C.UFO.HOVER)+C.UFO.TRAVEL+C.UFO.HOVER;
   /* An alien: its fleet sways left and right while sinking; each alien keeps its place in the fleet. */
   function aPos(a,t){const e=t-a.t0;return {x:a.gx+a.ox+a.ga*Math.sin(e/a.gw*TAU),y:a.gy+a.oy+a.gv*e/1000,k:clamp(e/Math.max(1,a.t1-a.t0),0,1)};}
+  /* The waves in time: [start, end] of waves 1–3 (wave 1 starts after the practice), and where t is in them.
+     calm: the quiet seconds before the next wave (or before the Meteor King's warning). k: how far into the wave's build-up. */
+  function waveBounds(len){const L=C.LEN[len]||C.LEN.std,a=L*C.WAVES[1],b=L*C.WAVES[2];return [[C.WARM,a],[a,b],[b,L]];}
+  function waveInfo(t,len){
+    const B=waveBounds(len);if(t<C.WARM)return {wave:0,k:0,calm:false,left:C.WARM-t,next:C.WARM};
+    const i=t<B[1][0]?0:t<B[2][0]?1:t<B[2][1]?2:-1;if(i<0)return {wave:4,k:1,calm:false,left:0,next:B[2][1]};
+    const [s,e]=B[i];return {wave:i+1,k:clamp((t-s)/Math.max(1,e-C.BREAK-s),0,1),calm:t>=e-C.BREAK,left:e-t,next:e};
+  }
   /* Where any enemy is at time t. */
   const ePos=(m,t)=>m.k==='u'?uState(m,t):m.k==='a'?aPos(m,t):mPos(m,t);
   const bPos=(b,t)=>{const d=C.SHOT.SPEED*Math.max(0,t-b.t0)/1000;return {x:b.x+Math.cos(b.a)*d,y:b.y+Math.sin(b.a)*d};};
@@ -259,12 +270,13 @@
       const t=g.ct;if(g.stage!=='main')return;
       const n=g.ms.length;
       if(t<C.WARM){if(n<3&&t-g.last>3000)spawn('s');return;}
+      const wi=waveInfo(t,g.len);if(wi.calm)return;   // the quiet seconds before the next wave
       if(t-g.dAt>=5000){g.dAt=t;g.hulls.push(g.hull);if(g.hulls.length>5)g.hulls.shift();
         let sum=0,k=0;for(const p of g.players.values())if(here(p)){sum+=p.ammo||0;k++;}
         const avg=k?sum/k:0,loss=g.hulls[0]-g.hull,D=C.DIRECTOR,M=C.AMMO.MAX;
         g.D*=loss>D.HURT?D.EASE:loss>D.OK?D.LESS:avg>M*0.45?D.MORE:loss<1?D.CALM:avg>M*0.28?D.LITTLE:1;
         g.D=clamp(g.D,D.MIN,D.MAX);}
-      g.acc=Math.min(g.acc+crew()*g.D*hard()*(0.8+0.4*Math.min(1,t/C.LEN[g.len]))*dt/60000,30);
+      g.acc=Math.min(g.acc+crew()*g.D*hard()*(0.6+0.8*wi.k)*dt/60000,30);   // each wave builds up: 0.6 → 1.4
       // UFOs (from wave 2) and the alien fleet (wave 3) come on their own clocks
       const w=g.wave-1;
       if(C.UFO.MAX[w]&&g.ms.filter(m=>m.k==='u').length<C.UFO.MAX[w]&&t>=g.nextUfo)ufo();
@@ -479,7 +491,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,RING,ringY,clamp,rng,pickRoom,mPos,uState,aPos,ePos,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,mPos,uState,aPos,ePos,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.RescueGame=api;

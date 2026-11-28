@@ -196,6 +196,34 @@ test("the teacher's difficulty: hard sends more than easy", () => {
   const easy=sent('easy'),hard=sent('hard');assert.ok(hard>easy*1.4,`easy ${easy} → hard ${hard}`);
 });
 
+test('wave rhythm: each wave builds up, then a quiet break with nothing new before the next one', () => {
+  const B=R.waveBounds('std');assert.equal(B[0][0],C.WARM);assert.equal(B[2][1],C.LEN.std);
+  assert.equal(R.waveInfo(5000,'std').wave,0);
+  const early=R.waveInfo(C.WARM+1000,'std'),late=R.waveInfo(B[0][1]-C.BREAK-1000,'std'),quiet=R.waveInfo(B[0][1]-1000,'std');
+  assert.equal(early.wave,1);assert.ok(early.k<late.k,'the wave gets busier');assert.ok(!late.calm);
+  assert.ok(quiet.calm&&quiet.wave===1&&quiet.left===1000,'the last seconds of a wave are quiet');
+  assert.equal(R.waveInfo(B[1][0]+10,'std').wave,2);
+  // in the quiet seconds the director sends nothing new
+  const g=started(6,3);run(g,B[0][1]-C.BREAK+500-g.ct);assert.ok(R.waveInfo(g.ct,g.len).calm);
+  const ids=new Set(g.ms.map(m=>m.id));run(g,C.BREAK-1500);
+  assert.ok(R.waveInfo(g.ct,g.len).calm);assert.equal(g.ms.filter(m=>!ids.has(m.id)).length,0,'nothing new comes in the break');
+});
+
+test('sound: every effect the game plays has a made-up version; listed sound files and pictures exist', () => {
+  require('../dist/rescue/audio.js');const A=globalThis.RescueAudio;
+  const used=new Set();
+  for(const f of ['host.js','player.js']){const js=fs.readFileSync(path.join(__dirname,'../dist/rescue',f),'utf8');
+    for(const m of js.matchAll(/R\.sfx(?:\.(\w+)|\[['"](\w+)['"]\])/g))used.add(m[1]||m[2]);
+    for(const m of js.matchAll(/R\.sfx\[[^\]]*\?'(\w+)':'(\w+)'\]/g)){used.add(m[1]);used.add(m[2]);}}
+  for(const m of fs.readFileSync(path.join(__dirname,'../dist/rescue/host.js'),'utf8').matchAll(/(\w+):'(\w+)'/g))if(/^(ring|gold|warn|king|wave|ufo|fleet|laser|blast|rage)$/.test(m[1]))used.add(m[2]);
+  used.delete('unlock');
+  for(const n of used)assert.ok(A.SLOTS.sfx.includes(n),`sound "${n}" exists`);
+  for(const n of [...A.SLOTS.music,...A.SLOTS.end,...A.SLOTS.sfx])assert.ok(A.LABEL[n],`"${n}" has a name on the listening page`);
+  for(const [n,f] of Object.entries(A.FILES))for(const x of [].concat(f))assert.ok(fs.existsSync(path.join(__dirname,'../dist/rescue/sound',x)),`${n}: sound/${x}`);
+  const st=fs.readFileSync(path.join(__dirname,'../dist/rescue/stage.js'),'utf8'),art=st.match(/const ART_FILES=\{([^}]*)\}/)[1];
+  for(const m of art.matchAll(/(\w+):'([^']+)'/g))assert.ok(fs.existsSync(path.join(__dirname,'../dist/rescue/img',m[2])),`picture ${m[1]}: img/${m[2]}`);
+});
+
 test('pages: version meta, every script with ?v=__V__, the deploy stamps them, the QR points to the game', () => {
   const dir=path.join(__dirname,'../dist/rescue');
   for(const f of ['index.html','host.html']){
@@ -206,6 +234,9 @@ test('pages: version meta, every script with ?v=__V__, the deploy stamps them, t
     for(const m of html.matchAll(/src="\.\/([^"?]+)/g))assert.ok(fs.existsSync(path.join(dir,m[1])),`${f}: ${m[1]} exists`);
   }
   const wf=fs.readFileSync(path.join(__dirname,'../.github/workflows/pages.yml'),'utf8');
-  assert.ok(wf.includes('dist/rescue/index.html')&&wf.includes('dist/rescue/host.html'));
+  assert.ok(wf.includes('dist/rescue/index.html')&&wf.includes('dist/rescue/host.html')&&wf.includes('dist/rescue/sound.html'));
+  const snd=fs.readFileSync(path.join(dir,'sound.html'),'utf8');
+  for(const m of snd.matchAll(/(?:src|href)="(\.{1,2}\/[^"]+\.(?:js|css))([^"]*)"/g))assert.equal(m[2],'?v=__V__',`sound.html: ${m[1]}`);
+  assert.ok(fs.readFileSync(path.join(dir,'host.html'),'utf8').includes('href="./sound.html"'),'the console links to the listening page');
   assert.ok(fs.existsSync(path.join(__dirname,'../dist/assets/lumi-rescue-qr.png')));
 });

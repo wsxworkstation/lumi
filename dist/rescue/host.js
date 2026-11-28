@@ -9,9 +9,9 @@
   const HID=(()=>{let h='';try{h=sessionStorage.getItem('lumi-rescue-hid')||'';}catch{}if(!/^[a-z0-9]{8}$/.test(h)){h=(Math.random().toString(36)+'00000000').slice(2,10);try{sessionStorage.setItem('lumi-rescue-hid',h);}catch{}}return h;})();
   const VER=document.querySelector('meta[name="rescue-version"]')?.content||'';
   R.pressFeedback();
-  const RA=window.RescueAudio;let musicVol=0.55;
+  const RA=window.RescueAudio;let musicVol=0.4;
   try{const v=localStorage.getItem('lumi-rescue-music-vol');if(v!==null&&Number(v)>=0&&Number(v)<=1)musicVol=Number(v);}catch{}
-  RA?.setup({key:'lumi-rescue-host-sound',music:musicVol});
+  RA?.setup({key:'lumi-rescue-host-sound',music:musicVol,preload:'all'});
   const game=R.createGame({check:(q,v)=>window.LumiQuiz.check(q,v)});
   try{const l=localStorage.getItem('lumi-rescue-len');if(C.LEN[l])game.len=l;const d=localStorage.getItem('lumi-rescue-diff');if(C.DIFF[d])game.diff=d;}catch{}
   // Opened from the computer's folder (file://…): students still need the website address.
@@ -116,7 +116,7 @@
   $('#hsound').onclick=()=>{if(!RA)return;RA.unlock();RA.mode={all:'sfx',sfx:'off',off:'all'}[RA.mode];showSound();};
   $('#musicVol').value=Math.round(musicVol*100);
   $('#musicVol').oninput=e=>{musicVol=Number(e.target.value)/100;if(RA)RA.musicLevel=musicVol;try{localStorage.setItem('lumi-rescue-music-vol',String(musicVol));}catch{}};
-  $('#hear').onclick=()=>{if(!RA)return;RA.unlock();const on=RA.playing!=='main';RA.music(on?'main':null);$('#hear').textContent=on?'停':'试听';};
+  $('#hear').onclick=()=>{if(!RA)return;RA.unlock();const on=!RA.playing;RA.music(on?'main1':null);$('#hear').textContent=on?'停':'试听';};
   showSound();
 
   /* ── The defence team ── */
@@ -217,7 +217,21 @@
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
   let lastFx=0,lastCount=-1,lastTick=0,lastBullet=0,laserAt=0,waveAt=-1e9;
   const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage'};
-  const WAVE_TXT={1:'<b>第 1 波</b> 陨石来袭！',2:'<b>第 2 波</b> 飞碟来袭！它会停下来锁定基地开火',3:'<b>第 3 波</b> 外星舰队来袭！'};
+  // what each wave brings (the big words in the middle when it starts)
+  const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟来袭！它会锁定基地开火'],3:['WAVE 3','外星舰队来袭！']};
+  /* The wave bar (1 · 2 · 3 · King, each filling up) and the big words: WAVE N when a wave starts, a countdown in the calm
+     seconds before the next one. Shared look with the phones (they draw the same from the game clock). */
+  function waves(g){
+    const B=R.waveBounds(g.len),t=g.ct,segs=$('#waves').children,wi=R.waveInfo(t,g.len);
+    for(let i=0;i<3;i++){const [s,e]=B[i],f=R.clamp((t-(i?s:0))/((e-(i?s:0))||1),0,1);segs[i].firstChild.style.width=f*100+'%';segs[i].classList.toggle('on',g.stage==='main'&&wi.wave===i+1);}
+    segs[3].firstChild.style.width=g.stage==='main'?'0%':'100%';segs[3].classList.toggle('on',g.stage!=='main');
+    let big='';const ph=g.ph==='pause'?g.paused:g.ph;
+    if(ph==='play'&&g.stage==='main'){
+      if(wi.calm){const n=Math.ceil(wi.left/1000),nx=wi.wave+1;big=`<small>${nx<=3?'下一波':'最后'}</small><b>${nx<=3?'WAVE '+nx:'陨石王'}</b><em>${n}</em>`;}
+      else if(now()-waveAt<2600&&WAVE_TXT[g.wave]){const [a,b]=WAVE_TXT[g.wave];big=`<b class="in">${a}</b><span>${b}</span>`;}}
+    const el=$('#waveBig');if(el.dataset.h!==big){el.dataset.h=big;el.innerHTML=big;el.classList.toggle('hidden',!big);el.classList.toggle('calm',big.includes('<em>'));}
+  }
+  const now=()=>performance.now();
   function frame(){
     requestAnimationFrame(frame);
     if($('#stage').classList.contains('hidden'))return;
@@ -227,12 +241,13 @@
     // sounds: bursts and the ring being hit; lasers (at most a few a second, the class shoots a lot)
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;
       if(SND[f.k])R.sfx[SND[f.k]]();else if(f.k==='boom')R.sfx[f.w==='b'||f.w==='l'?'big':'boom']();else if(f.k==='hit'&&Math.random()<0.5)R.sfx.hit();}
-    for(const b of g.bs)if(b.id>lastBullet){lastBullet=b.id;if(now-laserAt>140){laserAt=now;R.sfx.laser();}}
-    RA?.music(g.ph==='play'||g.ph==='count'?(g.stage==='boss'||g.stage==='warn'?'boss':'main'):null);
+    for(const b of g.bs)if(b.id>lastBullet){lastBullet=b.id;if(now-laserAt>230){laserAt=now;R.sfx.laser();}}
+    // music: the same song gets faster and fuller in waves 2 and 3; the Meteor King has its own
+    RA?.music(g.ph==='play'||g.ph==='count'?(g.stage==='boss'||g.stage==='warn'?'boss':'main'+R.clamp(g.wave||1,1,3)):null);
     // the top bar
     setHtml($('#clock'),mmss(g.ct));
     const phase=g.ph==='pause'?'暂停中':ph==='count'?'准备':ph==='end'?'结束':g.stage==='boss'?'陨石王':g.stage==='warn'?'警报':g.ct<C.WARM?'练习瞄准':`第 ${g.wave||1} 波`;
-    setHtml($('#phase'),phase);setHtml($('#wave'),g.stage==='main'?String(g.wave||1):'王');
+    setHtml($('#phase'),phase);waves(g);
     const hull=$('#mHull');hull.querySelector('i').style.width=R.clamp(g.hull,0,100)+'%';hull.querySelector('b').textContent=Math.ceil(g.hull)+'%';
     hull.className='meter'+(g.hull<=30?' low':g.hull<=60?' mid':'');
     setHtml($('#score'),String(g.tally.kills));
@@ -244,7 +259,6 @@
     let banner='';
     if(ph==='play'&&g.ct<C.WARM)banner='<b>练习瞄准</b> 手指拖动瞄准、放开发射 · 子弹打完就答题装弹';
     else if(g.stage==='warn')banner='<b>⚠ 警报</b> 陨石王正在接近基地！';
-    else if(g.stage==='main'&&now-waveAt<4500)banner=WAVE_TXT[g.wave]||'';
     setHtml($('#banner'),banner);$('#banner').classList.toggle('hidden',!banner);$('#banner').classList.toggle('hot',g.stage==='warn');
     const c3=$('#count3');
     if(g.ph==='count'){const n=Math.max(1,Math.ceil(g.cd/1000));c3.classList.remove('hidden');

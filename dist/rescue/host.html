@@ -38,7 +38,8 @@
         <div class="seg" id="diff"><button data-d="easy">简单</button><button data-d="std" class="on">标准</button><button data-d="hard">困难</button></div>
         <p class="msgs">声音（这台电脑）</p>
         <div class="seg" id="sound"><button data-m="all" class="on">音乐＋音效</button><button data-m="sfx">只有音效</button><button data-m="off">静音</button></div>
-        <div class="row" style="margin-top:10px"><span class="msgs" style="margin:0">音乐大小</span><input id="musicVol" type="range" min="0" max="100" value="55" style="flex:1"><button class="btn" id="hear">试听</button></div>
+        <div class="row" style="margin-top:10px"><span class="msgs" style="margin:0">音乐大小</span><input id="musicVol" type="range" min="0" max="100" value="40" style="flex:1"><button class="btn" id="hear">试听</button></div>
+        <p class="msgs" style="margin:8px 0 0"><a href="./sound.html" target="_blank" rel="noopener">听全部音乐和音效 ›</a></p>
       </section>
       <section class="panel how">
         <h2>怎么玩</h2>
@@ -68,13 +69,14 @@
       <div class="bar-left"><div class="clock" id="clock"></div><div class="phase" id="phase"></div></div>
       <div class="meters">
         <div class="meter" id="mHull"><small>基地 BASE</small><div class="track"><i></i></div><b></b></div>
-        <div class="score"><small>波 WAVE</small><b id="wave">1</b></div>
+        <div class="waves"><small>波次 WAVES</small><div class="wv-bar" id="waves"><i><b></b><span>1</span></i><i><b></b><span>2</span></i><i><b></b><span>3</span></i><i class="king"><b></b><span>王</span></i></div></div>
         <div class="score"><small>击碎 KILLS</small><b id="score">0</b></div>
       </div>
       <div class="ctrl"><span class="rate" id="rate"></span><button class="btn" id="hsound" data-quiet></button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
     </div>
     <div id="boss" class="boss-bar hidden"><span>陨石王 METEOR KING</span><div class="track"><i></i></div><b id="bossHp"></b><small id="bossEta"></small></div>
     <div id="banner" class="banner hidden"></div>
+    <div id="waveBig" class="wave-big hidden"></div>
     <div id="count3" class="count-big hidden"></div>
     <div class="end-panel hidden" id="end"></div>
   </div>

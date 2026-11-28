@@ -1,90 +1,218 @@
-/* 星环防线 — synth music and arcade sound effects, all made with Web Audio while the game runs:
-   no sound files to download and nothing anyone else owns. window.RescueAudio:
-   setup({key,music}) · unlock() (after a tap) · mode 'all' | 'sfx' | 'off' · music('main' | 'boss' | null) · sfx(name) · jingle('win'|'lose') · tick(n). */
+/* 星环防线 — music and sound effects. window.RescueAudio:
+   setup({key,music,preload}) · unlock() (after a tap) · mode 'all' | 'sfx' | 'off' ·
+   music('main1' | 'main2' | 'main3' | 'boss' | null) · sfx(name) · jingle('win'|'lose') · tick(n) ·
+   for the listening page: SLOTS, LABEL, versions(name), audition(name,v), stopAudition(), loadAll().
+
+   Two kinds of sound:
+   1. Sound files (SOUND_FILES, in dist/rescue/sound/): when a name is listed there and the file loads, it is played.
+      A list means several versions: effects pick one at random, music plays them one after another.
+      Phones only fetch the effects; music is fetched by the teacher's computer (setup preload:'all').
+   2. Otherwise the sound is made by the program (Web Audio), so the game always has sound and needs no download.
+      2026-11-29: the teacher found the first loop (four bars over and over) boring and ugly. The made-up music is now
+      written while it plays: 8-bar sections (intro, groove, melody, break…) that pick a chord progression, an arpeggio
+      and a new melody each time, so it never repeats the same way; waves 1–3 speed it up and add layers; the Meteor King
+      has its own darker song; a soft echo gives it space. The effects are softer and rounder. */
 (root=>{
   'use strict';
-  let ctx=null,master=null,musicBus=null,sfxBus=null,mode='all',level=0.5,key='lumi-rescue-sound',playing=null,timer=0,step=0,nextAt=0,noiseBuf=null;
+  /* ── Sound files (Codex): name → file name, or a list of versions ── */
+  const SOUND_FILES={};
+  const MUSIC_KEYS=['main','main1','main2','main3','boss'];
+  const CHAIN={main1:['main1','main'],main2:['main2','main1','main'],main3:['main3','main2','main1','main'],boss:['boss']};
+  const VARY=new Set(['laser','hit','boom','tap','empty','full']);   // played very often: a little higher or lower each time
+  const FILE_GAIN={music:0.6,sfx:0.8};                                // files are mastered louder than the made-up sounds
+  const LABEL={main1:'第 1 波',main2:'第 2 波',main3:'第 3 波',boss:'陨石王',win:'赢了',lose:'输了',tick:'最后 10 秒滴答',tick3:'最后 3 秒滴答',
+    tap:'按按钮',laser:'开枪',empty:'没子弹了',hit:'打中',boom:'击碎陨石',big:'击碎大陨石／陨石王',ring:'基地被撞',gold:'金色陨石',reload:'答对装弹',
+    wrong:'答错',full:'子弹满了',go:'开始',count:'倒数 3、2、1',wave:'新的一波',ufo:'飞碟出现',zap:'飞碟雷射',fleet:'外星舰队出现',
+    blast:'炸弹陨石爆炸',rage:'暴走陨石发红',warn:'陨石王警报',king:'陨石王出现'};
+  const BASE=(()=>{try{return new URL('./sound/',document.currentScript.src).href;}catch{return './sound/';}})();
+  const VER=(()=>{try{return (document.currentScript.src.match(/[?&]v=([^&#]+)/)||[])[1]||'';}catch{return '';}})();
+
+  let ctx=null,master=null,musicBus=null,sfxBus=null,echoIn=null,mode='all',level=0.45,key='lumi-rescue-sound',playing=null,timer=0,noiseBuf=null,song=null,
+    preload='sfx',cur=null;
+  const BUF={},LOADING={};
   const midi=n=>440*Math.pow(2,(n-69)/12);
-  function setup(o={}){key=o.key||key;if(o.music!=null)level=o.music;try{const m=localStorage.getItem(key);if(m==='all'||m==='sfx'||m==='off')mode=m;}catch{}}
+  function setup(o={}){key=o.key||key;if(o.music!=null)level=o.music;if(o.preload)preload=o.preload;
+    try{const m=localStorage.getItem(key);if(m==='all'||m==='sfx'||m==='off')mode=m;}catch{}}
   function unlock(){
     if(!ctx){const AC=root.AudioContext||root.webkitAudioContext;if(!AC)return;
       try{ctx=new AC();}catch{return;}
-      const comp=ctx.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=5;comp.connect(ctx.destination);
+      const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;comp.connect(ctx.destination);
       master=ctx.createGain();master.gain.value=0.9;master.connect(comp);
-      sfxBus=ctx.createGain();musicBus=ctx.createGain();sfxBus.connect(master);musicBus.connect(master);apply();
+      sfxBus=ctx.createGain();sfxBus.connect(master);
+      const mlp=ctx.createBiquadFilter();mlp.type='lowpass';mlp.frequency.value=7000;mlp.connect(master);
+      musicBus=ctx.createGain();musicBus.connect(mlp);
+      // a soft echo (notes that ask for it send a little here)
+      echoIn=ctx.createGain();const d=ctx.createDelay(1);d.delayTime.value=0.32;const fb=ctx.createGain();fb.gain.value=0.3;const wet=ctx.createGain();wet.gain.value=0.22;
+      const elp=ctx.createBiquadFilter();elp.type='lowpass';elp.frequency.value=2600;
+      echoIn.connect(d);d.connect(elp);elp.connect(fb);fb.connect(d);elp.connect(wet);wet.connect(master);
+      apply();
+      for(const n of Object.keys(SOUND_FILES))if(preload==='all'||!MUSIC_KEYS.includes(n))load(n);
       if(playing){const p=playing;playing=null;music(p);}}
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   }
-  function apply(){if(!ctx)return;sfxBus.gain.value=mode==='off'?0:1;musicBus.gain.value=mode==='all'?level*0.6:0;}
+  function apply(){if(!ctx)return;sfxBus.gain.value=mode==='off'?0:1;musicBus.gain.value=mode==='all'?level*1.4:0;}
   const ok=()=>ctx&&ctx.state!=='closed';
-  // One note: an oscillator, optionally through a low-pass filter (warm synth), with a quick attack and a fade.
-  function tone(f,d,{type='sine',v=0.2,at=0,f2=0,a=0.005,bus=sfxBus,lp=0,lp2=0}={}){
-    const t=ctx.currentTime+Math.max(0,at),o=ctx.createOscillator(),g=ctx.createGain();
-    o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
-    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
-    let out=o;if(lp){const fl=ctx.createBiquadFilter();fl.type='lowpass';fl.frequency.setValueAtTime(lp,t);if(lp2)fl.frequency.exponentialRampToValueAtTime(lp2,t+d);o.connect(fl);out=fl;}
-    out.connect(g);g.connect(bus);o.start(t);o.stop(t+d+0.05);
+
+  /* ── Files: fetch, decode, cut the silence at both ends (MP3 adds a little), play ── */
+  function trim(b){
+    if(!b)return null;const n=b.length,th=0.002;let s=n,e=0;
+    for(let c=0;c<b.numberOfChannels;c++){const a=b.getChannelData(c);let i=0;while(i<n&&Math.abs(a[i])<th)i++;if(i<s)s=i;let j=n-1;while(j>i&&Math.abs(a[j])<th)j--;if(j>e)e=j;}
+    return e>s?{b,s:s/b.sampleRate,e:(e+1)/b.sampleRate}:null;
   }
-  function noise(d,{v=0.2,at=0,f=1200,f2=0,q=1,type='bandpass',bus=sfxBus}={}){
+  function load(name){
+    if(LOADING[name])return LOADING[name];
+    const list=[].concat(SOUND_FILES[name]||[]);if(!list.length||!ctx)return Promise.resolve([]);
+    return LOADING[name]=Promise.all(list.map(f=>fetch(BASE+f+(VER?'?v='+VER:'')).then(r=>r.ok?r.arrayBuffer():null)
+      .then(b=>b&&new Promise((res,rej)=>ctx.decodeAudioData(b,res,rej))).then(trim).catch(()=>null)))
+      .then(a=>BUF[name]=a.filter(Boolean));
+  }
+  const loadAll=()=>Promise.all(Object.keys(SOUND_FILES).map(load));
+  const has=n=>BUF[n]&&BUF[n].length;
+  const any=a=>a[Math.floor(Math.random()*a.length)];
+  function playBuf(x,{bus=sfxBus,v=FILE_GAIN.sfx,rate=1,loop=false}={}){
+    const t=ctx.currentTime,s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=x.b;s.playbackRate.value=rate;g.gain.value=v;s.connect(g);g.connect(bus);
+    if(loop){s.loop=true;s.loopStart=x.s;s.loopEnd=x.e;s.start(t,x.s);}else s.start(t,x.s,x.e-x.s);
+    return s;
+  }
+
+  /* ── Made-up sounds: one note = oscillator → (low-pass) → envelope (attack a, then a smooth fall) → bus (+ echo) ── */
+  function tone(f,d,{type='sine',v=0.2,at=0,f2=0,a=0.006,bus=sfxBus,lp=0,lp2=0,det=0,send=0}={}){
+    const t=ctx.currentTime+Math.max(0,at),o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type;o.frequency.setValueAtTime(f,t);if(det)o.detune.value=det;if(f2)o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t+d);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.setTargetAtTime(0.0001,t+a,Math.max(0.01,(d-a)/3.2));
+    let out=o;if(lp){const fl=ctx.createBiquadFilter();fl.type='lowpass';fl.frequency.setValueAtTime(lp,t);if(lp2)fl.frequency.exponentialRampToValueAtTime(lp2,t+d);o.connect(fl);out=fl;}
+    out.connect(g);g.connect(bus);if(send&&echoIn){const s=ctx.createGain();s.gain.value=send;g.connect(s);s.connect(echoIn);}
+    o.start(t);o.stop(t+d+0.1);
+  }
+  function noise(d,{v=0.2,at=0,f=1200,f2=0,q=1,type='bandpass',bus=sfxBus,send=0}={}){
     if(!noiseBuf){noiseBuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const a=noiseBuf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;}
     const t=ctx.currentTime+Math.max(0,at),s=ctx.createBufferSource(),fl=ctx.createBiquadFilter(),g=ctx.createGain();
     s.buffer=noiseBuf;s.loop=true;fl.type=type;fl.Q.value=q;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+d);
-    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+0.005);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
-    s.connect(fl);fl.connect(g);g.connect(bus);s.start(t);s.stop(t+d+0.05);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+0.005);g.gain.setTargetAtTime(0.0001,t+0.005,Math.max(0.01,d/3.5));
+    s.connect(fl);fl.connect(g);g.connect(bus);if(send&&echoIn){const e=ctx.createGain();e.gain.value=send;g.connect(e);e.connect(echoIn);}
+    s.start(t);s.stop(t+d+0.1);
   }
-  const kick=(at,bus=musicBus,v=0.5)=>tone(150,0.28,{v,at,f2:42,bus});
   const SFX={
-    tap(){tone(1600,0.035,{type:'square',v:0.03,lp:3000});},
-    laser(){tone(1500,0.13,{type:'square',v:0.05,f2:240,lp:4000});tone(3000,0.08,{type:'triangle',v:0.03,f2:700});},
-    empty(){tone(220,0.04,{type:'square',v:0.05,lp:900});tone(180,0.04,{type:'square',v:0.04,at:0.06,lp:900});},
-    hit(){noise(0.06,{f:3500,type:'highpass',v:0.12});tone(900,0.06,{type:'square',v:0.035,f2:420,lp:2500});},
-    boom(){noise(0.4,{f:1400,f2:180,type:'lowpass',v:0.28});tone(130,0.32,{v:0.28,f2:48});},
-    big(){noise(1.3,{f:1000,f2:70,type:'lowpass',v:0.42});tone(85,1.1,{v:0.5,f2:28});tone(170,0.5,{type:'sawtooth',v:0.06,f2:60,lp:600});},
-    ring(){tone(72,0.55,{v:0.5,f2:38});noise(0.45,{f:600,f2:120,type:'lowpass',v:0.3});tone(440,0.09,{type:'square',v:0.05,at:0.05,lp:1500});tone(440,0.09,{type:'square',v:0.05,at:0.22,lp:1500});},
-    gold(){[1047,1319,1568,2093,2637].forEach((f,i)=>tone(f,0.22,{type:'triangle',v:0.08,at:i*0.05}));noise(0.5,{f:7000,type:'highpass',v:0.05});},
-    reload(){noise(0.03,{f:5000,type:'highpass',v:0.14});noise(0.04,{f:3000,type:'highpass',v:0.14,at:0.09});tone(330,0.18,{type:'square',v:0.05,f2:880,lp:2500,at:0.05});},
-    right(){tone(660,0.1,{type:'square',v:0.06,lp:3000});tone(990,0.16,{type:'square',v:0.06,lp:3000,at:0.08});},
-    wrong(){tone(150,0.22,{type:'sawtooth',v:0.1,lp:700});tone(120,0.3,{type:'sawtooth',v:0.1,lp:600,at:0.18});},
-    warn(){for(let i=0;i<4;i++){tone(440,0.28,{type:'sawtooth',v:0.07,f2:700,lp:1800,at:i*0.55});tone(700,0.25,{type:'sawtooth',v:0.07,f2:440,lp:1800,at:i*0.55+0.28});}},
-    king(){[33,40,45].forEach(n=>tone(midi(n),2.2,{type:'sawtooth',v:0.09,lp:500,lp2:120}));noise(1.6,{f:150,f2:600,v:0.12});},
-    zap(){tone(1800,0.35,{type:'sawtooth',v:0.07,f2:120,lp:5000});noise(0.3,{f:2500,f2:400,v:0.12});},
-    ufo(){for(let i=0;i<6;i++)tone(i%2?660:880,0.12,{type:'sine',v:0.06,at:i*0.11});},
-    fleet(){[45,43,41,40].forEach((n,i)=>tone(midi(n),0.22,{type:'square',v:0.08,lp:700,at:i*0.3}));},
-    blast(){noise(1,{f:1500,f2:90,type:'lowpass',v:0.45});tone(110,0.8,{v:0.45,f2:30});tone(55,0.9,{type:'sawtooth',v:0.05,lp:300});},
-    rage(){tone(90,0.45,{type:'sawtooth',v:0.09,f2:260,lp:900});},
-    wave(){[57,60,64,69].forEach((n,i)=>tone(midi(n+12),0.16,{type:'square',v:0.06,lp:3000,at:i*0.09}));tone(midi(45),0.6,{type:'sawtooth',v:0.06,lp:600,at:0.36});},
-    go(){[60,64,67,72].forEach((n,i)=>tone(midi(n+12),0.18,{type:'square',v:0.06,lp:3500,at:i*0.07}));},
-    count(){tone(880,0.12,{type:'square',v:0.06,lp:2500});},
-    full(){tone(990,0.07,{type:'square',v:0.04,lp:2500});}
+    tap(){tone(1700,0.04,{v:0.035});},
+    laser(){tone(1150,0.1,{type:'triangle',v:0.05,f2:360});noise(0.04,{f:5000,type:'highpass',v:0.025});},
+    empty(){tone(330,0.05,{type:'triangle',v:0.05});tone(260,0.06,{type:'triangle',v:0.05,at:0.07});},
+    hit(){tone(1500,0.07,{v:0.06,f2:950});noise(0.03,{f:6500,type:'highpass',v:0.04});},
+    boom(){noise(0.5,{f:1300,f2:130,type:'lowpass',v:0.28,send:0.25});tone(120,0.4,{v:0.3,f2:45});},
+    big(){noise(1.3,{f:950,f2:60,type:'lowpass',v:0.42,send:0.35});tone(80,1.1,{v:0.5,f2:28});tone(160,0.5,{type:'triangle',v:0.08,f2:60});},
+    ring(){tone(72,0.6,{v:0.48,f2:34});noise(0.5,{f:520,f2:110,type:'lowpass',v:0.28});tone(660,0.22,{v:0.05,at:0.08,send:0.3});tone(494,0.3,{v:0.05,at:0.26,send:0.3});},
+    gold(){[1047,1319,1568,2093,2637].forEach((f,i)=>tone(f,0.35,{v:0.06,at:i*0.055,send:0.45}));},
+    reload(){noise(0.03,{f:4500,type:'highpass',v:0.12});noise(0.035,{f:3000,type:'highpass',v:0.12,at:0.08});tone(420,0.2,{type:'triangle',v:0.06,f2:900,at:0.05});
+      tone(784,0.2,{v:0.07,at:0.1,send:0.3});tone(1175,0.28,{v:0.06,at:0.18,send:0.3});},
+    wrong(){tone(220,0.3,{type:'triangle',v:0.12,f2:150});},
+    full(){tone(990,0.08,{type:'triangle',v:0.05});tone(1320,0.1,{type:'triangle',v:0.04,at:0.08});},
+    go(){[60,64,67,72].forEach((n,i)=>tone(midi(n+12),0.3,{type:'triangle',v:0.09,at:i*0.08,send:0.3}));},
+    count(){tone(880,0.16,{type:'triangle',v:0.09,send:0.2});},
+    wave(){noise(0.9,{f:300,f2:3500,v:0.1,q:0.6});[57,64,69].forEach(n=>tone(midi(n+12),0.8,{type:'triangle',v:0.06,at:0.8,send:0.4}));tone(midi(45),1,{type:'sawtooth',v:0.05,lp:700,at:0.8});},
+    ufo(){for(let i=0;i<5;i++)tone(i%2?640:860,0.16,{v:0.05,at:i*0.13,send:0.25});},
+    zap(){tone(2200,0.32,{type:'sawtooth',v:0.05,f2:160,lp:4200});noise(0.28,{f:2600,f2:500,v:0.1});},
+    fleet(){[45,45,43,40].forEach((n,i)=>{tone(midi(n),0.25,{type:'triangle',v:0.1,at:i*0.32});noise(0.12,{f:180,type:'lowpass',v:0.12,at:i*0.32});});},
+    blast(){noise(1.1,{f:1600,f2:80,type:'lowpass',v:0.45,send:0.35});tone(105,0.9,{v:0.45,f2:30});},
+    rage(){tone(95,0.5,{type:'sawtooth',v:0.07,f2:300,lp:1000});},
+    warn(){for(let i=0;i<3;i++){tone(520,0.45,{v:0.07,f2:820,at:i*0.7,send:0.2});tone(820,0.3,{v:0.06,f2:520,at:i*0.7+0.4});}},
+    king(){[33,40,45].forEach(n=>tone(midi(n),2.6,{type:'sawtooth',v:0.07,lp:420,lp2:110,a:0.3}));noise(1.8,{f:140,f2:500,v:0.12});tone(midi(44),2,{type:'sawtooth',v:0.04,lp:500,at:0.4,a:0.4});}
   };
-  function sfx(name){if(!ok()||mode==='off')return;const f=SFX[name];if(f)try{f();}catch{}}
-  function jingle(name){if(!ok()||mode==='off')return;
-    if(name==='win'){[[57,0],[60,0.12],[64,0.24],[69,0.36],[72,0.56],[76,0.72]].forEach(([n,at])=>{tone(midi(n+12),0.5,{type:'sawtooth',v:0.06,lp:3000,at});tone(midi(n),0.6,{type:'square',v:0.05,lp:1500,at});});
-      [45,52,57].forEach(n=>tone(midi(n),1.6,{type:'sawtooth',v:0.06,lp:900,at:0.72}));}
-    else{[[69,0],[67,0.3],[64,0.6],[62,0.9],[57,1.3]].forEach(([n,at])=>tone(midi(n),0.55,{type:'triangle',v:0.1,at}));}
+  const JINGLE={
+    win(){[[60,0],[64,0.14],[67,0.28],[72,0.42],[76,0.62],[79,0.8]].forEach(([n,at])=>tone(midi(n+12),0.55,{type:'triangle',v:0.1,at,send:0.35}));
+      [48,55,60,64].forEach(n=>tone(midi(n),2,{type:'sawtooth',v:0.03,lp:1400,at:0.8,a:0.05}));},
+    lose(){[[69,0],[67,0.35],[64,0.7],[62,1.05],[57,1.5]].forEach(([n,at])=>tone(midi(n),0.7,{type:'triangle',v:0.1,at,send:0.35}));}
+  };
+  const TICK=n=>tone(n<=3?1568:1175,0.08,{type:'triangle',v:n<=3?0.08:0.05});
+  function sfx(name){if(!ok()||mode==='off')return;
+    try{if(has(name))playBuf(any(BUF[name]),{rate:VARY.has(name)?0.95+Math.random()*0.1:1});else SFX[name]?.();}catch{}}
+  function jingle(name){if(!ok()||mode==='off')return;try{if(has(name))playBuf(BUF[name][0]);else JINGLE[name]?.();}catch{}}
+  function tick(n){if(!ok()||mode==='off')return;const k=n<=3&&has('tick3')?'tick3':'tick';try{if(has(k))playBuf(any(BUF[k]));else TICK(n);}catch{}}
+
+  /* ── Made-up music, written while it plays ── */
+  const Mi=n=>[n,n+3,n+7],Ma=n=>[n,n+4,n+7];   // minor / major chords
+  const SONGS={
+    main:{scale:[0,2,3,5,7,8,10],root:57,sections:['intro','A','B','A','break','B'],
+      progs:[[Mi(57),Ma(53),Ma(48),Ma(55)],[Mi(57),Ma(55),Ma(53),Ma(52)],[Ma(53),Ma(55),Mi(57),Mi(57)],[Mi(50),Ma(53),Ma(48),Ma(55)],[Mi(57),Mi(52),Ma(53),Ma(55)]]},
+    boss:{scale:[0,2,3,5,7,8,10],root:50,sections:['A','B','B','break','A','B'],
+      progs:[[Mi(50),Ma(46),Ma(48),Ma(45)],[Mi(50),Mi(43),Ma(45),Mi(50)],[Mi(50),Ma(48),Ma(46),Ma(45)]]}};
+  const TEMPO={main1:112,main2:120,main3:128,boss:136},LAYER={main1:1,main2:2,main3:3,boss:3};
+  const ARPS=[[0,1,2,1,0,1,2,1],[0,2,1,2,0,2,1,2],[0,1,2,3,2,1,0,1],[2,1,0,1,2,1,0,1]];
+  let seed=Date.now()%100000+1;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  function section(){
+    const S=SONGS[song.kind];song.type=S.sections[song.sec%S.sections.length];
+    song.prog=S.progs[Math.floor(rnd()*S.progs.length)];song.arp=ARPS[Math.floor(rnd()*ARPS.length)];song.oct=rnd()<0.5?12:24;
+    // a new melody for this section: a 2-bar motif (eighth notes from the scale), played with small changes
+    const sc=S.scale,motif=[];for(let i=0;i<16;i++)motif.push(rnd()<(i%4===0?0.85:0.45)?sc[Math.floor(rnd()*sc.length)]+(rnd()<0.2?12:0):null);
+    song.motif=motif;song.secBar=song.bar;
   }
-  function tick(n){if(!ok()||mode==='off')return;tone(n<=3?1760:1320,0.05,{type:'square',v:n<=3?0.06:0.04,lp:4000});}
-  /* Two loops: a driving synthwave tune, and a heavier, faster one for the Meteor King. */
-  const TRACKS={
-    main:{bpm:112,chords:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],arp:[0,1,2,1,0,1,2,1],kick:[0,4],hat:[2,6],v:0.045},
-    boss:{bpm:132,chords:[[50,53,57],[46,50,53],[48,52,55],[45,49,52]],arp:[0,2,1,2,0,2,1,2],kick:[0,2,4,6],hat:[1,3,5,7],v:0.05}};
   function schedule(){
-    const T=TRACKS[playing];if(!T||!ok())return;const dur=60/T.bpm/2;
-    while(nextAt<ctx.currentTime+0.3){
-      const bar=Math.floor(step/8)%T.chords.length,i=step%8,ch=T.chords[bar],at=nextAt-ctx.currentTime;
-      tone(midi(ch[T.arp[i]]+24),dur*0.9,{type:'square',v:T.v,at,bus:musicBus,lp:2200});
-      tone(midi(ch[0]-12),dur*0.85,{type:'sawtooth',v:0.09,at,bus:musicBus,lp:420});
-      if(T.kick.includes(i))kick(at);
-      if(T.hat.includes(i))noise(0.04,{f:8000,type:'highpass',v:0.035,at,bus:musicBus});
-      if(i===0&&bar%2===0)tone(midi(ch[2]+12),dur*7.5,{type:'sawtooth',v:0.025,at,bus:musicBus,lp:900});
-      step++;nextAt+=dur;
+    if(!song||!ok())return;
+    const S=SONGS[song.kind];
+    while(song.next<ctx.currentTime+0.35){
+      const sixteenth=60/TEMPO[song.name]/4,s=song.step,st=s%16,bar=Math.floor(s/16);song.bar=bar;
+      if(st===0&&bar-song.secBar>=8){song.sec++;section();}
+      const inSec=bar-song.secBar,ch=song.prog[inSec%4],at=song.next-ctx.currentTime,L=LAYER[song.name],T=song.type;
+      const drums=T!=='intro'&&T!=='break',busy=L+(T==='B'?1:0);
+      // pad: the chord, held for the bar
+      if(st===0)ch.forEach(n=>tone(midi(n),sixteenth*16*1.05,{type:'sawtooth',v:0.018,at,a:0.25,lp:T==='break'?600:900,bus:musicBus,det:(n%2?7:-7),send:0.25}));
+      // arpeggio (eighths; sixteenths when it gets busy)
+      if(st%(busy>=2?1:2)===0){const i=song.arp[(st>>1)%8],n=ch[i%3]+(i===3?12:0)+song.oct;tone(midi(n),sixteenth*2.2,{type:'triangle',v:T==='break'?0.03:0.04,at,bus:musicBus,send:0.35});}
+      // bass
+      if(T!=='intro'&&(st%4===0||(busy>=2&&st%4===2)))tone(midi(ch[0]-12),sixteenth*(busy>=2?1.8:3.6),{type:'sawtooth',v:0.11,at,lp:420,lp2:180,bus:musicBus});
+      if(T==='intro'&&st===0)tone(midi(ch[0]-12),sixteenth*15,{v:0.12,at,bus:musicBus});
+      // drums
+      if(drums){if(st%8===0||(L>=2&&st%4===0)||(L>=3&&st===14))tone(150,0.3,{v:0.45,at,f2:42,bus:musicBus});
+        if(busy>=1&&(st===4||st===12)){noise(0.16,{f:1900,q:0.8,v:0.12,at,bus:musicBus});tone(190,0.1,{type:'triangle',v:0.05,at,f2:140,bus:musicBus});}
+        if(st%2===0)noise(0.04,{f:9000,type:'highpass',v:st%4===2?0.035:0.02,at,bus:musicBus});}
+      // the melody, in B sections and the break
+      if((T==='B'||T==='break')&&st%2===0){const m=song.motif[((inSec%2)*8)+(st>>1)];if(m!=null){const n=S.root+12+m+(inSec>=4&&rnd()<0.3?12:0);
+        tone(midi(n),sixteenth*(T==='break'?5:2.6),{type:song.kind==='boss'?'sawtooth':'square',v:T==='break'?0.028:0.035,at,lp:song.kind==='boss'?1800:2400,bus:musicBus,send:0.45});}}
+      song.step++;song.next+=sixteenth;
     }
   }
-  function music(name){
-    name=name||null;if(name===playing)return;playing=name;clearInterval(timer);timer=0;
-    if(!name||!ctx)return;step=0;nextAt=ctx.currentTime+0.12;timer=setInterval(schedule,70);schedule();
+  function startProc(name){
+    const kind=name==='boss'?'boss':'main';
+    if(song&&song.kind===kind){song.name=name;return;}   // waves 1 → 2 → 3: the same song goes on, faster and fuller
+    stopProc();song={kind,name,step:0,sec:0,bar:0,secBar:0,next:ctx.currentTime+0.12};section();timer=setInterval(schedule,90);schedule();
   }
-  root.RescueAudio={setup,unlock,sfx,music,jingle,tick,
+  function stopProc(){clearInterval(timer);timer=0;song=null;}
+
+  /* ── Music from files (one loops; several play one after another), with a short cross-fade ── */
+  function stopFile(fade=1.2){
+    if(!cur)return;const c=cur;cur=null;
+    try{const t=ctx.currentTime;c.g.gain.cancelScheduledValues(t);c.g.gain.setValueAtTime(c.g.gain.value,t);c.g.gain.linearRampToValueAtTime(0,t+fade);
+      if(c.src){c.src.onended=null;c.src.stop(t+fade+0.05);}}catch{}
+  }
+  function startFile(k,list=BUF[k]){
+    if(!list||!list.length)return false;
+    stopFile();stopProc();
+    const g=ctx.createGain(),t=ctx.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(FILE_GAIN.music,t+1);g.connect(musicBus);
+    const me={k,g,i:0,src:null};cur=me;
+    const next=()=>{if(cur!==me)return;const x=list[me.i%list.length];me.i++;me.src=playBuf(x,{bus:g,v:1,loop:list.length===1});if(list.length>1)me.src.onended=next;};
+    next();return true;
+  }
+  const fileFor=name=>(CHAIN[name]||[name]).find(k=>SOUND_FILES[k])||null;
+  function music(name){
+    if(name==='main')name='main1';name=name||null;if(name===playing)return;playing=name;
+    if(!name){stopProc();stopFile();return;}
+    if(!ctx)return;
+    const k=fileFor(name);
+    if(!k){stopFile();startProc(name);return;}
+    if(cur&&cur.k===k)return;
+    if(BUF[k]){if(!startFile(k))startProc(name);return;}
+    startProc(name);load(k).then(()=>{if(playing===name&&!(cur&&cur.k===k))startFile(k);});
+  }
+
+  /* ── The listening page: version 0 = made by the program, 1… = the files listed in SOUND_FILES ── */
+  const SLOTS={music:['main1','main2','main3','boss'],end:['win','lose','tick','tick3'],sfx:Object.keys(SFX)};
+  const versions=name=>1+[].concat(SOUND_FILES[name]||[]).length;
+  function stopAudition(){playing=null;if(ctx){stopProc();stopFile(0.3);}}
+  function audition(name,v){
+    if(!ok())return;
+    if(CHAIN[name]){stopAudition();playing=name;if(v===0)startProc(name);else{const x=BUF[name]?.[v-1];if(x)startFile(name+'#'+v,[x]);}return;}
+    if(v>0){const x=BUF[name]?.[v-1];if(x)playBuf(x);return;}
+    if(name==='tick')TICK(5);else if(name==='tick3')TICK(2);else if(JINGLE[name])JINGLE[name]();else SFX[name]?.();
+  }
+  root.RescueAudio={setup,unlock,sfx,music,jingle,tick,SLOTS,LABEL,FILES:SOUND_FILES,versions,audition,stopAudition,loadAll,
     get mode(){return mode;},set mode(m){mode=m;try{localStorage.setItem(key,m);}catch{}apply();},
     get playing(){return playing;},set musicLevel(v){level=v;apply();}};
 })(globalThis);
