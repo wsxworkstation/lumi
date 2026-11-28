@@ -216,7 +216,7 @@
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
   let lastFx=0,lastCount=-1,lastTick=0,lastBullet=0,laserAt=0,waveAt=-1e9;
-  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage'};
+  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon'};
   // what each wave brings (the big words in the middle when it starts)
   const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟来袭！它会锁定基地开火'],3:['WAVE 3','外星舰队来袭！']};
   /* The wave bar (1 · 2 · 3 · King, each filling up) and the big words: WAVE N when a wave starts, a countdown in the calm
@@ -241,7 +241,7 @@
     // sounds: bursts and the ring being hit; lasers (at most a few a second, the class shoots a lot)
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;
       if(SND[f.k])R.sfx[SND[f.k]]();else if(f.k==='boom')R.sfx[f.w==='b'||f.w==='l'?'big':'boom']();else if(f.k==='hit'&&Math.random()<0.5)R.sfx.hit();}
-    for(const b of g.bs)if(b.id>lastBullet){lastBullet=b.id;if(now-laserAt>230){laserAt=now;R.sfx.laser();}}
+    for(const b of g.bs)if(b.id>lastBullet){lastBullet=b.id;if(now-laserAt>(b.lz?380:230)){laserAt=now;R.sfx[b.lz?'beam':'laser']();}}
     // music: the same song gets faster and fuller in waves 2 and 3; the Meteor King has its own
     RA?.music(g.ph==='play'||g.ph==='count'?(g.stage==='boss'||g.stage==='warn'?'boss':'main'+R.clamp(g.wave||1,1,3)):null);
     // the top bar

@@ -15,15 +15,30 @@
 (root=>{
   'use strict';
   /* ── Sound files (Codex): name → file name, or a list of versions ── */
-  const SOUND_FILES={};
+  // 2026-11-29: Codex's music and effects (made by its own synthesis scripts; sources in design-samples/star-ring-sound-2026-11-29/).
+  // Not from Codex yet: the skill sounds (orb, power, beam, cannon) — the made-up ones play.
+  const SOUND_FILES={
+    main1:['main1-1.mp3','main1-2.mp3'],main2:'main2.mp3',main3:'main3.mp3',boss:'boss.mp3',
+    win:'win.mp3',lose:'lose.mp3',tick:'tick.mp3',tick3:'tick3.mp3',
+    tap:'tap.mp3',laser:['laser-1.mp3','laser-2.mp3','laser-3.mp3'],empty:'empty.mp3',hit:['hit-1.mp3','hit-2.mp3'],boom:['boom-1.mp3','boom-2.mp3','boom-3.mp3'],
+    big:'big.mp3',ring:'ring.mp3',gold:'gold.mp3',reload:'reload.mp3',wrong:'wrong.mp3',full:'full.mp3',go:'go.mp3',count:'count.mp3',wave:'wave.mp3',
+    ufo:'ufo.mp3',zap:'zap.mp3',fleet:'fleet.mp3',blast:'blast.mp3',rage:'rage.mp3',warn:'warn.mp3',king:'king.mp3'};
+  /* What the listening page picked on this computer (name → 0 the made-up one, n the n-th file); nothing picked → every file. */
+  const PICK_KEY='lumi-rescue-sound-pick';let PICK={};
+  const readPick=()=>{try{PICK=JSON.parse(localStorage.getItem(PICK_KEY)||'{}')||{};}catch{PICK={};}};
+  readPick();try{addEventListener('storage',e=>{if(e.key===PICK_KEY)readPick();});}catch{}
   const MUSIC_KEYS=['main','main1','main2','main3','boss'];
   const CHAIN={main1:['main1','main'],main2:['main2','main1','main'],main3:['main3','main2','main1','main'],boss:['boss']};
   const VARY=new Set(['laser','hit','boom','tap','empty','full']);   // played very often: a little higher or lower each time
   const FILE_GAIN={music:0.6,sfx:0.8};                                // files are mastered louder than the made-up sounds
+  // Codex's effects measured 2–4 times louder than the made-up ones (the ones heard all the time most of all): each one's own level
+  const FILE_VOL={laser:.45,hit:.45,tap:.5,empty:.5,full:.35,count:.45,tick:.45,tick3:.4,ufo:.35,rage:.3,warn:.4,zap:.45,fleet:.45,gold:.45,
+    reload:.6,wrong:.55,go:.5,wave:.6,king:.6,win:.65,lose:.65,boom:.8};
+  const fv=n=>FILE_GAIN.sfx*(FILE_VOL[n]??1);
   const LABEL={main1:'第 1 波',main2:'第 2 波',main3:'第 3 波',boss:'陨石王',win:'赢了',lose:'输了',tick:'最后 10 秒滴答',tick3:'最后 3 秒滴答',
     tap:'按按钮',laser:'开枪',empty:'没子弹了',hit:'打中',boom:'击碎陨石',big:'击碎大陨石／陨石王',ring:'基地被撞',gold:'金色陨石',reload:'答对装弹',
     wrong:'答错',full:'子弹满了',go:'开始',count:'倒数 3、2、1',wave:'新的一波',ufo:'飞碟出现',zap:'飞碟雷射',fleet:'外星舰队出现',
-    blast:'炸弹陨石爆炸',rage:'暴走陨石发红',warn:'陨石王警报',king:'陨石王出现'};
+    blast:'炸弹陨石爆炸',rage:'暴走陨石发红',warn:'陨石王警报',king:'陨石王出现',orb:'技能球出现',power:'拿到技能',beam:'穿透雷射',cannon:'巨炮'};
   const BASE=(()=>{try{return new URL('./sound/',document.currentScript.src).href;}catch{return './sound/';}})();
   const VER=(()=>{try{return (document.currentScript.src.match(/[?&]v=([^&#]+)/)||[])[1]||'';}catch{return '';}})();
 
@@ -46,7 +61,9 @@
       const elp=ctx.createBiquadFilter();elp.type='lowpass';elp.frequency.value=2600;
       echoIn.connect(d);d.connect(elp);elp.connect(fb);fb.connect(d);elp.connect(wet);wet.connect(master);
       apply();
-      for(const n of Object.keys(SOUND_FILES))if(preload==='all'||!MUSIC_KEYS.includes(n))load(n);
+      // effects at once; music (big files, teacher's computer only) one song after another, the first wave's first
+      for(const n of Object.keys(SOUND_FILES))if(!MUSIC_KEYS.includes(n))load(n);
+      if(preload==='all'){let p=Promise.resolve();for(const n of ['main1','main','main2','main3','boss'])if(SOUND_FILES[n])p=p.then(()=>load(n));}
       if(playing){const p=playing;playing=null;music(p);}}
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   }
@@ -64,10 +81,13 @@
     const list=[].concat(SOUND_FILES[name]||[]);if(!list.length||!ctx)return Promise.resolve([]);
     return LOADING[name]=Promise.all(list.map(f=>fetch(BASE+f+(VER?'?v='+VER:'')).then(r=>r.ok?r.arrayBuffer():null)
       .then(b=>b&&new Promise((res,rej)=>ctx.decodeAudioData(b,res,rej))).then(trim).catch(()=>null)))
-      .then(a=>BUF[name]=a.filter(Boolean));
+      .then(a=>BUF[name]=a);   // (kept in order, a file that failed is null: version n stays the n-th file)
   }
   const loadAll=()=>Promise.all(Object.keys(SOUND_FILES).map(load));
-  const has=n=>BUF[n]&&BUF[n].length;
+  // the loaded versions to play for a name (null: play the made-up one)
+  function bufs(n){const a=BUF[n];if(!a)return null;const v=PICK[n];if(v===0)return null;
+    const list=v>0&&a[v-1]?[a[v-1]]:a.filter(Boolean);return list.length?list:null;}
+  const has=n=>!!bufs(n);
   const any=a=>a[Math.floor(Math.random()*a.length)];
   function playBuf(x,{bus=sfxBus,v=FILE_GAIN.sfx,rate=1,loop=false}={}){
     const t=ctx.currentTime,s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=x.b;s.playbackRate.value=rate;g.gain.value=v;s.connect(g);g.connect(bus);
@@ -114,7 +134,12 @@
     blast(){noise(1.1,{f:1600,f2:80,type:'lowpass',v:0.45,send:0.35});tone(105,0.9,{v:0.45,f2:30});},
     rage(){tone(95,0.5,{type:'sawtooth',v:0.07,f2:300,lp:1000});},
     warn(){for(let i=0;i<3;i++){tone(520,0.45,{v:0.07,f2:820,at:i*0.7,send:0.2});tone(820,0.3,{v:0.06,f2:520,at:i*0.7+0.4});}},
-    king(){[33,40,45].forEach(n=>tone(midi(n),2.6,{type:'sawtooth',v:0.07,lp:420,lp2:110,a:0.3}));noise(1.8,{f:140,f2:500,v:0.12});tone(midi(44),2,{type:'sawtooth',v:0.04,lp:500,at:0.4,a:0.4});}
+    king(){[33,40,45].forEach(n=>tone(midi(n),2.6,{type:'sawtooth',v:0.07,lp:420,lp2:110,a:0.3}));noise(1.8,{f:140,f2:500,v:0.12});tone(midi(44),2,{type:'sawtooth',v:0.04,lp:500,at:0.4,a:0.4});},
+    // skill orbs: one appears (a shimmer), someone takes one (a power-up rise), a laser beam (a hum), a big shell (a thump)
+    orb(){[1568,2093,2637,2093].forEach((f,i)=>tone(f,0.25,{v:0.04,at:i*0.07,send:0.5}));},
+    power(){tone(330,0.5,{type:'sawtooth',v:0.06,f2:1320,lp:2600});[0,4,7,12].forEach((n,i)=>tone(midi(72+n),0.3,{type:'triangle',v:0.08,at:0.18+i*0.06,send:0.4}));},
+    beam(){tone(220,0.4,{type:'sawtooth',v:0.05,f2:240,lp:1800});tone(880,0.35,{type:'triangle',v:0.04,f2:900});noise(0.3,{f:3000,q:2,v:0.04});},
+    cannon(){tone(140,0.35,{v:0.3,f2:50});noise(0.25,{f:900,f2:200,type:'lowpass',v:0.18});}
   };
   const JINGLE={
     win(){[[60,0],[64,0.14],[67,0.28],[72,0.42],[76,0.62],[79,0.8]].forEach(([n,at])=>tone(midi(n+12),0.55,{type:'triangle',v:0.1,at,send:0.35}));
@@ -123,9 +148,9 @@
   };
   const TICK=n=>tone(n<=3?1568:1175,0.08,{type:'triangle',v:n<=3?0.08:0.05});
   function sfx(name){if(!ok()||mode==='off')return;
-    try{if(has(name))playBuf(any(BUF[name]),{rate:VARY.has(name)?0.95+Math.random()*0.1:1});else SFX[name]?.();}catch{}}
-  function jingle(name){if(!ok()||mode==='off')return;try{if(has(name))playBuf(BUF[name][0]);else JINGLE[name]?.();}catch{}}
-  function tick(n){if(!ok()||mode==='off')return;const k=n<=3&&has('tick3')?'tick3':'tick';try{if(has(k))playBuf(any(BUF[k]));else TICK(n);}catch{}}
+    try{const b=bufs(name);if(b)playBuf(any(b),{v:fv(name),rate:VARY.has(name)?0.95+Math.random()*0.1:1});else SFX[name]?.();}catch{}}
+  function jingle(name){if(!ok()||mode==='off')return;try{const b=bufs(name);if(b)playBuf(b[0],{v:fv(name)});else JINGLE[name]?.();}catch{}}
+  function tick(n){if(!ok()||mode==='off')return;const k=n<=3&&bufs('tick3')?'tick3':'tick',b=bufs(k);try{if(b)playBuf(any(b),{v:fv(k)});else TICK(n);}catch{}}
 
   /* ── Made-up music, written while it plays ── */
   const Mi=n=>[n,n+3,n+7],Ma=n=>[n,n+4,n+7];   // minor / major chords
@@ -182,7 +207,7 @@
     try{const t=ctx.currentTime;c.g.gain.cancelScheduledValues(t);c.g.gain.setValueAtTime(c.g.gain.value,t);c.g.gain.linearRampToValueAtTime(0,t+fade);
       if(c.src){c.src.onended=null;c.src.stop(t+fade+0.05);}}catch{}
   }
-  function startFile(k,list=BUF[k]){
+  function startFile(k,list=bufs(k)){
     if(!list||!list.length)return false;
     stopFile();stopProc();
     const g=ctx.createGain(),t=ctx.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(FILE_GAIN.music,t+1);g.connect(musicBus);
@@ -190,7 +215,8 @@
     const next=()=>{if(cur!==me)return;const x=list[me.i%list.length];me.i++;me.src=playBuf(x,{bus:g,v:1,loop:list.length===1});if(list.length>1)me.src.onended=next;};
     next();return true;
   }
-  const fileFor=name=>(CHAIN[name]||[name]).find(k=>SOUND_FILES[k])||null;
+  // the file song for a wave (wave 3 without its own file plays wave 2's …), unless this computer picked the made-up one
+  const fileFor=name=>PICK[name]===0?null:(CHAIN[name]||[name]).find(k=>SOUND_FILES[k])||null;
   function music(name){
     if(name==='main')name='main1';name=name||null;if(name===playing)return;playing=name;
     if(!name){stopProc();stopFile();return;}
@@ -209,7 +235,7 @@
   function audition(name,v){
     if(!ok())return;
     if(CHAIN[name]){stopAudition();playing=name;if(v===0)startProc(name);else{const x=BUF[name]?.[v-1];if(x)startFile(name+'#'+v,[x]);}return;}
-    if(v>0){const x=BUF[name]?.[v-1];if(x)playBuf(x);return;}
+    if(v>0){const x=BUF[name]?.[v-1];if(x)playBuf(x,{v:fv(name)});return;}
     if(name==='tick')TICK(5);else if(name==='tick3')TICK(2);else if(JINGLE[name])JINGLE[name]();else SFX[name]?.();
   }
   root.RescueAudio={setup,unlock,sfx,music,jingle,tick,SLOTS,LABEL,FILES:SOUND_FILES,versions,audition,stopAudition,loadAll,

@@ -53,7 +53,8 @@
       d:{r:8,hp:1,T:[0,0],dmg:2,pts:1},              // an alien's bomb, falling straight down
       u:{r:26,hp:3,T:[0,0],dmg:0,pts:5},             // UFO
       a:{r:17,hp:2,T:[0,0],dmg:8,pts:2},             // alien
-      b:{r:95,hp:0,T:[80000,80000],dmg:60,pts:30}},  // the Meteor King
+      b:{r:95,hp:0,T:[80000,80000],dmg:60,pts:30},   // the Meteor King
+      k:{r:26,hp:1,T:[0,0],dmg:0,pts:0}},            // a skill orb (never hurts the base)
     RAGE:0.35,                                       // hit once, a rage meteor covers the rest of its way in 35 % of the time
     BLAST:{R:150,DMG:2},                             // a bomb meteor's blast: 2 hits to everything within 150
     // UFO: flies in, stops 3 times; at each stop it locks onto the ring for 2 s, then fires (DMG to the base) unless broken
@@ -61,6 +62,15 @@
     UFO:{TRAVEL:2600,HOVER:3000,STOPS:3,DMG:3,EVERY:[0,24000,18000],MAX:[0,1,2]},
     // alien fleet (wave 3): sways down DOWN px/s; one of them drops a bomb every ~DROP ms; reaching the ring costs 8 each
     FLEET:{EVERY:32000,DROP:3500,DOWN:14,SWAY:150,PERIOD:9000,BOMB:170},
+    // Skill orbs (2026-11-29, the teacher's idea): an orb drifts across the sky about every 30 s (every 20 s in wave 3 and against
+    // the Meteor King). Whoever's bullet breaks it gets its skill at once for T ms: shots cost no bullets and keep coming while the
+    // finger is down (RATE ms apart). The same student can't take two in a row (their bullets pass through the next orb).
+    // Skill shots don't count in shots / hits (the teacher's hit rate stays honest); what they break counts.
+    // spread: three bullets in a fan · rapid: a machine gun · laser: a beam through everything in line · homing: bullets curve to
+    // the enemy nearest the aim · big: a big shell, 2 hits and 1 to everything near it.
+    SKILL:{FIRST:12000,EVERY:30000,FAST:20000,CROSS:[9000,11000],T:6000,
+      RATE:{spread:280,rapid:110,laser:200,homing:220,big:380},SPREAD:0.17,LASER:180,HOME:0.9,BIG:{R:15,DMG:2,SPLASH:95}},
+    SKILLS:['spread','rapid','laser','homing','big'],
     MAXM:22,GAP:800,GOLD_GAP:25000,FLOOR:2,FLOOR_GAP:1400,   // at least 2 (+1 per 3 students) things in the sky
     COLORS:['#2ef2ff','#ff3df0','#a6ff3d','#ffe53d','#ff8a3d','#9d7bff','#ff5c8a','#3dffb5','#3d8bff','#ff6b6b','#e8f1ff','#ffc83d'],
     BOT:[8000,14000]                                   // a robot answers in 8–22 s (about a student's pace)
@@ -72,7 +82,7 @@
 
   /* ── Paths ── A meteor flies from (x0,y0) to a point on the ring, swaying a little (golden ones a lot). A rage meteor that
      was hit at rt (at rk of its way) covers the rest by its new t1. */
-  const SWAY={g:70,b:40,l:12,d:0,f:14,p:18};
+  const SWAY={g:70,b:40,l:12,d:0,f:14,p:18,k:45};
   function mPos(m,t){
     let k;if(m.rt&&t>=m.rt)k=m.rk+(t-m.rt)/Math.max(1,m.t1-m.rt)*(1-m.rk);else k=(t-m.t0)/Math.max(1,(m.to||m.t1)-m.t0);
     k=clamp(k,0,1);const dx=m.x1-m.x0,dy=m.y1-m.y0,len=Math.hypot(dx,dy)||1,A=SWAY[m.k]??22;
@@ -102,7 +112,12 @@
   }
   /* Where any enemy is at time t. */
   const ePos=(m,t)=>m.k==='u'?uState(m,t):m.k==='a'?aPos(m,t):mPos(m,t);
-  const bPos=(b,t)=>{const d=C.SHOT.SPEED*Math.max(0,t-b.t0)/1000;return {x:b.x+Math.cos(b.a)*d,y:b.y+Math.sin(b.a)*d};};
+  /* Where a bullet is at time t: straight along its angle, or (homing, h=[cx,cy,px,py,dur]) along a curve that leaves along
+     the aim and reaches (px,py) after dur ms, then straight on. */
+  const bPos=(b,t)=>{const e=Math.max(0,t-b.t0);
+    if(b.h){const [cx,cy,px,py,dur]=b.h;if(e<=dur){const k=e/Math.max(1,dur),u=1-k;return {x:u*u*b.x+2*u*k*cx+k*k*px,y:u*u*b.y+2*u*k*cy+k*k*py};}
+      const a=Math.atan2(py-cy,px-cx),d=C.SHOT.SPEED*(e-dur)/1000;return {x:px+Math.cos(a)*d,y:py+Math.sin(a)*d};}
+    const d=C.SHOT.SPEED*e/1000;return {x:b.x+Math.cos(b.a)*d,y:b.y+Math.sin(b.a)*d};};
   const offScreen=p=>p.x<-60||p.x>W+60||p.y<-90||p.y>H+20;
   /* Turrets stand on the ring, spread evenly in joining order. */
   function turretAt(i,n){const x=n<=1?600:150+i*(900/(n-1));return {x,y:ringY(x)-8};}
@@ -113,6 +128,43 @@
   /* Where to aim to meet a moving enemy (used by robots). */
   function lead(from,m,t){let tf=0,p=ePos(m,t);for(let i=0;i<3;i++){tf=Math.hypot(p.x-from.x,p.y-from.y)/C.SHOT.SPEED*1000;p=ePos(m,t+tf);}return Math.atan2(p.y-from.y,p.x-from.x);}
 
+  /* ── Skills: what one press fires. The same on the phone (it draws its shots at once) and on the teacher's computer. ── */
+  const angDiff=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+  // homing: the enemy nearest to where the student aims (within HOME); the bullet leaves along the aim and curves to meet it
+  function homeCurve(from,a,t0,ms){
+    let best=null,bd=C.SKILL.HOME;
+    for(const m of ms){if(m.k==='k'||m.hp<=0||t0<m.t0)continue;const P=ePos(m,t0);if(P.y<-20||P.x<0||P.x>W)continue;
+      const d=angDiff(Math.atan2(P.y-from.y,P.x-from.x),a);if(d<bd){bd=d;best=m;}}
+    if(!best)return null;
+    let P=ePos(best,t0),c=from,dur=0;
+    for(let i=0;i<4;i++){const dist=Math.hypot(P.x-from.x,P.y-from.y);c={x:from.x+Math.cos(a)*dist*0.45,y:from.y+Math.sin(a)*dist*0.45};
+      dur=(Math.hypot(c.x-from.x,c.y-from.y)+Math.hypot(P.x-c.x,P.y-c.y))/C.SHOT.SPEED*1000;P=ePos(best,t0+dur);}
+    return [Math.round(c.x),Math.round(c.y),Math.round(P.x),Math.round(P.y),Math.round(dur)];
+  }
+  function makeShots(sk,T,a,t0,ms){
+    const S=C.SKILL,one=(ang,o={})=>{const f=muzzle(T,ang);return {x:f.x,y:f.y,a:ang,t0,...o};};
+    if(sk==='spread')return [-S.SPREAD,0,S.SPREAD].map(d=>one(aimLimit(a+d),{sk:1}));
+    if(sk==='laser')return [one(a,{sk:1,lz:1,te:t0+S.LASER})];
+    if(sk==='big')return [one(a,{sk:1,bg:1})];
+    if(sk==='homing'){const h=homeCurve(muzzle(T,a),a,t0,ms);return [one(a,h?{sk:1,h}:{sk:1})];}
+    return [one(a,sk?{sk:1}:{})];
+  }
+  // the first enemy a bullet touches at time s (an orb lets through the student who took the last one: lk)
+  function touch(b,P,s,ms,lk){
+    const br=b.bg?C.SKILL.BIG.R:C.SHOT.R;
+    for(const m of ms){if(m.hp<=0||s<m.t0||(m.k==='k'&&b.by===lk))continue;const M=ePos(m,s),r=C.KIND[m.k].r+br;
+      if((M.x-P.x)**2+(M.y-P.y)**2<=r*r)return [m,M];}
+    return null;
+  }
+  // everything a laser beam crosses at time t
+  function beam(b,t,ms,lk){
+    const out=[],dx=Math.cos(b.a),dy=Math.sin(b.a);
+    for(const m of ms){if(m.hp<=0||t<m.t0||(m.k==='k'&&b.by===lk))continue;const M=ePos(m,t);if(offScreen(M))continue;
+      const u=(M.x-b.x)*dx+(M.y-b.y)*dy;if(u<0)continue;
+      if(Math.abs((M.x-b.x)*dy-(M.y-b.y)*dx)<=C.KIND[m.k].r+8)out.push([m,M]);}
+    return out;
+  }
+
   /* A wrong answer for a bot (a number that is never an option, or text no answer key accepts). */
   function botValue(q,ok){if(q.type==='fill')return ok?(q.accept||[''])[0]:'\u0000';return ok?q.answer:[0];}
 
@@ -121,7 +173,7 @@
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
     const g={ph:'lobby',paused:'',cd:0,ct:0,len:'std',diff:'std',stage:'main',wave:0,qs:[],players:new Map(),kicked:[],seq:0,
       hull:100,ms:[],bs:[],fx:[],made:[],acc:0,last:0,lastGold:-1e9,nextUfo:1e12,nextFleet:1e12,fleets:[],id:1,boss:null,bossAt:0,spit:0,spits:0,finisher:'',
-      D:C.DIRECTOR.START,dAt:0,hulls:[],hitLog:[],next:'',
+      D:C.DIRECTOR.START,dAt:0,hulls:[],hitLog:[],next:'',nextOrb:1e12,lk:'',lastSk:'',
       tally:{right:0,shots:0,hits:0,kills:0,score:0},qStat:[],end:null};
     const here=p=>p.bot||!p.away;
     const active=()=>g.ph==='play';
@@ -132,7 +184,7 @@
 
     /* Each student gets the questions in their own shuffled order; a wrong one comes back after three others. */
     function ready(p){
-      Object.assign(p,{ammo:C.AMMO.START,cd:0,rs:0,rk:-1,gain:0,streak:0,lastShot:-1e9,aim:-Math.PI/2,shots:0,hits:0,kills:0,
+      Object.assign(p,{ammo:C.AMMO.START,cd:0,rs:0,rk:-1,gain:0,streak:0,lastShot:-1e9,lastT:-1e9,sk:null,skills:0,aim:-Math.PI/2,shots:0,hits:0,kills:0,
         queue:shuffle(g.qs.map((_,i)=>i)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},botNext:0,botShot:0});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -180,23 +232,32 @@
       return true;
     }
     /* A shot. t is when the phone fired by its own clock (a little behind this computer's): the bullet starts then, so it
-       hits what the student saw. */
+       hits what the student saw. The gap between shots is measured on that clock too, so shots bunched up on the way still
+       count. With a skill: no bullet used, the skill's own gap, and what makeShots fires. */
+    const skillOf=(p,grace=0)=>p.sk&&g.ct<p.sk.t1+grace?p.sk.k:'';
+    g.skillOf=skillOf;
     function fire(p,a,t){
-      if(!active()||p.ammo<=0||!Number.isFinite(a)||g.ct-p.lastShot<C.SHOT.COOL-60)return false;
-      a=aimLimit(a);const t0=Number.isFinite(t)?clamp(t,g.ct-400,g.ct):g.ct,from=muzzle(g.turret(p.id),a);
-      const b={id:g.id++,by:p.id,x:from.x,y:from.y,a,t0,te:0,ck:t0};g.bs.push(b);
-      p.ammo--;p.shots++;p.lastShot=g.ct;p.aim=a;g.tally.shots++;
-      fly(b,g.ct);return true;
+      if(!active()||!Number.isFinite(a))return false;
+      const sk=skillOf(p,300),cool=sk?C.SKILL.RATE[sk]:C.SHOT.COOL,t0=Number.isFinite(t)?clamp(t,g.ct-400,g.ct):g.ct;
+      if((!sk&&p.ammo<=0)||t0-p.lastT<cool-60)return false;
+      a=aimLimit(a);
+      for(const s of makeShots(sk,g.turret(p.id),a,t0,g.ms)){const b={id:g.id++,by:p.id,te:0,ck:t0,...s};g.bs.push(b);
+        if(b.lz){for(const [m,M] of beam(b,t0,g.ms,g.lk))damage(m,1,p.id,M,false);}else fly(b,g.ct);}
+      if(!sk){p.ammo--;p.shots++;g.tally.shots++;}
+      p.lastShot=g.ct;p.lastT=t0;p.aim=a;return true;
     }
-    /* Move a bullet up to time t in small steps; the first enemy it touches takes a hit. */
+    /* Move a bullet up to time t in small steps; the first enemy it touches takes a hit (a big shell: 2, and 1 to all near). */
     function fly(b,t){
       while(!b.te&&b.ck<t){
         const s=Math.min(t,b.ck+14);b.ck=s;const P=bPos(b,s);
         if(offScreen(P)||s-b.t0>C.SHOT.LIFE){b.te=s;break;}
-        for(const m of g.ms){if(m.hp<=0||s<m.t0)continue;const M=ePos(m,s),r=C.KIND[m.k].r+C.SHOT.R;
-          if((M.x-P.x)**2+(M.y-P.y)**2<=r*r){b.te=s;b.hit=m.id;damage(m,1,b.by,M,true);break;}}
+        const h=touch(b,P,s,g.ms,g.lk);if(!h)continue;
+        const [m,M]=h;b.te=s;b.hit=m.id;
+        if(b.bg){damage(m,C.SKILL.BIG.DMG,b.by,M,false);splash(P,m,b.by);}else damage(m,1,b.by,M,!b.sk);
       }
     }
+    function splash(P,hit,by){fx('nova',P.x,P.y,by);
+      for(const e of [...g.ms]){if(e===hit||e.k==='k')continue;const Q=ePos(e,g.ct);if(Math.hypot(Q.x-P.x,Q.y-P.y)<=C.SKILL.BIG.SPLASH+C.KIND[e.k].r)damage(e,1,by,Q,false);}}
     const hitsLastMinute=()=>{while(g.hitLog.length&&g.hitLog[0]<=g.ct-60000)g.hitLog.shift();return g.hitLog.length;};
     /* n hits on an enemy (a bullet, or a bomb meteor's blast). */
     function damage(m,n,by,M,bullet){
@@ -205,6 +266,8 @@
       if(bullet){g.tally.hits++;if(p)p.hits++;g.hitLog.push(g.ct);}
       m.hp-=n;
       if(m.hp>0){if(m.k==='r'&&!m.rt)enrage(m);fx('hit',M.x,M.y,by,m.k);return;}
+      // a skill orb: its skill goes to whoever broke it, at once
+      if(m.k==='k'){g.ms.splice(g.ms.indexOf(m),1);if(p){p.sk={k:m.sk,t1:g.ct+C.SKILL.T};p.skills=(p.skills||0)+1;g.lk=p.id;}fx('skill',M.x,M.y,by,m.sk);return;}
       g.tally.kills++;g.tally.score+=C.KIND[m.k].pts;if(p)p.kills++;
       g.ms.splice(g.ms.indexOf(m),1);fx('boom',M.x,M.y,by,m.k);
       if(m.k==='l')for(const dx of [-60,60])spawn('f',{x:M.x,y:M.y},M.x+dx*3);
@@ -217,7 +280,7 @@
     function enrage(m){const t=g.ct;m.to=m.t1;m.rk=clamp((t-m.t0)/Math.max(1,m.to-m.t0),0,1);m.rt=t;m.t1=t+(m.to-t)*C.RAGE;const P=mPos(m,t);fx('rage',P.x,P.y);}
     // A bomb meteor's blast: two hits to everything near it (other bomb meteors go off too).
     function blast(M,by){fx('blast',M.x,M.y,by);
-      for(const e of [...g.ms]){const P=ePos(e,g.ct);if(Math.hypot(P.x-M.x,P.y-M.y)<=C.BLAST.R+C.KIND[e.k].r)damage(e,C.BLAST.DMG,by,P,false);}}
+      for(const e of [...g.ms]){if(e.k==='k')continue;const P=ePos(e,g.ct);if(Math.hypot(P.x-M.x,P.y-M.y)<=C.BLAST.R+C.KIND[e.k].r)damage(e,C.BLAST.DMG,by,P,false);}}
 
     /* ── The director ── rate() — bullets earned in the last minute — is a number for the teacher and the tests. */
     function rate(){
@@ -262,13 +325,22 @@
       g.fleets.push({id,next:g.ct+F.DROP});g.nextFleet=g.ct+F.EVERY*slowness();fx('fleet',gx,0);
     }
     g.fleet=fleet;
+    // a skill orb drifts across the sky from one side to the other (a different skill from the last one)
+    function orb(sk){
+      const left=rnd()<0.5,y0=Math.round(90+rnd()*170),T=C.SKILL.CROSS[0]+rnd()*(C.SKILL.CROSS[1]-C.SKILL.CROSS[0]);
+      if(!sk){const opts=C.SKILLS.filter(s=>s!==g.lastSk);sk=opts[Math.floor(rnd()*opts.length)];}
+      g.lastSk=sk;
+      const m={id:g.id++,k:'k',x0:left?-40:W+40,y0,x1:left?W+40:-40,y1:Math.round(clamp(y0+(rnd()-0.5)*140,80,300)),t0:g.ct,t1:g.ct+T,s:rnd(),hp:1,max:1,sk};
+      g.ms.push(m);fx('orb',left?20:W-20,y0,'',sk);return m;
+    }
+    g.orb=orb;
     // a struggling class (low D) gets UFOs, fleets and bombs less often; a strong one more often (0.7–2.5 times the gap)
     const hard=()=>C.DIFF[g.diff]||1;
     const slowness=()=>clamp(C.DIRECTOR.START/g.D,0.7,3)/hard();
     function pick(mix){let sum=0;for(const v of Object.values(mix))sum+=v;let r=rnd()*sum;for(const [k,v] of Object.entries(mix)){r-=v;if(r<=0)return k;}return 's';}
     function director(dt){
       const t=g.ct;if(g.stage!=='main')return;
-      const n=g.ms.length;
+      const n=g.ms.filter(m=>m.k!=='k').length;   // (a skill orb is not an enemy)
       if(t<C.WARM){if(n<3&&t-g.last>3000)spawn('s');return;}
       const wi=waveInfo(t,g.len);if(wi.calm)return;   // the quiet seconds before the next wave
       if(t-g.dAt>=5000){g.dAt=t;g.hulls.push(g.hull);if(g.hulls.length>5)g.hulls.shift();
@@ -298,7 +370,7 @@
     g.start=()=>{
       if(!g.qs.length)return false;
       Object.assign(g,{ct:0,stage:'main',wave:0,hull:100,ms:[],bs:[],fx:[],made:[],acc:0,last:-1e9,lastGold:-1e9,nextUfo:1e12,nextFleet:1e12,fleets:[],next:'',
-        boss:null,bossAt:0,spit:0,spits:0,finisher:'',end:null,D:C.DIRECTOR.START,dAt:0,hulls:[],hitLog:[],
+        boss:null,bossAt:0,spit:0,spits:0,finisher:'',end:null,D:C.DIRECTOR.START,dAt:0,hulls:[],hitLog:[],nextOrb:C.WARM+C.SKILL.FIRST,lk:'',lastSk:'',
         tally:{right:0,shots:0,hits:0,kills:0,score:0},qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       for(const p of [...g.players.values()]){if(!here(p)){g.players.delete(p.id);continue;}ready(p);}
       g.ph='count';g.cd=C.COUNT;return true;
@@ -338,6 +410,7 @@
           if(P.y>=ringY(P.x)-C.KIND.a.r){g.ms.splice(g.ms.indexOf(m),1);hurt(C.KIND.a.dmg,P.x);}else if(t>=m.t1)g.ms.splice(g.ms.indexOf(m),1);continue;}
         if(t<m.t1)continue;
         g.ms.splice(g.ms.indexOf(m),1);
+        if(m.k==='k')continue;                           // a skill orb nobody broke just drifts away
         if(m.k==='g'){fx('away',m.x1,m.y1);continue;}   // a golden meteor nobody broke just flies past
         hurt(C.KIND[m.k].dmg,m.x1);
         if(m.k==='b')return finish('breach');
@@ -351,6 +424,8 @@
       if(g.stage==='main'&&t>=C.WARM){const f=t/C.LEN[g.len],w=f<C.WAVES[1]?1:f<C.WAVES[2]?2:3;
         if(w!==g.wave){g.wave=w;fx('wave',600,200,'',String(w));if(w===2)g.nextUfo=t+3000;if(w===3)g.nextFleet=t+4000;}}
       director(dt);
+      // a skill orb now and then (one at a time; not in a quiet break or the warning before the King: nothing to use it on)
+      if(t>=g.nextOrb&&g.stage!=='warn'&&!(g.stage==='main'&&waveInfo(t,g.len).calm)&&!g.ms.some(m=>m.k==='k')){orb();g.nextOrb=t+(g.stage==='boss'||g.wave>=3?C.SKILL.FAST:C.SKILL.EVERY);}
       if(g.stage==='main'&&t>=C.LEN[g.len]){g.stage='warn';g.bossAt=t;fx('warn',600,200);}
       if(g.stage==='warn'&&t-g.bossAt>=C.BOSS.WARN){g.stage='boss';g.boss=spawn('b');g.spit=t;fx('king',600,0);}
       // the Meteor King throws meteors: split, rage, then two small ones, in turn
@@ -365,32 +440,40 @@
     g.botAim=0.12;   // how far off a robot's aim can be (radians)
     g.botReact=1500; // a robot needs 1.5–3 s to notice something (like a student finding it and aiming)
     function threat(m,P){
+      if(m.k==='k')return 0.75;
       if(m.k==='u')return P.hover>=0?1.2+P.ch:0.4;
       if(m.k==='a')return 0.3+P.y/700;
       if(m.k==='d')return 0.6+P.k*0.6;
       return P.k+(m.k==='b'?0.4:m.k==='g'?0.5:m.k==='l'?0.25:m.k==='r'&&m.rt?0.9:m.k==='x'?0.2:0);
     }
+    function botTarget(p,T,t){
+      let best=null,bs=-1;
+      for(const m of g.ms){if(m.k==='k'&&p.id===g.lk)continue;const M=ePos(m,t);if(M.y<10||M.x<0||M.x>W||t-m.t0<g.botReact*(1+(m.id*7%10)/10))continue;
+        const s=threat(m,M)-Math.abs(M.x-T.x)/2000+rnd()*0.3;if(s>bs){bs=s;best=m;}}
+      return best;
+    }
     function bot(p){
-      const t=g.ct;
+      const t=g.ct,sk=skillOf(p);
+      // with a skill: keep firing at its pace (no bullets needed)
+      if(sk){if(t-p.lastShot>=C.SKILL.RATE[sk]){const T=g.turret(p.id),m=botTarget(p,T,t);if(m)fire(p,lead(muzzle(T,-Math.PI/2),m,t)+(rnd()-0.5)*2*g.botAim,t);}return;}
       if(p.ammo<=0){if(!p.botNext)p.botNext=t+C.BOT[0]+rnd()*C.BOT[1];
         if(t>=p.botNext&&t>=p.cd&&p.q>=0){answer(p,{q:p.q,v:botValue(g.qs[p.q],rnd()<0.72)});p.botNext=p.ammo>0?0:t+C.BOT[0]+rnd()*C.BOT[1];}
         return;}
       if(t<p.botShot)return;p.botShot=t+800+rnd()*1200;
-      const T=g.turret(p.id);let best=null,bs=-1;
-      for(const m of g.ms){const M=ePos(m,t);if(M.y<10||M.x<0||M.x>W||t-m.t0<g.botReact*(1+(m.id*7%10)/10))continue;
-        const s=threat(m,M)-Math.abs(M.x-T.x)/2000+rnd()*0.3;if(s>bs){bs=s;best=m;}}
+      const T=g.turret(p.id),best=botTarget(p,T,t);
       if(best)fire(p,lead(muzzle(T,-Math.PI/2),best,t)+(rnd()-0.5)*2*g.botAim,t);
     }
 
     /* ── Snapshot for the phones (compact arrays) ── */
-    const extra=m=>m.k==='u'?[m.st,m.nf]:m.k==='a'?[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]:m.rt?[Math.round(m.to),Math.round(m.rt),Math.round(m.rk*1000)/1000]:0;
+    const extra=m=>m.k==='u'?[m.st,m.nf]:m.k==='a'?[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]:m.k==='k'?[m.sk]:m.rt?[Math.round(m.to),Math.round(m.rt),Math.round(m.rk*1000)/1000]:0;
     g.snapshot=()=>{
       const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),hull:Math.round(g.hull*10)/10,len:g.len,st:g.stage,wv:g.wave,ba:Math.round(g.bossAt),nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',
-        sc:g.tally.kills,
+        sc:g.tally.kills,lk:g.lk,
         m:g.ms.map(m=>[m.id,m.k,Math.round(m.x0),Math.round(m.y0),Math.round(m.x1),Math.round(m.y1),Math.round(m.t0),Math.round(m.t1),Math.round(m.s*1000)/1000,m.hp,m.max,extra(m)]),
-        b:g.bs.map(b=>[b.id,b.by,Math.round(b.x*10)/10,Math.round(b.y*10)/10,Math.round(b.a*1000)/1000,Math.round(b.t0),Math.round(b.te)]),
+        // (8th: a laser beam 'z', a big shell 'g', or a homing bullet's curve)
+        b:g.bs.map(b=>[b.id,b.by,Math.round(b.x*10)/10,Math.round(b.y*10)/10,Math.round(b.a*1000)/1000,Math.round(b.t0),Math.round(b.te),b.lz?'z':b.bg?'g':b.h||0]),
         p:order().map(p=>[p.id,p.name,p.col,p.seq,p.ammo??C.AMMO.START,p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.streak||0,p.shots||0,p.hits||0,p.kills||0,
-          p.away?1:0,p.bot?1:0,p.dev||'',p.gain||0,Math.round((p.aim??-Math.PI/2)*100)/100,p.ln||0]),
+          p.away?1:0,p.bot?1:0,p.dev||'',p.gain||0,Math.round((p.aim??-Math.PI/2)*100)/100,p.ln||0,skillOf(p)?[p.sk.k,Math.round(p.sk.t1)]:0]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
       if(g.end){const e=g.end;s.end={o:e.outcome,s:e.stars,hull:e.hull,ta:e.tally,bl:e.bossLeft,fin:e.finisher,
         me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.shots,p.hits,p.kills,p.fixed])};}
@@ -402,10 +485,12 @@
   function unpack(s){
     return {...s,
       m:(s.m||[]).map(a=>{const m={id:a[0],k:a[1],x0:a[2],y0:a[3],x1:a[4],y1:a[5],t0:a[6],t1:a[7],s:a[8],hp:a[9],max:a[10]},e=a[11];
-        if(Array.isArray(e)){if(m.k==='u'){m.st=e[0];m.nf=e[1];}else if(m.k==='a')[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]=e;else [m.to,m.rt,m.rk]=e;}
+        if(Array.isArray(e)){if(m.k==='u'){m.st=e[0];m.nf=e[1];}else if(m.k==='a')[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]=e;else if(m.k==='k')m.sk=e[0];else [m.to,m.rt,m.rk]=e;}
         return m;}),
-      b:(s.b||[]).map(a=>({id:a[0],by:a[1],x:a[2],y:a[3],a:a[4],t0:a[5],te:a[6]})),
-      p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],ammo:a[4],q:a[5],rs:a[6],rk:a[7],cd:a[8],streak:a[9],shots:a[10],hits:a[11],kills:a[12],away:!!a[13],bot:!!a[14],dev:a[15],gain:a[16]||0,aim:a[17],ln:a[18]||0})),
+      b:(s.b||[]).map(a=>{const b={id:a[0],by:a[1],x:a[2],y:a[3],a:a[4],t0:a[5],te:a[6]},e=a[7];
+        if(e==='z')b.lz=1;else if(e==='g')b.bg=1;else if(Array.isArray(e))b.h=e;if(e)b.sk=1;return b;}),
+      p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],ammo:a[4],q:a[5],rs:a[6],rk:a[7],cd:a[8],streak:a[9],shots:a[10],hits:a[11],kills:a[12],away:!!a[13],bot:!!a[14],dev:a[15],gain:a[16]||0,aim:a[17],ln:a[18]||0,
+        sk:Array.isArray(a[19])?{k:a[19][0],t1:a[19][1]}:null})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],shots:a[4],hits:a[5],kills:a[6],fixed:a[7]}]))}:null};
   }
@@ -492,6 +577,7 @@
   }
 
   const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,mPos,uState,aPos,ePos,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,resultTable,
+    makeShots,homeCurve,touch,beam,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.RescueGame=api;

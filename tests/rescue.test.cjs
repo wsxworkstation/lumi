@@ -186,8 +186,69 @@ test('robots play whole games to the end', () => {
     g.start();run(g,12*60000,50);
     assert.equal(g.ph,'end',`seed ${seed} ended`);ends.push(g.end.outcome);
     assert.ok(g.end.tally.shots>50&&g.end.tally.hits>20&&g.end.tally.right>10,'they shot, hit and answered');
+    assert.ok([...g.players.values()].some(p=>p.skills>0),`seed ${seed}: a robot took a skill orb`);
   }
   assert.ok(ends.every(o=>['win','breach','lost'].includes(o)));
+});
+
+// a skill orb that stays at (x,y)
+function still(o,g,x,y){Object.assign(o,{x0:x,y0:y,x1:x,y1:y,t0:g.ct,t1:g.ct+60000});return o;}
+const fireUp=(g,id,a=-Math.PI/2)=>g.input({k:'fire',id,a,t:g.ct,n:1});
+test('skill orbs: one drifts across now and then; whoever breaks it gets its skill at once; not the same student twice in a row', () => {
+  const g=started(2,5);calm(g);
+  run(g,C.WARM+C.SKILL.FIRST+100-g.ct);
+  const o=g.ms.find(m=>m.k==='k');assert.ok(o&&C.SKILLS.includes(o.sk),'an orb with a skill');assert.ok(g.fx.some(f=>f.k==='orb'));
+  assert.ok(o.x0<0||o.x0>C.W,'it comes in from a side');
+  // it never hurts the base: it drifts away
+  const left=g.hull;run(g,o.t1-g.ct+100);assert.equal(g.hull,left);assert.ok(!g.ms.includes(o));
+  // the next one: s0 breaks it and gets its skill at once
+  const o2=still(g.orb('laser'),g,300,250);shootAt(g,'s0',o2);run(g,1000);
+  const p=g.players.get('s0');assert.ok(!g.ms.includes(o2));assert.equal(p.sk.k,'laser');assert.equal(g.lk,'s0');
+  assert.ok(g.fx.some(f=>f.k==='skill'&&f.by==='s0'&&f.w==='laser'));
+  assert.ok(g.skillOf(p));run(g,C.SKILL.T);assert.ok(!g.skillOf(p),'the skill lasts a few seconds');
+  // the next orb: s0's bullets pass through it, s1 can take it
+  const o3=still(g.orb('big'),g,600,250);p.ammo=3;p.lastT=-1e9;shootAt(g,'s0',o3);run(g,1000);assert.ok(g.ms.includes(o3),"s0 can't take two in a row");
+  shootAt(g,'s1',o3);run(g,1000);assert.ok(!g.ms.includes(o3));assert.equal(g.players.get('s1').sk.k,'big');assert.equal(g.lk,'s1');
+  // an orb never takes the place of a meteor in the director's count, and a bomb's blast leaves it alone
+  assert.notEqual(g.orb().sk,'big','a different skill from the last orb');
+});
+
+test('skills: no bullets needed, their own pace; spread fires three, laser goes through a line, homing curves to a target, big blasts', () => {
+  const g=started(2,9);calm(g);const p=g.players.get('s0'),T=g.turret('s0');
+  const give=k=>{p.sk={k,t1:g.ct+C.SKILL.T};p.lastT=-1e9;};
+  // rapid: with no bullets, a shot every 110 ms; not counted in shots
+  p.ammo=0;give('rapid');const shots=p.shots;let n=0;
+  for(let i=0;i<10;i++){if(fireUp(g,'s0'))n++;run(g,C.SKILL.RATE.rapid);}
+  assert.equal(n,10);assert.equal(p.ammo,0);assert.equal(p.shots,shots,'skill shots are not counted');
+  assert.ok(fireUp(g,'s0'));assert.equal(fireUp(g,'s0'),null,'too soon');run(g,C.SKILL.T);assert.equal(fireUp(g,'s0'),null,'over: no bullets, no shot');
+  // spread: three bullets in a fan
+  g.bs=[];give('spread');fireUp(g,'s0');const fan=g.bs.filter(b=>b.by==='s0').map(b=>b.a).sort((a,b)=>a-b);
+  assert.equal(fan.length,3);assert.ok(Math.abs(fan[2]-fan[0]-2*C.SKILL.SPREAD)<1e-9);
+  // laser: everything in the line takes a hit at once
+  run(g,400);g.ms=[];const line=[200,330,460].map(y=>rock(g,'s',T.x,y));give('laser');const kills=p.kills;fireUp(g,'s0');
+  assert.ok(line.every(m=>!g.ms.includes(m)),'the beam broke all three');assert.equal(p.kills,kills+3);
+  // homing: aimed straight up, it curves to a meteor off to the side
+  run(g,400);g.ms=[];const side=rock(g,'s',T.x+200,260);give('homing');fireUp(g,'s0');
+  const hb=g.bs[g.bs.length-1];assert.ok(Array.isArray(hb.h),'a curved bullet');run(g,1500);assert.ok(!g.ms.includes(side),'it found the meteor');
+  // a straight shot the same way misses
+  const side2=rock(g,'s',T.x+200,260);p.sk=null;p.ammo=3;p.lastT=-1e9;fireUp(g,'s0');run(g,1500);assert.ok(g.ms.includes(side2));
+  // big: 2 hits to what it hits, 1 to everything near
+  g.ms=[];const big=rock(g,'m',T.x,250),near=rock(g,'s',T.x+60,230),far=rock(g,'s',T.x+400,230);give('big');fireUp(g,'s0');run(g,1000);
+  assert.equal(big.hp,1);assert.ok(!g.ms.includes(near)&&g.ms.includes(far));assert.ok(g.fx.some(f=>f.k==='nova'));
+});
+
+test('skills on the phone: the same shots (makeShots), the snapshot carries skills, orbs and special bullets', () => {
+  const g=started(2,4);calm(g);const p=g.players.get('s0'),T=g.turret('s0');
+  const o=still(g.orb('homing'),g,400,200);p.sk={k:'laser',t1:g.ct+3000};g.lk='s0';fireUp(g,'s0');
+  const s=R.unpack(JSON.parse(JSON.stringify(g.snapshot())));
+  assert.equal(s.lk,'s0');assert.equal(s.m.find(m=>m.id===o.id).sk,'homing');
+  const me=s.p.find(x=>x.id==='s0');assert.equal(me.sk.k,'laser');assert.ok(me.sk.t1>g.ct);assert.equal(s.p.find(x=>x.id==='s1').sk,null);
+  assert.ok(s.b.some(b=>b.lz&&b.by==='s0'));
+  // the phone works out the same shots from the same picture
+  const a=-1.2,mine=R.makeShots('spread',T,a,g.ct,s.m),host=R.makeShots('spread',T,a,g.ct,g.ms);assert.deepEqual(mine,host);
+  const h1=R.makeShots('homing',T,-1.2,g.ct,s.m)[0].h,h2=R.makeShots('homing',T,-1.2,g.ct,g.ms)[0].h;assert.deepEqual(h1,h2);
+  // and the orb lets the last taker's bullets through on the phone too
+  assert.equal(R.touch({by:'s0'},R.ePos(o,g.ct),g.ct,s.m,s.lk),null);assert.ok(R.touch({by:'s1'},R.ePos(o,g.ct),g.ct,s.m,s.lk));
 });
 
 test("the teacher's difficulty: hard sends more than easy", () => {
@@ -215,7 +276,7 @@ test('sound: every effect the game plays has a made-up version; listed sound fil
   for(const f of ['host.js','player.js']){const js=fs.readFileSync(path.join(__dirname,'../dist/rescue',f),'utf8');
     for(const m of js.matchAll(/R\.sfx(?:\.(\w+)|\[['"](\w+)['"]\])/g))used.add(m[1]||m[2]);
     for(const m of js.matchAll(/R\.sfx\[[^\]]*\?'(\w+)':'(\w+)'\]/g)){used.add(m[1]);used.add(m[2]);}}
-  for(const m of fs.readFileSync(path.join(__dirname,'../dist/rescue/host.js'),'utf8').matchAll(/(\w+):'(\w+)'/g))if(/^(ring|gold|warn|king|wave|ufo|fleet|laser|blast|rage)$/.test(m[1]))used.add(m[2]);
+  for(const m of fs.readFileSync(path.join(__dirname,'../dist/rescue/host.js'),'utf8').matchAll(/(\w+):'(\w+)'/g))if(/^(ring|gold|warn|king|wave|ufo|fleet|laser|blast|rage|orb|skill|nova)$/.test(m[1]))used.add(m[2]);
   used.delete('unlock');
   for(const n of used)assert.ok(A.SLOTS.sfx.includes(n),`sound "${n}" exists`);
   for(const n of [...A.SLOTS.music,...A.SLOTS.end,...A.SLOTS.sfx])assert.ok(A.LABEL[n],`"${n}" has a name on the listening page`);

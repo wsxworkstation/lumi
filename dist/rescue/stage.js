@@ -8,7 +8,10 @@
   const R=root.RescueGame,C=R.C,W=C.W,H=C.H,RING=C.RING,TAU=Math.PI*2;
   const FONT='"Orbitron","Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
   // level 1 pink · level 2 orange · level 3 red · split purple · rage dark red · bomb yellow · golden · piece · alien bomb · UFO green · alien lime · King
-  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55'};
+  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff'};
+  // the five skills: name, English, colour (shared by the big screen, the phones and their HUD)
+  const SKILL={spread:{name:'散弹',en:'SPREAD',col:'#2ef2ff'},rapid:{name:'连发',en:'RAPID',col:'#ffd23f'},laser:{name:'穿透雷射',en:'LASER',col:'#ff4fd8'},
+    homing:{name:'追踪弹',en:'HOMING',col:'#3dff8a'},big:{name:'巨炮',en:'CANNON',col:'#ff8a3d'}};
   const SPIN={s:1.6,f:2.4,m:0.9,l:0.45,p:1.2,r:1.8,x:1,g:2,d:0,b:0.12};
 
   /* Pictures (Codex): put the files in ./img/ and list them here (key → file). Keys: bg (background), s m l p r x g f b
@@ -70,15 +73,52 @@
       c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke();}
     c.restore();
   }
-  function turret(c,T,col,a,me,away,now){
-    c.save();c.globalAlpha=away?0.3:1;c.globalCompositeOperation='lighter';
-    if(me){const p=0.5+0.5*Math.sin(now/250);c.strokeStyle=col;c.globalAlpha=0.25+p*0.35;c.lineWidth=2;c.beginPath();c.arc(T.x,T.y,24+p*4,0,TAU);c.stroke();c.globalAlpha=1;}
-    const barrel=()=>{c.beginPath();c.moveTo(T.x,T.y);c.lineTo(T.x+Math.cos(a)*22,T.y+Math.sin(a)*22);c.stroke();};
-    glow(c,barrel,col,me?4:3);
-    const dome=()=>{c.beginPath();c.arc(T.x,T.y+2,me?13:11,Math.PI,TAU);c.closePath();c.stroke();};
-    glow(c,dome,col,2);
-    c.globalCompositeOperation='source-over';c.fillStyle='#1b2462';c.beginPath();c.arc(T.x,T.y+2,(me?13:11)-2,Math.PI,TAU);c.closePath();c.fill();
-    c.fillStyle=col;c.beginPath();c.arc(T.x,T.y-2,3,0,TAU);c.fill();
+  /* A turret (2026-11-29 redrawn twice: the teacher found the old outline dome ugly, and a round head with an eye is too cute
+     for this game): an armoured platform on the ring with a neon edge in the student's colour; on it a turning gun — an
+     angular metal hull with a glowing energy core, a thick barrel with a muzzle brake and energy rings — a soft glow under it
+     and a flash at the muzzle when it fires. Mine is a little bigger, with a pulsing ring and a marker. s: its size (bigger
+     when few students share the ring, smaller when many do). */
+  function rrect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.arcTo(x+w,y,x+w,y+r,r);c.lineTo(x+w,y+h-r);c.arcTo(x+w,y+h,x+w-r,y+h,r);c.lineTo(x+r,y+h);c.arcTo(x,y+h,x,y+h-r,r);c.lineTo(x,y+r);c.arcTo(x,y,x+r,y,r);c.closePath();}
+  const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16),f=v=>Math.round(k<1?v*k:v+(255-v)*(k-1));return `rgb(${f(n>>16&255)},${f(n>>8&255)},${f(n&255)})`;};   // k<1 darker, k>1 lighter
+  const HULL=[[-12,-8],[-6,-11],[6,-11],[13,-6],[13,6],[6,11],[-6,11],[-12,8]];
+  function turret(c,T,col,a,me,away,now,fired=0,s=1){
+    s*=me?1.15:1;const A=away?0.4:1;
+    c.save();c.translate(T.x,T.y);c.scale(s,s);
+    // glow under it, and my pulsing ring
+    c.globalCompositeOperation='lighter';
+    const gl=c.createRadialGradient(0,6,0,0,6,36);gl.addColorStop(0,col);gl.addColorStop(1,'rgba(0,0,0,0)');c.globalAlpha=away?0.06:0.3;c.fillStyle=gl;c.beginPath();c.arc(0,6,36,0,TAU);c.fill();
+    if(me){const p=0.5+0.5*Math.sin(now/250);c.strokeStyle=col;c.globalAlpha=0.4+p*0.45;c.lineWidth=2.2;c.beginPath();c.ellipse(0,12,28+p*3,8+p,0,0,TAU);c.stroke();}
+    c.globalCompositeOperation='source-over';c.globalAlpha=A;
+    // the platform
+    const plat=()=>{c.beginPath();c.moveTo(-23,16);c.lineTo(-18,6);c.lineTo(-9,2);c.lineTo(9,2);c.lineTo(18,6);c.lineTo(23,16);c.closePath();};
+    plat();const pg=c.createLinearGradient(0,2,0,16);pg.addColorStop(0,'#9aa6e6');pg.addColorStop(0.35,'#4a56a6');pg.addColorStop(1,'#1a2058');c.fillStyle=pg;c.fill();
+    c.strokeStyle='rgba(10,14,50,.8)';c.lineWidth=1;c.stroke();
+    c.fillStyle='rgba(10,14,50,.55)';for(const x of [-14,-7,7,14]){rrect(c,x-2,10,4,4,1);c.fill();}   // vents
+    // its neon edge in the student's colour
+    c.globalCompositeOperation='lighter';const edge=()=>{c.beginPath();c.moveTo(-18,6);c.lineTo(-9,2);c.lineTo(9,2);c.lineTo(18,6);c.stroke();};
+    c.lineCap='round';c.lineJoin='round';glow(c,edge,col,1.6);c.globalAlpha=A;c.globalCompositeOperation='source-over';
+    // the gun, turned to aim
+    c.save();c.rotate(a);
+    const bar=c.createLinearGradient(0,-4,0,4);bar.addColorStop(0,'#ffffff');bar.addColorStop(0.4,'#b8bfe8');bar.addColorStop(1,'#3f488a');
+    c.fillStyle=bar;rrect(c,6,-4,23,8,2);c.fill();c.strokeStyle='rgba(10,14,50,.75)';c.lineWidth=0.9;c.stroke();
+    const mz=c.createLinearGradient(0,-5.5,0,5.5);mz.addColorStop(0,shade(col,1.55));mz.addColorStop(0.5,col);mz.addColorStop(1,shade(col,0.45));   // the muzzle, in the student's colour
+    c.fillStyle=mz;rrect(c,24,-5.5,9,11,2.2);c.fill();c.strokeStyle='rgba(10,14,50,.75)';c.lineWidth=0.9;c.stroke();c.fillStyle='#10143c';c.fillRect(31.2,-2.6,1.8,5.2);
+    c.globalCompositeOperation='lighter';c.fillStyle=col;c.globalAlpha=A*0.9;c.fillRect(13,-4.2,2,8.4);c.fillRect(18,-4.2,2,8.4);c.globalCompositeOperation='source-over';c.globalAlpha=A;
+    const hull=()=>{c.beginPath();HULL.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();};
+    hull();const hg=c.createLinearGradient(-8,-11,5,11);hg.addColorStop(0,shade(col,1.7));hg.addColorStop(0.35,col);hg.addColorStop(1,shade(col,0.32));c.fillStyle=hg;c.fill();
+    c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=1.1;c.stroke();
+    c.save();c.scale(0.72,0.72);hull();c.restore();c.strokeStyle='rgba(255,255,255,.3)';c.lineWidth=0.9;c.stroke();   // bevel
+    c.strokeStyle='rgba(10,14,50,.55)';c.lineWidth=1;c.beginPath();c.moveTo(-6,-11);c.lineTo(-9,0);c.lineTo(-6,11);c.stroke();   // a panel line
+    // the energy core
+    c.globalCompositeOperation='lighter';const core=()=>{c.beginPath();for(let i=0;i<6;i++){const q=i*TAU/6,x=2+Math.cos(q)*4.6,y=Math.sin(q)*4.6;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();};
+    const pulse=0.75+0.25*Math.sin(now/180);c.globalAlpha=A*0.5*pulse;c.fillStyle=col;c.beginPath();c.arc(2,0,8,0,TAU);c.fill();
+    c.globalCompositeOperation='source-over';c.globalAlpha=A;core();c.fillStyle='#141a4a';c.fill();c.globalCompositeOperation='lighter';c.globalAlpha=A*pulse;c.fillStyle=col;c.beginPath();c.arc(2,0,3.4,0,TAU);c.fill();
+    c.fillStyle='#fff';c.globalAlpha=A*0.9;c.beginPath();c.arc(2,0,1.7,0,TAU);c.fill();
+    if(fired>0){c.globalAlpha=fired;c.fillStyle=col;c.beginPath();c.arc(35,0,8,0,TAU);c.fill();c.fillStyle='#fff';
+      c.beginPath();c.moveTo(46,0);c.lineTo(36.5,2.4);c.lineTo(35,8);c.lineTo(33.5,2.4);c.lineTo(27,0);c.lineTo(33.5,-2.4);c.lineTo(35,-8);c.lineTo(36.5,-2.4);c.closePath();c.fill();}
+    c.restore();
+    // mine: a marker above
+    if(me){const b=Math.sin(now/220)*2.5;c.globalCompositeOperation='source-over';c.globalAlpha=1;c.fillStyle=col;c.beginPath();c.moveTo(-6,-34+b);c.lineTo(6,-34+b);c.lineTo(0,-27+b);c.closePath();c.fill();}
     c.restore();
   }
   // A name under a turret, cut to fit (the Chinese name if there is one, else the first word).
@@ -163,13 +203,54 @@
     c.restore();
     return P;
   }
-  function bullet(c,b,ct,col){
-    const end=b.te||b.t0+C.SHOT.LIFE;if(ct<b.t0||ct>end)return;
-    const P=R.bPos(b,ct),Q=R.bPos(b,Math.max(b.t0,ct-34));
-    const seg=()=>{c.beginPath();c.moveTo(Q.x,Q.y);c.lineTo(P.x,P.y);c.stroke();};
-    c.lineCap='round';glow(c,seg,col,2.6);
+  /* A skill's picture (white lines), in a box of size s around (x,y): spread a fan of three, rapid stacked chevrons,
+     laser a lightning bolt, homing a curved arrow at a target, big a shell with rays. */
+  function icon(c,k,x,y,s){
+    c.save();c.strokeStyle='#fff';c.fillStyle='#fff';c.lineWidth=Math.max(2,s*0.2);c.lineCap='round';c.lineJoin='round';c.beginPath();
+    if(k==='spread'){for(const d of [-0.5,0,0.5]){c.moveTo(x,y+s*0.75);c.lineTo(x+Math.sin(d)*s*1.1,y+s*0.75-Math.cos(d)*s*1.5);}c.stroke();
+      for(const d of [-0.5,0,0.5]){c.beginPath();c.arc(x+Math.sin(d)*s*1.1,y+s*0.75-Math.cos(d)*s*1.5,s*0.16,0,TAU);c.fill();}}
+    else if(k==='rapid'){for(const dy of [-0.55,0,0.55]){c.moveTo(x-s*0.6,y+dy*s+s*0.3);c.lineTo(x,y+dy*s-s*0.15);c.lineTo(x+s*0.6,y+dy*s+s*0.3);}c.stroke();}
+    else if(k==='laser'){c.moveTo(x+s*0.25,y-s*0.85);c.lineTo(x-s*0.3,y+s*0.05);c.lineTo(x+s*0.2,y+s*0.05);c.lineTo(x-s*0.25,y+s*0.85);c.stroke();}
+    else if(k==='homing'){c.moveTo(x-s*0.7,y+s*0.8);c.quadraticCurveTo(x-s*0.7,y-s*0.3,x+s*0.35,y-s*0.35);c.stroke();
+      c.beginPath();c.arc(x+s*0.45,y-s*0.4,s*0.4,0,TAU);c.stroke();c.beginPath();c.arc(x+s*0.45,y-s*0.4,s*0.12,0,TAU);c.fill();}
+    else{c.arc(x,y,s*0.45,0,TAU);c.fill();c.beginPath();for(let i=0;i<8;i++){const a=i*TAU/8;c.moveTo(x+Math.cos(a)*s*0.65,y+Math.sin(a)*s*0.65);c.lineTo(x+Math.cos(a)*s*0.95,y+Math.sin(a)*s*0.95);}c.stroke();}
+    c.restore();
   }
-  function effect(c,f,ct,now){
+  /* A skill orb: a turning glowing hexagon with its skill's picture and name. Dim on the phone of the student who took the
+     last one (their bullets pass through it). */
+  function orb(c,m,ct,now,taken){
+    const P=R.mPos(m,ct),I=SKILL[m.sk]||SKILL.spread,col=I.col,r=C.KIND.k.r,p=0.5+0.5*Math.sin(now/160),rot=now/900;
+    const hex=()=>{c.beginPath();for(let i=0;i<6;i++){const a=rot+i*TAU/6,x=P.x+Math.cos(a)*r,y=P.y+Math.sin(a)*r;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();};
+    c.save();c.globalCompositeOperation='lighter';c.globalAlpha=taken?0.12:0.3+0.25*p;
+    const g=c.createRadialGradient(P.x,P.y,0,P.x,P.y,r*2.8);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(P.x,P.y,r*2.8,0,TAU);c.fill();
+    c.globalCompositeOperation='source-over';c.globalAlpha=taken?0.45:1;hex();c.fillStyle='rgba(22,26,84,.9)';c.fill();
+    c.globalCompositeOperation='lighter';glow(c,()=>{hex();c.stroke();},col,2.4);c.globalAlpha=taken?0.45:1;
+    if(!taken)for(let i=0;i<3;i++){const a=-rot*2.5+i*TAU/3;c.fillStyle='#fff';c.beginPath();c.arc(P.x+Math.cos(a)*(r+8),P.y+Math.sin(a)*(r+8),2.2,0,TAU);c.fill();}
+    c.globalCompositeOperation='source-over';icon(c,m.sk,P.x,P.y,r*0.55);
+    text(c,taken?'让给别人':I.name,P.x,P.y+r+17,{size:16,color:taken?'#c6ccf5':col,weight:900,glowing:false,alpha:taken?0.7:1});
+    c.restore();return P;
+  }
+  // a turret with a skill: a ring in the skill's colour that runs down, and the skill's name above it
+  function aura(c,T,sk,left,now,s=1){
+    const I=SKILL[sk.k]||SKILL.spread,k=R.clamp(left/C.SKILL.T,0,1),p=0.5+0.5*Math.sin(now/90),r=36*s;
+    c.save();c.globalCompositeOperation='lighter';c.strokeStyle=I.col;c.lineWidth=3.5;c.globalAlpha=0.55+0.4*p;
+    c.beginPath();c.arc(T.x,T.y,r+p*3,-Math.PI/2,-Math.PI/2+TAU*k);c.stroke();
+    c.globalAlpha=0.16+0.12*p;c.fillStyle=I.col;c.beginPath();c.arc(T.x,T.y,r-2,0,TAU);c.fill();c.restore();
+    text(c,I.name,T.x,T.y-r-16,{size:16,color:I.col,weight:900,glowing:false});
+  }
+  function bullet(c,b,ct,col){
+    if(b.lz){   // a laser beam: a bright line to the edge, fading (pulses overlap into one steady beam)
+      const k=(ct-b.t0)/350;if(k<0||k>=1)return;const x2=b.x+Math.cos(b.a)*1500,y2=b.y+Math.sin(b.a)*1500;
+      const ln=()=>{c.beginPath();c.moveTo(b.x,b.y);c.lineTo(x2,y2);c.stroke();};
+      c.lineCap='round';c.globalAlpha=1-k;glow(c,ln,col,4*(1-k)+2);c.strokeStyle='#fff';c.lineWidth=2;c.globalAlpha=(1-k)*0.85;ln();c.globalAlpha=1;return;}
+    const end=b.te||b.t0+C.SHOT.LIFE;if(ct<b.t0||ct>end)return;
+    const P=R.bPos(b,ct),Q=R.bPos(b,Math.max(b.t0,ct-(b.bg?70:34)));
+    const seg=()=>{c.beginPath();c.moveTo(Q.x,Q.y);c.lineTo(P.x,P.y);c.stroke();};
+    c.lineCap='round';
+    if(b.bg){glow(c,seg,col,6);c.fillStyle='#fff';c.beginPath();c.arc(P.x,P.y,7,0,TAU);c.fill();return;}
+    glow(c,seg,col,b.h?3.2:2.6);
+  }
+  function effect(c,f,ct,now,who){
     const age=ct-f.at;if(age<0)return 0;let shake=0;
     const burst=(n,len,col,life,w=2)=>{const k=age/life;if(k>=1)return;c.strokeStyle=col;c.lineWidth=w;c.globalAlpha=1-k;
       for(let i=0;i<n;i++){const a=i*TAU/n+f.id,d1=len*k,d2=len*(k+0.25);c.beginPath();c.moveTo(f.x+Math.cos(a)*d1,f.y+Math.sin(a)*d1);c.lineTo(f.x+Math.cos(a)*d2,f.y+Math.sin(a)*d2);c.stroke();}c.globalAlpha=1;};
@@ -192,11 +273,19 @@
     else if(f.k==='rage'){wave(46,'#ff4040',500,3);}
     else if(f.k==='gold'){wave(180,'#ffe53d',1100,4);if(age<1500)text(c,'全员 +2 发',f.x,f.y-40-age/30,{size:28,color:'#ffe53d',alpha:1-age/1500});}
     else if(f.k==='away'){if(age<700)text(c,'飞走了',f.x,f.y-30-age/20,{size:18,color:'#ffe53d',alpha:1-age/700});}
+    else if(f.k==='nova'){if(age<100){c.globalAlpha=(1-age/100)*0.7;c.fillStyle='#fff';c.beginPath();c.arc(f.x,f.y,30,0,TAU);c.fill();c.globalAlpha=1;}
+      wave(C.SKILL.BIG.SPLASH,'#ff8a3d',500,5);burst(12,C.SKILL.BIG.SPLASH*0.8,'#ffd23f',450,3);}
+    else if(f.k==='skill'){   // an orb broken: a burst, a spark flying to the student's turret, and who got what at the top
+      const I=SKILL[f.w]||SKILL.spread,T=who?.turret(f.by),name=who?.name(f.by);
+      wave(90,I.col,700,5);burst(14,70,I.col,700,3);
+      if(T&&age<450){const k=age/450,x=f.x+(T.x-f.x)*k,y=f.y+(T.y-f.y)*k;c.fillStyle=I.col;c.beginPath();c.arc(x,y,8,0,TAU);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(x,y,4,0,TAU);c.fill();}
+      if(name&&age<2400)text(c,`${name} 拿到「${I.name}」！`,600,118,{size:26,color:I.col,alpha:Math.min(1,(2400-age)/500)});}
     return shake;
   }
 
-  /* view: {ct, hull, st (stage), ms, bs, ps (players in joining order), fx}
-     opts: {top, padL, padR, me (my id), aim (my aim angle while aiming), mine (my bullets not yet confirmed)} */
+  /* view: {ct, hull, st (stage), ms, bs, ps (players in joining order, with sk: {k, t1} while they have a skill), fx}
+     opts: {top, padL, padR, me (my id), aim (my aim angle while aiming), mine (my bullets not yet confirmed),
+            lk (who took the last skill orb: on that student's phone the next orb is drawn dim)} */
   function render(ctx,cw,ch,dpr,V,now,o={}){
     const {k,ox,oy}=viewport(cw,ch,o),scale=k*dpr;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#17205c';ctx.fillRect(0,0,cw,ch);
@@ -211,11 +300,16 @@
       ctx.drawImage(bg,0,0,W,H);
       const flash=V.fx.some(f=>f.k==='ring'&&V.ct-f.at<140);
       ring(ctx,V.hull,flash,now);
-      for(const m of V.ms)if(V.ct>=m.t0)meteor(ctx,m,V.ct,now);
-      const n=V.ps.length,col=new Map(),spacing=n>1?900/(n-1):200;
-      V.ps.forEach((p,i)=>{const T=R.turretAt(i,n),c=C.COLORS[p.col]||'#fff',me=p.id===o.me;col.set(p.id,c);
-        turret(ctx,T,c,me&&o.aim!=null?o.aim:p.aim??-Math.PI/2,me,p.away,now);
-        if(me||n<=24||i%2===0)label(ctx,p.name,T.x,T.y+(me?30:24),c,Math.max(34,Math.min(110,spacing*(n>24?2:1)-6)),me);});
+      const taken=!!o.me&&o.lk===o.me;
+      for(const m of V.ms)if(V.ct>=m.t0){if(m.k==='k')orb(ctx,m,V.ct,now,taken);else meteor(ctx,m,V.ct,now);}
+      const n=V.ps.length,col=new Map(),spacing=n>1?900/(n-1):200,turrets=new Map(),size=R.clamp(spacing/70,0.6,1.35);
+      // who just fired (a flash at the muzzle)
+      const shot=new Map();for(const b of V.bs.concat(o.mine||[]))if(b.t0<=V.ct&&V.ct-b.t0<90)shot.set(b.by,Math.max(shot.get(b.by)||0,1-(V.ct-b.t0)/90));
+      V.ps.forEach((p,i)=>{const T=R.turretAt(i,n),c=C.COLORS[p.col]||'#fff',me=p.id===o.me;col.set(p.id,c);turrets.set(p.id,{T,name:p.name});
+        if(p.sk&&V.ct<p.sk.t1)aura(ctx,T,p.sk,p.sk.t1-V.ct,now,size);
+        turret(ctx,T,c,me&&o.aim!=null?o.aim:p.aim??-Math.PI/2,me,p.away,now,shot.get(p.id)||0,size);
+        if(me||n<=24||i%2===0)label(ctx,p.name,T.x,Math.min(H-9,T.y+16*size*(me?1.15:1)+(me?12:10)),c,Math.max(34,Math.min(110,spacing*(n>24?2:1)-6)),me);});
+      const who={turret:id=>turrets.get(id)?.T,name:id=>turrets.get(id)?.name};
       // my aim line
       if(o.aim!=null&&o.me&&col.has(o.me)){const i=V.ps.findIndex(p=>p.id===o.me),T=R.turretAt(i,n),c=col.get(o.me);
         ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=c;ctx.globalAlpha=0.55;ctx.lineWidth=2;ctx.setLineDash([10,9]);ctx.lineDashOffset=-now/30;
@@ -223,7 +317,7 @@
       ctx.save();ctx.globalCompositeOperation='lighter';
       for(const b of V.bs)bullet(ctx,b,V.ct,col.get(b.by)||'#fff');
       for(const b of o.mine||[])bullet(ctx,b,V.ct,col.get(o.me)||'#fff');
-      for(const f of V.fx)effect(ctx,f,V.ct,now);
+      for(const f of V.fx)effect(ctx,f,V.ct,now,who);
       ctx.restore();
     };
     draw(shake?{x:Math.sin(now/23)*shake,y:Math.cos(now/29)*shake}:{x:0,y:0});
@@ -233,5 +327,5 @@
       ctx.fillStyle=g;ctx.fillRect(0,0,cw,ch);}
     ctx.setTransform(1,0,0,1,0,0);
   }
-  root.RescueStage={render,viewport,COL};
+  root.RescueStage={render,viewport,COL,SKILL};
 })(globalThis);
