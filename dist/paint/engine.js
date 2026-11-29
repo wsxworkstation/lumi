@@ -33,22 +33,27 @@
     TEAMS:[{zh:'粉队',en:'PINK',color:'#ff2e88',dark:'#a8004f',light:'#ffa3cf'},
       {zh:'蓝队',en:'BLUE',color:'#1e9bff',dark:'#00509e',light:'#a3d6ff'},
       {zh:'绿队',en:'LIME',color:'#86e10e',dark:'#3d7d00',light:'#d2f79a'}],
-    // crates and a container on the yard (cells: column, row, width, height), the same for two or three teams
-    BLOCKS:[[21,11,4,3],[9,5,3,2],[34,5,3,2],[9,18,3,2],[34,18,3,2]],
+    // crates and a container on the yard (cells: column, row, width, height), the same for two or three teams; what
+    // each one is (its picture). 2026-11-30: 9 instead of 5 (the teacher asked for more) — oil drums and tyres added.
+    BLOCKS:[[21,11,4,3],[9,5,3,2],[34,5,3,2],[9,18,3,2],[34,18,3,2],[16,2,2,2],[28,21,2,2],[28,2,2,2],[16,21,2,2]],
+    BLOCK_KIND:['container','dumpster','crates','crates','dumpster','barrels','barrels','tires','tires'],
     // each team's home pad (always its colour; nobody can paint it; not counted)
     PADS:{2:[[0,11,3,3],[43,11,3,3]],3:[[0,0,3,3],[43,0,3,3],[21,22,4,3]]},
     BOT:[4000,8000],          // a robot answers in 4–8 s
-    /* Power orbs (2026-11-30, the teacher's idea): they turn up next to the container, dumpsters and crates; whoever
-       walks into one gets it at once (no button). At most MAX on the yard; the first ones after FIRST ms, then one more
+    /* Power orbs (2026-11-30, the teacher's idea): they turn up next to the crates. Walking into one picks it up into
+       your item slot (one at a time: with something in hand you walk through orbs); you use it with the item button
+       when you like (2026-11-30: at first they worked the moment you touched them — a blast with nobody near was
+       wasted, so the teacher asked for a button). At most MAX on the yard; the first ones after FIRST ms, then one more
        every EVERY ms while there are fewer than MAX. Every kind is equally likely (no help for the team behind).
        speed: 5 s at ×1.6 · blast: pushes the other teams' sprayers within 4 cells away (they can't move for a moment)
-       · bomb: a big circle of your colour where you stand, free · fireworks: a second later five blobs of your colour
-       land around the yard · slime: for 6 s you leave slime behind you; other teams walk at half speed on it
-       · roller: for 6 s your spray is twice as wide and costs nothing · supply: everybody in your team gets +50 % paint. */
+       · bomb: thrown the way you face, lands THROW px away and splashes a big blot of your colour (radius 5 cells, with
+       spokes and drops), free · fireworks: a second later five blobs of your colour land around the yard · slime:
+       thrown like the bomb, a big pool of goo for 6 s; other teams walk at half speed in it · roller: for 6 s your
+       spray is twice as wide and costs nothing · supply: everybody in your team gets +50 % paint. */
     ORB:{MAX:4,FIRST:4000,EVERY:12000,R:28},
     POWERS:['speed','blast','bomb','fireworks','slime','roller','supply'],
-    POW:{speed:{T:5000,K:1.6},blast:{R:96,PUSH:150,FLY:420,STUN:1000,SAFE:2500},bomb:{R:72},fireworks:{N:5,R:44,WAIT:1000},
-      slime:{T:6000,LIFE:4000,R:22,K:0.5,GAP:110},roller:{T:6000,BRUSH:52},supply:{ADD:0.5}},
+    POW:{speed:{T:5000,K:1.6},blast:{R:96,PUSH:150,FLY:420,STUN:1000,SAFE:2500},bomb:{R:120,SPOKES:7,THROW:110,FLY:600},fireworks:{N:5,R:48,WAIT:1000},
+      slime:{R:84,LIFE:6000,K:0.5},roller:{T:6000,BRUSH:52},supply:{ADD:0.5}},
     POWER_ZH:{speed:'加速',blast:'击飞',bomb:'颜料炸弹',fireworks:'颜色烟花',slime:'粘液',roller:'大滚筒',supply:'全队补给'},
     SKINS:['#f6d2b4','#e8b48c','#c98d62','#a86b44','#7d4a2c','#f1c39b']
   };
@@ -126,7 +131,9 @@
   const ORB_SPOTS=RECTS.flatMap(b=>{const cx=b.x+b.w/2,cy=b.y+b.h/2,o=C.PR+18;
     return [[cx,b.y-o],[cx,b.y+b.h+o],[b.x-o,cy],[b.x+b.w+o,cy]].filter(([x,y])=>!hits(x,y)).map(([x,y])=>({x:Math.round(x),y:Math.round(y)}));});
   /* Is (x,y) on another team's slime? (spots: [{x,y,team,end}], now: the game's clock) */
-  function inSlime(spots,team,x,y,now){const R=C.POW.slime.R+C.PR*0.5;for(const s of spots||[])if(s.team!==team&&s.end>now&&(s.x-x)**2+(s.y-y)**2<R*R)return true;return false;}
+  function inSlime(pools,team,x,y,now){for(const s of pools||[]){const R=(s.r||C.POW.slime.R)+C.PR*0.5;if(s.team!==team&&s.end>now&&(s.x-x)**2+(s.y-y)**2<R*R)return true;}return false;}
+  /* Where a thrown bomb or slime lands: THROW px the way you face, inside the yard. */
+  function throwTo(x,y,a){const T=C.POW.bomb.THROW;return {x:clamp(x+Math.cos(a)*T,OX+20,OX+C.AW-20),y:clamp(y+Math.sin(a)*T,OY+20,OY+C.AH-20)};}
   /* The grid travels as text: one digit a cell (0 bare, 1–3 a team). */
   const gridStr=g=>{let s='';for(let i=0;i<N;i+=230)s+=String.fromCharCode.apply(null,Array.from(g.subarray(i,i+230),v=>48+v));return s;};
   const gridFrom=(s,out=new Uint8Array(N))=>{for(let i=0;i<N;i++){const v=(s.charCodeAt(i)||48)-48;out[i]=v>=0&&v<=3?v:0;}return out;};
@@ -143,7 +150,7 @@
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
     const g={ph:'lobby',paused:'',cd:0,ct:0,T:0,len:4,nt:2,qs:[],players:new Map(),kicked:[],seq:0,
       L:layout(2),grid:newGrid(2),counts:[0,0,0],score:[0,0,0],fx:[],id:1,ver:0,lead:-1,leadAt:0,finalSaid:false,
-      tally:{right:0,cells:0,steals:0},qStat:[],end:null,orbs:[],nextOrb:1e12,slime:[],fires:[]};
+      tally:{right:0,cells:0,steals:0},qStat:[],end:null,orbs:[],nextOrb:1e12,slime:[],fires:[],flying:[]};
     const here=p=>p.bot||!p.away;
     const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
     g.order=order;
@@ -159,7 +166,7 @@
     }
     function ready(p,k){
       const at=spawnAt(g.nt,p.team,k);
-      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,vfast:0,vstun:0,pw:null,roll:0,slimeTo:0,slimeAt:0,safe:0,powers:0,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
+      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,vfast:0,vstun:0,pw:null,roll:0,item:null,itemAt:0,uses:[],useAt:0,safe:0,powers:0,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
         queue:shuffle(g.qs.map((_,i)=>i)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},botNext:0,goal:null,goalAt:0,stuck:null});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -186,6 +193,7 @@
         case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);else{p.mv=0;p.path=[];}return p;
         case 'ans':return answer(p,m)?p:null;
         case 'pt':return queuePath(p,m)?p:null;
+        case 'use':return queueUse(p,m)?p:null;
       }
       return null;
     };
@@ -291,32 +299,72 @@
     function powers(T){
       if(g.ct>=g.nextOrb){if(g.orbs.length<C.ORB.MAX){spawnOrb();if(g.ct<C.ORB.FIRST+100)spawnOrb();}g.nextOrb=g.ct+C.ORB.EVERY;}
       // whoever's replay walks into an orb takes it (everybody is followed on the same clock: the first one there gets it)
-      for(const p of order()){if(p.away&&!p.bot)continue;
-        for(const o of [...g.orbs])if((o.x-p.x)**2+(o.y-p.y)**2<C.ORB.R**2){g.orbs.splice(g.orbs.indexOf(o),1);take(p,o,T);}}
+      for(const p of order()){if((p.away&&!p.bot)||p.item)continue;
+        for(const o of [...g.orbs])if((o.x-p.x)**2+(o.y-p.y)**2<C.ORB.R**2){g.orbs.splice(g.orbs.indexOf(o),1);take(p,o,T);break;}}
+      for(const p of g.players.values()){
+        if(p.bot&&p.item&&g.ct>=p.useAt)botUse(p,T);
+        // a phone's use waits until its item is here (the replay may not have reached the pick-up yet); the blast goes off
+        // when the replay reaches the moment it was pressed (everybody where they were then)
+        while(p.uses.length){const u=p.uses[0];
+          if(g.ct-u.got>3000){p.uses.shift();continue;}
+          if(p.item!==u.k)break;if(u.k==='blast'&&T<u.t)break;
+          p.uses.shift();use(p,u,T);}}
+      for(const b of [...g.flying])if(g.ct>=b.at){g.flying.splice(g.flying.indexOf(b),1);land(b);}
       for(const f of [...g.fires])if(g.ct>=f.at){g.fires.splice(g.fires.indexOf(f),1);const p=g.players.get(f.by)||{team:f.team,steals:0,cells:0};
         for(const [x,y] of f.spots){splash({...p,team:f.team,steals:0,cells:0},x,y,C.POW.fireworks.R);fx('firework',x,y,f.by,String(f.team));}}
       if(g.slime.length&&g.slime[0].end<=g.ct)g.slime=g.slime.filter(s=>s.end>g.ct);
     }
     g.take=(id,k)=>{const p=g.players.get(id);if(p)take(p,{id:g.id++,k,x:p.x,y:p.y},g.T);};   // (tests)
+    g.use=(id,a=0)=>{const p=g.players.get(id);if(p&&p.item)use(p,{k:p.item,t:g.T,x:p.x,y:p.y,a},g.T);};   // (tests)
+    // picked up: into the item slot (robots use theirs a moment later)
     function take(p,o,T){
-      const P=C.POW,k=o.k;p.powers++;fx('pick',o.x,o.y,p.id,k+'|'+o.id);
-      const timed=d=>{p.pw={k,until:T+d};};
-      if(k==='speed'){timed(P.speed.T);p.vfast=g.ct+P.speed.T;}
-      else if(k==='roller'){timed(P.roller.T);p.roll=T+P.roller.T;}
-      else if(k==='slime'){timed(P.slime.T);p.slimeTo=T+P.slime.T;p.slimeAt=-1e9;}
-      else if(k==='bomb'){splash(p,p.x,p.y,P.bomb.R);fx('bomb',p.x,p.y,p.id,String(p.team));}
-      else if(k==='supply'){for(const q of g.players.values())if(q.team===p.team)q.paint=Math.min(C.PAINT.FULL,(q.paint||0)+C.PAINT.FULL*P.supply.ADD);fx('supply',p.x,p.y,p.id,String(p.team));}
+      p.item=o.k;p.itemAt=g.ct;p.powers++;fx('pick',o.x,o.y,p.id,o.k+'|'+o.id);
+      if(p.bot)p.useAt=g.ct+(o.k==='blast'?600:400+rnd()*1600);
+    }
+    // a phone pressed its item button: [k, t (its game time), x, y (where it was), a (the way it faced)]
+    function queueUse(p,m){
+      if(g.ph!=='play'||!C.POWERS.includes(m.it)||p.uses.length>3)return false;
+      const t=Number(m.t),x=Number(m.x),y=Number(m.y),a=Number(m.a);
+      p.uses.push({k:m.it,t:Number.isFinite(t)?t:g.T,x:Number.isFinite(x)?clamp(x,OX,OX+C.AW):p.x,y:Number.isFinite(y)?clamp(y,OY,OY+C.AH):p.y,a:Number.isFinite(a)?a:0,got:g.ct});
+      return true;
+    }
+    function botUse(p,T){
+      if(p.item==='blast'&&g.ct-p.itemAt<6000&&![...g.players.values()].some(q=>q.team!==p.team&&Math.hypot(q.x-p.x,q.y-p.y)<C.POW.blast.R*0.8)){p.useAt=g.ct+400;return;}
+      // throw towards the nearest sprayer of another team (or the way it walks)
+      let a=Math.atan2(p.dy||0.01,p.dx||1),best=1e9;
+      for(const q of g.players.values())if(q.team!==p.team){const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<best&&d<260){best=d;a=Math.atan2(q.y-p.y,q.x-p.x);}}
+      use(p,{k:p.item,t:T,x:p.x,y:p.y,a},T);
+    }
+    function use(p,u,T){
+      const W=C.POW,k=u.k;if(p.item!==k)return;p.item=null;
+      const timed=d=>{p.pw={k,until:u.t+d};};
+      if(k==='speed'){timed(W.speed.T);p.vfast=g.ct+W.speed.T;}
+      else if(k==='roller'){timed(W.roller.T);p.roll=u.t+W.roller.T;}
+      else if(k==='supply'){for(const q of g.players.values())if(q.team===p.team)q.paint=Math.min(C.PAINT.FULL,(q.paint||0)+C.PAINT.FULL*W.supply.ADD);fx('supply',p.x,p.y,p.id,String(p.team));}
+      else if(k==='bomb'||k==='slime'){const to=throwTo(u.x,u.y,u.a);
+        g.flying.push({k,at:g.ct+W.bomb.FLY,x:to.x,y:to.y,team:p.team,by:p.id});fx('throw',u.x,u.y,p.id,`${k}|${p.team}|${Math.round(to.x)},${Math.round(to.y)}`);}
       else if(k==='fireworks'){const spots=[];
-        for(let n=0;n<60&&spots.length<P.fireworks.N;n++){const i=Math.floor(rnd()*N);if(g.L.block[i]||g.L.pad[i]>=0)continue;const c=cellXY(i);
+        for(let n=0;n<60&&spots.length<W.fireworks.N;n++){const i=Math.floor(rnd()*N);if(g.L.block[i]||g.L.pad[i]>=0)continue;const c=cellXY(i);
           if(spots.some(([x,y])=>Math.hypot(x-c.x,y-c.y)<140))continue;spots.push([Math.round(c.x),Math.round(c.y)]);}
-        g.fires.push({at:g.ct+P.fireworks.WAIT,team:p.team,by:p.id,spots});fx('rocket',p.x,p.y,p.id,p.team+'|'+spots.flat().join(','));}
+        g.fires.push({at:g.ct+W.fireworks.WAIT,team:p.team,by:p.id,spots});fx('rocket',p.x,p.y,p.id,p.team+'|'+spots.flat().join(','));}
       else if(k==='blast'){fx('blast',p.x,p.y,p.id,String(p.team));
         // the other teams' sprayers near (where the replay has them): pushed straight away (each phone moves its own)
-        for(const q of g.players.values()){if(q.team===p.team||g.ct<q.safe||(q.away&&!q.bot))continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d>P.blast.R)continue;
-          const a=d>1?Math.atan2(q.y-p.y,q.x-p.x):rnd()*Math.PI*2;q.safe=g.ct+P.blast.SAFE;
-          if(q.bot){botPoint(q,q.simT);const to=walk(q.vx,q.vy,Math.cos(a),Math.sin(a),P.blast.PUSH);q.vx=to.x;q.vy=to.y;botPoint(q,q.simT+P.blast.FLY,0);
-            q.simT+=P.blast.FLY;q.vstun=q.simT+P.blast.STUN;q.dx=q.dy=0;q.mv=0;}
+        for(const q of g.players.values()){if(q.team===p.team||g.ct<q.safe||(q.away&&!q.bot))continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d>W.blast.R)continue;
+          const a=d>1?Math.atan2(q.y-p.y,q.x-p.x):rnd()*Math.PI*2;q.safe=g.ct+W.blast.SAFE;
+          if(q.bot){botPoint(q,q.simT);const to=walk(q.vx,q.vy,Math.cos(a),Math.sin(a),W.blast.PUSH);q.vx=to.x;q.vy=to.y;botPoint(q,q.simT+W.blast.FLY,0);
+            q.simT+=W.blast.FLY;q.vstun=q.simT+W.blast.STUN;q.dx=q.dy=0;q.mv=0;}
           fx('knock',q.x,q.y,q.id,Math.round(a*100)/100+'|'+p.id);}}
+    }
+    // a thrown bomb or slime lands
+    function land(b){
+      const p=g.players.get(b.by)||{team:b.team,steals:0,cells:0},who={...p,team:b.team,steals:0,cells:0};
+      if(b.k==='bomb'){const W=C.POW.bomb;splash(p.id?p:who,b.x,b.y,W.R);
+        // a splat, not a circle: spokes of paint and drops flung out
+        for(let s=0;s<W.SPOKES;s++){const a=s*Math.PI*2/W.SPOKES+rnd()*0.6,len=W.R+30+rnd()*50;
+          for(let d=W.R*0.7;d<=len;d+=14)splash(p.id?p:who,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d,15);
+          splash(p.id?p:who,b.x+Math.cos(a)*(len+16),b.y+Math.sin(a)*(len+16),17);}
+        fx('bomb',b.x,b.y,b.by,String(b.team));}
+      else{g.slime.push({x:Math.round(b.x),y:Math.round(b.y),r:C.POW.slime.R,team:b.team,end:g.ct+C.POW.slime.LIFE});fx('goo',b.x,b.y,b.by,String(b.team));}
     }
 
     /* ── Phases ── */
@@ -325,7 +373,7 @@
       for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);
       balance();
       Object.assign(g,{ct:0,T:0,grid:newGrid(g.nt),L:layout(g.nt),counts:[0,0,0],score:[0,0,0],fx:[],end:null,lead:-1,leadAt:0,finalSaid:false,
-        orbs:[],nextOrb:C.ORB.FIRST,slime:[],fires:[],
+        orbs:[],nextOrb:C.ORB.FIRST,slime:[],fires:[],flying:[],
         tally:{right:0,cells:0,steals:0},qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       g.ver++;
       const k=[0,0,0];for(const p of order())ready(p,k[p.team]++);
@@ -360,8 +408,6 @@
         if(p.bot){bot(p,g.ct);botWalk(p,g.ct);p.heard=g.ct;}
         follow(p,T);
         if(p.mv&&g.ct-p.heard>C.STALE)p.mv=0;
-        // slime behind someone who has it (on the replay's clock)
-        if(p.slimeTo>T&&T-p.slimeAt>=C.POW.slime.GAP){p.slimeAt=T;g.slime.push({x:Math.round(p.x),y:Math.round(p.y),team:p.team,end:g.ct+C.POW.slime.LIFE});}
       }
       powers(T);
       for(let t=0;t<g.nt;t++)g.score[t]+=g.counts[t]*dt/1000/C.RATE;
@@ -384,9 +430,9 @@
           Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.away?1:0,p.bot?1:0,p.dev||'',p.cells||0,p.steals||0,
           p.mv||0,Math.round(rt),Math.round(p.lt||0),r1(p.lx??p.x),r1(p.ly??p.y),
           (p.recent||[]).filter(q=>q.t>rt-150).slice(-16).flatMap(q=>[Math.round(q.t-g.ct),Math.round(q.x),Math.round(q.y),q.f]),
-          p.pw&&p.pw.until>g.T?[p.pw.k,Math.round(p.pw.until-g.ct)]:0,p.powers||0];}),
+          p.pw&&p.pw.until>g.T?[p.pw.k,Math.round(p.pw.until-g.ct)]:0,p.powers||0,p.item||0];}),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12),
-        o:g.orbs.map(o=>[o.id,o.k,o.x,o.y]),sl:g.slime.map(s=>[s.x,s.y,s.team,Math.round(s.end-g.ct)])};
+        o:g.orbs.map(o=>[o.id,o.k,o.x,o.y]),sl:g.slime.map(s=>[s.x,s.y,s.team,Math.round(s.end-g.ct),s.r||0])};
       if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,
         me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.cells,p.steals,p.fixed,p.team,p.powers||0])};}
       return s;
@@ -399,8 +445,8 @@
     return {...s,grid:gridFrom(s.g||''),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],team:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],paint:a[8],q:a[9],rs:a[10],rk:a[11],cd:a[12],away:!!a[13],bot:!!a[14],dev:a[15],
         cells:a[16]||0,steals:a[17]||0,mv:a[18]||0,rt:a[19]||0,lt:a[20]||0,lx:a[21]??a[4],ly:a[22]??a[5],tr:points(a[23],s.ct),
-        pw:Array.isArray(a[24])?{k:a[24][0],until:s.ct+a[24][1]}:null,powers:a[25]||0})),
-      orbs:(s.o||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),slime:(s.sl||[]).map(a=>({x:a[0],y:a[1],team:a[2],end:s.ct+a[3]})),
+        pw:Array.isArray(a[24])?{k:a[24][0],until:s.ct+a[24][1]}:null,powers:a[25]||0,item:a[26]||null})),
+      orbs:(s.o||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),slime:(s.sl||[]).map(a=>({x:a[0],y:a[1],team:a[2],end:s.ct+a[3],r:a[4]||C.POW.slime.R})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7],powers:a[8]||0}]))}:null};
   }
@@ -488,7 +534,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,inSlime,ORB_SPOTS,botValue,createGame,unpack,snapGap,resultTable,
+  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,inSlime,throwTo,ORB_SPOTS,botValue,createGame,unpack,snapGap,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.PaintGame=api;

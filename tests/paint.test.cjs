@@ -188,48 +188,63 @@ test('pages: version meta, every script with ?v=__V__, the deploy stamps them, t
   for(const n of used)assert.match(audio,new RegExp(`\\n\\s+${n}\\(\\)\\{`),`sound "${n}" is made in audio.js`);
 });
 
-/* ── Power orbs (2026-11-30) ── */
-test('power orbs: they turn up beside the crates, at most 4; walking into one takes it; every kind about as likely', () => {
+/* ── Power orbs (2026-11-30): picked up into the item slot, used with the item button ── */
+test('power orbs: they turn up beside the crates, at most 4; walking in picks one up (one at a time); every kind about as likely', () => {
+  assert.equal(C.BLOCKS.length,9,'nine crates');
   const g=started(2);g.join('b0','B0',{bot:true});
   run(g,C.ORB.FIRST+100);assert.equal(g.orbs.length,2,'two to begin with');
   for(const o of g.orbs)assert.ok(P.ORB_SPOTS.some(s=>s.x===o.x&&s.y===o.y)&&!P.hits(o.x,o.y),'beside a crate, clear of it');
   g.players.delete('b0');run(g,C.ORB.EVERY*4);assert.ok(g.orbs.length<=C.ORB.MAX);
-  // walking into one: taken at once, by the first one there
-  const p=g.players.get('s0');g.orbs.length=0;g.orbs.push({id:999,k:'bomb',x:p.x+12,y:p.y});const before=own(g,p.team);
-  run(g,100);assert.equal(g.orbs.length,0);assert.equal(p.powers,1);assert.ok(g.fx.some(f=>f.k==='pick'&&f.by==='s0'&&f.w==='bomb|999'));
-  for(let i=0;i<C.N;i++){const q=P.cellXY(i);if(!g.L.block[i]&&g.L.pad[i]<0&&Math.hypot(q.x-p.x,q.y-p.y)<C.POW.bomb.R-6)assert.equal(g.grid[i],p.team+1,'the bomb: a big circle of my colour');}
-  assert.ok(own(g,p.team)>=before);assert.equal(p.paint,C.PAINT.FULL,'and it was free');
+  const p=g.players.get('s0');g.orbs.length=0;g.orbs.push({id:999,k:'bomb',x:p.x+12,y:p.y},{id:998,k:'speed',x:p.x-12,y:p.y});
+  run(g,100);assert.equal(p.item,'bomb','in my hand, not used yet');assert.equal(p.powers,1);assert.ok(g.fx.some(f=>f.k==='pick'&&f.by==='s0'&&f.w==='bomb|999'));
+  assert.equal(g.orbs.length,1,'hands full: the other orb stays');
+  // the bomb is thrown the way I face and lands a moment later: a big splat of my colour (free)
+  const to=P.throwTo(p.x,p.y,0);g.use('s0',0);assert.equal(p.item,null);assert.ok(g.fx.some(f=>f.k==='throw'));
+  run(g,C.POW.bomb.FLY-100);assert.ok(!g.fx.some(f=>f.k==='bomb'),'still in the air');run(g,200);assert.ok(g.fx.some(f=>f.k==='bomb'));
+  for(let i=0;i<C.N;i++){const q=P.cellXY(i);if(!g.L.block[i]&&g.L.pad[i]<0&&Math.hypot(q.x-to.x,q.y-to.y)<C.POW.bomb.R-6)assert.equal(g.grid[i],p.team+1,'a big circle (radius 5 cells)');}
+  assert.equal(p.paint,C.PAINT.FULL,'free');
   const n={},h=game(9);h.start();for(let i=0;i<1400;i++){h.orbs.length=0;const o=h.spawnOrb();n[o.k]=(n[o.k]||0)+1;}
   for(const k of C.POWERS)assert.ok(n[k]>140&&n[k]<260,`${k}: ${n[k]} of 1400`);
 });
 
-test('powers: speed, roller, slime last a while; supply fills the team; fireworks land; blast pushes the other team away', () => {
-  const g=started(4),[a,b,c,d]=['s0','s1','s2','s3'].map(id=>g.players.get(id));   // s0, s2 one team; s1, s3 the other
+test('powers when used: speed and roller last a while; supply fills the team; fireworks land; slime is a pool; blast pushes the other team', () => {
+  const g=started(4),[a,b,c]=['s0','s1','s2'].map(id=>g.players.get(id));
   assert.equal(a.team,c.team);assert.notEqual(a.team,b.team);
-  // speed: the phone walks faster; everybody sees it for 5 s
-  g.take('s0','speed');let u=P.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(q=>q.id==='s0');assert.equal(u.pw.k,'speed');
-  // roller: wide and free, even with an empty can
-  a.paint=0;const cells=a.cells;g.take('s0','roller');
+  const both=(id,k,ang=0)=>{g.take(id,k);g.use(id,ang);};
+  both('s0','speed');let u=P.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(q=>q.id==='s0');assert.equal(u.pw.k,'speed');
+  a.paint=0;const cells=a.cells;both('s0','roller');
   g.input({k:'pt',id:'s0',p:[[g.ct+10,a.x,a.y,1],[g.ct+600,a.x+100,a.y,1]],dx:1,dy:0,mv:1});run(g,C.DELAY+800);
   assert.ok(a.cells-cells>=25,`wide: ${a.cells-cells} cells for 100 px`);assert.equal(a.paint,0,'free');
-  // supply: everybody in the team +50 %
-  a.paint=10;c.paint=70;b.paint=10;g.take('s0','supply');assert.equal(a.paint,50);assert.equal(c.paint,C.PAINT.FULL);assert.equal(b.paint,10,'not the other team');
-  // fireworks: five blobs a second later
-  const mine=own(g,a.team);g.take('s0','fireworks');run(g,C.POW.fireworks.WAIT-200);assert.equal(g.fx.filter(f=>f.k==='firework').length,0);
+  a.paint=10;c.paint=70;b.paint=10;both('s0','supply');assert.equal(a.paint,50);assert.equal(c.paint,C.PAINT.FULL);assert.equal(b.paint,10,'not the other team');
+  const mine=own(g,a.team);both('s0','fireworks');run(g,C.POW.fireworks.WAIT-200);assert.equal(g.fx.filter(f=>f.k==='firework').length,0);
   run(g,400);assert.equal(g.fx.filter(f=>f.k==='firework').length,C.POW.fireworks.N);assert.ok(own(g,a.team)-mine>=20);
-  // slime: left behind while walking; the other team walks at half speed on it, my team doesn't
-  g.take('s2','slime');g.input({k:'pt',id:'s2',p:[[g.ct+10,c.x,c.y,1],[g.ct+800,c.x,c.y+120,1]],dx:0,dy:1,mv:1});run(g,C.DELAY+900);
-  assert.ok(g.slime.length>=4&&g.slime.every(s=>s.team===c.team));const s=g.slime[2];
-  assert.ok(P.inSlime(g.slime,b.team,s.x,s.y,g.ct));assert.ok(!P.inSlime(g.slime,a.team,s.x,s.y,g.ct));
-  run(g,C.POW.slime.LIFE+C.POW.slime.T);assert.ok(!P.inSlime(g.slime,b.team,s.x,s.y,g.ct),'it dries up');
-  // blast: the other team's sprayers near are pushed (a phone moves its own; a robot here), my team isn't; not twice in a row
-  g.join('r0','R0',{bot:true});const r=g.players.get('r0');r.team=b.team;
+  // slime: thrown, lands as a big pool; the other team walks at half speed in it, my team doesn't; it dries up
+  both('s2','slime',Math.PI/2);run(g,C.POW.bomb.FLY+60);assert.equal(g.slime.length,1);const s=g.slime[0];
+  assert.ok(s.r>=60&&P.inSlime(g.slime,b.team,s.x+s.r*0.6,s.y,g.ct)&&!P.inSlime(g.slime,a.team,s.x,s.y,g.ct));
+  run(g,C.POW.slime.LIFE);assert.ok(!P.inSlime(g.slime,b.team,s.x,s.y,g.ct),'it dries up');
+  // blast: the other team's sprayers near are pushed (a phone moves its own; a robot here); not my team; not twice in a row
+  g.join('r0','R0',{bot:true});const r=g.players.get('r0');r.team=b.team;r.item=null;
   for(const q of [b,c,r]){q.x=a.x+40;q.y=a.y;}r.vx=r.x;r.vy=r.y;const rx=r.vx;
-  g.fx.length=0;g.take('s0','blast');
+  g.fx.length=0;both('s0','blast');
   assert.ok(g.fx.some(f=>f.k==='knock'&&f.by==='s1'),'the phone is told to fly');assert.ok(!g.fx.some(f=>f.k==='knock'&&f.by==='s2'),'not my teammate');
   assert.ok(Math.abs(r.vx-rx)>=100&&r.vstun>g.ct,'the robot flies and is dizzy');
-  g.fx.length=0;g.take('s0','blast');assert.ok(!g.fx.some(f=>f.k==='knock'),'safe for a moment after being knocked');
-  // the snapshot carries the orbs and the slime
+  g.fx.length=0;both('s0','blast');assert.ok(!g.fx.some(f=>f.k==='knock'),'safe for a moment after being knocked');
   g.orbs.push({id:5,k:'roller',x:300,y:300});const z=P.unpack(JSON.parse(JSON.stringify(g.snapshot())));
   assert.deepEqual(z.orbs.at(-1),{id:5,k:'roller',x:300,y:300});assert.ok(Array.isArray(z.slime));
+});
+
+test('a phone\'s item button: its use waits for the pick-up the replay hasn\'t reached yet; a blast goes off when the replay gets there', () => {
+  const g=started(2),p=g.players.get('s0');g.orbs.length=0;
+  // the phone took a bomb and threw it at once (its messages are ahead of the replay)
+  g.input({k:'use',id:'s0',it:'bomb',t:g.ct,x:p.x,y:p.y,a:0});run(g,100);assert.ok(!g.fx.some(f=>f.k==='throw'),'not without the bomb');
+  g.take('s0','bomb');run(g,60);assert.ok(g.fx.some(f=>f.k==='throw'&&f.by==='s0'),'thrown as soon as the bomb is in hand');
+  // a use nobody's item matches is dropped after a while
+  g.input({k:'use',id:'s0',it:'speed',t:g.ct,x:p.x,y:p.y,a:0});run(g,3200);assert.equal(p.uses.length,0);
+  // the blast waits for the replay to reach the moment it was pressed
+  g.take('s0','blast');const at=g.ct+300;g.input({k:'use',id:'s0',it:'blast',t:at,x:p.x,y:p.y,a:0});
+  run(g,200);assert.ok(!g.fx.some(f=>f.k==='blast'));run(g,C.DELAY+400);assert.ok(g.fx.some(f=>f.k==='blast'&&f.by==='s0'));
+  // robots use what they pick up
+  const h=game(5);for(let i=0;i<6;i++)h.join('b'+i,'B'+i,{bot:true});h.start();run(h,90000);
+  assert.ok(h.fx.length>=0);let used=0;for(const q of h.players.values())used+=q.powers;assert.ok(used>=3,`robots picked up ${used}`);
+  assert.ok([...h.players.values()].every(q=>!q.item||h.ct-q.itemAt<7000),'and use them');
 });

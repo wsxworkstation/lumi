@@ -244,16 +244,17 @@
       const stun=p.bot?g.ct<p.vstun&&g.ct>p.vstun-C.POW.blast.STUN:false;
       return {id:p.id,name:p.name,team:p.team,seq:p.seq,x:p.x,y:p.y,fx:p.fx??(p.team%2?-1:1),fy:p.fy??0.3,mv,paint:roll?C.PAINT.FULL:p.paint,painting:mv&&(roll||p.paint>=1),away:p.away&&!p.bot,pw,stun,
         goo:moving&&P.inSlime(g.slime,p.team,p.x,p.y,g.ct)};});
-    window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct,orbs:g.orbs,slime:g.slime},now,{top:64,scale:1});
+    window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct,orbs:g.orbs,slime:g.slime},now,{top:64,scale:1,shake:true});
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;
       if(f.k==='lead'){const T=teamOf(Number(f.w));banner(`<b style="color:${T.color}">${T.zh}</b> 领先了！`);P.sfx.lead();}
       else if(f.k==='final'){banner('<b>最后 30 秒！</b> 快去抢地盘',3500);P.sfx.final();}
       else if(f.k==='pick'){const k=String(f.w).split('|')[0],p=g.players.get(f.by);P.sfx.pick();
         if(p)banner(`<b style="color:${teamOf(p.team).color}">${esc(p.name)}</b> 拿到「${C.POWER_ZH[k]||k}」`,2000);
-        if(k==='speed')P.sfx.speed();else if(k==='roller')P.sfx.roller();else if(k==='slime')P.sfx.slime();}
+}
       else if(f.k==='orb')P.sfx.orb();
       else if(f.k==='blast')P.sfx.blast();else if(f.k==='knock')P.sfx.knocked();else if(f.k==='bomb')P.sfx.bomb();
-      else if(f.k==='rocket')P.sfx.rocket();else if(f.k==='firework')P.sfx.firework();else if(f.k==='supply')P.sfx.supply();}
+      else if(f.k==='rocket')P.sfx.rocket();else if(f.k==='firework')P.sfx.firework();else if(f.k==='supply')P.sfx.supply();
+      else if(f.k==='throw')P.sfx.rocket();else if(f.k==='goo')P.sfx.slime();}
     PA?.music(g.ph==='play'||g.ph==='count'||g.ph==='pause'?(P.lenMs(g.len)-g.ct<=C.FINAL?'final':'main'):null);
     // the top bar: time left, every team's points and floor
     const left=P.lenMs(g.len)-g.ct;setHtml($('#clock'),mmss(left));

@@ -20,8 +20,10 @@
   // the power orbs and their effects (docs/spray-wars-art-2.md); the white ones are tinted to the team's colour
   for(const k of P.C.POWERS)ART_FILES['orb-'+k]=`orb-${k}.png`;
   for(const k of ['fx-blast','fx-bomb','fx-firework','fx-rocket','fx-speed','fx-supply','slime-0','slime-1','slime-2'])ART_FILES[k]=k+'.png';
+  // the third batch: oil drums and tyres (docs/spray-wars-art-3.md)
+  ART_FILES.barrels='barrels.png';ART_FILES.tires='tires.png';
   // where the drawing sits inside each prop picture [x, y, w, h] (the rest is empty space): that part is fitted to the crate's cells
-  const BOX={container:[15,21,161,101],dumpster:[19,7,105,81],crates:[11,7,121,81],pad:[16,10,96,108]};
+  const BOX={container:[15,21,161,101],dumpster:[19,7,105,81],crates:[11,7,121,81],pad:[16,10,96,108],barrels:[6,6,84,84],tires:[6,6,84,84]};
   const IMG={};let artVer=0;
   const POWER_COL={speed:'#00d8ff',blast:'#ff7a00',bomb:'#ff3b3b',fireworks:'#ffc21a',slime:'#8a4dff',roller:'#e9edf5',supply:'#00c2a8'};
   if(typeof Image!=='undefined'&&typeof document!=='undefined')for(const [k,file] of Object.entries(ART_FILES)){
@@ -106,15 +108,27 @@
   let over=null;
   function drawBlocks(g){
     C.BLOCKS.forEach(([c,r,w,h],n)=>{
-      const x=OX+c*CELL,y=OY+r*CELL,bw=w*CELL,bh=h*CELL,pic=n===0?'container':n===1||n===4?'dumpster':'crates';
+      const x=OX+c*CELL,y=OY+r*CELL,bw=w*CELL,bh=h*CELL,pic=C.BLOCK_KIND[n]||'crates';
       if(IMG[pic]){const [sx,sy,sw,sh]=BOX[pic];g.drawImage(IMG[pic],sx,sy,sw,sh,x-1,y-1,bw+5,bh+6);return;}
-      g.fillStyle='rgba(20,16,40,.28)';rrect(g,x+5,y+7,bw,bh,6);g.fill();
-      if(n===0){   // a shipping container with a tag
+      if(pic==='barrels'||pic==='tires'){g.fillStyle='rgba(20,16,40,.25)';for(const [ox,oy] of [[0.3,0.3],[0.72,0.32],[0.5,0.72]]){g.beginPath();g.arc(x+bw*ox+4,y+bh*oy+5,bw*0.24,0,TAU);g.fill();}}
+      else{g.fillStyle='rgba(20,16,40,.28)';rrect(g,x+5,y+7,bw,bh,6);g.fill();}
+      if(pic==='barrels'){   // oil drums seen from above
+        for(const [ox,oy] of [[0.3,0.3],[0.72,0.32],[0.5,0.72]]){const cx=x+bw*ox,cy=y+bh*oy,rr=bw*0.24;
+          g.fillStyle='#ff8a1f';g.strokeStyle=OUT;g.lineWidth=2.2;g.beginPath();g.arc(cx,cy,rr,0,TAU);g.fill();g.stroke();
+          g.strokeStyle='#b35400';g.lineWidth=1.6;g.beginPath();g.arc(cx,cy,rr*0.7,0,TAU);g.stroke();g.fillStyle='#1b1830';g.beginPath();g.arc(cx+rr*0.35,cy-rr*0.3,rr*0.14,0,TAU);g.fill();}
+        return;}
+      if(pic==='tires'){   // a pile of old tyres
+        for(const [ox,oy] of [[0.33,0.35],[0.68,0.4],[0.48,0.7]]){const cx=x+bw*ox,cy=y+bh*oy,rr=bw*0.23;
+          g.fillStyle='#2a2a33';g.strokeStyle=OUT;g.lineWidth=2;g.beginPath();g.arc(cx,cy,rr,0,TAU);g.fill();g.stroke();
+          g.fillStyle='#5d5a70';g.beginPath();g.arc(cx,cy,rr*0.45,0,TAU);g.fill();g.strokeStyle='#4a4a58';g.lineWidth=1.4;g.beginPath();g.arc(cx,cy,rr*0.75,0,TAU);g.stroke();}
+        g.strokeStyle='#ff2e88';g.lineWidth=2.5;g.beginPath();g.moveTo(x+bw*0.2,y+bh*0.2);g.quadraticCurveTo(x+bw*0.5,y+bh*0.05,x+bw*0.8,y+bh*0.25);g.stroke();
+        return;}
+      if(pic==='container'){   // a shipping container with a tag
         g.fillStyle='#2a9d8f';rrect(g,x,y,bw,bh,4);g.fill();g.strokeStyle=OUT;g.lineWidth=2.5;g.stroke();
         g.strokeStyle='rgba(10,40,40,.35)';g.lineWidth=2;for(let i=x+7;i<x+bw-4;i+=7){g.beginPath();g.moveTo(i,y+4);g.lineTo(i,y+bh-4);g.stroke();}
         g.fillStyle='rgba(255,255,255,.18)';g.fillRect(x+3,y+3,bw-6,5);
         tag(g,x+bw*0.32,y+bh*0.5,22,'#ff2e88',P.rng(3));tag(g,x+bw*0.7,y+bh*0.45,18,'#ffd400',P.rng(11));
-      }else if(n===1||n===4){   // a dumpster
+      }else if(pic==='dumpster'){   // a dumpster
         g.fillStyle='#2f8a4a';rrect(g,x,y,bw,bh,7);g.fill();g.strokeStyle=OUT;g.lineWidth=2.5;g.stroke();
         g.fillStyle='#3aa75a';rrect(g,x+4,y+4,bw/2-6,bh-8,4);g.fill();rrect(g,x+bw/2+2,y+4,bw/2-6,bh-8,4);g.fill();
         g.strokeStyle='rgba(10,40,20,.5)';g.lineWidth=2;g.beginPath();g.moveTo(x+bw/2,y+4);g.lineTo(x+bw/2,y+bh-4);g.stroke();
@@ -145,7 +159,7 @@
   // the pieces of the overlay worth drawing (crates with their shadows, pads), in world units
   const overRects=nt=>C.BLOCKS.map(([c,r,w,h])=>[OX+c*CELL-2,OY+r*CELL-2,w*CELL+10,h*CELL+12]).concat(C.PADS[nt].map(([c,r,w,h])=>[OX+c*CELL,OY+r*CELL,w*CELL,h*CELL]));
   function overlay(k,dpr,nt){
-    const key=k.toFixed(4)+'|'+dpr+'|'+nt+'|'+['container','dumpster','crates','pad'].map(n=>IMG[n]?1:0).join('');if(over&&over.key===key)return over;
+    const key=k.toFixed(4)+'|'+dpr+'|'+nt+'|'+['container','dumpster','crates','pad','barrels','tires'].map(n=>IMG[n]?1:0).join('');if(over&&over.key===key)return over;
     const cv=document.createElement('canvas');cv.width=Math.ceil(W*k*dpr);cv.height=Math.ceil(H*k*dpr);
     const g=cv.getContext('2d');g.scale(k*dpr,k*dpr);g.imageSmoothingQuality='high';drawPads(g,nt);drawBlocks(g);
     return over={key,cv};
@@ -296,12 +310,16 @@
       g.save();g.translate(o.x,o.y-4+b);g.scale(0.95,0.95);orbIcon(g,o.k);g.restore();}
   }
   /* ── Slime on the floor (another team walks at half speed on it): purple goo that shrinks as it dries ── */
-  function drawSlime(g,spots,now){
-    for(let i=0;i<(spots||[]).length;i++){const s=spots[i],left=s.end-now;if(left<=0)continue;const k=Math.min(1,left/600),r=C.POW.slime.R*(0.6+0.4*k),h=hash(s.x*7+s.y);
-      const im=IMG['slime-'+(h%3)];g.globalAlpha=Math.min(1,left/400);
-      if(im){g.save();g.translate(s.x,s.y);g.rotate((h%628)/100);g.drawImage(im,-r*1.25,-r*1.25,r*2.5,r*2.5);g.restore();g.globalAlpha=1;continue;}
-      g.fillStyle='#8a4dff';g.strokeStyle='#4b1fa8';g.lineWidth=1.8;g.beginPath();g.ellipse(s.x,s.y,r,r*0.8,(h%314)/100,0,TAU);g.fill();g.stroke();
-      g.fillStyle='rgba(255,255,255,.4)';g.beginPath();g.arc(s.x-r*0.3,s.y-r*0.25,r*0.22,0,TAU);g.fill();g.globalAlpha=1;}
+  function drawSlime(g,pools,now){
+    for(const s of pools||[]){const left=s.end-now;if(left<=0)continue;const k=Math.min(1,left/700),R=(s.r||C.POW.slime.R)*(0.55+0.45*k),h=hash(s.x*7+s.y),wob=now/400;
+      const im=IMG['slime-'+(h%3)];g.globalAlpha=Math.min(0.92,left/500);
+      if(im){g.save();g.translate(s.x,s.y);g.rotate((h%628)/100);g.drawImage(im,-R*1.15,-R*1.15,R*2.3,R*2.3);g.restore();}
+      else{g.fillStyle='#8a4dff';g.strokeStyle='#4b1fa8';g.lineWidth=3;g.beginPath();   // a wobbly puddle
+        for(let i=0;i<=24;i++){const a=i/24*TAU,rr=R*(0.86+0.1*Math.sin(a*3+h)+0.04*Math.sin(a*7+wob));const px=s.x+Math.cos(a)*rr,py=s.y+Math.sin(a)*rr*0.85;i?g.lineTo(px,py):g.moveTo(px,py);}
+        g.closePath();g.fill();g.stroke();
+        g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.ellipse(s.x-R*0.3,s.y-R*0.3,R*0.22,R*0.12,-0.5,0,TAU);g.fill();
+        g.fillStyle='rgba(190,160,255,.8)';for(let i=0;i<4;i++){const a=h+i*1.7,b=0.5+0.5*Math.sin(wob*2+i);g.beginPath();g.arc(s.x+Math.cos(a)*R*0.5,s.y+Math.sin(a)*R*0.4,2+b*3,0,TAU);g.fill();}}
+      g.globalAlpha=1;}
   }
   /* ── Around a sprayer with a power: speed lines, the roller's wide ring, slime drips, flying dust, dizzy stars ── */
   function aura(g,p,t){
@@ -328,10 +346,25 @@
       if(pic)g.drawImage(pic,f.x-R,f.y-R,R*2,R*2);else{g.strokeStyle=T.color;g.lineWidth=10*(1-e)+2;g.beginPath();g.arc(f.x,f.y,R,0,TAU);g.stroke();g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(f.x,f.y,R*0.8,0,TAU);g.stroke();}
       g.globalAlpha=1;}
     else if(f.k==='knock'){if(age>500)return;const e=age/500;g.globalAlpha=0.7*(1-e);g.fillStyle='#e8e4f0';for(let i=0;i<6;i++){const a=i*1.05;g.beginPath();g.arc(f.x+Math.cos(a)*(8+e*22),f.y+6+Math.sin(a)*(5+e*10),5*(1-e)+2,0,TAU);g.fill();}g.globalAlpha=1;}
-    else if(f.k==='bomb'){if(age>700)return;const e=age/700,R=C.POW.bomb.R*(0.4+0.9*Math.sqrt(e)),pic=tinted('fx-bomb',T.color);g.globalAlpha=1-e;
-      if(pic)g.drawImage(pic,f.x-R,f.y-R,R*2,R*2);else{g.fillStyle=T.color;for(let i=0;i<12;i++){const a=i*0.52+0.3,d=R*(0.7+(i%3)*0.15);g.beginPath();g.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d,6*(1-e)+3,0,TAU);g.fill();}
-        g.strokeStyle='#fff';g.lineWidth=4*(1-e);g.beginPath();g.arc(f.x,f.y,R*0.6,0,TAU);g.stroke();}
+    else if(f.k==='bomb'){if(age>900)return;const e=age/900,R=C.POW.bomb.R*(0.5+0.9*Math.sqrt(e)),pic=tinted('fx-bomb',T.color);
+      // a white flash, a shock ring, paint flung out in drops
+      if(age<160){g.globalAlpha=1-age/160;g.fillStyle='#fff';g.beginPath();g.arc(f.x,f.y,C.POW.bomb.R*0.7,0,TAU);g.fill();}
+      g.globalAlpha=1-e;g.strokeStyle='#fff';g.lineWidth=8*(1-e)+2;g.beginPath();g.arc(f.x,f.y,R*1.05,0,TAU);g.stroke();
+      g.strokeStyle=T.color;g.lineWidth=5*(1-e)+1;g.beginPath();g.arc(f.x,f.y,R*0.95,0,TAU);g.stroke();
+      if(pic)g.drawImage(pic,f.x-R*1.1,f.y-R*1.1,R*2.2,R*2.2);
+      g.fillStyle=T.color;g.strokeStyle=OUT;g.lineWidth=1.5;for(let i=0;i<16;i++){const a=i*0.393+(hash(f.id+i)%100)/100,d=R*(0.9+((hash(f.id*3+i)%60)/100)),r0=7*(1-e)+2;
+        g.beginPath();g.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d-Math.sin(e*Math.PI)*20,r0,0,TAU);g.fill();g.stroke();}
       g.globalAlpha=1;}
+    else if(f.k==='throw'){const W=C.POW.bomb.FLY;if(age>W)return;const [k,tm,to]=String(f.w).split('|'),[x1,y1]=(to||'').split(',').map(Number),e=age/W,x=f.x+(x1-f.x)*e,y=f.y+(y1-f.y)*e,hgt=Math.sin(e*Math.PI)*70;
+      g.fillStyle='rgba(20,16,40,.3)';g.beginPath();g.ellipse(x,y+8,9*(1-hgt/140),3.5*(1-hgt/140),0,0,TAU);g.fill();   // the shadow on the ground
+      const im=IMG['orb-'+k];g.save();g.translate(x,y-hgt);g.rotate(age/90);
+      if(im)g.drawImage(im,-14,-14,28,28);
+      else if(k==='bomb'){g.fillStyle=OUT;g.beginPath();g.arc(0,0,10,0,TAU);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(5,-6);g.lineTo(9,-11);g.stroke();
+        g.fillStyle='#ffe14d';g.beginPath();g.arc(9,-12,3+Math.random()*1.5,0,TAU);g.fill();g.fillStyle=(C.TEAMS[Number(tm)]||C.TEAMS[0]).color;g.beginPath();g.arc(-3,-2,3,0,TAU);g.fill();}
+      else{g.fillStyle='#8a4dff';g.strokeStyle='#4b1fa8';g.lineWidth=2;g.beginPath();g.arc(0,0,11,0,TAU);g.fill();g.stroke();g.fillStyle='rgba(255,255,255,.5)';g.beginPath();g.arc(-4,-4,3,0,TAU);g.fill();}
+      g.restore();}
+    else if(f.k==='goo'){if(age>600)return;const e=age/600,R=C.POW.slime.R*(0.6+0.6*e);g.globalAlpha=1-e;g.fillStyle='#8a4dff';g.strokeStyle='#4b1fa8';g.lineWidth=1.5;
+      for(let i=0;i<10;i++){const a=i*0.628,d=R*(0.8+0.2*(i%2));g.beginPath();g.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d*0.85,6*(1-e)+2,0,TAU);g.fill();g.stroke();}g.globalAlpha=1;}
     else if(f.k==='rocket'){const W=C.POW.fireworks.WAIT;if(age>W)return;const [tm,list]=String(f.w).split('|'),c=(C.TEAMS[Number(tm)]||C.TEAMS[0]).color,xy=(list||'').split(',').map(Number),e=age/W,im=IMG['fx-rocket'];
       for(let i=0;i+1<xy.length;i+=2){const x1=xy[i],y1=xy[i+1],x=f.x+(x1-f.x)*e,y=f.y+(y1-f.y)*e-Math.sin(e*Math.PI)*160,vx=x1-f.x,vy=y1-f.y-Math.cos(e*Math.PI)*160*Math.PI;
         g.fillStyle=c;g.globalAlpha=0.6;for(let k=1;k<5;k++){const ee=Math.max(0,e-k*0.03);g.beginPath();g.arc(f.x+(x1-f.x)*ee,f.y+(y1-f.y)*ee-Math.sin(ee*Math.PI)*160,4-k*0.6,0,TAU);g.fill();}g.globalAlpha=1;
@@ -350,6 +383,8 @@
      opt: {top, padR, me (my id), scale (labels)} ── */
   function render(ctx,w,h,dpr,st,now,opt={}){
     const v=viewport(w,h,opt),k=v.k;
+    if(opt.shake){let s=0;for(const f of st.fx||[])if(f.k==='bomb'){const age=st.ct-f.at;if(age>=0&&age<320)s=Math.max(s,(1-age/320)*7);}
+      if(s){v.ox+=(Math.random()-0.5)*2*s*k;v.oy+=(Math.random()-0.5)*2*s*k;}}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#3d3550';ctx.fillRect(0,0,w,h);
     ctx.drawImage(background(k,dpr).cv,v.ox,v.oy,W*k,H*k);
     ctx.setTransform(dpr*k,0,0,dpr*k,dpr*v.ox,dpr*v.oy);
@@ -396,5 +431,11 @@
       for(let i=0;i<3;i++){g.beginPath();g.arc(n.x+p.fx*(4+Math.random()*10),n.y+(Math.random()-0.5)*8,1+Math.random()*2.5,0,TAU);g.fill();}g.restore();}
   }
 
-  root.PaintStage={render,viewport,preview,sprayer,background,overlay,paintLayer,ART_FILES,POWER_COL,get art(){return artVer;}};
+  function drawOrbIcon(cv,k){
+    if(!cv)return;const g=cv.getContext('2d'),s=cv.width;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,s,s);
+    const im=IMG['orb-'+k];if(im){g.drawImage(im,0,0,s,s);return;}
+    g.translate(s/2,s/2);g.scale(s/40,s/40);g.fillStyle=POWER_COL[k]||'#fff';g.strokeStyle=OUT;g.lineWidth=2.6;g.beginPath();g.arc(0,0,17,0,TAU);g.fill();g.stroke();
+    g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(-5,-6,5,0,TAU);g.fill();orbIcon(g,k);g.setTransform(1,0,0,1,0,0);
+  }
+  root.PaintStage={render,viewport,preview,sprayer,background,overlay,paintLayer,drawOrbIcon,ART_FILES,POWER_COL,get art(){return artVer;}};
 })(globalThis);
