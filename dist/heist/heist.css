@@ -90,7 +90,7 @@ canvas.thief-pic.mine{width:170px;height:140px}
 .icon-btn svg{width:100%;height:100%}
 #flip{display:none}body.turned #flip{display:block}
 #side{position:absolute;right:0;top:0;bottom:0;width:124px;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;
-  padding:8px 8px calc(10px + env(safe-area-inset-bottom));background:rgba(24,30,92,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-left:1px solid rgba(255,255,255,.16);z-index:3}
+  padding:8px 8px calc(10px + env(safe-area-inset-bottom));background:rgba(24,30,92,.94);border-left:1px solid rgba(255,255,255,.16);z-index:3}   /* (no blur: blurring over a picture that changes every frame is slow on phones) */
 .purse{display:grid;gap:6px}
 .purse div{display:grid;justify-items:center;padding:4px 2px;border-radius:12px;background:rgba(255,255,255,.07)}
 .purse small{font:800 10px var(--read);letter-spacing:.06em;color:#c6ccf5}

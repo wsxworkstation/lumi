@@ -230,7 +230,9 @@
   }
   /* A thief alone (the waiting screen, the results): walking on the spot, looking left and right. */
   function preview(cv,col,now,bag=0){
-    const dpr=Math.min(2,devicePixelRatio||1),w=cv.clientWidth||cv.width,h=cv.clientHeight||cv.height;
+    // (only while it is on screen: a hidden one has no size, and taking its pixel size instead made it grow every frame
+    //  on screens with scaling — the whole page slowed down during the game, 2026-11-29)
+    const dpr=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
     if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
     const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
     const k=Math.min(w,h)/52;c.setTransform(dpr*k,0,0,dpr*k,dpr*w/2,dpr*h*0.6);

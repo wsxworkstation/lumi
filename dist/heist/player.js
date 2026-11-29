@@ -36,7 +36,7 @@
   }
   // a thief walking on the spot on the waiting screens (in my colour once I have one)
   let previewOn=false;
-  function previews(){const list=ui.querySelectorAll('canvas.thief-pic');if(!list.length||!document.body.contains(list[0])){previewOn=false;return;}
+  function previews(){const list=ui.querySelectorAll('canvas.thief-pic');if(!list.length||ui.classList.contains('hidden')){previewOn=false;return;}
     const t=now();list.forEach(c=>window.HeistStage.preview(c,c.dataset.col,t,Number(c.dataset.bag)||0));requestAnimationFrame(previews);}
   const startPreviews=()=>{if(!previewOn){previewOn=true;requestAnimationFrame(previews);}};
 
@@ -410,7 +410,7 @@
   }
 
   /* ── Every frame while playing: my own walk (and telling the teacher's computer), everyone else smoothed, the picture ── */
-  const disp=new Map();let last=now();
+  const disp=new Map();let last=now(),lastDrawn=null;
   function frame(){
     requestAnimationFrame(frame);
     const tn=now(),dt=Math.min(0.1,(tn-last)/1000);last=tn;
@@ -435,6 +435,7 @@
       let d=disp.get(p.id);if(!d||Math.hypot(d.x-tx,d.y-ty)>200){d={x:tx,y:ty};disp.set(p.id,d);}
       d.x+=(tx-d.x)*k;d.y+=(ty-d.y)*k;return {...p,x:d.x,y:d.y};
     });
+    if(local)lastDrawn=Object.fromEntries(ps.filter(p=>p.id!==myId()&&!p.in).map(p=>[p.id,[p.x,p.y]]));   // (for the test scripts)
     const near=nearVault();
     window.HeistStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,vs:S.v,ps,fx:S.fx,ld:S.ld},tn,{padR:SIDE,me:myId(),near:near?.id});
   }
@@ -443,5 +444,5 @@
 
   findRooms();
   const ver=G.freshen(()=>!!room);if(ver)$('#ver').textContent='版本 '+ver;
-  if(local){window.__phone={get S(){return S;},get mine(){return mine;},id:myId,pos,doDash,doOpen,nearVault,charges,setStick:(x,y)=>{joy.dx=x;joy.dy=y;}};}   // test mode only
+  if(local){window.__phone={get S(){return S;},get mine(){return mine;},id:myId,pos,doDash,doOpen,nearVault,charges,drawn:()=>lastDrawn,setStick:(x,y)=>{joy.dx=x;joy.dy=y;}};}   // test mode only
 })();

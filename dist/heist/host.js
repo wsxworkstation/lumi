@@ -222,6 +222,7 @@
   function frame(){
     requestAnimationFrame(frame);
     if($('#stage').classList.contains('hidden'))return;
+    step();   // (the game moves on every frame the screen draws, not only 30 times a second: walking looked jerky)
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph;
     window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],fx:g.fx,ld:g.leader},now,{top:64});
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(SND[f.k])G.sfx[SND[f.k]]();
