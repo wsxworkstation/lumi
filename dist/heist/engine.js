@@ -31,6 +31,7 @@
     // where vaults stand, the first ones first (a small class gets the middle of the town)
     SPOTS:[[600,337],[390,337],[810,337],[190,210],[1010,465],[1010,210],[190,465],[390,90],[810,590],[810,90],[390,590],
       [600,210],[600,465],[170,337],[1030,337],[600,80],[600,600]],
+    LOOKS:6,                                // six thief looks (Codex's pictures), the student picks one
     COUNT:3000,AWAY:10000,MAX_PLAYERS:40,MINUTES:[3,7],LAST:30000,MOVE_OK:260,   // MOVE_OK: a phone's place is taken unless it is this far off
     COLORS:['#ff5c7a','#3dd6ff','#ffd23f','#7dff6b','#ff9a3d','#c08bff','#ff6bd6','#3dffc8','#6b9bff','#ffffff','#ffb3a1','#b8ff3d'],
     BOT:[4000,9000]                         // a robot answers in 4–13 s
@@ -62,6 +63,7 @@
   const inGuard=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<(C.SAFE_R+C.GUARD)**2);
   const nearestSafe=(x,y)=>C.SAFE.reduce((a,s)=>Math.hypot(s[0]-x,s[1]-y)<Math.hypot(a[0]-x,a[1]-y)?s:a);
   const vaultCount=n=>clamp(Math.round(n*0.6)+4,6,C.SPOTS.length);
+  const look=v=>{const n=Math.floor(Number(v));return Number.isFinite(n)?((n%C.LOOKS)+C.LOOKS)%C.LOOKS:0;};
   const unit=(dx,dy)=>{dx=Number(dx)||0;dy=Number(dy)||0;const l=Math.hypot(dx,dy);return l>0.01?[dx/l,dy/l]:[0,0];};
 
   /* Robots find their way round the buildings on a grid of 25 px squares (a search from the goal). */
@@ -109,20 +111,21 @@
     g.join=(id,name,o={})=>{
       id=String(id||'');if(!id)return null;let p=g.players.get(id);
       if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
-        p={id,name:String(name||'').trim().slice(0,24)||'?',seq,col:seq%C.COLORS.length,bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0};
+        p={id,name:String(name||'').trim().slice(0,24)||'?',seq,col:seq%C.COLORS.length,av:o.av!=null?look(o.av):Math.floor(rnd()*C.LOOKS),bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0};
         g.players.set(id,p);if(g.ph!=='lobby')ready(p,g.players.size-1);}
-      else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;p.seen=clock();p.away=false;}
+      else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;if(o.av!=null)p.av=look(o.av);p.seen=clock();p.away=false;}
       g.kicked=g.kicked.filter(k=>k!==id);
       return p;
     };
     g.kick=id=>{const p=g.players.get(id);if(p&&p.in)leave(p);if(g.players.delete(id))g.kicked.push(id);};
     g.input=m=>{
       if(!m||!m.id)return null;
-      if(m.k==='join')return g.join(m.id,m.name,{dev:m.dev,lv:m.lv});
+      if(m.k==='join')return g.join(m.id,m.name,{dev:m.dev,lv:m.lv,av:m.av});
       const p=g.players.get(m.id);if(!p)return null;
       p.seen=clock();p.away=false;
       switch(m.k){
         case 'hi':return p;
+        case 'av':p.av=look(m.av);return p;   // a new look (the waiting screen)
         case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);else if(p.in)leave(p);return p;
         case 'mv':return move(p,m)?p:null;
         case 'dash':return dash(p,m)?p:null;
@@ -210,7 +213,7 @@
     function finish(outcome){
       const pool=order().map(p=>{
         let firstOk=0;const still=[];for(const [i,ok] of p.st?.first||[]){if(ok)firstOk++;else if(!p.st.fixed.has(i))still.push(i);}
-        return {id:p.id,name:p.name,col:p.col,bot:p.bot,lv:p.lv,score:p.score||0,bag:p.bag||0,stole:p.stole||0,steals:p.steals||0,lost:p.lost||0,opened:p.opened||0,
+        return {id:p.id,name:p.name,col:p.col,av:p.av||0,bot:p.bot,lv:p.lv,score:p.score||0,bag:p.bag||0,stole:p.stole||0,steals:p.steals||0,lost:p.lost||0,opened:p.opened||0,
           firstOk,firstN:p.st?.first.size||0,right:p.st?.right||0,wrong:p.st?.wrong||0,fixed:p.st?.fixed.size||0,still};
       }).sort((a,b)=>b.score-a.score||b.right-a.right||a.name.localeCompare(b.name));
       pool.forEach((p,i)=>{p.rank=i&&p.score===pool[i-1].score?pool[i-1].rank:i+1;});   // the same gems, the same place
@@ -287,10 +290,10 @@
         v:g.vaults.map(v=>[v.id,v.x,v.y,v.st,v.by,Math.round(v.next),v.gold?1:0,Object.entries(v.lock).filter(([,u])=>u>g.ct).map(([id,u])=>[id,Math.round(u)])]),
         p:order().map(p=>[p.id,p.name,p.col,p.seq,r1(p.x||0),r1(p.y||0),r2(p.dx||0),r2(p.dy||0),p.bag||0,p.score||0,p.in||0,Math.round(p.sh||0),
           p.dash?[r1(p.dash.x),r1(p.dash.y),r2(p.dash.dx),r2(p.dash.dy),Math.round(p.dash.t0)]:0,Math.round(p.dcd||0),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.gain||0,
-          p.away?1:0,p.bot?1:0,p.dev||'',p.stole||0,p.lost||0,p.opened||0,p.streak||0,r2(p.fx??1),r2(p.fy??0),p.mseq||0,p.charges||0]),
+          p.away?1:0,p.bot?1:0,p.dev||'',p.stole||0,p.lost||0,p.opened||0,p.streak||0,r2(p.fx??1),r2(p.fy??0),p.mseq||0,p.charges||0,p.av||0]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
       if(g.end){const e=g.end;s.end={o:e.outcome,th:e.thief,op:e.opener,ta:e.tally,
-        r:e.players.map(p=>[p.id,p.rank,p.score,p.stole,p.lost,p.opened,p.firstOk,p.firstN,p.right,p.fixed,p.bag,p.name,p.col,p.bot?1:0])};}
+        r:e.players.map(p=>[p.id,p.rank,p.score,p.stole,p.lost,p.opened,p.firstOk,p.firstN,p.right,p.fixed,p.bag,p.name,p.col,p.bot?1:0,p.av||0])};}
       return s;
     };
     return g;
@@ -301,9 +304,9 @@
       v:(s.v||[]).map(a=>({id:a[0],x:a[1],y:a[2],st:a[3],by:a[4],next:a[5],gold:!!a[6],lock:Object.fromEntries(a[7]||[])})),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],bag:a[8],score:a[9],in:a[10],sh:a[11],
         dash:Array.isArray(a[12])?{x:a[12][0],y:a[12][1],dx:a[12][2],dy:a[12][3],t0:a[12][4]}:null,dcd:a[13],q:a[14],rs:a[15],rk:a[16],cd:a[17],gain:a[18],
-        away:!!a[19],bot:!!a[20],dev:a[21],stole:a[22],lost:a[23],opened:a[24],streak:a[25],fx:a[26],fy:a[27],mseq:a[28],charges:a[29]||0})),
+        away:!!a[19],bot:!!a[20],dev:a[21],stole:a[22],lost:a[23],opened:a[24],streak:a[25],fx:a[26],fy:a[27],mseq:a[28],charges:a[29]||0,av:a[30]||0})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
-      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],stole:a[3],lost:a[4],opened:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],bag:a[10],name:a[11],col:a[12],bot:!!a[13]}))}:null};
+      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],stole:a[3],lost:a[4],opened:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],bag:a[10],name:a[11],col:a[12],bot:!!a[13],av:a[14]||0}))}:null};
   }
   /* Snapshots: Supabase's free plan allows 100 messages a second, and every phone that receives one counts (and so do
      the phones' own walking messages). Returns [the shortest gap after something happened, the regular gap] in ms. */
@@ -389,7 +392,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,clamp,rng,pickRoom,lenMs,confine,walk,speed,dashPos,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,W,H,clamp,rng,pickRoom,lenMs,look,confine,walk,speed,dashPos,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.HeistGame=api;

@@ -206,3 +206,20 @@ test('pages: version meta, every script with ?v=__V__, the deploy stamps them, t
   assert.ok(wf.includes('dist/heist/index.html')&&wf.includes('dist/heist/host.html'));
   assert.ok(fs.statSync(path.join(__dirname,'../dist/assets/lumi-heist-qr.png')).size>500);
 });
+
+test('looks: six of them, picked on joining or changed later, carried in snapshots and results', () => {
+  const g=game();g.join('s0','S0',{av:4});g.join('s1','S1',{av:9});g.join('s2','S2');
+  assert.equal(P(g,'s0').av,4);assert.equal(P(g,'s1').av,9%C.LOOKS);assert.ok(P(g,'s2').av>=0&&P(g,'s2').av<C.LOOKS);
+  g.input({k:'av',id:'s0',av:-1});assert.equal(P(g,'s0').av,C.LOOKS-1);
+  g.start();run(g,C.COUNT+10);
+  let s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.p.find(p=>p.id==='s0').av,C.LOOKS-1);
+  g.finish('time');s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.end.r.find(p=>p.id==='s0').av,C.LOOKS-1);
+});
+
+test('pictures: every file the game asks for is in dist/heist/img, and every file there is used', () => {
+  require('../dist/heist/stage.js');
+  const files=globalThis.HeistStage.ART_FILES,dir=path.join(__dirname,'../dist/heist/img');
+  const extra=['cover.webp','logo.png'];   // (used by the pages' CSS and HTML)
+  assert.deepEqual(fs.readdirSync(dir).sort(),[...new Set([...Object.values(files),...extra])].sort());
+  for(let i=0;i<C.LOOKS;i++)assert.ok(files['thief-'+i]&&files[`thief-${i}-tint`],`look ${i}`);
+});

@@ -19,6 +19,8 @@
   let me=readMe();
   const DEV=(()=>{let d=store('lumi-heist-dev',undefined,sessionStorage);if(!d){d=Math.random().toString(36).slice(2,8);store('lumi-heist-dev',d,sessionStorage);}return d;})();
   const myId=()=>me?(me.guest?'g:':'s:')+me.id:'';
+  // my thief's look (one of six, Codex's pictures): kept on this phone, picked at random the first time, changed on the waiting screen
+  let myLook=(()=>{const v=Number(store('lumi-heist-look'));if(Number.isInteger(v)&&v>=0&&v<C.LOOKS)return v;const r=Math.floor(Math.random()*C.LOOKS);store('lumi-heist-look',String(r));return r;})();
   G.pressFeedback();
   const HA=window.HeistAudio;HA?.setup({key:'lumi-heist-sound'});
   const buzz=ms=>{if(navigator.vibrate)try{navigator.vibrate(ms);}catch{}};
@@ -29,7 +31,8 @@
   const gameNow=()=>!S?0:S.ph==='play'&&off!=null?now()+off:S.ct;
 
   /* ── Screens outside the game (room list, name, lobby, end) ── */
-  const brand=sub=>`<div class="brand"><h1 class="logo">午夜怪盗</h1><p class="logo-en">${sub}</p></div>`;
+  // (Codex's emblem, no words, over the title)
+  const brand=sub=>`<div class="brand"><img class="logo-img" src="./img/logo.png" alt="" onerror="this.remove()"><h1 class="logo">午夜怪盗</h1><p class="logo-en">${sub}</p></div>`;
   function screen(html,key=''){
     if(key&&ui.dataset.key===key)return false;ui.dataset.key=key;
     ui.innerHTML=`<div class="screen"><div class="box">${html}</div></div>`;ui.classList.remove('hidden');setPlaying(false);return true;
@@ -37,7 +40,7 @@
   // a thief walking on the spot on the waiting screens (in my colour once I have one)
   let previewOn=false;
   function previews(){const list=ui.querySelectorAll('canvas.thief-pic');if(!list.length||ui.classList.contains('hidden')){previewOn=false;return;}
-    const t=now();list.forEach(c=>window.HeistStage.preview(c,c.dataset.col,t,Number(c.dataset.bag)||0));requestAnimationFrame(previews);}
+    const t=now();list.forEach(c=>window.HeistStage.preview(c,c.dataset.col,t,Number(c.dataset.bag)||0,Number(c.dataset.look)||0));requestAnimationFrame(previews);}
   const startPreviews=()=>{if(!previewOn){previewOn=true;requestAnimationFrame(previews);}};
 
   /* ── 1. Find the teacher's room ── */
@@ -52,7 +55,7 @@
     const best=new Map();for(const r of rooms.values()){if(Date.now()-r.at>=6000||r.ph==='closed')continue;const o=best.get(r.room);if(!o||r.at>o.at)best.set(r.room,r);}
     const list=[...best.values()].sort((a,b)=>a.room<b.room?-1:1),down=net.downFor()>4000;
     const key='rooms:'+(down?'down':list.map(r=>r.room+'/'+r.n+'/'+(r.hid||'')).join(','));
-    if(!screen(`<canvas class="thief-pic cover" data-col="${C.COLORS[0]}" data-bag="6"></canvas>${brand('NIGHT HEIST')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
+    if(!screen(`<div class="cover-art" aria-hidden="true"></div>${brand('NIGHT HEIST')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
       :down?`<p class="sub"><b class="warn">连不上网络</b><br>请检查 Wi-Fi 或流量<br><small>Can't connect. Check your internet.</small></p>`
       :`<p class="sub dots">等老师开房间 Waiting for the teacher</p>`}`,key))return;
     ui.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>pickRoom(b.dataset.room,b.dataset.hid));startPreviews();
@@ -110,7 +113,7 @@
   }
 
   /* ── 3. Join and listen ── */
-  const sendJoin=()=>send({k:'join',name:me.name,dev:DEV,lv:me.level||''});
+  const sendJoin=()=>send({k:'join',name:me.name,dev:DEV,lv:me.level||'',av:myLook});
   function joinRoom(){
     net.leave('heist-lobby');up=`heist-${room}-u`;joinedAt=now();goFullscreen();
     const mineHost=p=>!p?.hid||!host||p.hid===host;
@@ -386,13 +389,16 @@
     dash:'<svg viewBox="0 0 32 32" fill="none" stroke="#ffd23f" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h9M3 16h11M5 21h9"/><path d="M17 9l9 7-9 7z" fill="#ffd23f"/></svg>'};
   function lobby(){
     const n=S.p.length,col=C.COLORS[mine?.col]||'#5ee7ff';
-    const drew=screen(`${head()}<div class="me-card" style="--c:${col}"><canvas class="thief-pic mine" data-col="${col}" data-bag="0"></canvas>
-      <p class="me-name">${esc(me?.name||'')}</p><p class="small">你的怪盗 Your thief</p></div>
+    const drew=screen(`${head()}<div class="me-card" style="--c:${col}"><div class="look-row"><button class="look-btn" id="lookPrev" aria-label="上一个造型">‹</button>
+      <canvas class="thief-pic mine" id="myThief" data-col="${col}" data-bag="0" data-look="${myLook}"></canvas><button class="look-btn" id="lookNext" aria-label="下一个造型">›</button></div>
+      <p class="me-name">${esc(me?.name||'')}</p><p class="small">点箭头换造型 Tap the arrows to change your look</p></div>
       <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">今晚有 <b>${n}</b> 个怪盗</p>
       <div class="tips4"><div>${ICON.walk}<b>拖动走路</b><span>左手在画面上拖</span></div><div>${ICON.vault}<b>开保险箱</b><span>答对拿宝石</span></div>
         <div>${ICON.safe}<b>回安全屋</b><span>存进去才算分</span></div><div>${ICON.dash}<b>冲刺抢宝石</b><span>答对得冲刺，撞人抢一半</span></div></div>
       <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col);
-    if(drew!==false)startPreviews();
+    if(drew!==false){startPreviews();
+      const turnLook=d=>{myLook=(myLook+d+C.LOOKS)%C.LOOKS;store('lumi-heist-look',String(myLook));const cv=$('#myThief');if(cv)cv.dataset.look=myLook;send({k:'av',av:myLook});};
+      $('#lookPrev').onclick=()=>turnLook(-1);$('#lookNext').onclick=()=>turnLook(1);}
   }
   function ending(){
     const e=S.end;if(!e)return;const m=e.r.find(p=>p.id===myId()),col=C.COLORS[mine?.col]||'#5ee7ff',th=e.r.find(p=>p.id===e.th);
@@ -400,7 +406,7 @@
     const podium=e.r.slice(0,3).map(p=>`<div class="pd" style="--c:${C.COLORS[p.col]||'#fff'}"><em>${p.rank}</em><b>${esc(p.name)}</b><span><i class="gem"></i>${p.score}</span></div>`).join('');
     const drew=screen(`<div class="res res-phone" style="--c:${col}">
       <div class="res-ribbon"><b>${m?`第 ${m.rank} 名`:'行动结束'}</b><span>${m&&m.rank===1?'BEST THIEF':'HEIST OVER'}</span></div>
-      ${m?`<canvas class="thief-pic mine" data-col="${col}" data-bag="${Math.min(30,m.score)}"></canvas><p class="res-me">${esc(me?.name||'')}</p>
+      ${m?`<canvas class="thief-pic mine" data-col="${col}" data-bag="${Math.min(30,m.score)}" data-look="${myLook}"></canvas><p class="res-me">${esc(me?.name||'')}</p>
         <p class="res-gems"><i class="gem"></i>${m.score} <small>颗宝石</small></p>
         <div class="res-stats">${tile(m.stole,'抢到')}${tile(m.lost,'被抢')}${tile(m.opened,'开锁')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
       <div class="res-top"><h3>今晚的大盗</h3>${podium}</div>
@@ -428,7 +434,7 @@
     // everyone else, smoothed toward where the teacher's computer has them heading
     const since=G.clamp((t-S.ct)/1000,0,1),k=Math.min(1,dt*10);
     const ps=S.p.map(p=>{
-      if(p.id===myId())return {...p,x:pos.x,y:pos.y,fx:pos.fx,fy:pos.fy,dx:walking?qx:0,dy:walking?qy:0,dash:myDash};
+      if(p.id===myId())return {...p,av:myLook,x:pos.x,y:pos.y,fx:pos.fx,fy:pos.fy,dx:walking?qx:0,dy:walking?qy:0,dash:myDash};
       let tx=p.x,ty=p.y;
       if(p.dash){const P=G.dashPos(p.dash,t);disp.set(p.id,{x:P.x,y:P.y});return {...p,x:P.x,y:P.y};}
       if(play&&!p.in&&(p.dx||p.dy)){const P=G.walk(p.x,p.y,p.dx,p.dy,G.speed(p.bag)*since);tx=P.x;ty=P.y;}

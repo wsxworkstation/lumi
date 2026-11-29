@@ -153,7 +153,7 @@
     const pct=p=>p.firstN?Math.round(p.firstOk/p.firstN*100)+'%':'—';
     const t=e.tally;
     const tile=(n,label)=>`<div class="st"><b data-n="${n}">0</b><small>${label}</small></div>`;
-    const podium=[1,0,2].map(i=>top[i]).filter(Boolean).map(p=>`<div class="pod p${p.rank<=3?p.rank:3}" style="--c:${colorOf(p)}"><canvas class="pod-thief" data-col="${colorOf(p)}" data-bag="${Math.min(30,p.score)}"></canvas>
+    const podium=[1,0,2].map(i=>top[i]).filter(Boolean).map(p=>`<div class="pod p${p.rank<=3?p.rank:3}" style="--c:${colorOf(p)}"><canvas class="pod-thief" data-col="${colorOf(p)}" data-bag="${Math.min(30,p.score)}" data-look="${p.av||0}"></canvas>
       <b>${esc(p.name)}</b><span class="gems"><i class="gem"></i>${p.score}</span><em>${p.rank}</em></div>`).join('');
     $('#end').innerHTML=`<div class="res">
       <div class="res-ribbon"><b>${e.outcome==='stop'?'结束':'行动结束'}</b><span>${e.outcome==='stop'?'GAME OVER':'HEIST OVER'}</span></div>
@@ -174,7 +174,7 @@
       $('#end').querySelectorAll('.st b').forEach(b=>{b.textContent=String(Math.round(Number(b.dataset.n)*ease));});if(k<1)requestAnimationFrame(count);};
     requestAnimationFrame(count);
     const spin=()=>{if($('#end').classList.contains('hidden'))return;const now=performance.now();
-      $('#end').querySelectorAll('.pod-thief').forEach(cv=>window.HeistStage.preview(cv,cv.dataset.col,now,Number(cv.dataset.bag)));requestAnimationFrame(spin);};
+      $('#end').querySelectorAll('.pod-thief').forEach(cv=>window.HeistStage.preview(cv,cv.dataset.col,now,Number(cv.dataset.bag),Number(cv.dataset.look)));requestAnimationFrame(spin);};
     $('#end').classList.remove('hidden');requestAnimationFrame(spin);
     $('#again').onclick=()=>startGame();$('#lobby').onclick=()=>{game.toLobby();snapNow();view();};
     $('#mine').onclick=()=>$('#who').classList.toggle('hidden');

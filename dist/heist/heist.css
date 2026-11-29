@@ -60,7 +60,14 @@ i.gem{display:inline-block;width:.78em;height:.9em;margin:0 .18em -.06em 0;verti
 .field:focus{border-color:var(--gold)}
 .again{margin:14px 0 0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 canvas.thief-pic{display:block;margin:0 auto}
-canvas.thief-pic.cover{width:150px;height:130px;margin:0 auto -18px}
+/* Codex's pictures: the cover on the room list, the emblem over the title */
+.cover-art{width:100%;height:min(30vh,220px);margin:0 0 4px;border-radius:18px;background:#2d3479 url('./img/cover.webp') center/cover no-repeat;box-shadow:0 12px 30px rgba(10,14,50,.45)}
+.logo-img{display:block;width:min(170px,46vw);height:auto;margin:0 auto -6px;filter:drop-shadow(0 6px 14px rgba(10,14,50,.5))}
+.cover-art+.brand .logo-img{margin-top:-62px}
+.console header .logo-img{display:inline-block;width:96px;margin:0 2px -6px 0;vertical-align:middle}
+/* the waiting screen: change the look with the arrows */
+.look-row{display:flex;align-items:center;justify-content:center;gap:4px}
+.look-btn{width:44px;height:44px;flex:none;border:1.5px solid rgba(255,255,255,.3);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font:900 28px/1 var(--read);padding:0 0 4px}
 .me-card{width:min(320px,86vw);margin:6px auto 12px;padding:8px 12px 12px;border-radius:22px;border:1.5px solid var(--c);
   background:radial-gradient(70% 70% at 50% 38%,color-mix(in srgb,var(--c) 30%,transparent),transparent 72%),rgba(20,26,80,.45);box-shadow:0 0 26px color-mix(in srgb,var(--c) 25%,transparent)}
 canvas.thief-pic.mine{width:170px;height:140px}
