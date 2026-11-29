@@ -138,11 +138,11 @@
   setInterval(()=>{$('#net').classList.toggle('hidden',!up||!S||kicked||now()-lastSnapAt<4000||S.ph==='end');},1000);
 
   function onQuestions(p){for(const [i,q] of p.items||[])qs[i]=q;qKey='';drawAsk();}
-  let lastRs=null,lastPh='';
+  let lastRs=null,lastPh='';const snapTimes=[];
   function onSnap(raw){
     if(kicked||!up)return;
     if(raw.hid){if(!host)host=raw.hid;else if(raw.hid!==host){if(now()-Math.max(lastSnapAt,joinedAt)<8000)return;host=raw.hid;mine=null;}}
-    const s=P.unpack(raw),t=now();lastSnapAt=t;
+    const s=P.unpack(raw),t=now();lastSnapAt=t;snapTimes.push(Math.round(t));if(snapTimes.length>200)snapTimes.shift();
     if(s.k?.includes(myId())){kicked=true;up='';message('老师把你移出了房间。<br>The teacher removed you.','再加入 Join again',()=>location.reload());return;}
     const was=S?.ph;
     // this phone's clock → the game's clock (the freshest snapshot wins, drifting slowly so a late one can't jerk it back)
@@ -444,6 +444,6 @@
   findRooms();
   const ver=P.freshen(()=>!!room);if(ver)$('#ver').textContent='版本 '+ver;
   // test mode only: a script can hold a direction, read where I am and how much paint is left
-  if(local)window.__phone={get S(){return S;},get mine(){return mine;},get pos(){return pos;},get paint(){return paintLeft;},get grid(){return grid;},id:myId,
+  if(local||qp.has('debug'))window.__phone={get snaps(){return snapTimes;},get S(){return S;},get mine(){return mine;},get pos(){return pos;},get paint(){return paintLeft;},get grid(){return grid;},id:myId,
     hold(dx,dy){forced=dx||dy?P.snapDir(dx,dy):null;},openAsk,closeAsk};
 })();

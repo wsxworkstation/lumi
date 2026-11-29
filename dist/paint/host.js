@@ -267,7 +267,7 @@
   if(/^\d{4}$/.test(saved))openCode(saved);else setTimeout(()=>openCode(P.pickRoom(inUse())),2300);
   drawPlayers();showLast();requestAnimationFrame(frame);
   if(qp.has('demo'))useQuestions(DEMO,'示范题目');
-  if(local)Object.defineProperty(window,'__paint',{configurable:true,get:()=>game});   // test mode only: lets a script set up a situation
+  if(local||qp.has('debug'))Object.defineProperty(window,'__paint',{configurable:true,get:()=>game});   // test mode only: lets a script set up a situation
   const busy=()=>game.players.size>0||game.ph!=='lobby'||game.qs.length;
   const showUpdate=v=>{const el=$('#update');if(!el||!v||v===VER)return;el.classList.remove('hidden');
     $('#updateBtn').onclick=()=>{if(game.ph!=='lobby'&&game.ph!=='end'&&!confirm('还有一局在进行，现在更新会结束它。继续？'))return;
