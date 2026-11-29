@@ -59,7 +59,19 @@
     lead(){noise(0.12,{f:800,f2:3500,q:4,v:0.16});noise(0.12,{f:3500,f2:700,q:4,v:0.16,at:0.13});[57,60,64].forEach(n=>tone(midi(n+12),0.35,{type:'sawtooth',v:0.035,lp:2200,at:0.28,send:0.3}));},
     // the last 30 seconds: an air horn
     final(){for(let i=0;i<3;i++)[0,7].forEach(d=>tone(midi(58+d),i<2?0.18:0.6,{type:'sawtooth',v:0.06,lp:2400,at:i*0.22,a:0.02}));},
-    steal(){tone(520,0.1,{type:'square',v:0.03,f2:820,lp:2000});}
+    steal(){tone(520,0.1,{type:'square',v:0.03,f2:820,lp:2000});},
+    // power orbs: one turns up, picked up, and each power's own sound
+    orb(){[1568,2093,2637].forEach((f,i)=>tone(f,0.18,{v:0.025,at:i*0.06,send:0.4}));},
+    pick(){[67,71,74,79].forEach((n,i)=>tone(midi(n+12),0.14,{type:'square',v:0.035,at:i*0.045,lp:3200,send:0.3}));},
+    speed(){noise(0.45,{f:600,f2:4200,q:0.8,v:0.12});tone(300,0.35,{type:'sawtooth',v:0.04,f2:1200,lp:2400});},
+    blast(){tone(110,0.45,{v:0.35,f2:40});noise(0.5,{f:1800,f2:150,type:'lowpass',v:0.3,send:0.2});noise(0.3,{f:500,f2:4000,q:0.7,v:0.08,at:0.05});},
+    knocked(){tone(620,0.12,{type:'triangle',v:0.08});tone(900,0.5,{type:'triangle',v:0.06,f2:250,at:0.1});noise(0.2,{f:300,type:'lowpass',v:0.15,at:0.45});},
+    bomb(){noise(0.5,{f:1200,f2:120,type:'lowpass',v:0.32,send:0.25});tone(90,0.4,{v:0.3,f2:35});noise(0.25,{f:3000,f2:800,q:1.2,v:0.1,at:0.05});},
+    rocket(){noise(0.9,{f:700,f2:5000,q:3,v:0.07});tone(400,0.9,{type:'triangle',v:0.03,f2:1600});},
+    firework(){noise(0.35,{f:2500,f2:600,type:'lowpass',v:0.18,send:0.3});for(let i=0;i<6;i++)noise(0.04,{f:7000,type:'highpass',v:0.05,at:0.12+i*0.06});},
+    slime(){tone(180,0.25,{type:'sine',v:0.12,f2:90});tone(260,0.18,{type:'sine',v:0.08,f2:140,at:0.1});},
+    roller(){noise(0.6,{f:900,f2:1800,q:1.5,v:0.08});[60,64,67].forEach((n,i)=>tone(midi(n+12),0.2,{type:'triangle',v:0.05,at:0.1+i*0.07,send:0.3}));},
+    supply(){[72,76,79,84,88].forEach((n,i)=>tone(midi(n),0.3,{type:'triangle',v:0.06,at:i*0.06,send:0.4}));}
   };
   const JINGLE={
     win(){[[60,0],[64,0.12],[67,0.24],[72,0.36],[71,0.56],[72,0.68],[76,0.86]].forEach(([n,at])=>tone(midi(n+12),0.4,{type:'square',v:0.05,at,lp:3000,send:0.35}));

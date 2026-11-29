@@ -38,6 +38,18 @@
     // each team's home pad (always its colour; nobody can paint it; not counted)
     PADS:{2:[[0,11,3,3],[43,11,3,3]],3:[[0,0,3,3],[43,0,3,3],[21,22,4,3]]},
     BOT:[4000,8000],          // a robot answers in 4–8 s
+    /* Power orbs (2026-11-30, the teacher's idea): they turn up next to the container, dumpsters and crates; whoever
+       walks into one gets it at once (no button). At most MAX on the yard; the first ones after FIRST ms, then one more
+       every EVERY ms while there are fewer than MAX. Every kind is equally likely (no help for the team behind).
+       speed: 5 s at ×1.6 · blast: pushes the other teams' sprayers within 4 cells away (they can't move for a moment)
+       · bomb: a big circle of your colour where you stand, free · fireworks: a second later five blobs of your colour
+       land around the yard · slime: for 6 s you leave slime behind you; other teams walk at half speed on it
+       · roller: for 6 s your spray is twice as wide and costs nothing · supply: everybody in your team gets +50 % paint. */
+    ORB:{MAX:4,FIRST:4000,EVERY:12000,R:28},
+    POWERS:['speed','blast','bomb','fireworks','slime','roller','supply'],
+    POW:{speed:{T:5000,K:1.6},blast:{R:96,PUSH:150,FLY:420,STUN:1000,SAFE:2500},bomb:{R:72},fireworks:{N:5,R:44,WAIT:1000},
+      slime:{T:6000,LIFE:4000,R:22,K:0.5,GAP:110},roller:{T:6000,BRUSH:52},supply:{ADD:0.5}},
+    POWER_ZH:{speed:'加速',blast:'击飞',bomb:'颜料炸弹',fireworks:'颜色烟花',slime:'粘液',roller:'大滚筒',supply:'全队补给'},
     SKINS:['#f6d2b4','#e8b48c','#c98d62','#a86b44','#7d4a2c','#f1c39b']
   };
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -67,10 +79,19 @@
     for(const b of RECTS){const qx=clamp(x,b.x,b.x+b.w),qy=clamp(y,b.y,b.y+b.h);if((qx-x)**2+(qy-y)**2<r*r)return true;}
     return false;
   }
-  /* Walk dist px along (dx,dy) from (x,y), sliding along walls and crates. */
+  /* Walk dist px along (dx,dy) from (x,y), sliding along walls and crates: each small step, anything overlapping a wall
+     or a crate is pushed back out (round a corner along its normal), so nobody sticks on an edge or a corner.
+     (2026-11-30: moving one axis at a time stuck on crate corners when the way was a hair off straight.) */
+  function pushOut(x,y){
+    const r=C.PR;x=clamp(x,OX+r,OX+C.AW-r);y=clamp(y,OY+r,OY+C.AH-r);
+    for(const b of RECTS){const qx=clamp(x,b.x,b.x+b.w),qy=clamp(y,b.y,b.y+b.h),ex=x-qx,ey=y-qy,d2=ex*ex+ey*ey;if(d2>=r*r)continue;
+      if(d2>1e-12){const d=Math.sqrt(d2);x=qx+ex/d*r;y=qy+ey/d*r;}
+      else{const l=x-b.x,rr=b.x+b.w-x,t=y-b.y,bt=b.y+b.h-y,m=Math.min(l,rr,t,bt);if(m===l)x=b.x-r;else if(m===rr)x=b.x+b.w+r;else if(m===t)y=b.y-r;else y=b.y+b.h+r;}}
+    return {x,y};
+  }
   function walk(x,y,dx,dy,dist){
     let left=dist;
-    while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const nx=x+dx*s;if(!hits(nx,y))x=nx;const ny=y+dy*s;if(!hits(x,ny))y=ny;}
+    while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=pushOut(x+dx*s,y+dy*s);x=q.x;y=q.y;}
     return {x,y};
   }
   /* How fast: what is AHEAD px in front decides (your colour fast, another team's slow, bare concrete normal). */
@@ -81,8 +102,8 @@
   }
   /* Spray: the cells within BRUSH of (x,y) take the team's colour, at most budget of them (cells already that colour
      cost nothing; pads and crates never change). on(i, before) for each. Returns how many. */
-  function spray(grid,L,team,x,y,budget,on){
-    const R=C.BRUSH,v=team+1;let n=0;if(budget<1)return 0;
+  function spray(grid,L,team,x,y,budget,on,R=C.BRUSH){
+    const v=team+1;let n=0;if(budget<1)return 0;
     const c0=Math.max(0,Math.floor((x-R-OX)/CELL)),c1=Math.min(COLS-1,Math.floor((x+R-OX)/CELL));
     const r0=Math.max(0,Math.floor((y-R-OY)/CELL)),r1=Math.min(ROWS-1,Math.floor((y+R-OY)/CELL));
     for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
@@ -101,6 +122,11 @@
     for(let s=0;s<40&&hits(x,y);s++){const a=s*2.4,rr=8+s*3;x=clamp(x+Math.cos(a)*rr,OX+C.PR+1,OX+C.AW-C.PR-1);y=clamp(y+Math.sin(a)*rr,OY+C.PR+1,OY+C.AH-C.PR-1);}
     return {x,y};
   }
+  /* Where power orbs turn up: next to the middle of each side of every crate (clear of walls and crates). */
+  const ORB_SPOTS=RECTS.flatMap(b=>{const cx=b.x+b.w/2,cy=b.y+b.h/2,o=C.PR+18;
+    return [[cx,b.y-o],[cx,b.y+b.h+o],[b.x-o,cy],[b.x+b.w+o,cy]].filter(([x,y])=>!hits(x,y)).map(([x,y])=>({x:Math.round(x),y:Math.round(y)}));});
+  /* Is (x,y) on another team's slime? (spots: [{x,y,team,end}], now: the game's clock) */
+  function inSlime(spots,team,x,y,now){const R=C.POW.slime.R+C.PR*0.5;for(const s of spots||[])if(s.team!==team&&s.end>now&&(s.x-x)**2+(s.y-y)**2<R*R)return true;return false;}
   /* The grid travels as text: one digit a cell (0 bare, 1–3 a team). */
   const gridStr=g=>{let s='';for(let i=0;i<N;i+=230)s+=String.fromCharCode.apply(null,Array.from(g.subarray(i,i+230),v=>48+v));return s;};
   const gridFrom=(s,out=new Uint8Array(N))=>{for(let i=0;i<N;i++){const v=(s.charCodeAt(i)||48)-48;out[i]=v>=0&&v<=3?v:0;}return out;};
@@ -117,7 +143,7 @@
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
     const g={ph:'lobby',paused:'',cd:0,ct:0,T:0,len:4,nt:2,qs:[],players:new Map(),kicked:[],seq:0,
       L:layout(2),grid:newGrid(2),counts:[0,0,0],score:[0,0,0],fx:[],id:1,ver:0,lead:-1,leadAt:0,finalSaid:false,
-      tally:{right:0,cells:0,steals:0},qStat:[],end:null};
+      tally:{right:0,cells:0,steals:0},qStat:[],end:null,orbs:[],nextOrb:1e12,slime:[],fires:[]};
     const here=p=>p.bot||!p.away;
     const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
     g.order=order;
@@ -133,7 +159,7 @@
     }
     function ready(p,k){
       const at=spawnAt(g.nt,p.team,k);
-      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
+      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,vfast:0,vstun:0,pw:null,roll:0,slimeTo:0,slimeAt:0,safe:0,powers:0,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
         queue:shuffle(g.qs.map((_,i)=>i)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},botNext:0,goal:null,goalAt:0,stuck:null});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -200,13 +226,14 @@
     // The newest points of everyone's way (they go to the phones, which draw the others along them)
     function addRecent(p,q){const r=p.recent;let i=r.length;while(i>0&&r[i-1].t>q.t)i--;if(i>0&&r[i-1].t===q.t)return;r.splice(i,0,q);if(r.length>30)r.shift();}
     // Paint where p stands (if the can isn't empty).
+    const counted=p=>(i,before)=>{if(before){g.counts[before-1]--;p.steals++;g.tally.steals++;}g.counts[p.team]++;p.cells++;g.tally.cells++;};
     function paintAt(p){
-      if(p.paint<1)return;
-      const n=spray(g.grid,g.L,p.team,p.x,p.y,Math.floor(p.paint),(i,before)=>{
-        if(before){g.counts[before-1]--;p.steals++;g.tally.steals++;}
-        g.counts[p.team]++;p.cells++;g.tally.cells++;});
-      if(n){p.paint-=n;g.ver++;}
+      const roll=p.roll>g.T;if(!roll&&p.paint<1)return;
+      const n=spray(g.grid,g.L,p.team,p.x,p.y,roll?1e9:Math.floor(p.paint),counted(p),roll?C.POW.roller.BRUSH:C.BRUSH);
+      if(n){if(!roll)p.paint-=n;g.ver++;}
     }
+    // free paint (a bomb, a firework): a circle of p's colour
+    function splash(p,x,y,R){if(spray(g.grid,g.L,p.team,x,y,1e9,counted(p),R))g.ver++;}
     // A straight line to (x,y) in small steps, painting if the phone was painting (a jump if it is far: the phone was asleep).
     function lineTo(p,x,y,f){
       const d=Math.hypot(x-p.x,y-p.y);if(d<1e-6)return;
@@ -225,21 +252,24 @@
        the computer's clock) and leaves points like a phone; the replay follows them like everybody's, so robots and
        students are drawn and painted the same way on every screen. It walks to ground that isn't its team's and answers
        when the can is empty. ── */
-    function botPoint(p,t){const q={t,x:p.vx,y:p.vy,f:1};p.path.push(q);addRecent(p,q);p.vLast=t;p.lt=t;p.lx=q.x;p.ly=q.y;}
+    function botPoint(p,t,f=1){const q={t,x:p.vx,y:p.vy,f};p.path.push(q);addRecent(p,q);p.vLast=t;p.lt=t;p.lx=q.x;p.ly=q.y;}
     function botWalk(p,to){
       while(p.simT<to){const dt=Math.min(to-p.simT,50);p.simT+=dt;if(!p.dx&&!p.dy)continue;
-        let left=C.SPEED*speedK(g.grid,p.team,p.vx,p.vy,p.dx,p.dy)*dt/1000;
+        let left=C.SPEED*speedK(g.grid,p.team,p.vx,p.vy,p.dx,p.dy)*(p.simT<p.vfast?C.POW.speed.K:1)*(inSlime(g.slime,p.team,p.vx,p.vy,p.simT)?C.POW.slime.K:1)*dt/1000;
         while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=walk(p.vx,p.vy,p.dx,p.dy,s);if(q.x===p.vx&&q.y===p.vy)break;p.vx=q.x;p.vy=q.y;}
         if(p.simT-p.vLast>=80)botPoint(p,p.simT);}
     }
     function botHead(p,t,d){if(d[0]===p.dx&&d[1]===p.dy)return;botPoint(p,t);[p.dx,p.dy]=d;p.mv=p.dx||p.dy?1:0;}
     function pickGoal(p,T){
+      // a power orb close by: often go and get it
+      const near=g.orbs.filter(o=>Math.hypot(o.x-p.vx,o.y-p.vy)<300);if(near.length&&rnd()<0.6){const o=near[Math.floor(rnd()*near.length)];p.goal={i:-1,x:o.x,y:o.y};p.goalAt=T;return;}
       let best=null,bs=1e9;
       for(let k=0;k<18;k++){const i=Math.floor(rnd()*N);if(g.L.block[i]||g.L.pad[i]>=0||g.grid[i]===p.team+1)continue;
         const c=cellXY(i),d=Math.hypot(c.x-p.vx,c.y-p.vy)*(g.grid[i]?0.75:1)+rnd()*120;if(d<bs){bs=d;best={i,x:c.x,y:c.y};}}
       p.goal=best||{i:-1,...cellXY(Math.floor(rnd()*N))};p.goalAt=T;
     }
     function bot(p,T){
+      if(T<p.vstun){p.dx=p.dy=0;p.mv=0;return;}
       if(p.paint<1){botHead(p,T,[0,0]);
         if(!p.botNext)p.botNext=g.ct+C.BOT[0]+rnd()*(C.BOT[1]-C.BOT[0]);
         if(g.ct>=p.botNext&&g.ct>=p.cd&&p.q>=0){answer(p,{q:p.q,v:botValue(g.qs[p.q],rnd()<0.75)});p.botNext=p.paint>=1?0:g.ct+C.BOT[0]+rnd()*(C.BOT[1]-C.BOT[0]);}
@@ -251,12 +281,51 @@
       botHead(p,T,snapDir(p.goal.x-p.vx,p.goal.y-p.vy));
     }
 
+    /* ── Power orbs ── */
+    function spawnOrb(){
+      const free=ORB_SPOTS.filter(s=>!g.orbs.some(o=>Math.hypot(o.x-s.x,o.y-s.y)<60));if(!free.length)return null;
+      const s=free[Math.floor(rnd()*free.length)],o={id:g.id++,k:C.POWERS[Math.floor(rnd()*C.POWERS.length)],x:s.x,y:s.y};
+      g.orbs.push(o);fx('orb',o.x,o.y,'',o.k);return o;
+    }
+    g.spawnOrb=spawnOrb;
+    function powers(T){
+      if(g.ct>=g.nextOrb){if(g.orbs.length<C.ORB.MAX){spawnOrb();if(g.ct<C.ORB.FIRST+100)spawnOrb();}g.nextOrb=g.ct+C.ORB.EVERY;}
+      // whoever's replay walks into an orb takes it (everybody is followed on the same clock: the first one there gets it)
+      for(const p of order()){if(p.away&&!p.bot)continue;
+        for(const o of [...g.orbs])if((o.x-p.x)**2+(o.y-p.y)**2<C.ORB.R**2){g.orbs.splice(g.orbs.indexOf(o),1);take(p,o,T);}}
+      for(const f of [...g.fires])if(g.ct>=f.at){g.fires.splice(g.fires.indexOf(f),1);const p=g.players.get(f.by)||{team:f.team,steals:0,cells:0};
+        for(const [x,y] of f.spots){splash({...p,team:f.team,steals:0,cells:0},x,y,C.POW.fireworks.R);fx('firework',x,y,f.by,String(f.team));}}
+      if(g.slime.length&&g.slime[0].end<=g.ct)g.slime=g.slime.filter(s=>s.end>g.ct);
+    }
+    g.take=(id,k)=>{const p=g.players.get(id);if(p)take(p,{id:g.id++,k,x:p.x,y:p.y},g.T);};   // (tests)
+    function take(p,o,T){
+      const P=C.POW,k=o.k;p.powers++;fx('pick',o.x,o.y,p.id,k+'|'+o.id);
+      const timed=d=>{p.pw={k,until:T+d};};
+      if(k==='speed'){timed(P.speed.T);p.vfast=g.ct+P.speed.T;}
+      else if(k==='roller'){timed(P.roller.T);p.roll=T+P.roller.T;}
+      else if(k==='slime'){timed(P.slime.T);p.slimeTo=T+P.slime.T;p.slimeAt=-1e9;}
+      else if(k==='bomb'){splash(p,p.x,p.y,P.bomb.R);fx('bomb',p.x,p.y,p.id,String(p.team));}
+      else if(k==='supply'){for(const q of g.players.values())if(q.team===p.team)q.paint=Math.min(C.PAINT.FULL,(q.paint||0)+C.PAINT.FULL*P.supply.ADD);fx('supply',p.x,p.y,p.id,String(p.team));}
+      else if(k==='fireworks'){const spots=[];
+        for(let n=0;n<60&&spots.length<P.fireworks.N;n++){const i=Math.floor(rnd()*N);if(g.L.block[i]||g.L.pad[i]>=0)continue;const c=cellXY(i);
+          if(spots.some(([x,y])=>Math.hypot(x-c.x,y-c.y)<140))continue;spots.push([Math.round(c.x),Math.round(c.y)]);}
+        g.fires.push({at:g.ct+P.fireworks.WAIT,team:p.team,by:p.id,spots});fx('rocket',p.x,p.y,p.id,p.team+'|'+spots.flat().join(','));}
+      else if(k==='blast'){fx('blast',p.x,p.y,p.id,String(p.team));
+        // the other teams' sprayers near (where the replay has them): pushed straight away (each phone moves its own)
+        for(const q of g.players.values()){if(q.team===p.team||g.ct<q.safe||(q.away&&!q.bot))continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d>P.blast.R)continue;
+          const a=d>1?Math.atan2(q.y-p.y,q.x-p.x):rnd()*Math.PI*2;q.safe=g.ct+P.blast.SAFE;
+          if(q.bot){botPoint(q,q.simT);const to=walk(q.vx,q.vy,Math.cos(a),Math.sin(a),P.blast.PUSH);q.vx=to.x;q.vy=to.y;botPoint(q,q.simT+P.blast.FLY,0);
+            q.simT+=P.blast.FLY;q.vstun=q.simT+P.blast.STUN;q.dx=q.dy=0;q.mv=0;}
+          fx('knock',q.x,q.y,q.id,Math.round(a*100)/100+'|'+p.id);}}
+    }
+
     /* ── Phases ── */
     g.start=()=>{
       if(!g.qs.length)return false;
       for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);
       balance();
       Object.assign(g,{ct:0,T:0,grid:newGrid(g.nt),L:layout(g.nt),counts:[0,0,0],score:[0,0,0],fx:[],end:null,lead:-1,leadAt:0,finalSaid:false,
+        orbs:[],nextOrb:C.ORB.FIRST,slime:[],fires:[],
         tally:{right:0,cells:0,steals:0},qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       g.ver++;
       const k=[0,0,0];for(const p of order())ready(p,k[p.team]++);
@@ -269,7 +338,7 @@
       const players=order().map(p=>{
         let firstOk=0;const still=[];for(const [i,ok] of p.st?.first||[]){if(ok)firstOk++;else if(!p.st.fixed.has(i))still.push(i);}
         return {id:p.id,name:p.name,team:p.team,bot:p.bot,lv:p.lv,firstOk,firstN:p.st?.first.size||0,right:p.st?.right||0,wrong:p.st?.wrong||0,fixed:p.st?.fixed.size||0,still,
-          cells:p.cells||0,steals:p.steals||0};
+          cells:p.cells||0,steals:p.steals||0,powers:p.powers||0};
       });
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
@@ -291,7 +360,10 @@
         if(p.bot){bot(p,g.ct);botWalk(p,g.ct);p.heard=g.ct;}
         follow(p,T);
         if(p.mv&&g.ct-p.heard>C.STALE)p.mv=0;
+        // slime behind someone who has it (on the replay's clock)
+        if(p.slimeTo>T&&T-p.slimeAt>=C.POW.slime.GAP){p.slimeAt=T;g.slime.push({x:Math.round(p.x),y:Math.round(p.y),team:p.team,end:g.ct+C.POW.slime.LIFE});}
       }
+      powers(T);
       for(let t=0;t<g.nt;t++)g.score[t]+=g.counts[t]*dt/1000/C.RATE;
       // who leads (said when it changes, at most every 4 s)
       if(g.ct-g.leadAt>=1000){g.leadAt=g.ct;const s=g.score.slice(0,g.nt),top=Math.max(...s),lead=s.indexOf(top);
@@ -311,10 +383,12 @@
         p:order().map(p=>{const r1=v=>Math.round(v*10)/10,rt=p.done||0;return [p.id,p.name,p.team,p.seq,r1(p.x),r1(p.y),Math.round((p.dx||0)*100)/100,Math.round((p.dy||0)*100)/100,
           Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.away?1:0,p.bot?1:0,p.dev||'',p.cells||0,p.steals||0,
           p.mv||0,Math.round(rt),Math.round(p.lt||0),r1(p.lx??p.x),r1(p.ly??p.y),
-          (p.recent||[]).filter(q=>q.t>rt-150).slice(-16).flatMap(q=>[Math.round(q.t-g.ct),Math.round(q.x),Math.round(q.y),q.f])];}),
-        fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
+          (p.recent||[]).filter(q=>q.t>rt-150).slice(-16).flatMap(q=>[Math.round(q.t-g.ct),Math.round(q.x),Math.round(q.y),q.f]),
+          p.pw&&p.pw.until>g.T?[p.pw.k,Math.round(p.pw.until-g.ct)]:0,p.powers||0];}),
+        fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12),
+        o:g.orbs.map(o=>[o.id,o.k,o.x,o.y]),sl:g.slime.map(s=>[s.x,s.y,s.team,Math.round(s.end-g.ct)])};
       if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,
-        me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.cells,p.steals,p.fixed,p.team])};}
+        me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.cells,p.steals,p.fixed,p.team,p.powers||0])};}
       return s;
     };
     return g;
@@ -324,9 +398,11 @@
   function unpack(s){
     return {...s,grid:gridFrom(s.g||''),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],team:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],paint:a[8],q:a[9],rs:a[10],rk:a[11],cd:a[12],away:!!a[13],bot:!!a[14],dev:a[15],
-        cells:a[16]||0,steals:a[17]||0,mv:a[18]||0,rt:a[19]||0,lt:a[20]||0,lx:a[21]??a[4],ly:a[22]??a[5],tr:points(a[23],s.ct)})),
+        cells:a[16]||0,steals:a[17]||0,mv:a[18]||0,rt:a[19]||0,lt:a[20]||0,lx:a[21]??a[4],ly:a[22]??a[5],tr:points(a[23],s.ct),
+        pw:Array.isArray(a[24])?{k:a[24][0],until:s.ct+a[24][1]}:null,powers:a[25]||0})),
+      orbs:(s.o||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),slime:(s.sl||[]).map(a=>({x:a[0],y:a[1],team:a[2],end:s.ct+a[3]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
-      end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7]}]))}:null};
+      end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7],powers:a[8]||0}]))}:null};
   }
   /* Snapshots: Supabase's free plan allows 100 messages a second, and every phone that receives one counts.
      The regular gap for this many phones, given how many messages a second the phones are sending up (up). */
@@ -334,9 +410,9 @@
 
   /* Results as a table (tab separated, pastes straight into Excel). Robots are left out. */
   function resultTable(end){
-    const head=['名字 Name','队 Team','第一次就答对 First try','第一次答对率 %','一共答对 Right','答错 Wrong','订正 Fixed','还不会的题 Still wrong','涂了几格 Cells','抢了几格 Taken'];
+    const head=['名字 Name','队 Team','第一次就答对 First try','第一次答对率 %','一共答对 Right','答错 Wrong','订正 Fixed','还不会的题 Still wrong','涂了几格 Cells','抢了几格 Taken','道具 Powers'];
     const rows=end.players.filter(p=>!p.bot).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[p.name,C.TEAMS[p.team]?.zh||'',`${p.firstOk}/${p.firstN}`,p.firstN?Math.round(p.firstOk/p.firstN*100):'',
-      p.right,p.wrong,p.fixed,p.still.map(i=>i+1).join(' '),p.cells,p.steals]);
+      p.right,p.wrong,p.fixed,p.still.map(i=>i+1).join(' '),p.cells,p.steals,p.powers||0]);
     return [head,...rows].map(r=>r.join('\t')).join('\n');
   }
 
@@ -412,7 +488,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,botValue,createGame,unpack,snapGap,resultTable,
+  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,inSlime,ORB_SPOTS,botValue,createGame,unpack,snapGap,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.PaintGame=api;

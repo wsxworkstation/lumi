@@ -162,7 +162,7 @@
   }
   function phase(was,ph){
     if(ph==='play'&&was==='count'){P.sfx.go();buzz(60);}
-    if(ph==='count'){closeAsk();emptySaid=false;}
+    if(ph==='count'){closeAsk();emptySaid=false;mineOrbs.clear();boostTo=rollTo=slimeTo=stunTo=-1e9;fly=null;}
     if(ph==='end'){closeAsk();PA?.spray(false);if(S.end&&S.end.o!=='stop'){const w=S.end.win;PA?.jingle(w>=0&&w===mine?.team?'win':'lose');}}
     if(ph==='lobby'){closeAsk();PA?.spray(false);}
     if(ph==='pause'||ph==='end'||ph==='lobby')setDir(0,0,true);
@@ -173,8 +173,18 @@
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
     for(const f of s.fx){if(f.id<=lastFx)continue;
       if(f.k==='lead'){const T=teamOf(Number(f.w));note(Number(f.w)===mine?.team?`你们${T.zh}领先了！`:`${T.zh}领先了！快去抢回来`,Number(f.w)===mine?.team?'good':'bad');P.sfx.lead();}
-      else if(f.k==='final'){note('最后 30 秒！快去抢地盘','gold');P.sfx.final();buzz(120);}}
+      else if(f.k==='final'){note('最后 30 秒！快去抢地盘','gold');P.sfx.final();buzz(120);}
+      else if(f.k==='pick'){const [k,oid]=String(f.w).split('|'),id=Number(oid);
+        if(mineOrbs.has(id)){if(f.by===myId())mineOrbs.delete(id);else{cancelPower(id);note('被别人先拿到了','bad');}}}
+      else if(f.k==='knock'){if(f.by===myId()){const [a,who]=String(f.w).split('|');startFly(Number(a),who);}}
+      else if(f.k==='blast'){if(f.by!==myId())P.sfx.blast();}
+      else if(f.k==='bomb'){if(f.by!==myId())P.sfx.bomb();}
+      else if(f.k==='rocket'){P.sfx.rocket();}
+      else if(f.k==='firework'){P.sfx.firework();}
+      else if(f.k==='supply'){if(Number(f.w)===mine?.team){P.sfx.supply();buzz(30);if(f.by!==myId()){const w=S.p.find(q=>q.id===f.by);note(`${w?w.name:'队友'} 给全队补了颜料！+50%`,'good');}}}}
     lastFx=Math.max(lastFx,top);
+    // a power picked up here that the computer never confirmed (the orb went to someone else first)
+    for(const [id,m] of mineOrbs)if(now()-m.at>3500){cancelPower(id);}
   }
   let noteTimer=0;
   function note(text,kind=''){const n=$('#note');n.textContent=text;n.className='show '+kind;clearTimeout(noteTimer);noteTimer=setTimeout(()=>{n.className='';},2400);}
@@ -211,6 +221,38 @@
   // followed it. outbox: points not sent yet [t,x,y,f] (one every 80 ms or so, and at every start, turn and stop; f says
   // whether I was painting on the way to that point).
   const trail=[],outbox=[];let lastPtT=-1e9,lastFlush=-1e9,segPaint=false,sentMv=0;
+  /* Power orbs: one I walk into works at once here (speed, the roller, the bomb's paint); the teacher's computer gives it
+     to whoever its replay finds there first and says so ('pick'): if that was someone else, it is taken back. Being
+     knocked away: I fly (no paint) and can't walk for a moment. Another team's slime under my feet: half speed. */
+  const mineOrbs=new Map();   // orb id → {k, at, t}: picked up here, not confirmed yet
+  let boostTo=-1e9,rollTo=-1e9,slimeTo=-1e9,fly=null,stunTo=-1e9,inGoo=false;
+  const POWER_NOTE={speed:'⚡ 加速！5 秒走得飞快',blast:'击飞！身边的别队被推开了',bomb:'颜料炸弹！炸开一大圈',fireworks:'颜色烟花！马上落下五团颜色',
+    slime:'粘液！6 秒内走过的路会留下粘液',roller:'大滚筒！6 秒刷子变宽、不花颜料',supply:'全队补给！全队颜料 +50%'};
+  function touchOrbs(t){
+    for(const o of S.orbs||[]){if(mineOrbs.has(o.id)||(o.x-pos.x)**2+(o.y-pos.y)**2>=C.ORB.R**2)continue;
+      mineOrbs.set(o.id,{k:o.k,at:now(),t});gotPower(o.k,t,o);}
+  }
+  function gotPower(k,t,o){
+    const W=C.POW;P.sfx.pick();buzz(40);note(POWER_NOTE[k]||k,'gold');
+    if(k==='speed'){boostTo=t+W.speed.T;P.sfx.speed();}
+    else if(k==='roller'){rollTo=t+W.roller.T;P.sfx.roller();}
+    else if(k==='slime'){slimeTo=t+W.slime.T;P.sfx.slime();}
+    else if(k==='bomb'){if(P.spray(grid,Lay(),mine.team,pos.x,pos.y,1e9,null,W.bomb.R))gver++;trail.push({t,x:pos.x,y:pos.y,f:1,r:W.bomb.R,orb:o.id});P.sfx.bomb();bombAt={x:pos.x,y:pos.y,at:t};}
+    else if(k==='blast')P.sfx.blast();
+  }
+  let bombAt=null;
+  function cancelPower(id){
+    const m=mineOrbs.get(id);mineOrbs.delete(id);if(!m)return;
+    if(m.k==='speed')boostTo=-1e9;
+    else if(m.k==='slime')slimeTo=-1e9;
+    else if(m.k==='roller'){rollTo=-1e9;for(const q of trail)if(q.r===C.POW.roller.BRUSH){q.r=0;q.f=q.p||0;}}
+    else if(m.k==='bomb'){for(let i=trail.length-1;i>=0;i--)if(trail[i].orb===id)trail.splice(i,1);}
+  }
+  function startFly(a,who){
+    if(fly||S?.ph!=='play')return;const t=gameNow(),B=C.POW.blast;
+    setDir(0,0);fly={a,t0:t,done:0};stunTo=t+B.FLY+B.STUN;segPaint=false;
+    const w=S.p.find(q=>q.id===who);note(`被 ${w?w.name:'别队'} 击飞了！`,'bad');P.sfx.knocked();buzz(160);
+  }
   // The others are drawn AGO ms in the past, along the points of their real way (no guessing ahead, so nobody jumps
   // back when they turn), and their paint is laid along the same way. (2026-11-29: guessing ahead made other sprayers
   // jump about with several students playing.)
@@ -225,16 +267,19 @@
   }
   // paint another sprayer's way between two times (where they were painting): the teacher's computer paints the same
   function paintAlong(p,o,t0,t1){
-    if(t1<=t0||p.paint-o.spent<1)return;const s=pathAt(o.pts,t0);if(!s)return;let x=s.x,y=s.y;
-    for(let i=s.i;i<o.pts.length&&p.paint-o.spent>=1;i++){const q=o.pts[i],end=q.t>=t1?pathAt(o.pts,t1):q;
-      if(q.f)o.spent+=sweep(p.team,x,y,end.x,end.y,Math.floor(p.paint-o.spent));x=end.x;y=end.y;if(q.t>=t1)break;}
+    const roll=!!(p.pw&&p.pw.k==='roller'&&t0<p.pw.until);
+    if(t1<=t0||(!roll&&p.paint-o.spent<1))return;const s=pathAt(o.pts,t0);if(!s)return;let x=s.x,y=s.y;
+    for(let i=s.i;i<o.pts.length&&(roll||p.paint-o.spent>=1);i++){const q=o.pts[i],end=q.t>=t1?pathAt(o.pts,t1):q;
+      if(q.f){if(roll)sweep(p.team,x,y,end.x,end.y,1e9,C.POW.roller.BRUSH);else o.spent+=sweep(p.team,x,y,end.x,end.y,Math.floor(p.paint-o.spent));}
+      x=end.x;y=end.y;if(q.t>=t1)break;}
   }
   const Lay=()=>P.layout(S?.nt||2);
   function rebuild(){
     grid.set(S.grid);gver++;
     const rt=mine?mine.rt:S.T;while(trail.length&&trail[0].t<rt-1000)trail.shift();
     let spent=0;const budget=mine?Math.floor(mine.paint):0;
-    if(mine&&S.ph==='play')for(const q of trail){if(q.t<=rt||!q.f)continue;spent+=P.spray(grid,Lay(),mine.team,q.x,q.y,budget-spent);}
+    if(mine&&S.ph==='play')for(const q of trail){if(q.t<=rt||!q.f)continue;
+      if(q.r)P.spray(grid,Lay(),mine.team,q.x,q.y,1e9,null,q.r);else spent+=P.spray(grid,Lay(),mine.team,q.x,q.y,budget-spent);}
     paintLeft=Math.max(0,(mine?.paint||0)-spent);
     // the others: their newest points; the computer's floor has their paint up to rt, the rest is laid along their way
     const td=gameNow()-AGO;
@@ -246,15 +291,15 @@
     for(const id of [...others.keys()])if(!S.p.some(p=>p.id===id))others.delete(id);
   }
   // paint along a straight line (another sprayer's way), with at most `budget` cells
-  function sweep(team,x0,y0,x1,y1,budget){
+  function sweep(team,x0,y0,x1,y1,budget,R){
     const d=Math.hypot(x1-x0,y1-y0);if(d>130||budget<1)return 0;const n=Math.max(1,Math.ceil(d/C.STEP));let used=0;
-    for(let i=1;i<=n&&used<budget;i++)used+=P.spray(grid,Lay(),team,x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,budget-used);
+    for(let i=1;i<=n&&used<budget;i++)used+=P.spray(grid,Lay(),team,x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,budget-used,null,R);
     if(used)gver++;return used;
   }
   // A point of my way (now, where I am, and whether I was painting on the way here); `moving`: will I walk on from here
   function addPoint(t,force,moving){
     if(!force&&t-lastPtT<80)return;
-    outbox.push([Math.round(t),Math.round(pos.x*10)/10,Math.round(pos.y*10)/10,segPaint?1:0]);lastPtT=t;segPaint=moving&&paintLeft>=1;
+    outbox.push([Math.round(t),Math.round(pos.x*10)/10,Math.round(pos.y*10)/10,segPaint?1:0]);lastPtT=t;segPaint=moving&&(paintLeft>=1||t<rollTo);
   }
   function flush(){
     const mv=dir[0]||dir[1]?1:0;if(!outbox.length&&mv===sentMv)return;lastFlush=now();sentMv=mv;
@@ -263,7 +308,7 @@
 
   /* ── Walking: drag anywhere on the yard (a joystick appears under the finger), or the arrow keys / WASD ── */
   const joy={id:null,bx:0,by:0,a:0,l:0},keys=new Set(),joyEl=$('#joy'),knob=joyEl.firstElementChild;
-  const canWalk=()=>S&&S.ph==='play'&&mine&&pos&&$('#ask').classList.contains('hidden');
+  const canWalk=()=>S&&S.ph==='play'&&mine&&pos&&$('#ask').classList.contains('hidden')&&!fly&&gameNow()>=stunTo;
   cv.addEventListener('pointerdown',e=>{
     if(!document.body.classList.contains('playing')||joy.id!=null)return;e.preventDefault();P.sfx.unlock();
     const p=pt(e);joy.id=e.pointerId;joy.bx=p.x;joy.by=p.y;joy.l=0;cv.setPointerCapture?.(e.pointerId);
@@ -375,6 +420,15 @@
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
   }
 
+  let badgeKey='';
+  function powerBadge(t){
+    const k=t<boostTo?'speed':t<rollTo?'roller':t<slimeTo?'slime':'',el=$('#power');if(!el)return;
+    if(k!==badgeKey){badgeKey=k;el.classList.toggle('hidden',!k);
+      if(k)el.innerHTML=`<b style="color:${window.PaintStage.POWER_COL[k]}">${C.POWER_ZH[k]}</b><i><em></em></i>`;
+      if(!k&&S?.ph==='play')note(k===''?'道具用完了':'');}
+    if(k){const until={speed:boostTo,roller:rollTo,slime:slimeTo}[k],T={speed:C.POW.speed.T,roller:C.POW.roller.T,slime:C.POW.slime.T}[k];
+      el.querySelector('em').style.width=Math.max(0,Math.min(1,(until-t)/T))*100+'%';}
+  }
   /* ── Screens by phase ── */
   let hinted=false;
   function screens(){
@@ -390,7 +444,8 @@
   const ICON={walk:'<svg viewBox="0 0 32 32" fill="none" stroke="#1b1830" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="11" fill="#fff"/><circle cx="20" cy="12" r="4.5" fill="#1e9bff"/><path d="M10 22l3-3"/></svg>',
     paint:'<svg viewBox="0 0 32 32"><rect x="10" y="9" width="11" height="19" rx="3" fill="#ff2e88" stroke="#1b1830" stroke-width="2.2"/><rect x="12.5" y="4.5" width="6" height="5" fill="#fff" stroke="#1b1830" stroke-width="2"/><circle cx="25" cy="6" r="1.8" fill="#ff2e88"/><circle cx="27" cy="10" r="1.4" fill="#ff2e88"/></svg>',
     ask:'<svg viewBox="0 0 32 32" fill="none" stroke="#1b1830" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="22" height="24" rx="4" fill="#ffd400"/><path d="M12.5 12.5a3.6 3.6 0 1 1 5 3.3c-1 .5-1.5 1.2-1.5 2.4"/><circle cx="16" cy="22.5" r="1.3" fill="#1b1830"/></svg>',
-    time:'<svg viewBox="0 0 32 32" fill="none" stroke="#1b1830" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="17" r="11" fill="#86e10e"/><path d="M16 10v7l5 3"/><path d="M12 3h8"/></svg>'};
+    time:'<svg viewBox="0 0 32 32" fill="none" stroke="#1b1830" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="17" r="11" fill="#86e10e"/><path d="M16 10v7l5 3"/><path d="M12 3h8"/></svg>',
+    orb:'<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#00d8ff" stroke="#1b1830" stroke-width="2.4"/><path d="M17.5 7l-6 10h4.5l-2 8 7-11h-4.5z" fill="#fff" stroke="#1b1830" stroke-width="1.6" stroke-linejoin="round"/></svg>'};
   let spinning=false;
   // (only while the waiting or results screen shows it: it stops as soon as the game screen is up)
   function spinMe(){const c=$('#mySprayer');if(!c||ui.classList.contains('hidden')||document.body.classList.contains('playing')){spinning=false;return;}
@@ -402,8 +457,8 @@
       <p class="me-name">${esc(me?.name||'')}</p></div>
       <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">${counts}</p>
       <div class="tips4"><div>${ICON.walk}<b>拖动走路</b><span>手指按住画面拖</span></div><div>${ICON.paint}<b>走过就涂色</b><span>别队的格子也能抢</span></div>
-        <div>${ICON.ask}<b>颜料用完就答题</b><span>答对，颜料装满</span></div><div>${ICON.time}<b>占得越久分越多</b><span>自己的颜色走得快</span></div></div>
-      <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+S.p.length+':'+(mine?.team??'')+':'+S.nt+':'+mates);
+        <div>${ICON.ask}<b>颜料用完就答题</b><span>答对，颜料装满</span></div><div>${ICON.orb}<b>碰到道具球</b><span>箱子旁边会出现</span></div></div>
+      <p class="hint">占得越久分越多 · 游戏开始时手机横拿</p>`,'lobby:'+S.p.length+':'+(mine?.team??'')+':'+S.nt+':'+mates);
     if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinMe);}
   }
   function ending(){
@@ -415,6 +470,7 @@
       <div class="res-ribbon"><b>${rib[0]}</b><span>${rib[1]}</span></div>
       <canvas class="my-sprayer" id="mySprayer" data-team="${team}" data-seq="${mine?.seq??0}"></canvas>
       <div class="res-bars">${e.sc.map((s,t)=>`<div class="tb ${t===e.win?'win':''} ${t===team?'me':''}" style="--tc:${teamOf(t).color};--td:${teamOf(t).dark}"><b class="tn">${t===e.win?'👑 ':''}${teamOf(t).zh}</b><div class="tt"><i style="width:${Math.round(s/top*100)}%"></i></div><b class="ts">${s.toLocaleString()}</b></div>`).join('')}</div>
+      ${m&&m.powers?`<p class="res-class">拿到 <b>${m.powers}</b> 个道具</p>`:''}
       ${m?`<p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(m.cells,'涂了几格')}${tile(m.steals,'抢了几格')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对')}${tile(m.right,'一共答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
       <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+e.o+e.win+e.sc.join(','));
     if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinMe);}
@@ -431,22 +487,29 @@
     if(canWalk()){const w=wanted();if(w[0]!==dir[0]||w[1]!==dir[1])setDir(w[0],w[1]);}
     else if(dir[0]||dir[1])setDir(0,0,S.ph!=='play');
     let painted=false,moved=false;
-    if(S.ph==='play'&&(dir[0]||dir[1])){
-      const want=P.speedK(grid,mine.team,pos.x,pos.y,dir[0],dir[1]);speedNow+=(want-speedNow)*Math.min(1,dt*6);
-      let left=C.SPEED*speedNow*dt;
+    const goo=S.ph==='play'&&P.inSlime(S.slime,mine.team,pos.x,pos.y,t);if(goo&&!inGoo){note('踩到粘液，变慢了！','bad');P.sfx.slime();buzz(40);}inGoo=goo;
+    if(fly){const B=C.POW.blast,k=Math.min(1,(t-fly.t0)/B.FLY),d=B.PUSH*(1-(1-k)*(1-k)),q=P.walk(pos.x,pos.y,Math.cos(fly.a),Math.sin(fly.a),Math.max(0,d-fly.done));
+      fly.done=d;if(q.x!==pos.x||q.y!==pos.y){pos=q;moved=true;trail.push({t,x:pos.x,y:pos.y,f:0});addPoint(t,false,false);}
+      if(k>=1){addPoint(t,true,false);flush();fly=null;}}
+    else if(S.ph==='play'&&(dir[0]||dir[1])){
+      const want=P.speedK(grid,mine.team,pos.x,pos.y,dir[0],dir[1])*(t<boostTo?C.POW.speed.K:1)*(goo?C.POW.slime.K:1);speedNow+=(want-speedNow)*Math.min(1,dt*8);
+      let left=C.SPEED*speedNow*dt;const roll=t<rollTo,R=roll?C.POW.roller.BRUSH:undefined;
       while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=P.walk(pos.x,pos.y,dir[0],dir[1],s);if(q.x===pos.x&&q.y===pos.y)break;pos=q;moved=true;
-        const f=paintLeft>=1;if(f){const n=P.spray(grid,L,mine.team,pos.x,pos.y,Math.floor(paintLeft));if(n){paintLeft-=n;gver++;painted=true;}}trail.push({t,x:pos.x,y:pos.y,f:f?1:0});}
+        const had=paintLeft>=1,f=roll||had;if(f){const n=P.spray(grid,L,mine.team,pos.x,pos.y,roll?1e9:Math.floor(paintLeft),null,R);if(n){if(!roll)paintLeft-=n;gver++;painted=true;}}
+        trail.push({t,x:pos.x,y:pos.y,f:f?1:0,r:roll?C.POW.roller.BRUSH:0,p:had?1:0});}
       if(moved)addPoint(t,false,true);}
+    if(S.ph==='play'&&moved)touchOrbs(t);
     if(S.ph==='play'&&tn-lastFlush>=350&&(outbox.length||!!(dir[0]||dir[1])!==!!sentMv))flush();
-    painting=moved&&paintLeft>=1;PA?.spray(painting||painted);
+    painting=moved&&!fly&&(paintLeft>=1||t<rollTo);PA?.spray(painting||painted);
     if(moved&&!hinted){hinted=true;$('#joyHint').classList.add('hidden');}
     // the can ran dry: say so, and open the questions (once)
-    if(S.ph==='play'&&paintLeft<1&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);note('颜料用完了！答题装颜料','gold');
+    if(S.ph==='play'&&paintLeft<1&&t>=rollTo&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);note('颜料用完了！答题装颜料','gold');
       setTimeout(()=>{if(paintLeft<1&&canWalk())openAsk();},450);}
     // the others: from where the computer last had them, on along their way (painting it, so their paint looks smooth too)
     const ps=[];
     for(const p of S.p){
-      if(p.id===myId()){ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:pos.x,y:pos.y,fx:face.fx,fy:face.fy,mv:moved,paint:paintLeft,painting,away:false});continue;}
+      if(p.id===myId()){ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:pos.x,y:pos.y,fx:face.fx,fy:face.fy,mv:moved&&!fly,paint:t<rollTo?C.PAINT.FULL:paintLeft,painting,away:false,
+        pw:t<boostTo?'speed':t<rollTo?'roller':t<slimeTo?'slime':'',fly:!!fly,stun:!fly&&t<stunTo,goo});continue;}
       // (AGO ms ago, on their real way)
       const o=others.get(p.id);if(!o)continue;
       const td=t-AGO,at=pathAt(o.pts,td)||{x:p.x,y:p.y};
@@ -454,10 +517,12 @@
       const dx=at.x-o.x,dy=at.y-o.y,d=Math.hypot(dx,dy);o.x=at.x;o.y=at.y;
       if(d>0.3&&d<150){o.fx=dx/d;o.fy=dy/d;o.walkUntil=tn+160;}
       const walking=S.ph==='play'&&tn<o.walkUntil;
-      ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:o.x,y:o.y,fx:o.fx,fy:o.fy,mv:walking,paint:p.paint-o.spent,painting:walking&&p.paint-o.spent>=1,away:p.away&&!p.bot});
+      const pw=p.pw&&td<p.pw.until?p.pw.k:'';
+      ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:o.x,y:o.y,fx:o.fx,fy:o.fy,mv:walking,paint:pw==='roller'?C.PAINT.FULL:p.paint-o.spent,painting:walking&&(pw==='roller'||p.paint-o.spent>=1),away:p.away&&!p.bot,pw});
     }
     const dpr=cv.width/GW();
-    window.PaintStage.render(ctx,GW(),GH(),dpr,{grid,ver:gver,nt:S.nt,players:ps,fx:S.fx,ct:t},tn,{padR:SIDE,top:TOP,me:myId(),scale:1.05});
+    window.PaintStage.render(ctx,GW(),GH(),dpr,{grid,ver:gver,nt:S.nt,players:ps,fx:S.fx,ct:t,orbs:(S.orbs||[]).filter(o=>!mineOrbs.has(o.id)),slime:S.slime},tn,{padR:SIDE,top:TOP,me:myId(),scale:1.05});
+    powerBadge(t);
   }
   requestAnimationFrame(frame);
   setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();}},250);
@@ -465,6 +530,6 @@
   findRooms();
   const ver=P.freshen(()=>!!room);if(ver)$('#ver').textContent='版本 '+ver;
   // test mode only: a script can hold a direction, read where I am and how much paint is left
-  if(local||qp.has('debug'))window.__phone={get snaps(){return snapTimes;},get S(){return S;},get mine(){return mine;},get pos(){return pos;},get paint(){return paintLeft;},get grid(){return grid;},id:myId,
+  if(local||qp.has('debug'))window.__phone={get snaps(){return snapTimes;},get dbg(){return {fly,stunTo,boostTo,rollTo,t:gameNow(),mine:[...mineOrbs.keys()],orbs:(S?.orbs||[]).map(o=>[o.id,o.k,o.x,o.y]),pos};},get S(){return S;},get mine(){return mine;},get pos(){return pos;},get paint(){return paintLeft;},get grid(){return grid;},id:myId,
     hold(dx,dy){forced=dx||dy?P.snapDir(dx,dy):null;},openAsk,closeAsk};
 })();

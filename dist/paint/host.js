@@ -179,8 +179,8 @@
       <p class="res-class">全班答对 <b>${e.tally.right}</b> 题 · 一共涂了 <b>${e.tally.cells}</b> 格 · 抢了 <b>${e.tally.steals}</b> 格</p>
       <div class="res-actions"><button class="btn primary" id="again">再来一局</button><button class="btn" id="lobby">回到房间（换题目、换队）</button><button class="btn" id="mine">每个人的表现（老师看）</button></div>
       <div id="who" class="who hidden"><p class="msgs">第一次就答对＝每题第一次作答对了几题（最接近真实程度）；订正＝第一次错、后来答对的题；还不会＝第一次错、之后也没答对（题号）。机器人不列出。</p>
-        <table><tr><th>名字</th><th>队</th><th>第一次就答对</th><th>一共答对</th><th>答错</th><th>订正</th><th>还不会的题</th><th>涂了几格</th><th>抢了几格</th></tr>
-        ${real.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td>${esc(p.name)}</td><td><i class="dot" style="background:${teamOf(p.team).color}"></i>${teamOf(p.team).zh}</td><td>${p.firstOk}/${p.firstN} <small>${pct(p)}</small>${p.firstN&&p.firstN<5?' <small class="few">资料少</small>':''}</td><td>${p.right}</td><td>${p.wrong}</td><td>${p.fixed}</td><td>${p.still.map(i=>i+1).join('、')||'—'}</td><td>${p.cells}</td><td>${p.steals}</td></tr>`).join('')||'<tr><td colspan="9">（只有机器人）</td></tr>'}</table>
+        <table><tr><th>名字</th><th>队</th><th>第一次就答对</th><th>一共答对</th><th>答错</th><th>订正</th><th>还不会的题</th><th>涂了几格</th><th>抢了几格</th><th>道具</th></tr>
+        ${real.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td>${esc(p.name)}</td><td><i class="dot" style="background:${teamOf(p.team).color}"></i>${teamOf(p.team).zh}</td><td>${p.firstOk}/${p.firstN} <small>${pct(p)}</small>${p.firstN&&p.firstN<5?' <small class="few">资料少</small>':''}</td><td>${p.right}</td><td>${p.wrong}</td><td>${p.fixed}</td><td>${p.still.map(i=>i+1).join('、')||'—'}</td><td>${p.cells}</td><td>${p.steals}</td><td>${p.powers||0}</td></tr>`).join('')||'<tr><td colspan="10">（只有机器人）</td></tr>'}</table>
         <button class="btn" id="copy">复制表格（可贴到 Excel）</button><span class="msgs" id="copied"></span></div></div>`;
     // the points count up; the best sprayers walk on the spot
     const t0=performance.now();
@@ -239,12 +239,21 @@
     if($('#stage').classList.contains('hidden'))return;
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph,moving=ph==='play'&&g.ph!=='pause';
     // (walked: moved in the last step of the replay; fx, fy: the way they last moved)
-    const ps=[...g.players.values()].map(p=>{const mv=moving&&!!p.walked;
-      return {id:p.id,name:p.name,team:p.team,seq:p.seq,x:p.x,y:p.y,fx:p.fx??(p.team%2?-1:1),fy:p.fy??0.3,mv,paint:p.paint,painting:mv&&p.paint>=1,away:p.away&&!p.bot};});
-    window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct},now,{top:64,scale:1});
+    // (powers that last: on the replay's clock, like everything on this screen; knocked: flying, then dizzy)
+    const ps=[...g.players.values()].map(p=>{const mv=moving&&!!p.walked,pw=p.pw&&p.pw.until>g.T?p.pw.k:'',roll=pw==='roller';
+      const stun=p.bot?g.ct<p.vstun&&g.ct>p.vstun-C.POW.blast.STUN:false;
+      return {id:p.id,name:p.name,team:p.team,seq:p.seq,x:p.x,y:p.y,fx:p.fx??(p.team%2?-1:1),fy:p.fy??0.3,mv,paint:roll?C.PAINT.FULL:p.paint,painting:mv&&(roll||p.paint>=1),away:p.away&&!p.bot,pw,stun,
+        goo:moving&&P.inSlime(g.slime,p.team,p.x,p.y,g.ct)};});
+    window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct,orbs:g.orbs,slime:g.slime},now,{top:64,scale:1});
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;
       if(f.k==='lead'){const T=teamOf(Number(f.w));banner(`<b style="color:${T.color}">${T.zh}</b> 领先了！`);P.sfx.lead();}
-      else if(f.k==='final'){banner('<b>最后 30 秒！</b> 快去抢地盘',3500);P.sfx.final();}}
+      else if(f.k==='final'){banner('<b>最后 30 秒！</b> 快去抢地盘',3500);P.sfx.final();}
+      else if(f.k==='pick'){const k=String(f.w).split('|')[0],p=g.players.get(f.by);P.sfx.pick();
+        if(p)banner(`<b style="color:${teamOf(p.team).color}">${esc(p.name)}</b> 拿到「${C.POWER_ZH[k]||k}」`,2000);
+        if(k==='speed')P.sfx.speed();else if(k==='roller')P.sfx.roller();else if(k==='slime')P.sfx.slime();}
+      else if(f.k==='orb')P.sfx.orb();
+      else if(f.k==='blast')P.sfx.blast();else if(f.k==='knock')P.sfx.knocked();else if(f.k==='bomb')P.sfx.bomb();
+      else if(f.k==='rocket')P.sfx.rocket();else if(f.k==='firework')P.sfx.firework();else if(f.k==='supply')P.sfx.supply();}
     PA?.music(g.ph==='play'||g.ph==='count'||g.ph==='pause'?(P.lenMs(g.len)-g.ct<=C.FINAL?'final':'main'):null);
     // the top bar: time left, every team's points and floor
     const left=P.lenMs(g.len)-g.ct;setHtml($('#clock'),mmss(left));

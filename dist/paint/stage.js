@@ -17,9 +17,13 @@
   const TEAMKEY=['pink','blue','lime'];
   const ART_FILES={bg:'bg.webp',container:'container.png',dumpster:'dumpster.png',crates:'crates.png',pad:'pad.png',fill:'fill.png'};
   for(const t of TEAMKEY)for(const b of ['','b'])for(const d of ['d','u','s'])for(const s of [0,1])ART_FILES[`p-${t}${b}-${d}${s}`]=`p-${t}${b}-${d}${s}.png`;
+  // the power orbs and their effects (docs/spray-wars-art-2.md); the white ones are tinted to the team's colour
+  for(const k of P.C.POWERS)ART_FILES['orb-'+k]=`orb-${k}.png`;
+  for(const k of ['fx-blast','fx-bomb','fx-firework','fx-rocket','fx-speed','fx-supply','slime-0','slime-1','slime-2'])ART_FILES[k]=k+'.png';
   // where the drawing sits inside each prop picture [x, y, w, h] (the rest is empty space): that part is fitted to the crate's cells
   const BOX={container:[15,21,161,101],dumpster:[19,7,105,81],crates:[11,7,121,81],pad:[16,10,96,108]};
   const IMG={};let artVer=0;
+  const POWER_COL={speed:'#00d8ff',blast:'#ff7a00',bomb:'#ff3b3b',fireworks:'#ffc21a',slime:'#8a4dff',roller:'#e9edf5',supply:'#00c2a8'};
   if(typeof Image!=='undefined'&&typeof document!=='undefined')for(const [k,file] of Object.entries(ART_FILES)){
     const im=new Image();im.decoding='async';im.onload=()=>{IMG[k]=im;artVer++;};im.src=BASE+file+(VER?'?v='+VER:'');}
   // the refill splash in a team's colour (the picture is white): made once per team
@@ -268,6 +272,80 @@
         g.fillStyle=T.color;for(let i=0;i<8;i++){const a=i*TAU/8,d=10+e*34;g.beginPath();g.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d,3*(1-e),0,TAU);g.fill();}g.globalAlpha=1;}}
   }
 
+  /* ── Power orbs on the floor: a glowing sticker badge bobbing a little, its picture in the middle ── */
+  function orbIcon(g,k){   // drawn in a 24-unit box around 0,0
+    g.lineJoin='round';g.lineCap='round';g.strokeStyle=OUT;g.lineWidth=2.2;g.fillStyle='#fff';
+    if(k==='speed'){g.beginPath();g.moveTo(2,-10);g.lineTo(-6,2);g.lineTo(0,2);g.lineTo(-3,10);g.lineTo(7,-3);g.lineTo(1,-3);g.closePath();g.fill();g.stroke();}
+    else if(k==='blast'){g.lineWidth=3;g.strokeStyle='#fff';for(const r of [4,8.5]){g.beginPath();g.arc(0,0,r,0,TAU);g.stroke();}g.fillStyle='#fff';g.beginPath();g.arc(0,0,2.2,0,TAU);g.fill();}
+    else if(k==='bomb'){g.fillStyle=OUT;g.beginPath();g.arc(-1,2,7.5,0,TAU);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(4,-4);g.quadraticCurveTo(7,-9,4,-11);g.stroke();
+      g.fillStyle='#ffe14d';g.beginPath();g.arc(4,-11,2.4,0,TAU);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(-3.5,-0.5,1.8,0,TAU);g.fill();}
+    else if(k==='fireworks'){g.beginPath();g.moveTo(0,-11);g.lineTo(4,-3);g.lineTo(4,6);g.lineTo(-4,6);g.lineTo(-4,-3);g.closePath();g.fill();g.stroke();
+      g.fillStyle='#ff3b3b';g.beginPath();g.moveTo(-4,6);g.lineTo(0,11);g.lineTo(4,6);g.closePath();g.fill();g.stroke();}
+    else if(k==='slime'){g.beginPath();g.moveTo(0,-10);g.bezierCurveTo(6,-2,8,3,0,9);g.bezierCurveTo(-8,3,-6,-2,0,-10);g.closePath();g.fill();g.stroke();g.fillStyle='#8a4dff';g.beginPath();g.arc(-2,2,2.2,0,TAU);g.fill();}
+    else if(k==='roller'){g.fillStyle='#fff';rrect(g,-9,-8,18,8,3);g.fill();g.stroke();g.beginPath();g.moveTo(0,0);g.lineTo(0,10);g.stroke();g.fillStyle=OUT;g.fillRect(-1.5,6,3,5);}
+    else if(k==='supply'){g.lineWidth=2.4;g.beginPath();g.rect(-3,-10,6,20);g.rect(-10,-3,20,6);g.fill();g.stroke();g.fillStyle='#fff';g.fillRect(-2.2,-9,4.4,18);g.fillRect(-9,-2.2,18,4.4);}
+  }
+  function drawOrbs(g,orbs,t){
+    for(const o of orbs||[]){const b=Math.sin(t/260+o.id)*2.5,c=POWER_COL[o.k]||'#fff',pulse=0.5+0.5*Math.sin(t/200+o.id);
+      g.fillStyle='rgba(20,16,40,.3)';g.beginPath();g.ellipse(o.x,o.y+13,13,4.5,0,0,TAU);g.fill();
+      g.globalAlpha=0.35+0.3*pulse;g.fillStyle=c;g.beginPath();g.arc(o.x,o.y-4+b,22+pulse*3,0,TAU);g.fill();g.globalAlpha=1;
+      const im=IMG['orb-'+o.k];
+      if(im){g.drawImage(im,o.x-19,o.y-23+b,38,38);continue;}
+      g.fillStyle=c;g.strokeStyle=OUT;g.lineWidth=2.6;g.beginPath();g.arc(o.x,o.y-4+b,16,0,TAU);g.fill();g.stroke();
+      g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(o.x-5,o.y-10+b,5,0,TAU);g.fill();
+      g.save();g.translate(o.x,o.y-4+b);g.scale(0.95,0.95);orbIcon(g,o.k);g.restore();}
+  }
+  /* ── Slime on the floor (another team walks at half speed on it): purple goo that shrinks as it dries ── */
+  function drawSlime(g,spots,now){
+    for(let i=0;i<(spots||[]).length;i++){const s=spots[i],left=s.end-now;if(left<=0)continue;const k=Math.min(1,left/600),r=C.POW.slime.R*(0.6+0.4*k),h=hash(s.x*7+s.y);
+      const im=IMG['slime-'+(h%3)];g.globalAlpha=Math.min(1,left/400);
+      if(im){g.save();g.translate(s.x,s.y);g.rotate((h%628)/100);g.drawImage(im,-r*1.25,-r*1.25,r*2.5,r*2.5);g.restore();g.globalAlpha=1;continue;}
+      g.fillStyle='#8a4dff';g.strokeStyle='#4b1fa8';g.lineWidth=1.8;g.beginPath();g.ellipse(s.x,s.y,r,r*0.8,(h%314)/100,0,TAU);g.fill();g.stroke();
+      g.fillStyle='rgba(255,255,255,.4)';g.beginPath();g.arc(s.x-r*0.3,s.y-r*0.25,r*0.22,0,TAU);g.fill();g.globalAlpha=1;}
+  }
+  /* ── Around a sprayer with a power: speed lines, the roller's wide ring, slime drips, flying dust, dizzy stars ── */
+  function aura(g,p,t){
+    const T=C.TEAMS[p.team]||C.TEAMS[0],fx=p.fx??1,fy=p.fy??0;
+    if(p.pw==='roller'){const pulse=0.5+0.5*Math.sin(t/160);g.globalAlpha=0.25+0.15*pulse;g.fillStyle=T.light;g.beginPath();g.ellipse(p.x,p.y+6,C.POW.roller.BRUSH,C.POW.roller.BRUSH*0.55,0,0,TAU);g.fill();
+      g.globalAlpha=0.9;g.strokeStyle='#fff';g.lineWidth=2.5;g.setLineDash([7,6]);g.lineDashOffset=-t/30;g.stroke();g.setLineDash([]);g.globalAlpha=1;}
+    if(p.pw==='speed'&&p.mv){const im=IMG['fx-speed'];g.save();g.translate(p.x-fx*14,p.y-6-fy*14);g.rotate(Math.atan2(fy,fx));
+      if(im){g.globalAlpha=0.85;g.drawImage(im,-34,-18,36,36);}else{g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=2.5;g.lineCap='round';
+        for(const [y,l] of [[-8,16],[0,24],[8,14]]){const o=(t/40+y*3)%10;g.beginPath();g.moveTo(-6-o,y);g.lineTo(-6-o-l,y);g.stroke();}}g.restore();}
+    if(p.pw==='slime'){g.fillStyle='#8a4dff';for(let i=0;i<3;i++){const a=t/300+i*2.1;g.beginPath();g.arc(p.x+Math.cos(a)*10,p.y+10+Math.sin(a)*3,2.6,0,TAU);g.fill();}}
+    if(p.fly){g.fillStyle='rgba(230,225,240,.7)';for(let i=0;i<4;i++){const a=t/90+i*1.6;g.beginPath();g.arc(p.x-fx*10+Math.cos(a)*8,p.y+8+Math.sin(a)*4,4+i,0,TAU);g.fill();}}
+    if(p.stun){g.fillStyle='#ffe14d';g.strokeStyle=OUT;g.lineWidth=1.2;for(let i=0;i<3;i++){const a=t/180+i*2.09;star(g,p.x+Math.cos(a)*13,p.y-40+Math.sin(a)*4,4);}}
+    if(p.goo){g.fillStyle='rgba(138,77,255,.8)';g.beginPath();g.ellipse(p.x,p.y+12,14,5,0,0,TAU);g.fill();}
+  }
+  function star(g,x,y,r){g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.45:r;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}g.closePath();g.fill();g.stroke();}
+  /* ── The powers' moments (fx): picked up, blast ring, a bomb's splash, rockets and fireworks, the supply plus signs ── */
+  function powerFx(g,f,age,players){
+    const T=C.TEAMS[Number(String(f.w).split('|')[0])]||C.TEAMS[0];
+    if(f.k==='pick'){if(age>700)return;const k=String(f.w).split('|')[0],e=age/700,c=POWER_COL[k]||'#fff';
+      g.globalAlpha=1-e;g.strokeStyle=c;g.lineWidth=4*(1-e)+1;g.beginPath();g.arc(f.x,f.y-4,16+e*34,0,TAU);g.stroke();
+      g.save();g.translate(f.x,f.y-14-e*36);const im=IMG['orb-'+k];if(im)g.drawImage(im,-15,-15,30,30);else{g.fillStyle=c;g.strokeStyle=OUT;g.lineWidth=2;g.beginPath();g.arc(0,0,13,0,TAU);g.fill();g.stroke();g.scale(0.8,0.8);orbIcon(g,k);}
+      g.restore();g.globalAlpha=1;}
+    else if(f.k==='blast'){if(age>600)return;const e=age/600,R=C.POW.blast.R*1.15*(0.25+0.75*Math.sqrt(e)),pic=tinted('fx-blast',T.color);g.globalAlpha=1-e*e;
+      if(pic)g.drawImage(pic,f.x-R,f.y-R,R*2,R*2);else{g.strokeStyle=T.color;g.lineWidth=10*(1-e)+2;g.beginPath();g.arc(f.x,f.y,R,0,TAU);g.stroke();g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(f.x,f.y,R*0.8,0,TAU);g.stroke();}
+      g.globalAlpha=1;}
+    else if(f.k==='knock'){if(age>500)return;const e=age/500;g.globalAlpha=0.7*(1-e);g.fillStyle='#e8e4f0';for(let i=0;i<6;i++){const a=i*1.05;g.beginPath();g.arc(f.x+Math.cos(a)*(8+e*22),f.y+6+Math.sin(a)*(5+e*10),5*(1-e)+2,0,TAU);g.fill();}g.globalAlpha=1;}
+    else if(f.k==='bomb'){if(age>700)return;const e=age/700,R=C.POW.bomb.R*(0.4+0.9*Math.sqrt(e)),pic=tinted('fx-bomb',T.color);g.globalAlpha=1-e;
+      if(pic)g.drawImage(pic,f.x-R,f.y-R,R*2,R*2);else{g.fillStyle=T.color;for(let i=0;i<12;i++){const a=i*0.52+0.3,d=R*(0.7+(i%3)*0.15);g.beginPath();g.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d,6*(1-e)+3,0,TAU);g.fill();}
+        g.strokeStyle='#fff';g.lineWidth=4*(1-e);g.beginPath();g.arc(f.x,f.y,R*0.6,0,TAU);g.stroke();}
+      g.globalAlpha=1;}
+    else if(f.k==='rocket'){const W=C.POW.fireworks.WAIT;if(age>W)return;const [tm,list]=String(f.w).split('|'),c=(C.TEAMS[Number(tm)]||C.TEAMS[0]).color,xy=(list||'').split(',').map(Number),e=age/W,im=IMG['fx-rocket'];
+      for(let i=0;i+1<xy.length;i+=2){const x1=xy[i],y1=xy[i+1],x=f.x+(x1-f.x)*e,y=f.y+(y1-f.y)*e-Math.sin(e*Math.PI)*160,vx=x1-f.x,vy=y1-f.y-Math.cos(e*Math.PI)*160*Math.PI;
+        g.fillStyle=c;g.globalAlpha=0.6;for(let k=1;k<5;k++){const ee=Math.max(0,e-k*0.03);g.beginPath();g.arc(f.x+(x1-f.x)*ee,f.y+(y1-f.y)*ee-Math.sin(ee*Math.PI)*160,4-k*0.6,0,TAU);g.fill();}g.globalAlpha=1;
+        g.save();g.translate(x,y);g.rotate(Math.atan2(vy,vx)+Math.PI/2);
+        if(im)g.drawImage(im,-8,-16,16,32);else{g.fillStyle='#fff';g.strokeStyle=OUT;g.lineWidth=1.6;rrect(g,-4,-10,8,16,3);g.fill();g.stroke();g.fillStyle=c;g.fillRect(-4,-10,8,4);}
+        g.restore();}}
+    else if(f.k==='firework'){if(age>900)return;const e=age/900,R=20+e*70,pic=tinted('fx-firework',T.color);g.globalAlpha=1-e;
+      if(pic)g.drawImage(pic,f.x-R,f.y-R,R*2,R*2);else{g.strokeStyle=T.color;g.lineWidth=3;g.lineCap='round';for(let i=0;i<12;i++){const a=i*0.5236;g.beginPath();g.moveTo(f.x+Math.cos(a)*R*0.5,f.y+Math.sin(a)*R*0.5);g.lineTo(f.x+Math.cos(a)*R,f.y+Math.sin(a)*R);g.stroke();}}
+      g.fillStyle='#fff';for(let i=0;i<8;i++){const a=i*0.785+e;g.beginPath();g.arc(f.x+Math.cos(a)*R*0.8,f.y+Math.sin(a)*R*0.8,2.2,0,TAU);g.fill();}g.globalAlpha=1;}
+    else if(f.k==='supply'){if(age>1100)return;const e=age/1100,team=Number(f.w),pic=tinted('fx-supply',T.color);g.globalAlpha=1-e*e;
+      for(const q of players)if(q.team===team){const y=q.y-46-e*30;if(pic)g.drawImage(pic,q.x-11,y-11,22,22);else{g.fillStyle=T.color;g.strokeStyle=OUT;g.lineWidth=1.8;g.beginPath();g.rect(q.x-3,y-9,6,18);g.rect(q.x-9,y-3,18,6);g.fill();g.stroke();}}
+      g.globalAlpha=1;}
+  }
+
   /* ── One frame. st: {grid, ver, nt, players:[{id,name,team,seq,x,y,fx,fy,mv,paint,painting,away}], fx, ct}
      opt: {top, padR, me (my id), scale (labels)} ── */
   function render(ctx,w,h,dpr,st,now,opt={}){
@@ -284,12 +362,16 @@
     for(const [x,y,w,h] of overRects(st.nt===3?3:2))ctx.drawImage(ov,x*sk,y*sk,w*sk,h*sk,v.ox+x*k,v.oy+y*k,w*k,h*k);
     ctx.setTransform(dpr*k,0,0,dpr*k,dpr*v.ox,dpr*v.oy);
     const t=now;
+    drawSlime(ctx,st.slime,st.ct);
+    drawOrbs(ctx,st.orbs,t);
     if(t-lastMist>50){lastMist=t;for(const p of st.players)if(p.painting&&(p.id===opt.me||Math.random()<0.6))puff(p,t);}
     drawMist(ctx,t);
     const list=st.players.slice().sort((a,b)=>a.y-b.y);
     const me=list.find(p=>p.id===opt.me);if(me)marker(ctx,me,t);
+    for(const p of list)if(p.pw||p.fly||p.stun||p.goo)aura(ctx,p,t);
     for(const p of list)sprayer(ctx,p,t);
     effects(ctx,st.fx||[],st.ct);
+    for(const f of st.fx||[]){const age=st.ct-f.at;if(age>=0&&age<1200)powerFx(ctx,f,age,list);}
     for(const p of list)label(ctx,p,k,p.id===opt.me,opt.scale||1,dpr);
     if(me){const b=Math.sin(t/180)*2.5;ctx.fillStyle='#ffe14d';ctx.strokeStyle=OUT;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(me.x-6,me.y-62+b);ctx.lineTo(me.x+6,me.y-62+b);ctx.lineTo(me.x,me.y-54+b);ctx.closePath();ctx.fill();ctx.stroke();}
     ctx.setTransform(1,0,0,1,0,0);
@@ -314,5 +396,5 @@
       for(let i=0;i<3;i++){g.beginPath();g.arc(n.x+p.fx*(4+Math.random()*10),n.y+(Math.random()-0.5)*8,1+Math.random()*2.5,0,TAU);g.fill();}g.restore();}
   }
 
-  root.PaintStage={render,viewport,preview,sprayer,background,overlay,paintLayer,ART_FILES,get art(){return artVer;}};
+  root.PaintStage={render,viewport,preview,sprayer,background,overlay,paintLayer,ART_FILES,POWER_COL,get art(){return artVer;}};
 })(globalThis);
