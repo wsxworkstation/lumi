@@ -6,23 +6,26 @@
    Points: every second each team gets (its cells ÷ RATE), so holding ground for a long time counts, not just the last
    seconds (the teacher's worry about a plain "most floor at the end").
    The teacher's computer is the referee: it runs createGame, checks every answer (phones never get the answers) and
-   paints the floor. Phones say where they are only when they start, stop or turn (and now and then while walking); the
-   computer replays every phone's walk a little behind real time (DELAY), so it follows the turns exactly. */
+   paints the floor. Every phone walks its own sprayer and paints its own floor at once; it sends the points of its way
+   (where it was, when, and whether it was painting) a few times a second. The computer follows exactly those points a
+   little behind real time (DELAY) and paints the same cells, so what a student painted stays painted, even on a slow
+   phone or a slow network (2026-11-29: the first version worked out the way from the turns alone; on real phones that
+   drifted, and paint the phone had shown disappeared again). */
 (root=>{
   'use strict';
   const W=1200,H=675,CELL=24,COLS=46,ROWS=25,OX=48,OY=38,N=COLS*ROWS;
   const C={W,H,CELL,COLS,ROWS,OX,OY,N,AW:COLS*CELL,AH:ROWS*CELL,
     PR:12,                    // a sprayer's body (for walls and crates)
     SPEED:165,                // px a second on bare concrete
-    FAST:1.22,SLOW:0.72,      // in front of you: your team's colour / another team's
+    FAST:1.15,SLOW:0.8,       // in front of you: your team's colour / another team's (the phone eases between them)
     AHEAD:44,                 // how far in front decides the speed (further than the spray reaches, so it is never your fresh paint)
     BRUSH:26,                 // the spray colours the cells within this of you
     STEP:9,                   // walking is worked out in steps this small (no gaps in the paint)
     PAINT:{FULL:80},          // a full can colours 80 cells (about 5 seconds of walking on new ground)
     COOL:3000,                // a wrong answer: the next question after 3 s
     COUNT:3000,AWAY:10000,MAX_PLAYERS:40,
-    DELAY:450,                // the computer replays phones' walks this far behind (so their messages are already here: phone → cloud → computer)
-    STALE:4500,               // a walking phone that has said nothing for this long is stopped
+    DELAY:800,                // the computer follows phones' ways this far behind (so their points are already here: phone, cloud, computer)
+    STALE:3000,               // a walking phone that has said nothing for this long is shown standing
     MINUTES:[3,7],
     RATE:10,                  // points a second = cells ÷ 10
     FINAL:30000,              // "the last 30 seconds"
@@ -103,6 +106,7 @@
   const gridFrom=(s,out=new Uint8Array(N))=>{for(let i=0;i<N;i++){const v=(s.charCodeAt(i)||48)-48;out[i]=v>=0&&v<=3?v:0;}return out;};
   // only the 8 directions (the phones snap the joystick to them)
   const DIRS=[[1,0],[0.71,0.71],[0,1],[-0.71,0.71],[-1,0],[-0.71,-0.71],[0,-1],[0.71,-0.71]];
+  const unit=(dx,dy)=>{dx=Number(dx)||0;dy=Number(dy)||0;const l=Math.hypot(dx,dy);return l<0.3?[0,0]:[dx/l,dy/l];};
   function snapDir(dx,dy){dx=Number(dx)||0;dy=Number(dy)||0;if(Math.hypot(dx,dy)<0.3)return [0,0];const k=Math.round(Math.atan2(dy,dx)/(Math.PI/4));return DIRS[(k%8+8)%8];}
 
   /* A wrong answer for a bot (a number that is never an option, or text no answer key accepts). */
@@ -129,7 +133,7 @@
     }
     function ready(p,k){
       const at=spawnAt(g.nt,p.team,k);
-      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,mq:[],mvs:0,simT:0,lastMv:0,
+      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
         queue:shuffle(g.qs.map((_,i)=>i)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},botNext:0,goal:null,goalAt:0,stuck:null});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -140,7 +144,7 @@
       if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
         p={id,name:String(name||'').trim().slice(0,24)||'?',seq,team:pickTeam(),bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0,dx:0,dy:0,paint:C.PAINT.FULL,cells:0,steals:0};
         g.players.set(id,p);
-        if(g.ph!=='lobby'){ready(p,teamSize(p.team)-1);p.simT=g.T;}}
+        if(g.ph!=='lobby'){ready(p,teamSize(p.team)-1);p.simT=g.ct;p.cur.t=g.T;p.done=g.T;p.lt=g.T;}}
       else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;p.seen=clock();p.away=false;}
       g.kicked=g.kicked.filter(k=>k!==id);
       return p;
@@ -153,9 +157,9 @@
       p.seen=clock();p.away=false;
       switch(m.k){
         case 'hi':return p;
-        case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);else{p.dx=p.dy=0;p.mq=[];}return p;
+        case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);else{p.mv=0;p.path=[];}return p;
         case 'ans':return answer(p,m)?p:null;
-        case 'mv':return queueMove(p,m)?p:null;
+        case 'pt':return queuePath(p,m)?p:null;
       }
       return null;
     };
@@ -163,7 +167,7 @@
     g.sweep=()=>{let changed=false;const t=clock();
       for(const p of [...g.players.values()]){if(p.bot)continue;const away=t-p.seen>C.AWAY;
         if(away&&g.ph==='lobby'){g.players.delete(p.id);changed=true;}
-        else if(away!==p.away){p.away=away;if(away){p.dx=p.dy=0;if(p.mq)p.mq=[];}changed=true;}}
+        else if(away!==p.away){p.away=away;if(away){p.mv=0;if(p.path)p.path=[];}changed=true;}}
       return changed;};
 
     function answer(p,m){
@@ -177,16 +181,20 @@
       return true;
     }
 
-    /* ── Walking ── A phone's message: where it was (x,y) at its game time t, and the way it walks from there. Kept in
-       order and played back when the replay reaches t. */
-    function queueMove(p,m){
+    /* ── Walking ── A phone's message: points of its way [t (its game time), x, y, painting?], the way it is heading
+       (dx, dy) and whether it is walking. Points are kept in time order (a late message still fits in) and followed when
+       the replay reaches them. */
+    function queuePath(p,m){
       if(g.ph!=='play'&&g.ph!=='pause')return false;
-      const s=Number(m.s)||0;if(s<=p.mvs)return false;p.mvs=s;
-      const [dx,dy]=snapDir(m.dx,m.dy);let x=Number(m.x),y=Number(m.y);
-      const pos=Number.isFinite(x)&&Number.isFinite(y)&&!hits(x,y);if(!pos){x=NaN;y=NaN;}
-      const t=clamp(Number(m.t)||g.T,0,g.ct+200);
-      p.lag=Math.round(g.ct-t);   // (how late messages arrive: for checking the network)
-      const e={t,x,y,dx,dy};let i=p.mq.length;while(i>0&&p.mq[i-1].t>t)i--;p.mq.splice(i,0,e);
+      for(const a of Array.isArray(m.p)?m.p.slice(0,60):[]){
+        const t=Number(a?.[0]),x=Number(a?.[1]),y=Number(a?.[2]);if(!Number.isFinite(t)||!Number.isFinite(x)||!Number.isFinite(y))continue;
+        if(t<=p.cur.t||t>g.ct+1500)continue;
+        const q={t,x:clamp(x,OX+C.PR,OX+C.AW-C.PR),y:clamp(y,OY+C.PR,OY+C.AH-C.PR),f:a[3]?1:0};
+        let i=p.path.length;while(i>0&&p.path[i-1].t>t)i--;if(i>0&&p.path[i-1].t===t)continue;p.path.splice(i,0,q);
+        if(t>=p.lt){p.lt=t;p.lx=q.x;p.ly=q.y;}
+        p.lag=Math.round(g.ct-t);   // (how late points arrive: for checking the network)
+      }
+      [p.dx,p.dy]=unit(m.dx,m.dy);p.mv=m.mv&&(p.dx||p.dy)?1:0;p.heard=g.ct;
       return true;
     }
     // Paint where p stands (if the can isn't empty).
@@ -197,26 +205,25 @@
         g.counts[p.team]++;p.cells++;g.tally.cells++;});
       if(n){p.paint-=n;g.ver++;}
     }
-    // Walk p from its replay time to `to`, painting on the way.
+    // A robot walks from its replay time to `to` by itself, painting on the way.
     function advance(p,to){
       while(p.simT<to){const dt=Math.min(to-p.simT,50);p.simT+=dt;
         if(!p.dx&&!p.dy)continue;
         let left=C.SPEED*speedK(g.grid,p.team,p.x,p.y,p.dx,p.dy)*dt/1000;
-        while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=walk(p.x,p.y,p.dx,p.dy,s);if(q.x===p.x&&q.y===p.y)break;p.x=q.x;p.y=q.y;paintAt(p);}}
+        while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=walk(p.x,p.y,p.dx,p.dy,s);if(q.x===p.x&&q.y===p.y)break;p.x=q.x;p.y=q.y;p.walked=true;p.fx=p.dx;p.fy=p.dy;paintAt(p);}}
     }
-    // A straight line from where the replay has p to where the phone said it was (painting it), or a jump if far.
-    function slideTo(p,x,y){
-      const d=Math.hypot(x-p.x,y-p.y);
-      if(d>90){p.x=x;p.y=y;paintAt(p);return;}
-      const n=Math.ceil(d/C.STEP),x0=p.x,y0=p.y;for(let i=1;i<=n;i++){p.x=x0+(x-x0)*i/n;p.y=y0+(y-y0)*i/n;paintAt(p);}
+    // A straight line to (x,y) in small steps, painting if the phone was painting (a jump if it is far: the phone was asleep).
+    function lineTo(p,x,y,f){
+      const d=Math.hypot(x-p.x,y-p.y);if(d<1e-6)return;
+      p.walked=true;p.fx=(x-p.x)/d;p.fy=(y-p.y)/d;
+      if(d>120){p.x=x;p.y=y;if(f)paintAt(p);return;}
+      const n=Math.ceil(d/C.STEP),x0=p.x,y0=p.y;for(let i=1;i<=n;i++){p.x=x0+(x-x0)*i/n;p.y=y0+(y-y0)*i/n;if(f)paintAt(p);}
     }
-    function apply(p,e){
-      if(e.t>p.simT)advance(p,e.t);
-      if(Number.isFinite(e.x)){let x=e.x,y=e.y;
-        // (it arrived late: where it is by now)
-        if(e.t<p.simT&&(e.dx||e.dy)){const q=walk(x,y,e.dx,e.dy,C.SPEED*speedK(g.grid,p.team,x,y,e.dx,e.dy)*(p.simT-e.t)/1000);x=q.x;y=q.y;}
-        slideTo(p,x,y);}
-      p.dx=e.dx;p.dy=e.dy;p.lastMv=Math.max(e.t,p.simT-200);
+    // A student: along the phone's own points up to T (and part of the way to the next one).
+    function follow(p,T){
+      while(p.path.length&&p.path[0].t<=T){const q=p.path.shift();lineTo(p,q.x,q.y,q.f);p.cur={t:q.t,x:q.x,y:q.y};p.done=q.t;}
+      const q=p.path[0];
+      if(q&&T>p.cur.t){const k=(T-p.cur.t)/(q.t-p.cur.t),x=p.cur.x+(q.x-p.cur.x)*k,y=p.cur.y+(q.y-p.cur.y)*k;lineTo(p,x,y,q.f);p.cur={t:T,x,y};}
     }
 
     /* ── Robots (to try the game alone): walk to ground that isn't theirs, answer when the can is empty. ── */
@@ -251,7 +258,7 @@
     };
     function finish(outcome){
       // the last moment of every walk
-      for(const p of g.players.values()){if(!p.bot)while(p.mq&&p.mq.length)apply(p,p.mq.shift());advance(p,g.ct);}
+      for(const p of g.players.values()){if(p.bot)advance(p,g.ct);else if(p.path)follow(p,g.ct);}
       const scores=g.score.slice(0,g.nt).map(v=>Math.floor(v)),top=Math.max(...scores),win=scores.filter(s=>s===top).length>1?-1:scores.indexOf(top);
       const players=order().map(p=>{
         let firstOk=0;const still=[];for(const [i,ok] of p.st?.first||[]){if(ok)firstOk++;else if(!p.st.fixed.has(i))still.push(i);}
@@ -266,7 +273,7 @@
     g.finish=finish;
     g.stop=()=>{if(g.ph==='pause')g.ph=g.paused;if(g.ph==='lobby'||g.ph==='end')return;finish('stop');};
     g.toLobby=()=>{g.ph='lobby';g.fx=[];g.end=null;g.grid=newGrid(g.nt);g.ver++;for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);};
-    g.pause=()=>{if(g.ph==='play'||g.ph==='count'){g.paused=g.ph;g.ph='pause';for(const p of g.players.values())if(!p.bot){if(p.mq)while(p.mq.length)apply(p,p.mq.shift());p.dx=p.dy=0;}}};
+    g.pause=()=>{if(g.ph==='play'||g.ph==='count'){g.paused=g.ph;g.ph='pause';for(const p of g.players.values())if(!p.bot)p.mv=0;}};
     g.resume=()=>{if(g.ph==='pause')g.ph=g.paused;};
 
     g.tick=dt=>{
@@ -274,10 +281,10 @@
       if(g.ph!=='play')return;
       g.ct+=dt;const T=Math.max(0,g.ct-C.DELAY);g.T=T;
       for(const p of g.players.values()){
-        if(p.bot){bot(p,T);advance(p,T);continue;}
-        while(p.mq.length&&p.mq[0].t<=T)apply(p,p.mq.shift());
-        if((p.dx||p.dy)&&T-p.lastMv>C.STALE){advance(p,p.lastMv+C.STALE);p.dx=p.dy=0;}
-        advance(p,T);
+        p.walked=false;
+        if(p.bot){bot(p,g.ct);advance(p,g.ct);continue;}
+        follow(p,T);
+        if(p.mv&&g.ct-p.heard>C.STALE)p.mv=0;
       }
       for(let t=0;t<g.nt;t++)g.score[t]+=g.counts[t]*dt/1000/C.RATE;
       // who leads (said when it changes, at most every 4 s)
@@ -293,8 +300,12 @@
     g.snapshot=()=>{
       const s={ph:g.ph,ct:Math.round(g.ct),T:Math.round(g.T),cd:Math.round(g.cd),len:g.len,nt:g.nt,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',
         sc:g.score.slice(0,g.nt).map(v=>Math.floor(v)),cn:g.counts.slice(0,g.nt),free:g.L.free,g:gridStr(g.grid),
-        p:order().map(p=>[p.id,p.name,p.team,p.seq,Math.round(p.x*10)/10,Math.round(p.y*10)/10,p.dx,p.dy,Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),
-          p.away?1:0,p.bot?1:0,p.dev||'',p.cells||0,p.steals||0,p.mvs||0]),
+        // (a student: also how far the computer has followed them (rt), their newest point (lt, lx, ly) and the points
+        //  between, so other phones can draw them where they really are and paint their way at once)
+        p:order().map(p=>{const b=p.bot,r1=v=>Math.round(v*10)/10;return [p.id,p.name,p.team,p.seq,r1(p.x),r1(p.y),Math.round((p.dx||0)*100)/100,Math.round((p.dy||0)*100)/100,
+          Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.away?1:0,b?1:0,p.dev||'',p.cells||0,p.steals||0,
+          b?(p.dx||p.dy?1:0):p.mv||0,Math.round(b?g.ct:p.done||0),Math.round(b?g.ct:p.lt||0),r1(b?p.x:p.lx??p.x),r1(b?p.y:p.ly??p.y),
+          b||!p.path?0:p.path.slice(-10).flatMap(q=>[Math.round(q.x),Math.round(q.y),q.f])];}),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
       if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,
         me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.cells,p.steals,p.fixed,p.team])};}
@@ -306,7 +317,7 @@
   function unpack(s){
     return {...s,grid:gridFrom(s.g||''),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],team:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],paint:a[8],q:a[9],rs:a[10],rk:a[11],cd:a[12],away:!!a[13],bot:!!a[14],dev:a[15],
-        cells:a[16]||0,steals:a[17]||0,mvs:a[18]||0})),
+        cells:a[16]||0,steals:a[17]||0,mv:a[18]||0,rt:a[19]||0,lt:a[20]||0,lx:a[21]??a[4],ly:a[22]??a[5],pp:Array.isArray(a[23])?a[23]:[]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7]}]))}:null};
   }
@@ -348,8 +359,10 @@
     };
   }
   /* Same interface inside one browser (?local): tabs talk through BroadcastChannel, for testing without the cloud. */
-  function createLocalNet(){
-    const chans=new Map(),send=(topic,event,payload)=>{const c=new BroadcastChannel('paint:'+topic);c.postMessage({event,payload});c.close();return true;};
+  // (lag: test only — every message arrives this many ms late, give or take 30 %, like a phone on a slow network)
+  function createLocalNet(lag=0){
+    const chans=new Map(),now=(topic,event,payload)=>{const c=new BroadcastChannel('paint:'+topic);c.postMessage({event,payload});c.close();};
+    const send=(topic,event,payload)=>{if(lag>0){const copy=JSON.parse(JSON.stringify(payload));setTimeout(()=>now(topic,event,copy),lag*(0.7+Math.random()*0.6));}else now(topic,event,payload);return true;};
     return {
       join(topic,fn){const c=new BroadcastChannel('paint:'+topic);c.onmessage=e=>fn(e.data.event,e.data.payload);chans.set(topic,c);},
       leave(topic){chans.get(topic)?.close();chans.delete(topic);},
@@ -392,7 +405,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,botValue,createGame,unpack,snapGap,resultTable,
+  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,botValue,createGame,unpack,snapGap,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.PaintGame=api;

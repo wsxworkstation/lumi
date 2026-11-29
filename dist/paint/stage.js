@@ -111,6 +111,8 @@
       g.fillStyle='#fff';for(const [a,b] of [[11,-12],[15,-8],[13,-4]]){g.beginPath();g.arc(cx+a,cy+b,1.8,0,TAU);g.fill();}
     });
   }
+  // the pieces of the overlay worth drawing (crates with their shadows, pads), in world units
+  const overRects=nt=>C.BLOCKS.map(([c,r,w,h])=>[OX+c*CELL-2,OY+r*CELL-2,w*CELL+10,h*CELL+12]).concat(C.PADS[nt].map(([c,r,w,h])=>[OX+c*CELL,OY+r*CELL,w*CELL,h*CELL]));
   function overlay(k,dpr,nt){
     const key=k.toFixed(4)+'|'+dpr+'|'+nt;if(over&&over.key===key)return over;
     const cv=document.createElement('canvas');cv.width=Math.ceil(W*k*dpr);cv.height=Math.ceil(H*k*dpr);
@@ -119,26 +121,34 @@
   }
 
   /* ── The paint on the floor: soft blobs (drawn small and stretched, so the edges look sprayed) and a few drips ── */
+  /* Only the cells that changed are drawn again (a phone repaints all of it only when most of the floor changed): a new
+     colour is sprayed over the old one, a cell that went bare is rubbed out and its neighbours drawn again.
+     (2026-11-29: redrawing the whole floor every frame made walking jerky on phones.) */
   const S=8;let layer=null;
-  function paintLayer(grid,ver){
-    if(!layer){const cv=document.createElement('canvas');cv.width=COLS*S;cv.height=ROWS*S;layer={cv,g:cv.getContext('2d'),grid:null,ver:-1};}
-    if(layer.grid===grid&&layer.ver===ver)return layer.cv;
-    layer.grid=grid;layer.ver=ver;const g=layer.g;g.clearRect(0,0,layer.cv.width,layer.cv.height);
-    for(let t=0;t<3;t++){const v=t+1,T=C.TEAMS[t];let any=false;g.beginPath();
-      for(let i=0;i<N;i++)if(grid[i]===v){any=true;const x=(i%COLS+0.5)*S,y=(Math.floor(i/COLS)+0.5)*S;g.moveTo(x+S*0.86,y);g.arc(x,y,S*0.86,0,TAU);}
-      if(!any)continue;g.fillStyle=T.color;g.fill();
-      // drips: under some cells whose cell below is another colour
+  const blob=(g,i)=>{const x=(i%COLS+0.5)*S,y=(Math.floor(i/COLS)+0.5)*S;g.moveTo(x+S*0.86,y);g.arc(x,y,S*0.86,0,TAU);};
+  function cellsOn(g,grid,list){
+    for(let t=0;t<3;t++){const v=t+1,T=C.TEAMS[t];const mine=list.filter(i=>grid[i]===v);if(!mine.length)continue;
+      g.fillStyle=T.color;g.beginPath();for(const i of mine)blob(g,i);g.fill();
       g.strokeStyle=T.color;g.lineCap='round';g.lineWidth=S*0.32;g.beginPath();
-      for(let i=0;i<N-COLS;i++){if(grid[i]!==v||grid[i+COLS]===v)continue;const h=hash(i);if(h%5)continue;
+      for(const i of mine){if(i+COLS>=N||grid[i+COLS]===v)continue;const h=hash(i);if(h%5)continue;
         const x=(i%COLS+0.3+(h>>>8)%5*0.1)*S,y=(Math.floor(i/COLS)+1)*S,len=S*(0.45+(h>>>12)%7*0.12);g.moveTo(x,y);g.lineTo(x,y+len);}
       g.stroke();
-      // a lighter sheen in the middle of each blob (wet paint)
       g.fillStyle=T.light;g.globalAlpha=0.22;g.beginPath();
-      for(let i=0;i<N;i++)if(grid[i]===v&&hash(i)%3===0){const x=(i%COLS+0.38)*S,y=(Math.floor(i/COLS)+0.36)*S;g.moveTo(x+S*0.22,y);g.arc(x,y,S*0.22,0,TAU);}
+      for(const i of mine)if(hash(i)%3===0){const x=(i%COLS+0.38)*S,y=(Math.floor(i/COLS)+0.36)*S;g.moveTo(x+S*0.22,y);g.arc(x,y,S*0.22,0,TAU);}
       g.fill();g.globalAlpha=1;}
+  }
+  function paintLayer(grid){
+    if(!layer){const cv=document.createElement('canvas');cv.width=COLS*S;cv.height=ROWS*S;layer={cv,g:cv.getContext('2d'),grid:null,drawn:new Uint8Array(N)};}
+    const g=layer.g,d=layer.drawn,changed=[];
+    if(layer.grid===grid){for(let i=0;i<N;i++)if(grid[i]!==d[i]){changed.push(i);if(changed.length>420)break;}if(!changed.length)return layer.cv;}
+    if(layer.grid!==grid||changed.length>420){layer.grid=grid;d.set(grid);g.clearRect(0,0,layer.cv.width,layer.cv.height);
+      const all=[];for(let i=0;i<N;i++)if(grid[i])all.push(i);cellsOn(g,grid,all);return layer.cv;}
+    const bare=changed.filter(i=>!grid[i]),redo=new Set(changed.filter(i=>grid[i]));
+    if(bare.length){g.globalCompositeOperation='destination-out';g.beginPath();for(const i of bare)blob(g,i);g.fill();g.globalCompositeOperation='source-over';
+      for(const i of bare){const c=i%COLS,r=Math.floor(i/COLS);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const cc=c+dx,rr=r+dy;if(cc<0||rr<0||cc>=COLS||rr>=ROWS)continue;const j=rr*COLS+cc;if(grid[j])redo.add(j);}}}
+    cellsOn(g,grid,[...redo]);for(const i of changed)d[i]=grid[i];
     return layer.cv;
   }
-
   /* ── A sprayer: hoodie in the team's colour, a can in hand; seen from above and a little in front ── */
   function sprayer(g,p,t,o={}){
     const T=C.TEAMS[p.team]||C.TEAMS[0],x=p.x,y=p.y,fx=p.fx??1,fy=p.fy??0,mv=!!p.mv,seq=p.seq||0;
@@ -152,8 +162,7 @@
     const can=()=>{const hx=x+side*11+fx*2.5,hy=by+1+fy*2;
       g.strokeStyle=T.dark;g.lineWidth=4.5;g.lineCap='round';g.beginPath();g.moveTo(x+side*7.5,by-2.5);g.lineTo(hx,hy);g.stroke();
       g.save();g.translate(hx,hy);g.rotate(Math.atan2(fy,fx)+Math.PI/2);
-      const cg=g.createLinearGradient(-3,0,3,0);cg.addColorStop(0,'#aeb4c6');cg.addColorStop(0.5,'#f2f4fa');cg.addColorStop(1,'#8f96aa');
-      g.fillStyle=cg;g.strokeStyle=OUT;g.lineWidth=1.2;rrect(g,-3,-4,6,10,2);g.fill();g.stroke();
+      g.fillStyle='#d3d7e3';g.strokeStyle=OUT;g.lineWidth=1.2;rrect(g,-3,-4,6,10,2);g.fill();g.stroke();g.fillStyle='#f4f5fa';g.fillRect(-1.5,-3,1.6,8);
       g.fillStyle=T.color;g.fillRect(-3,-6.5,6,3);g.strokeRect(-3,-6.5,6,3);g.fillStyle=OUT;g.fillRect(-1,-8,2,1.8);g.restore();};
     if(back)can();
     // hoodie
@@ -176,21 +185,32 @@
   /* ── Spray mist (on this screen only): little puffs from the can while painting ── */
   const mist=[];let lastMist=0;
   function puff(p,t){const n=nozzle(p),T=C.TEAMS[p.team]||C.TEAMS[0],fx=p.fx??1,fy=p.fy??0;
-    for(let i=0;i<2;i++){const a=Math.atan2(fy,fx)+(Math.random()-0.5)*1.1,v=30+Math.random()*50;
+    for(let i=0;i<1;i++){const a=Math.atan2(fy,fx)+(Math.random()-0.5)*1.1,v=30+Math.random()*50;
       mist.push({x:n.x,y:n.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*3,t0:t,life:380+Math.random()*250,c:Math.random()<0.7?T.color:T.light});}}
   function drawMist(g,t){
-    while(mist.length&&t-mist[0].t0>mist[0].life)mist.shift();if(mist.length>600)mist.splice(0,mist.length-600);
+    while(mist.length&&t-mist[0].t0>mist[0].life)mist.shift();if(mist.length>160)mist.splice(0,mist.length-160);
     for(const m of mist){const e=(t-m.t0)/m.life;if(e<0||e>1)continue;const d=(t-m.t0)/1000;
       g.globalAlpha=(1-e)*0.55;g.fillStyle=m.c;g.beginPath();g.arc(m.x+m.vx*d,m.y+m.vy*d,m.r*(1+e*1.6),0,TAU);g.fill();}
     g.globalAlpha=1;
   }
 
   /* ── Labels, my marker, an empty can, effects ── */
-  function label(g,p,k,me,scale){
+  const tags=new Map();
+  // (made with a fallback font before the web font arrived: make them again)
+  if(typeof document!=='undefined'&&document.fonts)document.fonts.ready.then(()=>tags.clear()).catch(()=>{});
+  function tagPic(name,px,me){
+    const key=name+'|'+px+'|'+(me?1:0);let c=tags.get(key);if(c)return c;
+    if(tags.size>200)tags.clear();
+    const cv=document.createElement('canvas'),g=cv.getContext('2d'),font=`900 ${px}px "Noto Sans SC",system-ui,sans-serif`;g.font=font;
+    const w=Math.ceil(g.measureText(name).width+px*0.8),h=Math.ceil(px*1.5);cv.width=w;cv.height=h;
+    g.font=font;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=px*0.32;g.strokeStyle=OUT;g.strokeText(name,w/2,h/2);g.fillStyle=me?'#ffe14d':'#fff';g.fillText(name,w/2,h/2);
+    c={cv,w,h};tags.set(key,c);return c;
+  }
+  function label(g,p,k,me,scale,dpr){
     const T=C.TEAMS[p.team]||C.TEAMS[0],size=Math.max(10,12*k*scale)/k,y=p.y-30;
-    g.font=`900 ${size}px "Noto Sans SC",system-ui,sans-serif`;g.textAlign='center';g.textBaseline='bottom';
-    const name=p.name.length>8?p.name.slice(0,8)+'…':p.name;
-    g.lineWidth=size*0.32;g.strokeStyle=OUT;g.lineJoin='round';g.strokeText(name,p.x,y);g.fillStyle=me?'#ffe14d':'#fff';g.fillText(name,p.x,y);
+    const name=p.name.length>8?p.name.slice(0,8)+'…':p.name,px=Math.round(size*k*dpr),pic=tagPic(name,px,me),u=1/(k*dpr);
+    g.drawImage(pic.cv,p.x-pic.w*u/2,y-pic.h*u*0.85,pic.w*u,pic.h*u);
+    g.textAlign='center';
     // the can's level under the name (an empty can: a "?" bubble — probably answering)
     if(p.paint<1){const bx=p.x+14,by=p.y-48+size*0.2;g.fillStyle='#fff';g.strokeStyle=OUT;g.lineWidth=1.6;g.beginPath();g.arc(bx,by,7.5,0,TAU);g.fill();g.stroke();
       g.fillStyle=T.dark;g.font=`900 11px system-ui,sans-serif`;g.textBaseline='middle';g.fillText('?',bx,by+0.5);}
@@ -212,20 +232,22 @@
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#3d3550';ctx.fillRect(0,0,w,h);
     ctx.drawImage(background(k,dpr).cv,v.ox,v.oy,W*k,H*k);
     ctx.setTransform(dpr*k,0,0,dpr*k,dpr*v.ox,dpr*v.oy);
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    ctx.imageSmoothingEnabled=true;
     // (only inside the yard: the blobs reach a little past the edge cells)
     ctx.save();ctx.beginPath();ctx.rect(OX,OY,C.AW,C.AH);ctx.clip();
-    ctx.globalAlpha=0.93;ctx.drawImage(paintLayer(st.grid,st.ver),OX,OY,C.AW,C.AH);ctx.globalAlpha=1;ctx.restore();
-    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.drawImage(overlay(k,dpr,st.nt===3?3:2).cv,v.ox,v.oy,W*k,H*k);
+    ctx.globalAlpha=0.93;ctx.drawImage(paintLayer(st.grid),OX,OY,C.AW,C.AH);ctx.globalAlpha=1;ctx.restore();
+    // the crates and pads over the paint: only their own little pieces of the picture
+    ctx.setTransform(dpr,0,0,dpr,0,0);const ov=overlay(k,dpr,st.nt===3?3:2).cv,sk=k*dpr;
+    for(const [x,y,w,h] of overRects(st.nt===3?3:2))ctx.drawImage(ov,x*sk,y*sk,w*sk,h*sk,v.ox+x*k,v.oy+y*k,w*k,h*k);
     ctx.setTransform(dpr*k,0,0,dpr*k,dpr*v.ox,dpr*v.oy);
     const t=now;
-    if(t-lastMist>45){lastMist=t;for(const p of st.players)if(p.painting)puff(p,t);}
+    if(t-lastMist>50){lastMist=t;for(const p of st.players)if(p.painting&&(p.id===opt.me||Math.random()<0.6))puff(p,t);}
     drawMist(ctx,t);
     const list=st.players.slice().sort((a,b)=>a.y-b.y);
     const me=list.find(p=>p.id===opt.me);if(me)marker(ctx,me,t);
     for(const p of list)sprayer(ctx,p,t);
     effects(ctx,st.fx||[],st.ct);
-    for(const p of list)label(ctx,p,k,p.id===opt.me,opt.scale||1);
+    for(const p of list)label(ctx,p,k,p.id===opt.me,opt.scale||1,dpr);
     if(me){const b=Math.sin(t/180)*2.5;ctx.fillStyle='#ffe14d';ctx.strokeStyle=OUT;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(me.x-6,me.y-62+b);ctx.lineTo(me.x+6,me.y-62+b);ctx.lineTo(me.x,me.y-54+b);ctx.closePath();ctx.fill();ctx.stroke();}
     ctx.setTransform(1,0,0,1,0,0);
     return v;

@@ -3,7 +3,7 @@
 (()=>{
   'use strict';
   const P=window.PaintGame,C=P.C,qp=new URLSearchParams(location.search),local=qp.has('local');
-  const net=local?P.createLocalNet():P.createNet(window.STUDYLOG_CLOUD||{});
+  const net=local?P.createLocalNet(Number(qp.get('lag'))||0):P.createNet(window.STUDYLOG_CLOUD||{});
   const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // This page's own id (kept across a refresh). Phones only listen to the page whose room they picked.
   const HID=(()=>{let h='';try{h=sessionStorage.getItem('lumi-paint-hid')||'';}catch{}if(!/^[a-z0-9]{8}$/.test(h)){h=(Math.random().toString(36)+'00000000').slice(2,10);try{sessionStorage.setItem('lumi-paint-hid',h);}catch{}}return h;})();
@@ -232,15 +232,15 @@
   addEventListener('resize',resize);resize();
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
-  const face=new Map();   // which way each sprayer last faced
   let lastFx=0,lastCount=-1,lastTick=0,bannerTxt='',bannerUntil=0;
   function banner(html,ms=2600){bannerTxt=html;bannerUntil=performance.now()+ms;}
   function frame(){
     requestAnimationFrame(frame);
     if($('#stage').classList.contains('hidden'))return;
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph,moving=ph==='play'&&g.ph!=='pause';
-    const ps=[...g.players.values()].map(p=>{let f=face.get(p.id);if(p.dx||p.dy||!f){f=p.dx||p.dy?{fx:p.dx,fy:p.dy}:{fx:p.team%2?-1:1,fy:0.3};face.set(p.id,f);}
-      const mv=moving&&!!(p.dx||p.dy);return {id:p.id,name:p.name,team:p.team,seq:p.seq,x:p.x,y:p.y,fx:f.fx,fy:f.fy,mv,paint:p.paint,painting:mv&&p.paint>=1,away:p.away&&!p.bot};});
+    // (walked: moved in the last step of the replay; fx, fy: the way they last moved)
+    const ps=[...g.players.values()].map(p=>{const mv=moving&&!!p.walked;
+      return {id:p.id,name:p.name,team:p.team,seq:p.seq,x:p.x,y:p.y,fx:p.fx??(p.team%2?-1:1),fy:p.fy??0.3,mv,paint:p.paint,painting:mv&&p.paint>=1,away:p.away&&!p.bot};});
     window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct},now,{top:64,scale:1});
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;
       if(f.k==='lead'){const T=teamOf(Number(f.w));banner(`<b style="color:${T.color}">${T.zh}</b> 领先了！`);P.sfx.lead();}

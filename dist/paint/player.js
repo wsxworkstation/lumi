@@ -1,13 +1,14 @@
 /* 喷漆大作战 — the student's phone, held sideways. Pick the teacher's room, pick your name (the same class list as the
    online practice, so results can go to Lumi later), then paint: drag anywhere to walk; the floor you walk over takes
    your team's colour while your can has paint; out of paint → answer a question to fill it.
-   This phone walks its sprayer itself and paints its own floor at once; it tells the teacher's computer only when it
-   starts, stops or turns (and now and then while walking). The computer replays that walk and decides the real floor,
-   which comes back in every snapshot; this phone then lays its own newest steps on top again. It never has the answers. */
+   This phone walks its sprayer itself and paints its own floor at once; a few times a second it sends the points of its
+   way (when, where, painting or not). The computer follows exactly those points and paints the same cells; its floor
+   comes back in every snapshot, and this phone lays its own newest steps (the ones the computer hasn't reached yet) on
+   top again, so nothing it painted disappears. It never has the answers. */
 (()=>{
   'use strict';
   const P=window.PaintGame,C=P.C,qp=new URLSearchParams(location.search),local=qp.has('local');
-  const net=local?P.createLocalNet():P.createNet(window.STUDYLOG_CLOUD||{});
+  const net=local?P.createLocalNet(Number(qp.get('lag'))||0):P.createNet(window.STUDYLOG_CLOUD||{});
   const cfg=window.STUDYLOG_CLOUD||{};
   const $=s=>document.querySelector(s),ui=$('#ui'),cv=$('#cv'),ctx=cv.getContext('2d');
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -155,8 +156,7 @@
     const first=!mine&&!!m;mine=m||null;
     if(m){if(first||lastRs==null)lastRs=m.rs;if(m.rs!==lastRs){lastRs=m.rs;result(m);}
       // where I stand: the computer's word at the start, after (re)joining, and while the game isn't running
-      if(first||!pos||s.ph==='count'||s.ph==='lobby'){pos={x:m.x,y:m.y};trail.length=0;dir=[0,0];}
-      if(first)mvSeq=Math.max(mvSeq,m.mvs||0);}
+      if(first||!pos||s.ph==='count'||s.ph==='lobby'){pos={x:m.lx,y:m.ly};trail.length=0;outbox.length=0;dir=[0,0];segPaint=false;}}
     if(s.ph!==lastPh){phase(was,s.ph);lastPh=s.ph;}
     rebuild();events(s);screens();
   }
@@ -200,29 +200,46 @@
     else{joy.id=null;$('#joy').classList.add('hidden');PA?.spray(false);}
     applyTurn();
   }
-  function resize(){const dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
+  // (phones draw at most 1.5 pixels a point: sharp enough, and much less work for a slow phone)
+  function resize(){const dpr=Math.min(coarse?1.5:2,devicePixelRatio||1);cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
   addEventListener('resize',()=>applyTurn());
 
   /* ── The floor on this phone: the computer's floor, then my own newest steps on top (and where the others are heading) ── */
   const SIDE=112,TOP=34;   // the paint column on the right, the score row on top (CSS px)
-  const grid=new Uint8Array(C.N);let gver=0,pos=null,dir=[0,0],face={fx:1,fy:0.3},paintLeft=C.PAINT.FULL,mvSeq=0,lastMvAt=-1e9,painting=false,emptySaid=false;
-  const trail=[];             // my steps while painting: {t,x,y} (laid on top of each new floor)
-  const others=new Map();     // id → {x,y (shown), lx,ly (painted up to), spent}
+  const grid=new Uint8Array(C.N);let gver=0,pos=null,dir=[0,0],face={fx:1,fy:0.3},paintLeft=C.PAINT.FULL,painting=false,emptySaid=false,speedNow=1;
+  // My way. trail: every step while walking {t,x,y,f (painting)}, laid on top of each new floor until the computer has
+  // followed it. outbox: points not sent yet [t,x,y,f] (one every 80 ms or so, and at every start, turn and stop; f says
+  // whether I was painting on the way to that point).
+  const trail=[],outbox=[];let lastPtT=-1e9,lastFlush=-1e9,segPaint=false,sentMv=0;
+  const others=new Map();     // id → {x,y (shown), px,py (painted up to), spent, fx,fy}
   const Lay=()=>P.layout(S?.nt||2);
   function rebuild(){
     grid.set(S.grid);gver++;
-    const T=S.T;while(trail.length&&trail[0].t<T-1500)trail.shift();
+    const rt=mine?mine.rt:S.T;while(trail.length&&trail[0].t<rt-1000)trail.shift();
     let spent=0;const budget=mine?Math.floor(mine.paint):0;
-    if(mine&&S.ph==='play')for(const q of trail){if(q.t<=T)continue;spent+=P.spray(grid,Lay(),mine.team,q.x,q.y,budget-spent);}
+    if(mine&&S.ph==='play')for(const q of trail){if(q.t<=rt||!q.f)continue;spent+=P.spray(grid,Lay(),mine.team,q.x,q.y,budget-spent);}
     paintLeft=Math.max(0,(mine?.paint||0)-spent);
-    for(const p of S.p){if(p.id===myId())continue;const o=others.get(p.id)||{x:p.x,y:p.y};o.lx=p.x;o.ly=p.y;o.spent=0;others.set(p.id,o);}
+    // the others: the part of their way the computer hasn't followed yet (their newest points), painted at once
+    for(const p of S.p){if(p.id===myId())continue;const o=others.get(p.id)||{x:p.lx,y:p.ly,fx:p.team%2?-1:1,fy:0.3};
+      o.spent=0;let x=p.x,y=p.y;
+      for(let i=0;i+2<p.pp.length;i+=3){const nx=p.pp[i],ny=p.pp[i+1];if(p.pp[i+2]&&p.paint-o.spent>=1)o.spent+=sweep(p.team,x,y,nx,ny,Math.floor(p.paint-o.spent));x=nx;y=ny;}
+      o.px=p.lx;o.py=p.ly;others.set(p.id,o);}
     for(const id of [...others.keys()])if(!S.p.some(p=>p.id===id))others.delete(id);
   }
-  // paint along a straight line (another sprayer heading somewhere), with at most `budget` cells
+  // paint along a straight line (another sprayer's way), with at most `budget` cells
   function sweep(team,x0,y0,x1,y1,budget){
-    const d=Math.hypot(x1-x0,y1-y0),n=Math.ceil(d/C.STEP);let used=0;
+    const d=Math.hypot(x1-x0,y1-y0);if(d>130||budget<1)return 0;const n=Math.max(1,Math.ceil(d/C.STEP));let used=0;
     for(let i=1;i<=n&&used<budget;i++)used+=P.spray(grid,Lay(),team,x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,budget-used);
     if(used)gver++;return used;
+  }
+  // A point of my way (now, where I am, and whether I was painting on the way here); `moving`: will I walk on from here
+  function addPoint(t,force,moving){
+    if(!force&&t-lastPtT<80)return;
+    outbox.push([Math.round(t),Math.round(pos.x*10)/10,Math.round(pos.y*10)/10,segPaint?1:0]);lastPtT=t;segPaint=moving&&paintLeft>=1;
+  }
+  function flush(){
+    const mv=dir[0]||dir[1]?1:0;if(!outbox.length&&mv===sentMv)return;lastFlush=now();sentMv=mv;
+    send({k:'pt',p:outbox.splice(0),dx:Math.round(dir[0]*100)/100,dy:Math.round(dir[1]*100)/100,mv});
   }
 
   /* ── Walking: drag anywhere on the yard (a joystick appears under the finger), or the arrow keys / WASD ── */
@@ -241,21 +258,22 @@
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   addEventListener('blur',()=>keys.clear());
   let forced=null;   // (test mode: a script holds a direction)
-  // the way I want to go: 8 directions; the current one is kept until the finger is clearly (30°) off it, so a wobbly
-  // thumb doesn't turn back and forth (every turn is a message)
+  // the way I want to go: any direction the thumb points (the current one is kept for a wobble under 8°)
   function wanted(){
     if(forced)return forced;
     if(keys.size){const x=(keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft')),y=(keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));return P.snapDir(x,y);}
-    if(joy.id==null||joy.l<12)return [0,0];
-    if(dir[0]||dir[1]){const ca=Math.atan2(dir[1],dir[0]),d=Math.abs(Math.atan2(Math.sin(joy.a-ca),Math.cos(joy.a-ca)));if(d<Math.PI/6)return dir;}
-    return P.snapDir(Math.cos(joy.a),Math.sin(joy.a));
+    if(joy.id==null||joy.l<10)return [0,0];
+    if(dir[0]||dir[1]){const ca=Math.atan2(dir[1],dir[0]),d=Math.abs(Math.atan2(Math.sin(joy.a-ca),Math.cos(joy.a-ca)));if(d<0.14)return dir;}
+    return [Math.round(Math.cos(joy.a)*1000)/1000,Math.round(Math.sin(joy.a)*1000)/1000];
   }
-  // Change the way I walk and tell the teacher's computer where I was and when (it replays my walk from that).
+  // Change the way I walk: a point where I turned / started / stopped; starting and stopping are told at once.
   function setDir(dx,dy,quiet){
-    if(dx===dir[0]&&dy===dir[1])return;dir=[dx,dy];if(dx||dy)face={fx:dx,fy:dy};
-    if(!quiet&&pos&&S&&(S.ph==='play'))sendMove();
+    if(dx===dir[0]&&dy===dir[1])return;
+    const moving=!!(dx||dy),was=!!(dir[0]||dir[1]);
+    if(pos&&S&&S.ph==='play')addPoint(gameNow(),true,moving);
+    dir=[dx,dy];if(moving)face={fx:dx,fy:dy};
+    if(!quiet&&S?.ph==='play'&&moving!==was)flush();
   }
-  function sendMove(){lastMvAt=now();send({k:'mv',s:++mvSeq,x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,dx:dir[0],dy:dir[1],t:Math.round(gameNow())});}
 
   /* ── The question card (filling the can) ── Opens by itself when the can runs dry, or with 装颜料. No time limit.
      A right answer fills the can: "颜料满了" for a moment, then back to the yard. A wrong one: the next question after 3 s.
@@ -385,32 +403,34 @@
   let last=now();
   function frame(){
     requestAnimationFrame(frame);
-    const tn=now(),dt=Math.min(0.1,(tn-last)/1000);last=tn;
+    const tn=now(),dt=Math.min(0.25,(tn-last)/1000);last=tn;
     if(!S||!mine||!pos||S.ph==='lobby'||S.ph==='end'||$('#game').classList.contains('hidden'))return;
     const t=gameNow(),L=Lay();
-    // my walk: start and stop at once; a turn only every 150 ms (each one is a message); now and then where I am
-    if(canWalk()){const w=wanted();
-      if(w[0]!==dir[0]||w[1]!==dir[1]){if(!(w[0]||w[1])||!(dir[0]||dir[1])||tn-lastMvAt>=150)setDir(w[0],w[1]);}
-      else if((dir[0]||dir[1])&&tn-lastMvAt>2500)sendMove();}
+    // my walk (turns at once; the points of my way go out every 350 ms)
+    if(canWalk()){const w=wanted();if(w[0]!==dir[0]||w[1]!==dir[1])setDir(w[0],w[1]);}
     else if(dir[0]||dir[1])setDir(0,0,S.ph!=='play');
     let painted=false,moved=false;
     if(S.ph==='play'&&(dir[0]||dir[1])){
-      let left=C.SPEED*P.speedK(grid,mine.team,pos.x,pos.y,dir[0],dir[1])*dt;
+      const want=P.speedK(grid,mine.team,pos.x,pos.y,dir[0],dir[1]);speedNow+=(want-speedNow)*Math.min(1,dt*6);
+      let left=C.SPEED*speedNow*dt;
       while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=P.walk(pos.x,pos.y,dir[0],dir[1],s);if(q.x===pos.x&&q.y===pos.y)break;pos=q;moved=true;
-        if(paintLeft>=1){const n=P.spray(grid,L,mine.team,pos.x,pos.y,Math.floor(paintLeft));if(n){paintLeft-=n;gver++;painted=true;}trail.push({t,x:pos.x,y:pos.y});}}}
+        const f=paintLeft>=1;if(f){const n=P.spray(grid,L,mine.team,pos.x,pos.y,Math.floor(paintLeft));if(n){paintLeft-=n;gver++;painted=true;}}trail.push({t,x:pos.x,y:pos.y,f:f?1:0});}
+      if(moved)addPoint(t,false,true);}
+    if(S.ph==='play'&&tn-lastFlush>=350&&(outbox.length||!!(dir[0]||dir[1])!==!!sentMv))flush();
     painting=moved&&paintLeft>=1;PA?.spray(painting||painted);
     if(moved&&!hinted){hinted=true;$('#joyHint').classList.add('hidden');}
     // the can ran dry: say so, and open the questions (once)
     if(S.ph==='play'&&paintLeft<1&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);note('颜料用完了！答题装颜料','gold');
       setTimeout(()=>{if(paintLeft<1&&canWalk())openAsk();},450);}
     // the others: from where the computer last had them, on along their way (painting it, so their paint looks smooth too)
-    const since=Math.max(0,t-S.T),k=Math.min(1,dt*12),ps=[];
+    const k=Math.min(1,dt*12),ps=[];
     for(const p of S.p){
       if(p.id===myId()){ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:pos.x,y:pos.y,fx:face.fx,fy:face.fy,mv:moved,paint:paintLeft,painting,away:false});continue;}
-      const o=others.get(p.id)||{x:p.x,y:p.y,lx:p.x,ly:p.y,spent:0};let tx=p.x,ty=p.y;
-      const walking=S.ph==='play'&&(p.dx||p.dy);
-      if(walking){const q=P.walk(p.x,p.y,p.dx,p.dy,C.SPEED*P.speedK(S.grid,p.team,p.x,p.y,p.dx,p.dy)*Math.min(since,900)/1000);tx=q.x;ty=q.y;
-        if(p.paint-o.spent>=1&&Math.hypot(tx-o.lx,ty-o.ly)<120)o.spent+=sweep(p.team,o.lx,o.ly,tx,ty,Math.floor(p.paint-o.spent));o.lx=tx;o.ly=ty;}
+      // (from their newest point, on the way they were heading)
+      const o=others.get(p.id)||{x:p.lx,y:p.ly,px:p.lx,py:p.ly,spent:0};let tx=p.lx,ty=p.ly;
+      const walking=S.ph==='play'&&p.mv&&(p.dx||p.dy);
+      if(walking){const q=P.walk(p.lx,p.ly,p.dx,p.dy,C.SPEED*P.speedK(S.grid,p.team,p.lx,p.ly,p.dx,p.dy)*Math.min(Math.max(0,t-p.lt),1200)/1000);tx=q.x;ty=q.y;
+        if(p.paint-o.spent>=1)o.spent+=sweep(p.team,o.px,o.py,tx,ty,Math.floor(p.paint-o.spent));o.px=tx;o.py=ty;}
       if(Math.hypot(tx-o.x,ty-o.y)>120){o.x=tx;o.y=ty;}else{o.x+=(tx-o.x)*k;o.y+=(ty-o.y)*k;}
       if(p.dx||p.dy){o.fx=p.dx;o.fy=p.dy;}others.set(p.id,o);
       ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:o.x,y:o.y,fx:o.fx??(p.team%2?-1:1),fy:o.fy??0.3,mv:!!walking,paint:p.paint-o.spent,painting:walking&&p.paint-o.spent>=1,away:p.away&&!p.bot});

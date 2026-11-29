@@ -62,41 +62,53 @@ test('teams: dealt out evenly as students join; 3 teams deals everyone again; th
   assert.equal(g.setTeams(3),false,'not during a game');
 });
 
-/* A phone in miniature: walks itself on its own floor (the same functions as player.js) and sends what player.js sends. */
-function phone(g,id){
-  const p=g.players.get(id),ph={x:p.x,y:p.y,dir:[0,0],seq:0,grid:Uint8Array.from(g.grid),cells:new Set()};
-  ph.turn=(dx,dy)=>{ph.dir=P.snapDir(dx,dy);g.input({k:'mv',id,s:++ph.seq,x:ph.x,y:ph.y,dx:ph.dir[0],dy:ph.dir[1],t:g.ct});};
-  ph.walk=ms=>{for(let t=0;t<ms;t+=50){g.tick(50);if(!ph.dir[0]&&!ph.dir[1])continue;
-    let left=C.SPEED*P.speedK(ph.grid,p.team,ph.x,ph.y,ph.dir[0],ph.dir[1])*0.05;
-    while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=P.walk(ph.x,ph.y,ph.dir[0],ph.dir[1],s);if(q.x===ph.x&&q.y===ph.y)break;ph.x=q.x;ph.y=q.y;
-      P.spray(ph.grid,g.L,p.team,ph.x,ph.y,99,i=>ph.cells.add(i));}}};
+/* A phone in miniature: walks itself on its own floor and paints it at once (the same functions as player.js), keeps the
+   points of its way (every 80 ms, and at every turn) and sends them every 350 ms — some batches late, out of order. */
+function phone(g,id,{late=[],slow=1}={}){
+  const p=g.players.get(id),ph={x:p.x,y:p.y,dir:[0,0],grid:Uint8Array.from(g.grid),cells:new Set(),out:[],held:[],lastPt:-1e9,lastSend:0,seg:false,paint:p.paint,n:0};
+  const point=(t,force,moving)=>{if(!force&&t-ph.lastPt<80)return;ph.out.push([t,ph.x,ph.y,ph.seg?1:0]);ph.lastPt=t;ph.seg=moving&&ph.paint>=1;};
+  const send=()=>{const m={k:'pt',id,p:ph.out.splice(0),dx:ph.dir[0],dy:ph.dir[1],mv:ph.dir[0]||ph.dir[1]?1:0};ph.lastSend=g.ct;
+    if(late.includes(++ph.n))ph.held.push(m);else{g.input(m);while(ph.held.length&&!late.includes(ph.n+1))g.input(ph.held.shift());}};
+  ph.turn=(dx,dy)=>{const moving=!!(dx||dy);point(g.ct,true,moving);ph.dir=P.unit(dx,dy);if(!moving)send();};
+  ph.walk=ms=>{for(let t=0;t<ms;t+=50){g.tick(50);
+    if(ph.dir[0]||ph.dir[1]){let left=C.SPEED*P.speedK(ph.grid,p.team,ph.x,ph.y,ph.dir[0],ph.dir[1])*0.05*slow;let moved=false;
+      while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=P.walk(ph.x,ph.y,ph.dir[0],ph.dir[1],s);if(q.x===ph.x&&q.y===ph.y)break;ph.x=q.x;ph.y=q.y;moved=true;
+        if(ph.paint>=1)ph.paint-=P.spray(ph.grid,g.L,p.team,ph.x,ph.y,Math.floor(ph.paint),i=>ph.cells.add(i));}
+      if(moved)point(g.ct,false,true);}
+    if(g.ct-ph.lastSend>=350&&ph.out.length)send();}};
+  ph.flush=()=>{while(ph.held.length)g.input(ph.held.shift());};
   return ph;
 }
 
-test('the teacher\'s computer replays a phone\'s walk exactly (turns and all) and paints the same floor', () => {
-  const g=started(2),p=g.players.get('s0'),ph=phone(g,'s0');
-  ph.turn(1,0);ph.walk(700);ph.turn(1,1);ph.walk(500);ph.turn(0,-1);ph.walk(600);ph.turn(0,0);ph.walk(C.DELAY+200);
-  assert.ok(Math.hypot(p.x-ph.x,p.y-ph.y)<0.5,`same place (${p.x.toFixed(1)},${p.y.toFixed(1)}) vs (${ph.x.toFixed(1)},${ph.y.toFixed(1)})`);
-  for(const i of ph.cells)assert.equal(g.grid[i],p.team+1,'every cell the phone painted is painted here');
-  assert.equal(p.cells,ph.cells.size);assert.equal(p.paint,C.PAINT.FULL-ph.cells.size);
-  assert.equal(g.counts[p.team],own(g,p.team));
+test('the teacher\'s computer follows the phone\'s own way exactly (any direction, a slow phone too) and paints the same floor', () => {
+  for(const slow of [1,0.35]){
+    const g=started(2),p=g.players.get('s0'),ph=phone(g,'s0',{slow});
+    ph.turn(1,0);ph.walk(700);ph.turn(0.8,0.6);ph.walk(500);ph.turn(-0.2,-1);ph.walk(600);ph.turn(1,0.3);ph.walk(400);ph.turn(0,0);ph.walk(C.DELAY+300);
+    assert.ok(Math.hypot(p.x-ph.x,p.y-ph.y)<0.2,`same place (${p.x.toFixed(1)},${p.y.toFixed(1)}) vs (${ph.x.toFixed(1)},${ph.y.toFixed(1)})`);
+    for(const i of ph.cells)assert.equal(g.grid[i],p.team+1,'every cell the phone painted is painted here');
+    assert.equal(p.cells,ph.cells.size);assert.equal(p.paint,ph.paint,'the same paint left');
+    assert.equal(g.counts[p.team],own(g,p.team));assert.equal(p.mv,0);
+  }
 });
 
-test('a late message still lands where the phone is; a phone that goes silent while walking is stopped', () => {
-  const g=started(2),p=g.players.get('s0');
-  run(g,1000);const x=p.x,y=p.y;
-  // the phone turned right 500 ms ago (behind the replay): the computer works out where it is by now
-  g.input({k:'mv',id:'s0',s:1,x,y,dx:1,dy:0,t:g.T-500});run(g,50);
-  assert.ok(p.x>x+C.SPEED*0.4,'caught up');
-  run(g,C.STALE+C.DELAY+500);const sx=p.x;run(g,1000);assert.equal(p.x,sx,'stopped');assert.equal(p.dx,0);
-  // old or repeated messages are ignored
-  assert.equal(g.input({k:'mv',id:'s0',s:1,x,y,dx:0,dy:1,t:g.ct}),null);
+test('late and out-of-order batches still fit in; the phones are told how far the computer has followed', () => {
+  const g=started(2),p=g.players.get('s0'),ph=phone(g,'s0',{late:[2,3]});
+  ph.turn(1,0);ph.walk(1500);ph.turn(0,1);ph.walk(600);
+  const u=P.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(x=>x.id==='s0');
+  assert.ok(u.mv&&u.lt>u.rt,'walking: the newest point is ahead of where the computer has got to');
+  assert.ok(Math.abs(u.lx-ph.x)<40&&u.pp.length%3===0);
+  ph.flush();ph.turn(0,0);ph.walk(C.DELAY+300);
+  assert.ok(Math.hypot(p.x-ph.x,p.y-ph.y)<0.2);
+  for(const i of ph.cells)assert.equal(g.grid[i],p.team+1,'nothing the phone painted is missing');
+  // a phone that goes quiet while walking is shown standing; points from long ago are ignored
+  ph.turn(1,0);ph.walk(400);run(g,C.STALE+200);assert.equal(p.mv,0);
+  const x=p.x;g.input({k:'pt',id:'s0',p:[[1,500,300,1]],dx:1,dy:0,mv:1});run(g,C.DELAY+100);assert.equal(p.x,x);
 });
 
 test('paint: new cells cost, your own are free; an empty can paints nothing; a right answer fills it, a wrong one waits 3 s', () => {
   const g=started(2),p=g.players.get('s0');
   assert.equal(right(g,'s0'),null,'a full can: no answering');
-  p.paint=12;g.input({k:'mv',id:'s0',s:1,x:p.x,y:p.y,dx:1,dy:0,t:g.ct});run(g,C.DELAY+2500);
+  p.paint=12;const ph=phone(g,'s0');ph.paint=12;ph.turn(1,0);ph.walk(2500);ph.turn(0,0);ph.walk(C.DELAY+100);
   assert.ok(p.paint<1,'walked it dry');const cells=p.cells;assert.equal(cells,12,'one cell of paint a cell');
   run(g,1500);assert.equal(p.cells,cells,'nothing more without paint');
   const q=p.q;assert.ok(wrong(g,'s0'));assert.equal(p.paint,0);assert.equal(wrong(g,'s0'),null,'waiting 3 s');
@@ -128,6 +140,7 @@ test('snapshots: the floor and everyone travel to the phones and come back the s
   assert.deepEqual(Array.from(u.grid),Array.from(g.grid));assert.equal(s.g.length,C.N);
   assert.equal(u.nt,3);assert.equal(u.p.length,3);const p=g.players.get('s1'),q=u.p.find(x=>x.id==='s1');
   assert.equal(q.team,p.team);assert.ok(Math.abs(q.x-p.x)<0.1);assert.equal(q.paint,Math.floor(p.paint));
+  assert.deepEqual([q.mv,q.lx,q.ly],[0,q.x,q.y],'standing: the newest point is where it stands');
   g.finish('time');const e=P.unpack(JSON.parse(JSON.stringify(g.snapshot()))).end;
   assert.equal(e.sc.length,3);assert.ok(e.me.get('s0'));assert.equal(e.me.get('s0').team,g.players.get('s0').team);
 });
