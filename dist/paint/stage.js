@@ -23,7 +23,7 @@
   // the third batch: oil drums and tyres (docs/spray-wars-art-3.md)
   ART_FILES.barrels='barrels.png';ART_FILES.tires='tires.png';
   // where the drawing sits inside each prop picture [x, y, w, h] (the rest is empty space): that part is fitted to the crate's cells
-  const BOX={container:[15,21,161,101],dumpster:[19,7,105,81],crates:[11,7,121,81],pad:[16,10,96,108],barrels:[6,6,84,84],tires:[6,6,84,84]};
+  const BOX={container:[15,21,161,101],dumpster:[19,7,105,81],crates:[11,7,121,81],pad:[16,10,96,108],barrels:[9,6,77,84],tires:[6,15,84,65]};
   const IMG={};let artVer=0;
   const POWER_COL={speed:'#00d8ff',blast:'#ff7a00',bomb:'#ff3b3b',fireworks:'#ffc21a',slime:'#8a4dff',roller:'#e9edf5',supply:'#00c2a8'};
   if(typeof Image!=='undefined'&&typeof document!=='undefined')for(const [k,file] of Object.entries(ART_FILES)){
@@ -109,7 +109,9 @@
   function drawBlocks(g){
     C.BLOCKS.forEach(([c,r,w,h],n)=>{
       const x=OX+c*CELL,y=OY+r*CELL,bw=w*CELL,bh=h*CELL,pic=C.BLOCK_KIND[n]||'crates';
-      if(IMG[pic]){const [sx,sy,sw,sh]=BOX[pic];g.drawImage(IMG[pic],sx,sy,sw,sh,x-1,y-1,bw+5,bh+6);return;}
+      if(IMG[pic]){const [sx,sy,sw,sh]=BOX[pic];
+        if(pic==='barrels'||pic==='tires'){const s=Math.min((bw+6)/sw,(bh+8)/sh),dw=sw*s,dh=sh*s;g.drawImage(IMG[pic],sx,sy,sw,sh,x+bw/2-dw/2,y+bh/2-dh/2+2,dw,dh);}
+        else g.drawImage(IMG[pic],sx,sy,sw,sh,x-1,y-1,bw+5,bh+6);return;}
       if(pic==='barrels'||pic==='tires'){g.fillStyle='rgba(20,16,40,.25)';for(const [ox,oy] of [[0.3,0.3],[0.72,0.32],[0.5,0.72]]){g.beginPath();g.arc(x+bw*ox+4,y+bh*oy+5,bw*0.24,0,TAU);g.fill();}}
       else{g.fillStyle='rgba(20,16,40,.28)';rrect(g,x+5,y+7,bw,bh,6);g.fill();}
       if(pic==='barrels'){   // oil drums seen from above
@@ -312,7 +314,7 @@
   /* ── Slime on the floor (another team walks at half speed on it): purple goo that shrinks as it dries ── */
   function drawSlime(g,pools,now){
     for(const s of pools||[]){const left=s.end-now;if(left<=0)continue;const k=Math.min(1,left/700),R=(s.r||C.POW.slime.R)*(0.55+0.45*k),h=hash(s.x*7+s.y),wob=now/400;
-      const im=IMG['slime-'+(h%3)];g.globalAlpha=Math.min(0.92,left/500);
+      const im=IMG['slime-'+(h%2?2:0)];g.globalAlpha=Math.min(0.92,left/500);
       if(im){g.save();g.translate(s.x,s.y);g.rotate((h%628)/100);g.drawImage(im,-R*1.15,-R*1.15,R*2.3,R*2.3);g.restore();}
       else{g.fillStyle='#8a4dff';g.strokeStyle='#4b1fa8';g.lineWidth=3;g.beginPath();   // a wobbly puddle
         for(let i=0;i<=24;i++){const a=i/24*TAU,rr=R*(0.86+0.1*Math.sin(a*3+h)+0.04*Math.sin(a*7+wob));const px=s.x+Math.cos(a)*rr,py=s.y+Math.sin(a)*rr*0.85;i?g.lineTo(px,py):g.moveTo(px,py);}
@@ -352,7 +354,7 @@
       g.globalAlpha=1-e;g.strokeStyle='#fff';g.lineWidth=8*(1-e)+2;g.beginPath();g.arc(f.x,f.y,R*1.05,0,TAU);g.stroke();
       g.strokeStyle=T.color;g.lineWidth=5*(1-e)+1;g.beginPath();g.arc(f.x,f.y,R*0.95,0,TAU);g.stroke();
       if(pic)g.drawImage(pic,f.x-R*1.1,f.y-R*1.1,R*2.2,R*2.2);
-      g.fillStyle=T.color;g.strokeStyle=OUT;g.lineWidth=1.5;for(let i=0;i<16;i++){const a=i*0.393+(hash(f.id+i)%100)/100,d=R*(0.9+((hash(f.id*3+i)%60)/100)),r0=7*(1-e)+2;
+      if(!pic){g.fillStyle=T.color;g.strokeStyle=OUT;g.lineWidth=1.5;}for(let i=0;!pic&&i<16;i++){const a=i*0.393+(hash(f.id+i)%100)/100,d=R*(0.9+((hash(f.id*3+i)%60)/100)),r0=7*(1-e)+2;
         g.beginPath();g.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d-Math.sin(e*Math.PI)*20,r0,0,TAU);g.fill();g.stroke();}
       g.globalAlpha=1;}
     else if(f.k==='throw'){const W=C.POW.bomb.FLY;if(age>W)return;const [k,tm,to]=String(f.w).split('|'),[x1,y1]=(to||'').split(',').map(Number),e=age/W,x=f.x+(x1-f.x)*e,y=f.y+(y1-f.y)*e,hgt=Math.sin(e*Math.PI)*70;

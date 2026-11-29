@@ -180,6 +180,9 @@ test('pages: version meta, every script with ?v=__V__, the deploy stamps them, t
   for(const tm of ['pink','blue','lime'])for(const b of ['','b'])for(const d of ['d','u','s'])for(const s of [0,1])pics.push(`p-${tm}${b}-${d}${s}.png`);
   let bytes=0;for(const f of pics){const fp=path.join(dir,'img',f);assert.ok(fs.existsSync(fp),`img/${f}`);bytes+=fs.statSync(fp).size;}
   assert.ok(bytes<=750000,`pictures ${bytes} bytes`);
+  // the second and third batch (power orbs, effects, slime, oil drums, tyres): all there, small
+  const more=['barrels.png','tires.png','fx-blast.png','fx-bomb.png','fx-firework.png','fx-rocket.png','fx-speed.png','fx-supply.png','slime-0.png','slime-1.png','slime-2.png'].concat(C.POWERS.map(k=>`orb-${k}.png`));
+  let more2=0;for(const f of more){const fp=path.join(dir,'img',f);assert.ok(fs.existsSync(fp),`img/${f}`);more2+=fs.statSync(fp).size;}assert.ok(more2<=300000,`batch 2–3: ${more2} bytes`);
   const stage=fs.readFileSync(path.join(dir,'stage.js'),'utf8');for(const f of ['bg.webp','container.png','pad.png','fill.png'])assert.ok(stage.includes(`'${f}'`),f);
   assert.ok(fs.readFileSync(path.join(dir,'player.js'),'utf8').includes('./img/cover.webp'));
   const audio=fs.readFileSync(path.join(dir,'audio.js'),'utf8'),used=new Set();
