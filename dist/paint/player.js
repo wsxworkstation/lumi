@@ -399,6 +399,7 @@
       while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=P.walk(pos.x,pos.y,dir[0],dir[1],s);if(q.x===pos.x&&q.y===pos.y)break;pos=q;moved=true;
         if(paintLeft>=1){const n=P.spray(grid,L,mine.team,pos.x,pos.y,Math.floor(paintLeft));if(n){paintLeft-=n;gver++;painted=true;}trail.push({t,x:pos.x,y:pos.y});}}}
     painting=moved&&paintLeft>=1;PA?.spray(painting||painted);
+    if(moved&&!hinted){hinted=true;$('#joyHint').classList.add('hidden');}
     // the can ran dry: say so, and open the questions (once)
     if(S.ph==='play'&&paintLeft<1&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);note('颜料用完了！答题装颜料','gold');
       setTimeout(()=>{if(paintLeft<1&&canWalk())openAsk();},450);}
