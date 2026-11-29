@@ -216,9 +216,9 @@
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
   let lastFx=0,lastCount=-1,lastTick=0,lastBullet=0,laserAt=0,waveAt=-1e9,fleetAt=-1e9;
-  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet'};
+  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp'};
   // what each wave brings (the big words in the middle when it starts)
-  const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟来袭！它会锁定基地开火'],3:['WAVE 3','外星舰队来袭！']};
+  const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞陨石来袭！'],3:['WAVE 3','外星舰队来袭！']};
   /* The wave bar (1 · 2 · 3 · King, each filling up) and the big words: WAVE N when a wave starts, a countdown in the calm
      seconds before the next one. Shared look with the phones (they draw the same from the game clock). */
   function waves(g){

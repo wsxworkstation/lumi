@@ -160,6 +160,29 @@ test('the Meteor King: a warning, then a huge meteor; break it to win (stars by 
   run(q,C.BOSS.FLEETS[1]-C.BOSS.FLEETS[0]);assert.equal(count(),2,'the second fleet');run(q,30000);assert.equal(count(),2,'only two');
 });
 
+test('black hole meteor: 4 hits; at half it warps once, closer to the base, and rushes on; the King throws them too', () => {
+  const g=started(2,8);calm(g);const p=g.players.get('s0');p.ammo=9;
+  const m=rock(g,'h',g.turret('s0').x,200);assert.equal(m.hp,4);
+  for(let i=0;i<2;i++){p.lastT=-1e9;shootAt(g,'s0',m);run(g,800);}
+  assert.equal(m.hp,2);assert.ok(m.w,'it warped');const fxw=g.fx.find(f=>f.k==='warp');assert.ok(fxw&&fxw.by==='s0');
+  // gone for a moment: no bullet can touch it
+  const tw=m.w.t;assert.ok(R.mPos(m,tw+C.WARP.GAP/2).hid);assert.equal(R.touch({by:'s1'},R.mPos(m,tw+C.WARP.GAP/2),tw+C.WARP.GAP/2,[m],''),null);
+  // then it comes out lower in the sky and has little time left
+  const out=R.mPos(m,tw+C.WARP.GAP+10);assert.ok(!out.hid&&out.y>=C.WARP.Y[0]-5&&out.y<=C.WARP.Y[1]+5,'closer to the base');
+  assert.ok(m.t1-tw<=C.WARP.GAP+C.WARP.T[1]+1);
+  // once only
+  run(g,C.WARP.GAP+300);p.lastT=-1e9;shootAt(g,'s0',m);run(g,800);assert.equal(m.hp,1);assert.equal(g.fx.filter(f=>f.k==='warp').length,1,'it warps once');
+  // phones see the same path
+  const s=R.unpack(JSON.parse(JSON.stringify(g.snapshot()))),pm=s.m.find(x=>x.id===m.id);
+  for(const t of [tw-500,tw+100,tw+C.WARP.GAP+400]){const a=R.mPos(m,t),b2=R.mPos(pm,t);assert.ok(Math.abs(a.x-b2.x)<1.5&&Math.abs(a.y-b2.y)<1.5&&!!a.hid===!!b2.hid,'same at '+t);}
+  // reaching the ring costs 10
+  const hull=g.hull;run(g,m.t1-g.ct+100);assert.equal(g.hull,hull-C.KIND.h.dmg);
+  assert.ok(C.MIX[1].h>0&&C.MIX[2].h>C.MIX[1].h&&!C.MIX[0].h,'from wave 2, more in wave 3');
+  // the Meteor King throws one in turn
+  const k=started(2);calm(k);k.ct=R.lenMs(k.len)-10;run(k,C.BOSS.WARN+100);k.hull=1e6;k.boss.hp=k.boss.max=1e6;k.boss.t1=k.ct+1e6;run(k,C.BOSS.SPIT*4+200);
+  assert.ok(k.ms.some(x=>x.k==='h'),'the King threw a black hole meteor');
+});
+
 test('the teacher picks 3–7 minutes', () => {
   assert.equal(R.lenMs(3),180000);assert.equal(R.lenMs('7'),420000);assert.equal(R.lenMs('std'),C.LEN.std);
   const B=R.waveBounds(4);assert.equal(B[2][1],240000);assert.equal(B[1][0],240000*C.WAVES[1]);

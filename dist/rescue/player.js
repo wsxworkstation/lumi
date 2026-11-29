@@ -155,7 +155,7 @@
   }
   /* What happened that this student should hear about. */
   let lastFx=-1,waveAt=-1e9;const sparks=[];
-  const WAVE_NOTE={1:'第 1 波：陨石来袭！',2:'第 2 波：飞碟来袭！小心它锁定基地',3:'第 3 波：外星舰队来袭！'};
+  const WAVE_NOTE={1:'第 1 波：陨石来袭！',2:'第 2 波：飞碟、黑洞陨石来袭！',3:'第 3 波：外星舰队来袭！'};
   function events(s){
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
     for(const f of s.fx){if(f.id<=lastFx)continue;const mineFx=f.by===myId();
@@ -167,6 +167,7 @@
       else if(f.k==='wave'){if(!$('#ask').classList.contains('hidden'))note(WAVE_NOTE[f.w]||`第 ${f.w} 波`,'gold');R.sfx.wave();buzz(60);waveAt=now();}   // (the big words show it when the card is closed)
       else if(f.k==='ufo')R.sfx.ufo();
       else if(f.k==='aliens'){R.sfx.fleet();note(mineFx?'你打爆了飞碟！小心跑出来的外星人':'飞碟爆了，外星人跑出来了！','bad');}
+      else if(f.k==='warp'){R.sfx.warp();if(mineFx)note('黑洞陨石闪现了！快找它','bad');}
       else if(f.k==='fleet'){if(S.st==='boss'){R.sfx.fleet();note('外星舰队来支援陨石王了！','bad');buzz(80);}}
       else if(f.k==='laser'){R.sfx.zap();buzz(40);}
       else if(f.k==='blast'){R.sfx.blast();buzz(mineFx?120:40);if(mineFx)note('轰！连旁边的一起炸掉了','gold');}
@@ -365,7 +366,7 @@
 
   /* The wave bar (1 · 2 · 3 · King) and the big words in the middle: WAVE N when a wave starts, a countdown in the calm
      seconds before the next one (the same as the big screen, from the game clock). */
-  const WAVE_BIG={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟来袭！小心它锁定基地'],3:['WAVE 3','外星舰队来袭！']};
+  const WAVE_BIG={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞陨石来袭！'],3:['WAVE 3','外星舰队来袭！']};
   function waveBar(){
     const t=gameNow(),B=R.waveBounds(S.len),wi=R.waveInfo(t,S.len),segs=$('#hWaves').children;
     for(let i=0;i<3;i++){const [s,e]=B[i],f=R.clamp((t-(i?s:0))/((e-(i?s:0))||1),0,1);segs[i].firstChild.style.width=f*100+'%';segs[i].classList.toggle('on',S.st==='main'&&wi.wave===i+1);}

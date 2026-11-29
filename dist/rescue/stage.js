@@ -8,11 +8,11 @@
   const R=root.RescueGame,C=R.C,W=C.W,H=C.H,RING=C.RING,TAU=Math.PI*2;
   const FONT='"Orbitron","Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
   // level 1 pink · level 2 orange · level 3 red · split purple · rage dark red · bomb yellow · golden · piece · alien bomb · UFO green · alien lime · King
-  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff',e:'#a6ff3d'};
+  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff',e:'#a6ff3d',h:'#9b4dff'};
   // the five skills: name, English, colour (shared by the big screen, the phones and their HUD)
   const SKILL={spread:{name:'散弹',en:'SPREAD',col:'#2ef2ff'},rapid:{name:'连发',en:'RAPID',col:'#ffd23f'},laser:{name:'穿透雷射',en:'LASER',col:'#ff4fd8'},
     homing:{name:'追踪弹',en:'HOMING',col:'#3dff8a'},big:{name:'巨炮',en:'CANNON',col:'#ff8a3d'}};
-  const SPIN={s:1.6,f:2.4,m:0.9,l:0.45,p:1.2,r:1.8,x:1,g:2,d:0,b:0.12};
+  const SPIN={s:1.6,f:2.4,m:0.9,l:0.45,p:1.2,r:1.8,x:1,g:2,d:0,b:0.12,h:0.8};
 
   /* Pictures (Codex): put the files in ./img/ and list them here (key → file). Keys: bg (background), s m l p r x g f b
      (meteors by kind; b = the Meteor King), u (UFO), a0 a1 (alien, two frames), d (alien bomb). Until a picture has
@@ -163,6 +163,33 @@
     pips(c,P,16,m,col);c.restore();
     return P;
   }
+  /* A black hole swirl: dark centre, three glowing spiral arms turning (the black hole meteor's face and its warp). */
+  function swirl(c,x,y,r,rot,alpha=1){
+    const pic=art('fx-warp');
+    c.save();c.globalAlpha=alpha;
+    if(pic){c.translate(x,y);c.rotate(rot);c.globalCompositeOperation='lighter';c.drawImage(pic,-r,-r,2*r,2*r);c.restore();return;}
+    c.globalCompositeOperation='lighter';
+    const g=c.createRadialGradient(x,y,r*0.2,x,y,r);g.addColorStop(0,'rgba(155,77,255,.55)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
+    c.lineCap='round';
+    for(let i=0;i<3;i++){c.beginPath();for(let j=0;j<=24;j++){const k=j/24,a=rot+i*TAU/3+k*3.2,d=r*(0.18+0.82*k);j?c.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d):c.moveTo(x+Math.cos(a)*d,y+Math.sin(a)*d);}
+      c.strokeStyle=i%2?'#ff4fd8':'#b98bff';c.lineWidth=Math.max(1.5,r*0.09);c.globalAlpha=alpha*0.9;c.stroke();}
+    c.globalCompositeOperation='source-over';c.globalAlpha=alpha;c.fillStyle='#07020f';c.beginPath();c.arc(x,y,r*0.26,0,TAU);c.fill();
+    c.strokeStyle='#e6d4ff';c.lineWidth=1.4;c.beginPath();c.arc(x,y,r*0.26,0,TAU);c.stroke();
+    c.restore();
+  }
+  /* The black hole meteor: a dark violet rock with a turning black hole in it (Codex's picture when it comes); hidden while it warps. */
+  function hole(c,m,ct,now){
+    const P=R.mPos(m,ct);if(P.hid)return P;
+    const r=C.KIND.h.r,rot=m.s*TAU+ct/1000*SPIN.h,pic=art('h'),Q=R.mPos(m,ct-200);
+    c.save();c.globalCompositeOperation='lighter';const tr=c.createLinearGradient(Q.x,Q.y,P.x,P.y);tr.addColorStop(0,'rgba(0,0,0,0)');tr.addColorStop(1,COL.h);
+    c.strokeStyle=tr;c.globalAlpha=0.55;c.lineWidth=r*0.9;c.lineCap='round';c.beginPath();c.moveTo(Q.x+(Q.x-P.x)*1.5,Q.y+(Q.y-P.y)*1.5);c.lineTo(P.x,P.y);c.stroke();c.restore();
+    if(pic){c.save();c.translate(P.x,P.y);c.rotate(rot);c.drawImage(pic,-r*1.35,-r*1.35,r*2.7,r*2.7);c.restore();}
+    else{const sh=shapeOf(m),path=()=>{c.beginPath();sh.forEach(([a,d],i)=>{const x=P.x+Math.cos(a+rot*0.3)*r*d,y=P.y+Math.sin(a+rot*0.3)*r*d;i?c.lineTo(x,y):c.moveTo(x,y);});c.closePath();};
+      path();c.fillStyle='#1a0f38';c.fill();swirl(c,P.x,P.y,r*0.95,-now/260);c.save();c.globalCompositeOperation='lighter';glow(c,()=>{path();c.stroke();},COL.h,2.4);c.restore();}
+    c.save();pips(c,P,r,m,COL.h);
+    if(P.k>0.78){const p=0.5+0.5*Math.sin(now/70);c.strokeStyle='#ff3d5a';c.globalAlpha=0.35+p*0.5;c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,r+16+p*4,0,TAU);c.stroke();}
+    c.restore();return P;
+  }
   /* An alien escaping from a broken UFO: smaller, tilted the way it dives, a green thruster trail behind it. */
   function diver(c,m,ct,now){
     const P=R.mPos(m,ct),Q=R.mPos(m,ct-160),col=COL.e,f=Math.abs(Math.floor(now/200+m.id))%2,pic=art('a'+f),tilt=R.clamp(Math.atan2(P.x-Q.x,P.y-Q.y)*-0.5,-0.6,0.6);
@@ -179,6 +206,7 @@
     if(m.k==='u')return ufo(c,m,ct,now);
     if(m.k==='a')return alien(c,m,ct,now);
     if(m.k==='e')return diver(c,m,ct,now);
+    if(m.k==='h')return hole(c,m,ct,now);
     const P=R.mPos(m,ct),K=C.KIND[m.k],r=K.r,raging=m.k==='r'&&m.rt&&ct>=m.rt,col=raging?'#ff4040':COL[m.k],rot=m.s*TAU+ct/1000*SPIN[m.k]*(raging?3:1),sh=shapeOf(m);
     const pic=art(m.k);
     if(m.k==='d'&&pic){c.drawImage(pic,P.x-8,P.y-12,16,24);return P;}
@@ -286,6 +314,10 @@
     else if(f.k==='rage'){wave(46,'#ff4040',500,3);}
     else if(f.k==='gold'){wave(180,'#ffe53d',1100,4);if(age<1500)text(c,'全员 +2 发',f.x,f.y-40-age/30,{size:28,color:'#ffe53d',alpha:1-age/1500});}
     else if(f.k==='away'){if(age<700)text(c,'飞走了',f.x,f.y-30-age/20,{size:18,color:'#ffe53d',alpha:1-age/700});}
+    else if(f.k==='warp'){const [nx,ny]=String(f.w).split(',').map(Number),G=C.WARP.GAP;
+      if(age<650){const k=age/650;swirl(c,f.x,f.y,48*(1-k*0.85),now/90,1-k*0.6);}
+      if(age>G-250&&age<G+700){const k=(age-G+250)/950;swirl(c,nx,ny,12+46*Math.min(1,k*2),-now/90,k<0.5?1:2*(1-k));}
+      if(age>G-250&&age<G+200){c.globalAlpha=1-(age-G+250)/450;c.fillStyle='#fff';c.beginPath();c.arc(nx,ny,14,0,TAU);c.fill();c.globalAlpha=1;}}
     else if(f.k==='nova'){if(age<100){c.globalAlpha=(1-age/100)*0.7;c.fillStyle='#fff';c.beginPath();c.arc(f.x,f.y,30,0,TAU);c.fill();c.globalAlpha=1;}
       wave(C.SKILL.BIG.SPLASH,'#ff8a3d',500,5);burst(12,C.SKILL.BIG.SPLASH*0.8,'#ffd23f',450,3);}
     else if(f.k==='skill'){   // an orb broken: a burst, a spark flying to the student's turret, and who got what at the top
