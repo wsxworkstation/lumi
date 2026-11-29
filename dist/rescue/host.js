@@ -160,19 +160,40 @@
     const real=e.players.filter(p=>!p.bot),pool=real.length?real:e.players;
     const best=pool.filter(p=>p.hits>0).sort((a,b)=>b.hits-a.hits||b.kills-a.kills).slice(0,3);
     const fin=e.players.find(p=>p.id===e.finisher);
-    const stars=e.outcome==='stop'?'':`<p class="stars">${'★'.repeat(e.stars)}<span>${'★'.repeat(3-e.stars)}</span></p>`;
-    const t=e.tally,acc=t.shots?Math.round(t.hits/t.shots*100):0;
-    const sub=[`基地剩 ${e.hull}%`,`击碎 ${t.kills} 个敌人`,`命中率 ${acc}%`,`全班答对 ${t.right} 题`].concat(e.outcome==='breach'?[`陨石王还剩 ${e.bossLeft}%`]:e.outcome==='lost'?[`撑到第 ${e.wave||1} 波`]:[]).join(' · ');
+    // (2026-11-29: the plain white page looked ugly — now a victory screen: ribbon, stars popping in, number tiles that count up,
+    //  the finisher's own turret, a podium, the hardest questions with red bars)
     const pct=p=>p.firstN?Math.round(p.firstOk/p.firstN*100)+'%':'—';
-    $('#end').innerHTML=`<div class="box">${stars}<p class="win-title">${esc(TITLE(e))}</p><p class="sub">${sub}</p>
-      ${fin?`<p class="finisher">最后一击 <b style="color:${colorOf(fin)}">${esc(fin.name)}</b></p>`:''}
-      ${best.length?`<div class="helpers"><h3>命中最多</h3><div>${best.map((p,i)=>`<span style="--c:${colorOf(p)}"><em>${i+1}</em><b>${esc(p.name)}</b><small>命中 ${p.hits} · 击碎 ${p.kills}</small></span>`).join('')}</div></div>`:''}
-      ${e.hard.length?`<div class="hard"><h3>最多人第一次答错的题</h3><ol>${e.hard.map(h=>`<li>${esc(h.text)}<small>第一次错 ${h.wrong}/${h.n} 人</small></li>`).join('')}</ol></div>`:''}
-      <div class="row actions"><button class="btn primary" id="again">再来一局</button><button class="btn" id="lobby">回到房间（换题目）</button><button class="btn" id="mine">每个人的表现（老师看）</button></div>
+    const t=e.tally,acc=t.shots?Math.round(t.hits/t.shots*100):0,over=e.outcome!=='stop';
+    const RIB={win:['胜利','VICTORY'],breach:['失败','DEFEAT'],lost:['失败','DEFEAT'],stop:['结束','GAME OVER']}[e.outcome];
+    const stars=over?`<div class="res-stars">${[0,1,2].map(i=>`<i class="${i<e.stars?'on':''}" style="--d:${0.35+i*0.28}s"></i>`).join('')}</div>`:'';
+    const extra=e.outcome==='breach'?`陨石王还剩 ${e.bossLeft}%`:e.outcome==='lost'?`撑到第 ${e.wave||1} 波`:'';
+    const ICO={hull:'<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z" fill="currentColor"/></svg>',
+      kill:'<svg viewBox="0 0 24 24"><path d="M12 2l2.4 5.6L20 6l-2 5.6L22 14l-5.8.8L15 21l-3-4.6L9 21l-1.2-6.2L2 14l4-2.4L4 6l5.6 1.6z" fill="currentColor"/></svg>',
+      acc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+      right:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>'};
+    const tile=(k,n,unit,label,bar)=>`<div class="st st-${k}">${ICO[k]}<b data-n="${n}" data-u="${unit}">0${unit}</b><small>${label}</small>${bar!=null?`<i class="hb"><em style="width:${bar}%"></em></i>`:''}</div>`;
+    const medal=['gold','silver','bronze'];
+    $('#end').innerHTML=`<div class="res res-${e.outcome}">
+      <div class="res-head"><img class="res-logo" src="./img/logo.png" alt="" onerror="this.remove()"><div class="res-ribbon"><b>${RIB[0]}</b><span>${RIB[1]}</span></div>${stars}
+        <h2 class="res-title">${esc(TITLE(e))}</h2>${extra?`<p class="res-extra">${extra}</p>`:''}</div>
+      <div class="res-stats">${tile('hull',e.hull,'%','基地剩',e.hull)}${tile('kill',t.kills,'','击碎敌人')}${tile('acc',acc,'%','命中率')}${tile('right',t.right,'','全班答对')}</div>
+      <div class="res-row">
+        ${fin?`<section class="res-card mvp" style="--c:${colorOf(fin)}"><h3>最后一击</h3><canvas class="res-turret" id="endTurret" data-col="${colorOf(fin)}"></canvas><p class="mvp-name">${esc(fin.name)}</p><small>击碎了陨石王</small></section>`:''}
+        ${best.length?`<section class="res-card podium"><h3>命中最多</h3>${best.map((p,i)=>`<div class="pd ${medal[i]}" style="--c:${colorOf(p)}"><em>${i+1}</em><b>${esc(p.name)}</b><small>命中 <strong>${p.hits}</strong> · 击碎 <strong>${p.kills}</strong></small></div>`).join('')}</section>`:''}
+      </div>
+      ${e.hard.length?`<section class="res-card hard"><h3>最多人第一次答错的题 <small>上课可以讲这几题</small></h3>${e.hard.map((q,i)=>`<div class="hq"><em>${i+1}</em><p>${esc(q.text)}</p><span class="hbar"><i style="width:${Math.round(q.wrong/Math.max(1,q.n)*100)}%"></i></span><small>${q.wrong}/${q.n} 人第一次错</small></div>`).join('')}</section>`:''}
+      <div class="res-actions"><button class="btn primary" id="again">再来一局</button><button class="btn" id="lobby">回到房间（换题目）</button><button class="btn" id="mine">每个人的表现（老师看）</button></div>
       <div id="who" class="who hidden"><p class="msgs">第一次就答对＝每题第一次作答对了几题（最接近真实程度）；订正＝第一次错、后来答对的题；还不会＝第一次错、之后也没答对（题号）。机器人不列出。</p>
         <table><tr><th>名字</th><th>第一次就答对</th><th>一共答对</th><th>答错</th><th>订正</th><th>还不会的题</th><th>开枪</th><th>命中</th><th>击碎</th></tr>
         ${real.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td>${esc(p.name)}</td><td>${p.firstOk}/${p.firstN} <small>${pct(p)}</small>${p.firstN&&p.firstN<5?' <small class="few">资料少</small>':''}</td><td>${p.right}</td><td>${p.wrong}</td><td>${p.fixed}</td><td>${p.still.map(i=>i+1).join('、')||'—'}</td><td>${p.shots}</td><td>${p.hits}</td><td>${p.kills}</td></tr>`).join('')||'<tr><td colspan="9">（只有机器人）</td></tr>'}</table>
         <button class="btn" id="copy">复制表格（可贴到 Excel）</button><span class="msgs" id="copied"></span></div></div>`;
+    // the numbers count up; the finisher's turret turns and fires
+    const t0=performance.now();
+    const count=()=>{const k=Math.min(1,(performance.now()-t0)/1100),ease=1-Math.pow(1-k,3);
+      $('#end').querySelectorAll('.st b').forEach(b=>{b.textContent=Math.round(Number(b.dataset.n)*ease)+b.dataset.u;});if(k<1)requestAnimationFrame(count);};
+    requestAnimationFrame(count);
+    const spin=()=>{const cv=$('#endTurret');if(!cv||$('#end').classList.contains('hidden'))return;window.RescueStage.preview(cv,cv.dataset.col,performance.now());requestAnimationFrame(spin);};
+    requestAnimationFrame(spin);
     $('#end').classList.remove('hidden');
     $('#again').onclick=()=>startGame();$('#lobby').onclick=()=>{game.toLobby();snapNow();view();};
     $('#mine').onclick=()=>$('#who').classList.toggle('hidden');

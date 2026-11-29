@@ -406,16 +406,24 @@
       <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col);
     if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinTurret);}
   }
+  // (2026-11-29: was a plain list — now like the teacher's results: ribbon, stars, my numbers in tiles, my turret if I broke the King)
   function ending(){
-    const e=S.end;if(!e)return;const m=e.me.get(myId());
+    const e=S.end;if(!e)return;const m=e.me.get(myId()),col=C.COLORS[mine?.col]||'#2ef2ff',fin=e.fin&&e.fin===myId();
     const title={win:'陨石王被击碎了！基地守住了！',breach:'陨石王撞上了基地……',lost:'基地被摧毁了……',stop:'这一局结束了'}[e.o];
+    const RIB={win:['胜利','VICTORY'],breach:['失败','DEFEAT'],lost:['失败','DEFEAT'],stop:['结束','GAME OVER']}[e.o];
     const acc=m&&m.shots?Math.round(m.hits/m.shots*100):0;
-    screen(`${brand('STAR RING')}${e.o!=='stop'?`<p class="stars">${'★'.repeat(e.s)}<span>${'★'.repeat(3-e.s)}</span></p>`:''}<h2 class="end-title">${esc(title)}</h2>
-      ${e.fin&&e.fin===myId()?'<p class="finisher">最后一击是你！</p>':''}
-      ${m?`<div class="my"><p>第一次就答对 <b>${m.firstOk}/${m.firstN}</b> 题 · 一共答对 <b>${m.right}</b> 次${m.fixed?` · 订正 <b>${m.fixed}</b> 题`:''}</p>
-        <p>开枪 <b>${m.shots}</b> · 命中 <b>${m.hits}</b>${m.shots?`（${acc}%）`:''} · 击碎 <b>${m.kills}</b></p></div>`:''}
-      <p class="sub">全班击碎 ${e.ta.kills} 个敌人 · 答对 ${e.ta.right} 题 · 基地剩 ${e.hull}%</p><p class="sub dots">等老师开下一局 Waiting</p>`,'end:'+e.o+e.s+e.ta.kills);
+    const tile=(n,label,sub='')=>`<div class="st"><b>${n}</b><small>${label}</small>${sub?`<em>${sub}</em>`:''}</div>`;
+    const drew=screen(`<div class="res res-phone res-${e.o}" style="--c:${col};--cg:${rgba(col,.35)}">
+      <img class="res-logo" src="./img/logo.png" alt="" onerror="this.remove()"><div class="res-ribbon"><b>${RIB[0]}</b><span>${RIB[1]}</span></div>
+      ${e.o!=='stop'?`<div class="res-stars">${[0,1,2].map(i=>`<i class="${i<e.s?'on':''}" style="--d:${0.35+i*0.28}s"></i>`).join('')}</div>`:''}
+      <h2 class="res-title">${esc(title)}</h2>
+      ${fin?`<div class="res-fin"><canvas class="my-turret" id="myTurret" data-col="${col}"></canvas><p>最后一击是你！</p></div>`:''}
+      ${m?`<p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对')}${tile(m.right,'一共答对',m.fixed?`订正 ${m.fixed} 题`:'')}${tile(m.hits,'命中',m.shots?`命中率 ${acc}%`:'')}${tile(m.kills,'击碎')}</div>`:''}
+      <p class="res-class">全班击碎 <b>${e.ta.kills}</b> · 答对 <b>${e.ta.right}</b> 题 · 基地剩 <b>${e.hull}%</b></p>
+      <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+e.o+e.s+e.ta.kills);
+    if(fin&&drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinTurret);}
   }
+
 
   /* ── Drawing: every frame while playing ── */
   function frame(){

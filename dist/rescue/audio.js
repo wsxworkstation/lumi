@@ -24,14 +24,12 @@
     big:'big.mp3',ring:'ring.mp3',gold:'gold.mp3',reload:'reload.mp3',wrong:'wrong.mp3',full:'full.mp3',go:'go.mp3',count:'count.mp3',wave:'wave.mp3',
     ufo:'ufo.mp3',zap:'zap.mp3',fleet:'fleet.mp3',blast:'blast.mp3',rage:'rage.mp3',warn:'warn.mp3',king:'king.mp3'};
   /* Which version each sound uses (name → 0 the made-up one, n the n-th file; not listed → every file in turn).
-     DEFAULT_PICK: the teacher's choice on the listening page, 2026-11-29 (so the phones use it too). A pick made on the
-     listening page of a computer goes over it, on that computer. */
+     DEFAULT_PICK: the teacher's choice on the listening page, 2026-11-29. The same on every computer and phone: the
+     listening page only plays (its clicks once changed the teacher's computer alone, so it sounded different from the phones). */
   const DEFAULT_PICK={main1:2,main2:1,main3:0,boss:0,win:0,lose:1,tick:1,tick3:0,tap:0,laser:3,empty:1,hit:2,boom:0,big:0,ring:1,gold:0,
     reload:1,wrong:0,full:1,go:1,count:1,wave:0,ufo:1,zap:1,fleet:1,blast:0,rage:1,warn:0,king:1};
-  const PICK_KEY='lumi-rescue-sound-pick';let PICK={...DEFAULT_PICK};
-  const readPick=()=>{let mine={};try{mine=JSON.parse(localStorage.getItem(PICK_KEY)||'{}')||{};}catch{}PICK={...DEFAULT_PICK,...mine};};
+  const PICK={...DEFAULT_PICK};
   const want=n=>PICK[n]>0?PICK[n]-1:undefined;   // only that file is fetched
-  readPick();try{addEventListener('storage',e=>{if(e.key===PICK_KEY)readPick();});}catch{}
   const MUSIC_KEYS=['main','main1','main2','main3','boss'];
   const CHAIN={main1:['main1','main'],main2:['main2','main1','main'],main3:['main3','main2','main1','main'],boss:['boss']};
   const VARY=new Set(['laser','hit','boom','tap','empty','full']);   // played very often: a little higher or lower each time
