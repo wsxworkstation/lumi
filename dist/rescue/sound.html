@@ -29,14 +29,14 @@
     <header><h1 class="logo">星环防线</h1><span class="logo-en" style="margin:0">声音试听</span></header>
     <section class="panel">
       <p class="msgs" style="margin-top:0">点一个按钮就会播放，同时选中那个版本（紫色框）。音乐会一直播，再点一次就停。</p>
-      <p class="msgs">「Codex 1、2…」是 Codex 做的声音文件，游戏现在用这些（有几个版本就轮流用，紫色框都亮着）；「程序版」是电脑现场做的。
-        你在这里选的，<b>这台电脑</b>开游戏时马上照着用；想让学生手机也一样，把最下面「我的选择」那一行复制给 Claude。</p>
+      <p class="msgs">紫色框＝游戏现在用的版本（你 2026-11-29 选好的）。「Codex 1、2…」是 Codex 做的声音文件，「程序版」是电脑现场做的。
+        在这里再改，<b>这台电脑</b>开游戏时马上照着用；想让学生手机也一样，把最下面那一行复制给 Claude。</p>
       <div id="startBox"><button class="big-btn" id="start">开始试听</button></div>
     </section>
     <section class="panel hidden" data-part><h2>音乐（老师电脑播）</h2><div class="snd" id="music"></div></section>
     <section class="panel hidden" data-part><h2>结束和倒数</h2><div class="snd" id="end"></div></section>
     <section class="panel hidden" data-part><h2>音效（老师电脑和学生手机）</h2><div class="snd" id="sfx"></div></section>
-    <section class="panel hidden" data-part><h2>我的选择</h2><p id="summary"></p><button class="btn primary" id="copy">复制</button> <button class="btn" id="reset">全部改回 Codex</button> <span class="msgs" id="copied"></span></section>
+    <section class="panel hidden" data-part><h2>我的选择</h2><p id="summary"></p><button class="btn primary" id="copy">复制</button> <button class="btn" id="reset">改回已定的版本</button> <span class="msgs" id="copied"></span></section>
   </main>
   <script src="./audio.js?v=__V__"></script>
   <script>
@@ -51,12 +51,12 @@
       return `<div class="item"><b>${A.LABEL[n]||n}</b><div class="vers">${vs.map(v=>`<button class="btn" data-name="${n}" data-v="${v}">${vName(v)}</button>`).join('')}</div></div>`;};
     function render(){
       for(const part of ['music','end','sfx'])$('#'+part).innerHTML=A.SLOTS[part].map(row).join('');
-      // nothing picked: the game uses every Codex file (or the made-up one where there is none)
-      const using=(n,v)=>n in choice?choice[n]===v:(A.versions(n)>1?v>0:v===0);
+      // what the game uses: this computer's pick, else the chosen default (DEFAULT_PICK), else every Codex file in turn
+      const using=(n,v)=>n in choice?choice[n]===v:n in A.DEFAULT_PICK?A.DEFAULT_PICK[n]===v:(A.versions(n)>1?v>0:v===0);
       document.querySelectorAll('.vers .btn').forEach(b=>{const n=b.dataset.name,v=Number(b.dataset.v);
         b.classList.toggle('on',using(n,v));b.classList.toggle('playing',playing===n+'|'+v);});
       const picked=[...A.SLOTS.music,...A.SLOTS.end,...A.SLOTS.sfx].filter(n=>n in choice);
-      $('#summary').textContent=picked.length?'星环防线声音：'+picked.map(n=>`${A.LABEL[n]}=${vName(choice[n])}`).join('，')+'；其他照旧':'还没选：全部照旧（有 Codex 的用 Codex，没有的用程序版）。';
+      $('#summary').textContent=picked.length?'星环防线声音改：'+picked.map(n=>`${A.LABEL[n]}=${vName(choice[n])}`).join('，')+'；其他照旧':'没有改：游戏用的就是紫色框的版本（2026-11-29 你选的）。';
     }
     $('#reset').onclick=()=>{choice={};try{localStorage.removeItem('lumi-rescue-sound-pick');}catch{}render();};
     document.addEventListener('click',e=>{const b=e.target.closest('.vers .btn');if(!b)return;

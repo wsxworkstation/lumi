@@ -23,9 +23,14 @@
     tap:'tap.mp3',laser:['laser-1.mp3','laser-2.mp3','laser-3.mp3'],empty:'empty.mp3',hit:['hit-1.mp3','hit-2.mp3'],boom:['boom-1.mp3','boom-2.mp3','boom-3.mp3'],
     big:'big.mp3',ring:'ring.mp3',gold:'gold.mp3',reload:'reload.mp3',wrong:'wrong.mp3',full:'full.mp3',go:'go.mp3',count:'count.mp3',wave:'wave.mp3',
     ufo:'ufo.mp3',zap:'zap.mp3',fleet:'fleet.mp3',blast:'blast.mp3',rage:'rage.mp3',warn:'warn.mp3',king:'king.mp3'};
-  /* What the listening page picked on this computer (name → 0 the made-up one, n the n-th file); nothing picked → every file. */
-  const PICK_KEY='lumi-rescue-sound-pick';let PICK={};
-  const readPick=()=>{try{PICK=JSON.parse(localStorage.getItem(PICK_KEY)||'{}')||{};}catch{PICK={};}};
+  /* Which version each sound uses (name → 0 the made-up one, n the n-th file; not listed → every file in turn).
+     DEFAULT_PICK: the teacher's choice on the listening page, 2026-11-29 (so the phones use it too). A pick made on the
+     listening page of a computer goes over it, on that computer. */
+  const DEFAULT_PICK={main1:2,main2:1,main3:0,boss:0,win:0,lose:1,tick:1,tick3:0,tap:0,laser:3,empty:1,hit:2,boom:0,big:0,ring:1,gold:0,
+    reload:1,wrong:0,full:1,go:1,count:1,wave:0,ufo:1,zap:1,fleet:1,blast:0,rage:1,warn:0,king:1};
+  const PICK_KEY='lumi-rescue-sound-pick';let PICK={...DEFAULT_PICK};
+  const readPick=()=>{let mine={};try{mine=JSON.parse(localStorage.getItem(PICK_KEY)||'{}')||{};}catch{}PICK={...DEFAULT_PICK,...mine};};
+  const want=n=>PICK[n]>0?PICK[n]-1:undefined;   // only that file is fetched
   readPick();try{addEventListener('storage',e=>{if(e.key===PICK_KEY)readPick();});}catch{}
   const MUSIC_KEYS=['main','main1','main2','main3','boss'];
   const CHAIN={main1:['main1','main'],main2:['main2','main1','main'],main3:['main3','main2','main1','main'],boss:['boss']};
@@ -62,8 +67,9 @@
       echoIn.connect(d);d.connect(elp);elp.connect(fb);fb.connect(d);elp.connect(wet);wet.connect(master);
       apply();
       // effects at once; music (big files, teacher's computer only) one song after another, the first wave's first
-      for(const n of Object.keys(SOUND_FILES))if(!MUSIC_KEYS.includes(n))load(n);
-      if(preload==='all'){let p=Promise.resolve();for(const n of ['main1','main','main2','main3','boss'])if(SOUND_FILES[n])p=p.then(()=>load(n));}
+      // (a sound set to the made-up version is never fetched; a picked version alone)
+      for(const n of Object.keys(SOUND_FILES))if(!MUSIC_KEYS.includes(n)&&PICK[n]!==0)load(n,want(n));
+      if(preload==='all'){let p=Promise.resolve();for(const n of ['main1','main','main2','main3','boss'])if(SOUND_FILES[n]&&PICK[n]!==0)p=p.then(()=>load(n,want(n)));}
       if(playing){const p=playing;playing=null;music(p);}}
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   }
@@ -76,12 +82,13 @@
     for(let c=0;c<b.numberOfChannels;c++){const a=b.getChannelData(c);let i=0;while(i<n&&Math.abs(a[i])<th)i++;if(i<s)s=i;let j=n-1;while(j>i&&Math.abs(a[j])<th)j--;if(j>e)e=j;}
     return e>s?{b,s:s/b.sampleRate,e:(e+1)/b.sampleRate}:null;
   }
-  function load(name){
-    if(LOADING[name])return LOADING[name];
-    const list=[].concat(SOUND_FILES[name]||[]);if(!list.length||!ctx)return Promise.resolve([]);
-    return LOADING[name]=Promise.all(list.map(f=>fetch(BASE+f+(VER?'?v='+VER:'')).then(r=>r.ok?r.arrayBuffer():null)
-      .then(b=>b&&new Promise((res,rej)=>ctx.decodeAudioData(b,res,rej))).then(trim).catch(()=>null)))
-      .then(a=>BUF[name]=a);   // (kept in order, a file that failed is null: version n stays the n-th file)
+  // fetch a sound's files (only: just that one); BUF[name][i] is the i-th file (kept in place, so version n stays the n-th file)
+  function load(name,only){
+    const list=[].concat(SOUND_FILES[name]||[]);if(!list.length||!ctx)return Promise.resolve();
+    return Promise.all((only==null?list.map((_,i)=>i):[only]).filter(i=>list[i]).map(i=>{const key=name+'#'+i;
+      return LOADING[key]||(LOADING[key]=fetch(BASE+list[i]+(VER?'?v='+VER:'')).then(r=>r.ok?r.arrayBuffer():null)
+        .then(b=>b&&new Promise((res,rej)=>ctx.decodeAudioData(b,res,rej))).then(trim).catch(()=>null)
+        .then(x=>{(BUF[name]||(BUF[name]=[]))[i]=x;}));}));
   }
   const loadAll=()=>Promise.all(Object.keys(SOUND_FILES).map(load));
   // the loaded versions to play for a name (null: play the made-up one)
@@ -150,7 +157,7 @@
   function sfx(name){if(!ok()||mode==='off')return;
     try{const b=bufs(name);if(b)playBuf(any(b),{v:fv(name),rate:VARY.has(name)?0.95+Math.random()*0.1:1});else SFX[name]?.();}catch{}}
   function jingle(name){if(!ok()||mode==='off')return;try{const b=bufs(name);if(b)playBuf(b[0],{v:fv(name)});else JINGLE[name]?.();}catch{}}
-  function tick(n){if(!ok()||mode==='off')return;const k=n<=3&&bufs('tick3')?'tick3':'tick',b=bufs(k);try{if(b)playBuf(any(b),{v:fv(k)});else TICK(n);}catch{}}
+  function tick(n){if(!ok()||mode==='off')return;const k=n<=3?'tick3':'tick',b=bufs(k);try{if(b)playBuf(any(b),{v:fv(k)});else TICK(n);}catch{}}
 
   /* ── Made-up music, written while it plays ── */
   const Mi=n=>[n,n+3,n+7],Ma=n=>[n,n+4,n+7];   // minor / major chords
@@ -224,8 +231,8 @@
     const k=fileFor(name);
     if(!k){stopFile();startProc(name);return;}
     if(cur&&cur.k===k)return;
-    if(BUF[k]){if(!startFile(k))startProc(name);return;}
-    startProc(name);load(k).then(()=>{if(playing===name&&!(cur&&cur.k===k))startFile(k);});
+    if(bufs(k)){startFile(k);return;}
+    startProc(name);load(k,want(k)).then(()=>{if(playing===name&&!(cur&&cur.k===k)&&bufs(k))startFile(k);});
   }
 
   /* ── The listening page: version 0 = made by the program, 1… = the files listed in SOUND_FILES ── */
@@ -238,7 +245,7 @@
     if(v>0){const x=BUF[name]?.[v-1];if(x)playBuf(x,{v:fv(name)});return;}
     if(name==='tick')TICK(5);else if(name==='tick3')TICK(2);else if(JINGLE[name])JINGLE[name]();else SFX[name]?.();
   }
-  root.RescueAudio={setup,unlock,sfx,music,jingle,tick,SLOTS,LABEL,FILES:SOUND_FILES,versions,audition,stopAudition,loadAll,
+  root.RescueAudio={setup,unlock,sfx,music,jingle,tick,SLOTS,LABEL,FILES:SOUND_FILES,DEFAULT_PICK,versions,audition,stopAudition,loadAll,
     get mode(){return mode;},set mode(m){mode=m;try{localStorage.setItem(key,m);}catch{}apply();},
     get playing(){return playing;},set musicLevel(v){level=v;apply();}};
 })(globalThis);

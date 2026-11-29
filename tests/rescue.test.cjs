@@ -281,6 +281,9 @@ test('sound: every effect the game plays has a made-up version; listed sound fil
   for(const n of used)assert.ok(A.SLOTS.sfx.includes(n),`sound "${n}" exists`);
   for(const n of [...A.SLOTS.music,...A.SLOTS.end,...A.SLOTS.sfx])assert.ok(A.LABEL[n],`"${n}" has a name on the listening page`);
   for(const [n,f] of Object.entries(A.FILES))for(const x of [].concat(f))assert.ok(fs.existsSync(path.join(__dirname,'../dist/rescue/sound',x)),`${n}: sound/${x}`);
+  // the versions the teacher picked: each one a real file (0 = the made-up one)
+  for(const [n,v] of Object.entries(A.DEFAULT_PICK))assert.ok(Number.isInteger(v)&&v>=0&&v<A.versions(n),`pick ${n}=${v}`);
+  assert.equal(A.DEFAULT_PICK.main1,2);assert.equal(A.DEFAULT_PICK.main3,0);assert.equal(A.DEFAULT_PICK.laser,3);
   const st=fs.readFileSync(path.join(__dirname,'../dist/rescue/stage.js'),'utf8'),art=st.match(/const ART_FILES=\{([^}]*)\}/)[1];
   for(const m of art.matchAll(/(\w+):'([^']+)'/g))assert.ok(fs.existsSync(path.join(__dirname,'../dist/rescue/img',m[2])),`picture ${m[1]}: img/${m[2]}`);
 });
