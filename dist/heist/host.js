@@ -226,7 +226,7 @@
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph;
     window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],fx:g.fx,ld:g.leader,tr:g.traps,dr:g.drops,cr:g.cars},now,{top:64,host:true});
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(SND[f.k])G.sfx[SND[f.k]]();
-      if(f.k==='use'){if(f.w==='police'){G.sfx.siren();const p=g.players.get(f.by);bannerTxt=`<b>🚓 警车</b> ${esc(p?.name||'')} 叫了警车！`;bannerAt=now;}else G.sfx[f.w]?.();}
+      if(f.k==='use'){if(f.w==='police'){G.sfx.siren();const p=g.players.get(f.by);bannerTxt=`<b><img class="b-ico" src="./img/sk-police.png" alt="">警车</b> ${esc(p?.name||'')} 叫了警车！看到红线快闪开`;bannerAt=now;}else G.sfx[f.w]?.();}
       if(f.k==='last'){bannerTxt='<b>最后 30 秒！</b> 背着的宝石要存进安全屋才算分';bannerAt=now;}}
     // the top bar: time left, the five richest thieves
     const left=G.lenMs(g.len)-g.ct;

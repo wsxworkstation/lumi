@@ -14,8 +14,11 @@
   const LAMPS=[[135,337],[600,75],[600,600],[1065,337],[390,337],[810,337],[600,210],[600,465],[390,75],[810,75],[390,600],[810,600],[135,210],[135,465],[1065,210],[1065,465]];
 
   /* Pictures: key → file in ./img/ (originals and prompts in design-samples/night-heist-2026-11-29/). */
-  // (2026-11-30: the first town picture had the buildings in it; the buildings are gone, so it is out until Codex draws the open square)
-  const ART_FILES={sack:'sack.png',gem:'gem.png',vault:'vault.png','vault-gold':'vault-gold.png','vault-open':'vault-open.png',
+  // (2026-11-30: the first town picture had buildings in it and was dropped; Codex's second batch is the open square, the
+  //  fountains and bushes, the police car, banana skin, slime, the bronze vault and the six skill icons — design-samples/night-heist-2026-11-30/)
+  const ART_FILES={bg:'bg.webp',fountain:'fountain.png',bush:'bush.png',police:'police.png',banana:'banana.png',slime:'slime.png','vault-bronze':'vault-bronze.png',
+    'sk-shield':'sk-shield.png','sk-invis':'sk-invis.png','sk-boots':'sk-boots.png','sk-banana':'sk-banana.png','sk-slime':'sk-slime.png','sk-police':'sk-police.png',
+    sack:'sack.png',gem:'gem.png',vault:'vault.png','vault-gold':'vault-gold.png','vault-open':'vault-open.png',
     safe:'safe.png',shield:'shield.png','fx-steal':'fx-steal.png','fx-alarm':'fx-alarm.png','fx-bank':'fx-bank.png'};
   for(let i=0;i<C.LOOKS;i++){ART_FILES['thief-'+i]='thief-'+i+'.png';ART_FILES['thief-'+i+'-tint']='thief-'+i+'-tint.png';}
   const ART=new Map();let artRev=0;
@@ -24,7 +27,7 @@
   const art=k=>ART.get(k);
   // the bronze vault: the steel picture warmed to bronze (made once)
   let bronze=null;
-  function bronzeVault(){const pic=art('vault');if(!pic)return null;if(bronze)return bronze;
+  function bronzeVault(){const own=art('vault-bronze');if(own)return own;const pic=art('vault');if(!pic)return null;if(bronze)return bronze;
     const w=pic.naturalWidth,h=pic.naturalHeight;bronze=document.createElement('canvas');bronze.width=w;bronze.height=h;const c=bronze.getContext('2d');
     c.drawImage(pic,0,0);c.globalCompositeOperation='multiply';c.fillStyle='#e0915a';c.fillRect(0,0,w,h);c.globalCompositeOperation='destination-in';c.drawImage(pic,0,0);return bronze;}
   const SKILLS={shield:{name:'保护罩',ico:'🛡️',col:'#5ee7ff'},invis:{name:'隐身',ico:'👻',col:'#c9b8ff'},boots:{name:'加速鞋',ico:'👟',col:'#ffd23f'},
@@ -95,7 +98,7 @@
   function obstacles(c){
     for(const [x,y,r,k] of C.OBST){
       const pic=art(k==='f'?'fountain':'bush');
-      c.fillStyle='rgba(10,12,45,.4)';c.beginPath();c.ellipse(x+4,y+8,r+4,r*0.7,0,0,TAU);c.fill();
+      c.fillStyle='rgba(10,12,45,'+(pic?'.25':'.4')+')';c.beginPath();c.ellipse(x+3,y+10,r+2,r*0.55,0,0,TAU);c.fill();
       if(pic){c.drawImage(pic,x-r*1.35,y-r*1.45,r*2.7,r*2.7);continue;}
       if(k==='f'){c.fillStyle='#8a8fc8';c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.strokeStyle='#cfd3f5';c.lineWidth=3;c.stroke();
         const w=c.createRadialGradient(x-6,y-6,2,x,y,r-6);w.addColorStop(0,'#bff4ff');w.addColorStop(1,'#3aa0e6');c.fillStyle=w;c.beginPath();c.arc(x,y,r-7,0,TAU);c.fill();
@@ -275,7 +278,9 @@
       const P=G.carAt(k,V.ct);if(!P||P.k>=1)continue;
       c.save();c.translate(P.x,P.y);c.rotate(a);
       const pic=art('police');
-      if(pic)c.drawImage(pic,-48,-26,96,52);
+      if(pic){c.drawImage(pic,-48,-26,96,52);const blink=Math.floor(now/120)%2;c.globalCompositeOperation='lighter';
+        c.globalAlpha=0.45;c.fillStyle=blink?'#ff2d4a':'#2d6bff';c.beginPath();c.arc(0,-12,18,0,TAU);c.fill();c.fillStyle=blink?'#2d6bff':'#ff2d4a';c.beginPath();c.arc(0,12,18,0,TAU);c.fill();
+        c.globalAlpha=1;c.globalCompositeOperation='source-over';}
       else{c.fillStyle='rgba(10,12,45,.45)';rr(c,-40,-16,84,38,10);c.fill();
         rr(c,-44,-20,88,40,10);c.fillStyle='#f4f6ff';c.fill();c.strokeStyle='#1b1d44';c.lineWidth=3;c.stroke();
         c.fillStyle='#1b1d44';rr(c,-44,-20,24,40,8);c.fill();rr(c,20,-20,24,40,8);c.fill();
@@ -316,7 +321,9 @@
       else if(f.k==='slip'){if(a<1300)label(c,'滑倒！',f.x,f.y-50-a/40,{size:18,color:'#ffe066',weight:900,stroke:'rgba(60,30,0,.9)',sw:4,alpha:1-a/1300});}
       else if(f.k==='busted'){const n=Number(String(f.w).split('|')[1])||0;
         if(a<1600)label(c,n?`被警车撞到！-${n}`:'被警车撞到！',f.x,f.y-52-a/40,{size:18,color:'#fff',weight:900,stroke:'#d4143a',sw:5,alpha:1-a/1600});}
-      else if(f.k==='skill'){const S=SKILLS[f.w];if(S&&a<1600)label(c,S.ico+' '+S.name,f.x,f.y-62-a/50,{size:16,color:S.col,weight:900,alpha:1-a/1600});}
+      else if(f.k==='skill'){const S=SKILLS[f.w],ico=art('sk-'+f.w);if(S&&a<1600){const y=f.y-66-a/50;c.globalAlpha=1-a/1600;
+          if(ico){c.drawImage(ico,f.x-44,y-15,30,30);label(c,S.name,f.x+8,y,{size:16,color:S.col,weight:900,align:'left',alpha:1-a/1600});}
+          else label(c,S.ico+' '+S.name,f.x,y,{size:16,color:S.col,weight:900,alpha:1-a/1600});c.globalAlpha=1;}}
       else if(f.k==='use'){const S=SKILLS[f.w];if(S&&a<700){c.strokeStyle=S.col;c.globalAlpha=1-a/700;c.lineWidth=4;c.beginPath();c.arc(f.x,f.y-10,24+a/12,0,TAU);c.stroke();c.globalAlpha=1;}}
       else if(f.k==='gold'){if(a<1800){c.save();c.translate(f.x,f.y);c.rotate(a/500);c.strokeStyle=`rgba(255,226,110,${1-a/1800})`;c.lineWidth=4;
           for(let i=0;i<12;i++){c.rotate(TAU/12);c.beginPath();c.moveTo(30,0);c.lineTo(30+a/18,0);c.stroke();}c.restore();}}

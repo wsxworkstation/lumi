@@ -388,7 +388,8 @@
     setText($('#dashTxt'),ch>0?'抢宝石 DASH':'答对得冲刺');
     const pips=Array.from({length:C.DASH.MAX},(_,i)=>`<i class="${i<ch?'on':''}"></i>`).join('');if($('#dashPips').innerHTML!==pips)$('#dashPips').innerHTML=pips;
     const k=mySkill(),sb=$('#skillBtn');sb.classList.toggle('hidden',!k);
-    if(k&&sb.dataset.k!==k){sb.dataset.k=k;const K=SK[k];sb.style.setProperty('--sk',K.col);setText($('#skillIco'),K.ico);setText($('#skillName'),K.name);
+    if(k&&sb.dataset.k!==k){sb.dataset.k=k;const K=SK[k];sb.style.setProperty('--sk',K.col);setText($('#skillName'),K.name);
+      $('#skillIco').innerHTML=`<img src="./img/sk-${k}.png" alt="" onerror="this.replaceWith('${K.ico}')">`;
       setText($('#skillHint'),k==='police'?'按住拖动指方向':'按一下使用');}
     sb.classList.toggle('aiming',!!aiming);
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
