@@ -30,12 +30,13 @@
     STEAL:{PART:0.5,SHIELD:3000,PAIR:10000,BOUNTY:1},
     OUT:1500,                               // just out of a vault with gems: 1.5 s nobody can rob you
     GEMS:{TIER:[0,1,2,4],STREAK:3,BONUS:1}, // a vault's gems by its ring (bronze, silver, gold); every third right answer in a row: 1 more
-    VAULT:{R:20,REACH:64,REFILL:[0,[8000,11000],[10000,13000],[13000,16000]],LOCK:6000,COOL:2500},   // a wrong answer: that vault is locked for you 6 s, and no vault for 2.5 s
+    VAULT:{R:20,REACH:64,REFILL:[0,[5000,7000],[6000,9000],[9000,12000]],LOCK:6000,COOL:2500},   // (2026-11-30: more vaults, filled again sooner — 「盒子不够」)   // a wrong answer: that vault is locked for you 6 s, and no vault for 2.5 s
     SAFE:[[95,95],[1105,95],[95,580],[1105,580]],SAFE_R:82,GUARD:50,   // GUARD: the ring round a safe house where nobody can be robbed
     OBST:[[420,200,34,'f'],[780,200,34,'b'],[420,475,34,'b'],[780,475,34,'f']],   // the obstacles: x, y, radius, f fountain / b bush
-    // where vaults stand ([x, y, ring]: 1 bronze, 2 silver, 3 gold), the first ones first; 10 for a small class, 24 at most
+    // where vaults stand ([x, y, ring]: 1 bronze, 2 silver, 3 gold), the first ones first; 16 for a small class, 36 at most
     SPOTS:[[600,337,3],[420,337,2],[780,337,2],[250,130,1],[950,545,1],[950,130,1],[250,545,1],[520,170,2],[680,505,2],[130,290,1],[1070,385,1],
-      [600,240,3],[520,505,2],[680,170,2],[1070,290,1],[130,385,1],[380,60,1],[820,615,1],[820,60,1],[380,615,1],[600,435,3],[300,337,2],[900,337,2],[600,40,1]],
+      [600,240,3],[520,505,2],[680,170,2],[1070,290,1],[130,385,1],[380,60,1],[820,615,1],[820,60,1],[380,615,1],[600,435,3],[300,337,2],[900,337,2],[600,40,1],
+      [505,337,3],[695,337,3],[330,200,2],[870,200,2],[330,475,2],[870,475,2],[600,630,1],[180,205,1],[1020,205,1],[180,470,1],[1020,470,1],[480,60,1]],
     SKILL:{GET:3,LIST:['shield','invis','boots','banana','slime','police'],SHIELD:8000,INVIS:5000,BOOTS:{T:5000,K:1.6},
       BANANA:{R:22,STUN:1500,LIFE:45000},SLIME:{R:60,T:5000,K:0.4},POLICE:{WARN:1000,SPEED:1100,HALF:32,STUN:5000}},
     DROP:{LIFE:30000,MAX:80,R:10},          // gems on the ground: 30 s, at most 80, picked up by walking over them
@@ -77,7 +78,7 @@
   const inSafe=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<C.SAFE_R**2);
   const inGuard=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<(C.SAFE_R+C.GUARD)**2);
   const nearestSafe=(x,y)=>C.SAFE.reduce((a,s)=>Math.hypot(s[0]-x,s[1]-y)<Math.hypot(a[0]-x,a[1]-y)?s:a);
-  const vaultCount=n=>clamp(Math.round(5+n*0.65),10,C.SPOTS.length);
+  const vaultCount=n=>clamp(Math.round(10+n*0.8),16,C.SPOTS.length);
   const look=v=>{const n=Math.floor(Number(v));return Number.isFinite(n)?((n%C.LOOKS)+C.LOOKS)%C.LOOKS:0;};
   const unit=(dx,dy)=>{dx=Number(dx)||0;dy=Number(dy)||0;const l=Math.hypot(dx,dy);return l>0.01?[dx/l,dy/l]:[0,0];};
 

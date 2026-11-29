@@ -31,8 +31,8 @@ test('the square: walking stays on the map and out of the fountains and bushes; 
   assert.ok(Math.max(...ring(3))<Math.min(...ring(2)));assert.ok(Math.max(...ring(2))<Math.min(...ring(1))+60);
   assert.deepEqual(C.GEMS.TIER.slice(1),[1,2,4]);
   for(const [x,y] of C.SAFE)assert.ok(G.inSafe(x,y));
-  assert.equal(G.vaultCount(1),10);assert.equal(G.vaultCount(10),12);assert.equal(G.vaultCount(30),24);assert.equal(G.vaultCount(40),C.SPOTS.length);
-  const g=started(10);assert.equal(g.vaults.length,12);assert.ok([1,2,3].every(t=>g.vaults.some(v=>v.tier===t)),'all three rings');
+  assert.equal(G.vaultCount(1),16);assert.equal(G.vaultCount(10),18);assert.equal(G.vaultCount(30),34);assert.equal(G.vaultCount(40),C.SPOTS.length);assert.equal(C.SPOTS.length,36);
+  const g=started(10);assert.equal(g.vaults.length,18);assert.ok([1,2,3].every(t=>g.vaults.some(v=>v.tier===t)),'all three rings');
 });
 
 test('robots find their way round the obstacles', () => {
