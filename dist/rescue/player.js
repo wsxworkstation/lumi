@@ -28,7 +28,8 @@
   const gameNow=()=>!S?0:S.ph==='play'&&off!=null?now()+off:S.ct;
 
   /* ── Screens outside the game (room list, name, lobby, end) ── */
-  const brand=sub=>`<div class="brand"><div class="logo-ring" aria-hidden="true"><i></i></div><h1 class="logo">星环防线</h1><p class="logo-en">${sub}</p></div>`;
+  // (2026-11-29: the ring-and-star mark was ugly; a title like a game logo until Codex's emblem (logo.png) comes)
+  const brand=sub=>`<div class="brand"><h1 class="logo">星环防线</h1><p class="logo-en">${sub}</p></div>`;
   function screen(html,key=''){
     if(key&&ui.dataset.key===key)return false;ui.dataset.key=key;
     ui.innerHTML=`<div class="screen"><div class="box">${html}</div></div>`;ui.classList.remove('hidden');setPlaying(false);return true;
@@ -165,6 +166,8 @@
       else if(f.k==='gold'){note(mineFx?'你打碎金色陨石！全员 +2 发':'金色陨石！全员 +2 发','gold');R.sfx.gold();buzz(40);}
       else if(f.k==='wave'){if(!$('#ask').classList.contains('hidden'))note(WAVE_NOTE[f.w]||`第 ${f.w} 波`,'gold');R.sfx.wave();buzz(60);waveAt=now();}   // (the big words show it when the card is closed)
       else if(f.k==='ufo')R.sfx.ufo();
+      else if(f.k==='aliens'){R.sfx.fleet();note(mineFx?'你打爆了飞碟！小心跑出来的外星人':'飞碟爆了，外星人跑出来了！','bad');}
+      else if(f.k==='fleet'){if(S.st==='boss'){R.sfx.fleet();note('外星舰队来支援陨石王了！','bad');buzz(80);}}
       else if(f.k==='laser'){R.sfx.zap();buzz(40);}
       else if(f.k==='blast'){R.sfx.blast();buzz(mineFx?120:40);if(mineFx)note('轰！连旁边的一起炸掉了','gold');}
       else if(f.k==='rage'){R.sfx.rage();}
@@ -384,14 +387,23 @@
     const c=$('#count');if(S.ph==='count'){c.classList.remove('hidden');setText(c,String(Math.max(1,Math.ceil(S.cd/1000))));}else c.classList.add('hidden');
     drawHud();drawAsk();
   }
+  // (2026-11-29: the outline dome and the long list looked ugly — now the real turret, turning and firing, and four short tips)
+  const ICON={aim:'<svg viewBox="0 0 32 32" fill="none" stroke="#2ee6ff" stroke-width="2.6" stroke-linecap="round"><circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="2.5" fill="#2ee6ff"/><path d="M16 2v6M16 24v6M2 16h6M24 16h6"/></svg>',
+    ask:'<svg viewBox="0 0 32 32" fill="none" stroke="#ffd23f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="22" height="24" rx="4"/><path d="M12.5 12.5a3.6 3.6 0 1 1 5 3.3c-1 .5-1.5 1.2-1.5 2.4"/><circle cx="16" cy="22.5" r="1.3" fill="#ffd23f"/></svg>',
+    orb:'<svg viewBox="0 0 32 32"><path d="M16 2l12 7v14l-12 7-12-7V9z" fill="none" stroke="#ff4fd8" stroke-width="2.4" stroke-linejoin="round"/><path d="M18 8l-6 10h5l-3 7 7-11h-5z" fill="#fff"/></svg>',
+    king:'<svg viewBox="0 0 32 32"><path d="M4 24l2-14 6 6 4-9 4 9 6-6 2 14z" fill="#ff8a3d" stroke="#ffd23f" stroke-width="1.6" stroke-linejoin="round"/><rect x="4" y="25" width="24" height="3" rx="1.5" fill="#ffd23f"/></svg>'};
+  const rgba=(hex,a)=>{const n=parseInt(String(hex).slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;};
+  let spinning=false;
+  function spinTurret(){const cv=$('#myTurret');if(!cv){spinning=false;return;}window.RescueStage.preview(cv,cv.dataset.col,performance.now());requestAnimationFrame(spinTurret);}
   function lobby(){
     const n=S.p.length,col=C.COLORS[mine?.col]||'#2ef2ff';
-    screen(`${head()}<div class="my-turret" style="--c:${col}"><i></i></div><p class="small">你的炮台颜色 Your turret</p><p class="me-name" style="color:${col}">${esc(me?.name||'')}</p>
-      <p class="sub dots">等老师开始 Waiting</p><p class="sub">防卫队 ${n} 人</p>
-      <ol class="tips"><li>手机<b>横拿</b>，手指<b>拖动瞄准、放开发射</b></li><li>子弹打完就<b>答题装弹</b>：答对 +3 发，不限时</li>
-        <li>紫色陨石会<b>分裂</b>，暗红陨石被打一下会<b>加速</b>，黄黑陨石打碎会<b>爆炸</b>；<b>金色</b>的打碎全员 +2 发</li>
-        <li>第 2 波有<b>飞碟</b>（锁定基地就快打掉它），第 3 波有<b>外星舰队</b></li>
-        <li>打中天上的<b>技能球</b>就拿到技能几秒：<b>按住一直射，不用子弹</b></li><li>最后<b>陨石王</b>来了，全班集中火力！基地血打光就输了</li></ol>`,'lobby:'+n+':'+col);
+    const drew=screen(`${head()}<div class="me-card" style="--c:${col};--cg:${rgba(col,.35)};--cb:${rgba(col,.16)}"><canvas class="my-turret" id="myTurret" data-col="${col}"></canvas>
+      <p class="me-name">${esc(me?.name||'')}</p><p class="small">你的炮台 Your turret</p></div>
+      <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">防卫队 <b>${n}</b> 人</p>
+      <div class="tips4"><div>${ICON.aim}<b>拖动瞄准</b><span>放开就发射</span></div><div>${ICON.ask}<b>没子弹就答题</b><span>答对 +3 发</span></div>
+        <div>${ICON.orb}<b>打中技能球</b><span>按住一直射</span></div><div>${ICON.king}<b>打爆陨石王</b><span>守住基地！</span></div></div>
+      <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col);
+    if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinTurret);}
   }
   function ending(){
     const e=S.end;if(!e)return;const m=e.me.get(myId());

@@ -8,7 +8,7 @@
   const R=root.RescueGame,C=R.C,W=C.W,H=C.H,RING=C.RING,TAU=Math.PI*2;
   const FONT='"Orbitron","Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
   // level 1 pink · level 2 orange · level 3 red · split purple · rage dark red · bomb yellow · golden · piece · alien bomb · UFO green · alien lime · King
-  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff'};
+  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff',e:'#a6ff3d'};
   // the five skills: name, English, colour (shared by the big screen, the phones and their HUD)
   const SKILL={spread:{name:'散弹',en:'SPREAD',col:'#2ef2ff'},rapid:{name:'连发',en:'RAPID',col:'#ffd23f'},laser:{name:'穿透雷射',en:'LASER',col:'#ff4fd8'},
     homing:{name:'追踪弹',en:'HOMING',col:'#3dff8a'},big:{name:'巨炮',en:'CANNON',col:'#ff8a3d'}};
@@ -163,9 +163,22 @@
     pips(c,P,16,m,col);c.restore();
     return P;
   }
+  /* An alien escaping from a broken UFO: smaller, tilted the way it dives, a green thruster trail behind it. */
+  function diver(c,m,ct,now){
+    const P=R.mPos(m,ct),Q=R.mPos(m,ct-160),col=COL.e,f=Math.abs(Math.floor(now/200+m.id))%2,pic=art('a'+f),tilt=R.clamp(Math.atan2(P.x-Q.x,P.y-Q.y)*-0.5,-0.6,0.6);
+    c.save();c.globalCompositeOperation='lighter';const tr=c.createLinearGradient(Q.x,Q.y,P.x,P.y);tr.addColorStop(0,'rgba(0,0,0,0)');tr.addColorStop(1,col);
+    c.strokeStyle=tr;c.globalAlpha=0.7;c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(Q.x+(Q.x-P.x)*2,Q.y+(Q.y-P.y)*2);c.lineTo(P.x,P.y);c.stroke();c.restore();
+    c.save();c.translate(P.x,P.y);c.rotate(tilt);
+    if(pic)c.drawImage(pic,-22,-17,44,33);
+    else{c.globalCompositeOperation='lighter';c.fillStyle=col;INV[f].forEach((row,y)=>{for(let x=0;x<row.length;x++)if(row[x]==='x')c.fillRect(-16.5+x*3,-12+y*3,3,3);});}
+    c.restore();
+    if(P.k>0.75){const p=0.5+0.5*Math.sin(now/70);c.save();c.strokeStyle='#ff3d5a';c.globalAlpha=0.35+p*0.5;c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,26+p*4,0,TAU);c.stroke();c.restore();}
+    return P;
+  }
   function meteor(c,m,ct,now){
     if(m.k==='u')return ufo(c,m,ct,now);
     if(m.k==='a')return alien(c,m,ct,now);
+    if(m.k==='e')return diver(c,m,ct,now);
     const P=R.mPos(m,ct),K=C.KIND[m.k],r=K.r,raging=m.k==='r'&&m.rt&&ct>=m.rt,col=raging?'#ff4040':COL[m.k],rot=m.s*TAU+ct/1000*SPIN[m.k]*(raging?3:1),sh=shapeOf(m);
     const pic=art(m.k);
     if(m.k==='d'&&pic){c.drawImage(pic,P.x-8,P.y-12,16,24);return P;}
@@ -327,5 +340,18 @@
       ctx.fillStyle=g;ctx.fillRect(0,0,cw,ch);}
     ctx.setTransform(1,0,0,1,0,0);
   }
-  root.RescueStage={render,viewport,COL,SKILL};
+  /* One turret on a piece of the ring, for the waiting screen: it sweeps left and right and fires now and then. */
+  function preview(cv,col,now){
+    const dpr=Math.min(2,root.devicePixelRatio||1),w=cv.clientWidth||180,h=cv.clientHeight||130;
+    if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+    const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+    const s=Math.min(w/70,h/56),a=-Math.PI/2+Math.sin(now/900)*0.55,ph=now%1400,fired=ph<90?1-ph/90:0;
+    c.save();c.translate(w/2,h*0.66);c.scale(s,s);
+    c.globalCompositeOperation='lighter';c.lineCap='round';glow(c,()=>{c.beginPath();c.ellipse(0,150,150,134,0,Math.PI*1.38,Math.PI*1.62);c.stroke();},'#2ee6ff',2);
+    if(ph<380){const k=ph/380,M=R.muzzle({x:0,y:0},a),d=34+k*60;c.strokeStyle=col;c.globalAlpha=1-k;c.lineWidth=2.4;c.beginPath();c.moveTo(M.x+Math.cos(a)*(d-14),M.y+Math.sin(a)*(d-14));c.lineTo(M.x+Math.cos(a)*d,M.y+Math.sin(a)*d);c.stroke();}
+    c.globalCompositeOperation='source-over';c.globalAlpha=1;
+    turret(c,{x:0,y:0},col,a,false,false,now,fired,1);
+    c.restore();
+  }
+  root.RescueStage={render,viewport,preview,COL,SKILL};
 })(globalThis);

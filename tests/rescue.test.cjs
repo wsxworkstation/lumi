@@ -76,7 +76,13 @@ test('UFO: stops, locks onto the ring, fires at the base unless it is broken fir
   g.ms=g.ms.filter(m=>m!==u);   // (the first one leaves: only the second one counts from here)
   const u2=g.ufo();run(g,R.fireAt(u2,0)-g.ct-1000);for(const p of g.players.values())p.ammo=9;
   for(let i=0;i<4&&g.ms.includes(u2);i++){shootAt(g,'s'+(i%2),u2);run(g,C.SHOT.COOL+10);}run(g,1500);
-  assert.ok(!g.ms.includes(u2),'broken');const hull=g.hull;run(g,10000);assert.equal(g.hull,hull,'a broken UFO never fires');
+  assert.ok(!g.ms.includes(u2),'broken');
+  // two aliens escape from it and dive at the base (one hit each, 3 each if they get there)
+  // (a bullet still flying may already have hit one)
+  const out=g.ms.filter(m=>m.k==='e'),shot=g.fx.filter(f=>f.k==='boom'&&f.w==='e').length;assert.equal(out.length+shot,2);assert.ok(out.every(m=>m.hp===1));assert.ok(g.fx.some(f=>f.k==='aliens'));
+  const hull=g.hull;run(g,10000);assert.equal(g.hull,hull-out.length*C.KIND.e.dmg,'the escaped aliens reach the base; the broken UFO itself never fires');
+  // a UFO that just flies away lets nobody out
+  const u3=g.ufo();run(g,u3.t1-g.ct+500);assert.ok(!g.ms.includes(u3));assert.equal(g.ms.filter(m=>m.k==='e').length,0);
 });
 
 test('alien fleet: sways down, drops bombs on the base, crashes into it if not stopped', () => {
@@ -88,7 +94,7 @@ test('alien fleet: sways down, drops bombs on the base, crashes into it if not s
 });
 
 test('three waves: UFOs from wave 2, the alien fleet in wave 3', () => {
-  const g=started(6);const L=C.LEN[g.len];
+  const g=started(6);const L=R.lenMs(g.len);
   run(g,C.WARM+100);assert.equal(g.wave,1);assert.ok(!g.ms.some(m=>m.k==='u'||m.k==='a'));g.hull=1e6;
   run(g,L*C.WAVES[1]-g.ct+5000);assert.equal(g.wave,2);assert.ok(g.ms.some(m=>m.k==='u'),'a UFO comes soon after wave 2 starts');
   assert.ok(!g.ms.some(m=>m.k==='a'));
@@ -137,16 +143,28 @@ test('the first 15 s are practice (a few slow small ones); then the director sen
 });
 
 test('the Meteor King: a warning, then a huge meteor; break it to win (stars by shield left), let it reach the ring and the line falls', () => {
-  const g=started(4);calm(g);g.ct=C.LEN[g.len]-10;run(g,100);assert.equal(g.stage,'warn');assert.ok(g.fx.some(f=>f.k==='warn'));
+  const g=started(4);calm(g);g.ct=R.lenMs(g.len)-10;run(g,100);assert.equal(g.stage,'warn');assert.ok(g.fx.some(f=>f.k==='warn'));
   run(g,C.BOSS.WARN+50);assert.equal(g.stage,'boss');const B=g.boss;assert.ok(B&&B.k==='b'&&B.max>=12);
   const before=g.ms.length;run(g,C.BOSS.SPIT+100);assert.ok(g.ms.length>before&&g.ms.some(m=>m.k==='p'||m.k==='r'||m.k==='s'),'it throws meteors');
   g.hull=70;B.hp=1;for(const p of g.players.values())p.ammo=3;
   for(let i=0;i<4&&g.ph==='play';i++){shootAt(g,'s'+i,B);run(g,300);}
   assert.equal(g.ph,'end');assert.equal(g.end.outcome,'win');assert.equal(g.end.stars,3);assert.ok(g.end.finisher);
-  const h=started(2);calm(h);h.ct=C.LEN[h.len]-10;run(h,C.BOSS.WARN+300);h.boss.t1=h.ct+100;run(h,300);
+  const h=started(2);calm(h);h.ct=R.lenMs(h.len)-10;run(h,C.BOSS.WARN+300);h.boss.t1=h.ct+100;run(h,300);
   assert.equal(h.end.outcome,'breach');assert.equal(h.end.stars,0);assert.equal(h.end.bossLeft,100);
   const k=started(2);calm(k);k.ct=C.LEN.std-10;run(k,C.BOSS.WARN+300);k.hull=30;k.boss.hp=1;k.players.get('s0').ammo=3;shootAt(k,'s0',k.boss);run(k,1000);
   assert.equal(k.end.stars,2,'shield 30%: two stars');
+  // two alien fleets come to help the King: at BOSS.FLEETS after it appears
+  const q=started(4);calm(q);q.ct=R.lenMs(q.len)-10;run(q,C.BOSS.WARN+100);q.hull=1e6;q.boss.t1=q.ct+1e6;q.boss.hp=q.boss.max=1e6;
+  const fleets=()=>q.fx.filter(f=>f.k==='fleet').length+q.seenFleets;q.seenFleets=0;const count=()=>{q.seenFleets+=q.fx.filter(f=>f.k==='fleet'&&!f.seen&&(f.seen=1)).length;return q.seenFleets;};
+  run(q,C.BOSS.FLEETS[0]-1000);assert.equal(count(),0);run(q,2000);assert.equal(count(),1,'the first fleet');
+  run(q,C.BOSS.FLEETS[1]-C.BOSS.FLEETS[0]);assert.equal(count(),2,'the second fleet');run(q,30000);assert.equal(count(),2,'only two');
+});
+
+test('the teacher picks 3–7 minutes', () => {
+  assert.equal(R.lenMs(3),180000);assert.equal(R.lenMs('7'),420000);assert.equal(R.lenMs('std'),C.LEN.std);
+  const B=R.waveBounds(4);assert.equal(B[2][1],240000);assert.equal(B[1][0],240000*C.WAVES[1]);
+  const g=started(2);calm(g);g.len=6;g.ct=360000-50;run(g,100);assert.equal(g.stage,'warn');
+  const s=R.unpack(g.snapshot());assert.equal(R.waveBounds(s.len)[2][1],360000,'phones know the length');
 });
 
 test('results: first-try, right, fixed, still wrong, shots, hits; the hardest questions; a table for Excel', () => {

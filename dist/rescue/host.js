@@ -13,7 +13,7 @@
   try{const v=localStorage.getItem('lumi-rescue-music-vol');if(v!==null&&Number(v)>=0&&Number(v)<=1)musicVol=Number(v);}catch{}
   RA?.setup({key:'lumi-rescue-host-sound',music:musicVol,preload:'all'});
   const game=R.createGame({check:(q,v)=>window.LumiQuiz.check(q,v)});
-  try{const l=localStorage.getItem('lumi-rescue-len');if(C.LEN[l])game.len=l;const d=localStorage.getItem('lumi-rescue-diff');if(C.DIFF[d])game.diff=d;}catch{}
+  try{const l=localStorage.getItem('lumi-rescue-len'),m={short:3,std:5,long:7}[l]??Number(l);if(m>=C.MINUTES[0]&&m<=C.MINUTES[1])game.len=m;const d=localStorage.getItem('lumi-rescue-diff');if(C.DIFF[d])game.diff=d;}catch{}
   // Opened from the computer's folder (file://…): students still need the website address.
   const joinUrl=/^https?:$/.test(location.protocol)?new URL('./',location.href).href:'https://wsxworkstation.github.io/lumi/rescue/';
   $('#url').textContent=joinUrl.replace(/^https?:\/\//,'')+(local?'?local':'');
@@ -104,8 +104,8 @@
   }
 
   /* ── Settings ── */
-  const showLen=()=>$('#len').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.l===game.len));
-  $('#len').onclick=e=>{const b=e.target.closest('[data-l]');if(!b||game.ph!=='lobby')return;game.len=b.dataset.l;try{localStorage.setItem('lumi-rescue-len',game.len);}catch{}showLen();};
+  const showLen=()=>$('#len').querySelectorAll('button').forEach(b=>b.classList.toggle('on',Number(b.dataset.l)===R.lenMs(game.len)/60000));
+  $('#len').onclick=e=>{const b=e.target.closest('[data-l]');if(!b||game.ph!=='lobby')return;game.len=Number(b.dataset.l);try{localStorage.setItem('lumi-rescue-len',String(game.len));}catch{}showLen();};
   showLen();
   const showDiff=()=>$('#diff').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.d===game.diff));
   $('#diff').onclick=e=>{const b=e.target.closest('[data-d]');if(!b||game.ph!=='lobby')return;game.diff=b.dataset.d;try{localStorage.setItem('lumi-rescue-diff',game.diff);}catch{}showDiff();};
@@ -215,8 +215,8 @@
   addEventListener('resize',resize);resize();
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
-  let lastFx=0,lastCount=-1,lastTick=0,lastBullet=0,laserAt=0,waveAt=-1e9;
-  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon'};
+  let lastFx=0,lastCount=-1,lastTick=0,lastBullet=0,laserAt=0,waveAt=-1e9,fleetAt=-1e9;
+  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet'};
   // what each wave brings (the big words in the middle when it starts)
   const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟来袭！它会锁定基地开火'],3:['WAVE 3','外星舰队来袭！']};
   /* The wave bar (1 · 2 · 3 · King, each filling up) and the big words: WAVE N when a wave starts, a countdown in the calm
@@ -239,7 +239,7 @@
     window.RescueStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,
       {ct:g.ct,hull:g.hull,st:g.stage,ms:g.ms,bs:g.bs,ps:[...g.players.values()].sort((a,b)=>a.seq-b.seq),fx:g.fx},now,{top:64});
     // sounds: bursts and the ring being hit; lasers (at most a few a second, the class shoots a lot)
-    for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;
+    for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;if(f.k==='fleet')fleetAt=now;
       if(SND[f.k])R.sfx[SND[f.k]]();else if(f.k==='boom')R.sfx[f.w==='b'||f.w==='l'?'big':'boom']();else if(f.k==='hit'&&Math.random()<0.5)R.sfx.hit();}
     for(const b of g.bs)if(b.id>lastBullet){lastBullet=b.id;if(now-laserAt>(b.lz?380:230)){laserAt=now;R.sfx[b.lz?'beam':'laser']();}}
     // music: the same song gets faster and fuller in waves 2 and 3; the Meteor King has its own
@@ -259,7 +259,8 @@
     let banner='';
     if(ph==='play'&&g.ct<C.WARM)banner='<b>练习瞄准</b> 手指拖动瞄准、放开发射 · 子弹打完就答题装弹';
     else if(g.stage==='warn')banner='<b>⚠ 警报</b> 陨石王正在接近基地！';
-    setHtml($('#banner'),banner);$('#banner').classList.toggle('hidden',!banner);$('#banner').classList.toggle('hot',g.stage==='warn');
+    else if(g.stage==='boss'&&now-fleetAt<3500)banner='<b>外星舰队</b> 来支援陨石王了！';
+    setHtml($('#banner'),banner);$('#banner').classList.toggle('hidden',!banner);$('#banner').classList.toggle('hot',g.stage==='warn');$('#banner').classList.toggle('low',g.stage==='boss');
     const c3=$('#count3');
     if(g.ph==='count'){const n=Math.max(1,Math.ceil(g.cd/1000));c3.classList.remove('hidden');
       if(n!==lastCount){lastCount=n;c3.textContent=n;c3.classList.remove('bump');void c3.offsetWidth;c3.classList.add('bump');R.sfx.count();}}

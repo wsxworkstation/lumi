@@ -22,7 +22,8 @@
     SHOT:{SPEED:950,R:5,LIFE:1500,COOL:250},
     COOL:4000,COUNT:3000,AWAY:10000,MAX_PLAYERS:40,
     WARM:15000,                                       // the first 15 s: a few slow small meteors to learn aiming
-    LEN:{short:180000,std:300000,long:420000},        // then the Meteor King
+    LEN:{short:180000,std:300000,long:420000},        // then the Meteor King (old names; the teacher now picks 3–7 minutes: MINUTES)
+    MINUTES:[3,7],
     // the teacher's difficulty: how hard the director pushes, UFOs, fleets, the King. (A class of 10 found the old standard (1) too easy:
     // real students shoot better than the robots used to tune it, so everything moved up.)
     DIFF:{easy:1,std:1.4,hard:1.8},
@@ -34,7 +35,7 @@
     MIX:[{s:50,m:28,p:17,g:5},{s:28,m:22,p:12,r:16,x:12,g:5},{s:20,m:20,l:10,p:12,r:14,x:12,g:5}],
     COST:{s:1,m:3,p:4,r:2,x:2,g:1},                   // in hits (a split one counts its three pieces); level 3: its own hits
     // the Meteor King's hits: (0.95 × the class's hits in the last minute + 2 a student) × difficulty. It throws meteors every 5 s.
-    BOSS:{WARN:4000,T:80000,SPIT:5000,DMG:60,RATE:0.95,PER:2},
+    BOSS:{WARN:4000,T:80000,SPIT:5000,DMG:60,RATE:0.95,PER:2,FLEETS:[25000,50000]},   // two alien fleets come to help the King (s after it appears)
     // D: hits' worth of meteors per student per minute, checked every 5 s against the last 20 s: the base lost over HURT % → ×EASE,
     // over OK % → ×LESS; otherwise the class holds over 45 % of the bullet limit each → ×MORE; the base wasn't touched → ×CALM; over 28 % → ×LITTLE.
     // So every class gets close calls: it settles where the base takes a small hit now and then (about 1–3 % every 20 s).
@@ -54,7 +55,8 @@
       u:{r:26,hp:3,T:[0,0],dmg:0,pts:5},             // UFO
       a:{r:17,hp:2,T:[0,0],dmg:8,pts:2},             // alien
       b:{r:95,hp:0,T:[80000,80000],dmg:60,pts:30},   // the Meteor King
-      k:{r:26,hp:1,T:[0,0],dmg:0,pts:0}},            // a skill orb (never hurts the base)
+      k:{r:26,hp:1,T:[0,0],dmg:0,pts:0},             // a skill orb (never hurts the base)
+      e:{r:17,hp:1,T:[5000,6500],dmg:3,pts:1}},      // an alien escaping from a broken UFO: dives at the base
     RAGE:0.35,                                       // hit once, a rage meteor covers the rest of its way in 35 % of the time
     BLAST:{R:150,DMG:2},                             // a bomb meteor's blast: 2 hits to everything within 150
     // UFO: flies in, stops 3 times; at each stop it locks onto the ring for 2 s, then fires (DMG to the base) unless broken
@@ -82,7 +84,7 @@
 
   /* ── Paths ── A meteor flies from (x0,y0) to a point on the ring, swaying a little (golden ones a lot). A rage meteor that
      was hit at rt (at rk of its way) covers the rest by its new t1. */
-  const SWAY={g:70,b:40,l:12,d:0,f:14,p:18,k:45};
+  const SWAY={g:70,b:40,l:12,d:0,f:14,p:18,k:45,e:30};
   function mPos(m,t){
     let k;if(m.rt&&t>=m.rt)k=m.rk+(t-m.rt)/Math.max(1,m.t1-m.rt)*(1-m.rk);else k=(t-m.t0)/Math.max(1,(m.to||m.t1)-m.t0);
     k=clamp(k,0,1);const dx=m.x1-m.x0,dy=m.y1-m.y0,len=Math.hypot(dx,dy)||1,A=SWAY[m.k]??22;
@@ -104,7 +106,9 @@
   function aPos(a,t){const e=t-a.t0;return {x:a.gx+a.ox+a.ga*Math.sin(e/a.gw*TAU),y:a.gy+a.oy+a.gv*e/1000,k:clamp(e/Math.max(1,a.t1-a.t0),0,1)};}
   /* The waves in time: [start, end] of waves 1–3 (wave 1 starts after the practice), and where t is in them.
      calm: the quiet seconds before the next wave (or before the Meteor King's warning). k: how far into the wave's build-up. */
-  function waveBounds(len){const L=C.LEN[len]||C.LEN.std,a=L*C.WAVES[1],b=L*C.WAVES[2];return [[C.WARM,a],[a,b],[b,L]];}
+  // a game's length in ms: 3–7 minutes as the teacher picks (or the old short / std / long)
+  function lenMs(len){if(C.LEN[len])return C.LEN[len];const m=Number(len);return m>=1&&m<=30?Math.round(m*60000):C.LEN.std;}
+  function waveBounds(len){const L=lenMs(len),a=L*C.WAVES[1],b=L*C.WAVES[2];return [[C.WARM,a],[a,b],[b,L]];}
   function waveInfo(t,len){
     const B=waveBounds(len);if(t<C.WARM)return {wave:0,k:0,calm:false,left:C.WARM-t,next:C.WARM};
     const i=t<B[1][0]?0:t<B[2][0]?1:t<B[2][1]?2:-1;if(i<0)return {wave:4,k:1,calm:false,left:0,next:B[2][1]};
@@ -171,7 +175,7 @@
   /* ── The game (runs on the teacher's computer) ── */
   function createGame(opt={}){
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
-    const g={ph:'lobby',paused:'',cd:0,ct:0,len:'std',diff:'std',stage:'main',wave:0,qs:[],players:new Map(),kicked:[],seq:0,
+    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,diff:'std',stage:'main',wave:0,qs:[],players:new Map(),kicked:[],seq:0,
       hull:100,ms:[],bs:[],fx:[],made:[],acc:0,last:0,lastGold:-1e9,nextUfo:1e12,nextFleet:1e12,fleets:[],id:1,boss:null,bossAt:0,spit:0,spits:0,finisher:'',
       D:C.DIRECTOR.START,dAt:0,hulls:[],hitLog:[],next:'',nextOrb:1e12,lk:'',lastSk:'',
       tally:{right:0,shots:0,hits:0,kills:0,score:0},qStat:[],end:null};
@@ -274,6 +278,7 @@
       if(m.k==='p')for(const dx of [-1,0,1])spawn('f',{x:M.x,y:M.y},M.x+dx*220);
       if(m.k==='g'){for(const q of g.players.values())q.ammo=Math.min(C.AMMO.MAX,(q.ammo||0)+C.AMMO.GOLD);fx('gold',M.x,M.y,by);}
       if(m.k==='x')blast(M,by);
+      if(m.k==='u'){fx('aliens',M.x,M.y,by);for(const d of [-1,1])spawn('e',{x:M.x+d*16,y:M.y+8},M.x+d*(90+rnd()*140));}
       if(m.k==='b'){g.finisher=by;finish('win');}
     }
     // A rage meteor hit once: it glows and rushes at the ring.
@@ -370,7 +375,7 @@
     g.start=()=>{
       if(!g.qs.length)return false;
       Object.assign(g,{ct:0,stage:'main',wave:0,hull:100,ms:[],bs:[],fx:[],made:[],acc:0,last:-1e9,lastGold:-1e9,nextUfo:1e12,nextFleet:1e12,fleets:[],next:'',
-        boss:null,bossAt:0,spit:0,spits:0,finisher:'',end:null,D:C.DIRECTOR.START,dAt:0,hulls:[],hitLog:[],nextOrb:C.WARM+C.SKILL.FIRST,lk:'',lastSk:'',
+        boss:null,bossAt:0,spit:0,spits:0,kingFleets:0,finisher:'',end:null,D:C.DIRECTOR.START,dAt:0,hulls:[],hitLog:[],nextOrb:C.WARM+C.SKILL.FIRST,lk:'',lastSk:'',
         tally:{right:0,shots:0,hits:0,kills:0,score:0},qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       for(const p of [...g.players.values()]){if(!here(p)){g.players.delete(p.id);continue;}ready(p);}
       g.ph='count';g.cd=C.COUNT;return true;
@@ -421,13 +426,15 @@
         if(t>=f.next){f.next=t+C.FLEET.DROP*(0.7+rnd()*0.6)*slowness();const a=alive[Math.floor(rnd()*alive.length)],P=aPos(a,t);if(P.y>0)spawn('d',{x:P.x,y:P.y+14});}}
       if(g.hull<=0)return finish('lost');
       // waves
-      if(g.stage==='main'&&t>=C.WARM){const f=t/C.LEN[g.len],w=f<C.WAVES[1]?1:f<C.WAVES[2]?2:3;
+      if(g.stage==='main'&&t>=C.WARM){const f=t/lenMs(g.len),w=f<C.WAVES[1]?1:f<C.WAVES[2]?2:3;
         if(w!==g.wave){g.wave=w;fx('wave',600,200,'',String(w));if(w===2)g.nextUfo=t+3000;if(w===3)g.nextFleet=t+4000;}}
       director(dt);
       // a skill orb now and then (one at a time; not in a quiet break or the warning before the King: nothing to use it on)
       if(t>=g.nextOrb&&g.stage!=='warn'&&!(g.stage==='main'&&waveInfo(t,g.len).calm)&&!g.ms.some(m=>m.k==='k')){orb();g.nextOrb=t+(g.stage==='boss'||g.wave>=3?C.SKILL.FAST:C.SKILL.EVERY);}
-      if(g.stage==='main'&&t>=C.LEN[g.len]){g.stage='warn';g.bossAt=t;fx('warn',600,200);}
+      if(g.stage==='main'&&t>=lenMs(g.len)){g.stage='warn';g.bossAt=t;fx('warn',600,200);}
       if(g.stage==='warn'&&t-g.bossAt>=C.BOSS.WARN){g.stage='boss';g.boss=spawn('b');g.spit=t;fx('king',600,0);}
+      // alien fleets come to help the King (BOSS.FLEETS after it appears)
+      if(g.stage==='boss'&&g.boss&&g.ms.includes(g.boss)&&g.kingFleets<C.BOSS.FLEETS.length&&t-g.bossAt-C.BOSS.WARN>=C.BOSS.FLEETS[g.kingFleets]){g.kingFleets++;fleet();}
       // the Meteor King throws meteors: split, rage, then two small ones, in turn
       if(g.stage==='boss'&&g.boss&&g.ms.includes(g.boss)&&t-g.spit>=C.BOSS.SPIT){g.spit=t;const B=mPos(g.boss,t);
         const kinds=[['p'],['r'],['s','s']][g.spits++%3];kinds.forEach((k,i)=>spawn(k,{x:B.x+(i?50:-50),y:B.y+50}));}
@@ -441,6 +448,7 @@
     g.botReact=1500; // a robot needs 1.5–3 s to notice something (like a student finding it and aiming)
     function threat(m,P){
       if(m.k==='k')return 0.75;
+      if(m.k==='e')return 0.5+P.k;
       if(m.k==='u')return P.hover>=0?1.2+P.ch:0.4;
       if(m.k==='a')return 0.3+P.y/700;
       if(m.k==='d')return 0.6+P.k*0.6;
@@ -577,7 +585,7 @@
   }
 
   const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,mPos,uState,aPos,ePos,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,resultTable,
-    makeShots,homeCurve,touch,beam,
+    makeShots,homeCurve,touch,beam,lenMs,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.RescueGame=api;

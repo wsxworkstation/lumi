@@ -36,11 +36,12 @@ button:disabled{cursor:default;opacity:.45}
 .screen{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:22px 16px 40px;overflow:auto;z-index:20}
 .screen .box{width:min(460px,100%);text-align:center}
 .brand{margin:6px 0 14px}
-.logo-ring{position:relative;width:120px;height:56px;margin:0 auto 4px}
-.logo-ring::before{content:'';position:absolute;inset:8px 0;border:3px solid var(--cyan);border-radius:50%;transform:rotate(-12deg);box-shadow:0 0 14px rgba(46,230,255,.8),inset 0 0 10px rgba(46,230,255,.4)}
-.logo-ring i{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;background:#fff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 6px var(--yel))}
-.logo{margin:0;font:900 36px var(--disp);letter-spacing:.12em;color:#fff;text-shadow:0 0 10px rgba(46,230,255,.8),0 3px 0 #3a33a8}
-.logo-en{margin:6px 0 0;font:700 13px var(--disp);letter-spacing:.35em;color:var(--yel)}
+/* the title as a game logo: a slanted, gradient, outlined 星环防线 and STAR RING on a yellow ribbon */
+.logo{display:inline-block;margin:0;padding:0 .12em;font:900 46px/1.15 var(--read);letter-spacing:.06em;transform:skewX(-8deg);
+  background:linear-gradient(180deg,#ffffff 0%,#d8f9ff 35%,#2ee6ff 58%,#8b6cff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 #251c86) drop-shadow(0 -1px 0 #251c86) drop-shadow(2px 0 0 #251c86) drop-shadow(-2px 0 0 #251c86) drop-shadow(0 0 16px rgba(46,230,255,.55))}
+.logo-en{display:block;width:max-content;margin:8px auto 0;padding:3px 16px 3px 18px;font:800 13px var(--disp);letter-spacing:.36em;color:#2a1a00;
+  background:linear-gradient(90deg,#ffe066,#ff9a3d);transform:skewX(-14deg);box-shadow:0 3px 0 #9a5b00,0 0 14px rgba(255,190,60,.45)}
 .logo-en .n{font-family:var(--read);font-weight:900;letter-spacing:.2em}
 .sub{margin:10px 0;color:#dfe3ff;font-size:15.5px;line-height:1.55}
 .sub.small,.small{font-size:13px;color:#b9c0ee}
@@ -58,13 +59,20 @@ button:disabled{cursor:default;opacity:.45}
 .field::placeholder{color:#c6ccf5}
 .field:focus{border-color:var(--cyan)}
 .again{margin:14px 0 0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-.me-name{margin:6px 0;font:900 22px var(--read);color:#fff}
-.my-turret{position:relative;width:84px;height:52px;margin:6px auto 4px}
-.my-turret::before{content:'';position:absolute;left:12px;right:12px;bottom:4px;height:30px;border:3px solid var(--c);border-bottom:0;border-radius:40px 40px 0 0;box-shadow:0 0 14px var(--c)}
-.my-turret::after{content:'';position:absolute;left:39px;bottom:30px;width:6px;height:24px;background:var(--c);border-radius:3px;box-shadow:0 0 12px var(--c);transform:rotate(18deg);transform-origin:bottom}
-.my-turret i{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--c);border-radius:3px;box-shadow:0 0 12px var(--c)}
-.tips{text-align:left;margin:16px auto 0;padding:14px 14px 14px 34px;border-radius:14px;background:rgba(255,255,255,.12);color:#eef0ff;font-size:14.5px;line-height:1.65;max-width:400px}
-.tips b{color:var(--yel)}
+/* the waiting screen: my turret in my colour on a glowing card, a waiting pill, four tips with pictures */
+.me-card{width:min(320px,86vw);margin:6px auto 12px;padding:6px 12px 12px;border-radius:22px;border:1.5px solid var(--c);
+  background:radial-gradient(70% 70% at 50% 38%,var(--cg),transparent 72%),rgba(20,26,80,.45);box-shadow:0 0 26px var(--cb),inset 0 0 22px var(--cb)}
+.my-turret{display:block;width:190px;height:136px;margin:0 auto}
+.me-name{margin:0;font:900 26px var(--read);color:var(--c);text-shadow:0 0 14px var(--cg)}
+.me-card .small{margin:2px 0 0;font-size:12px;color:#c6ccf5}
+.wait{display:inline-flex;align-items:center;gap:8px;margin:0;padding:8px 18px;border-radius:999px;background:rgba(20,26,80,.7);border:1px solid rgba(255,255,255,.14);font:800 15px var(--read);color:#fff}
+.wait i{width:9px;height:9px;border-radius:50%;background:#3dff8a;box-shadow:0 0 10px #3dff8a;animation:blink .9s infinite alternate}
+.crew{margin:10px 0 14px;font:700 14px var(--read);color:#dfe3ff}.crew b{font-size:20px;color:var(--yel)}
+.tips4{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(360px,92vw);margin:0 auto}
+.tips4 div{display:grid;justify-items:center;gap:2px;padding:12px 6px 10px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.tips4 svg{width:32px;height:32px;margin-bottom:3px}
+.tips4 b{font:900 14px var(--read);color:#fff}.tips4 span{font:700 12px var(--read);color:#c6ccf5}
+.hint{margin:12px 0 0;font-size:12px;color:#aab1e6}
 .stars{margin:6px 0 0;font-size:52px;letter-spacing:.1em;color:var(--yel);text-shadow:0 0 14px rgba(255,210,63,.8),0 3px 0 #b8860b}
 .stars span{color:rgba(255,255,255,.18);text-shadow:none}
 .end-title{margin:6px 0;font:900 24px var(--read);color:#fff}
@@ -207,7 +215,7 @@ body.host{height:auto;min-height:100vh}
 .console{display:grid;grid-template-columns:minmax(300px,380px) 1fr;grid-template-rows:auto 1fr;gap:16px;max-width:1240px;margin:0 auto;padding:18px}
 .console header{grid-column:1/-1;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
 .console .logo{font-size:38px}
-.console .logo-en{letter-spacing:.2em}
+.console .logo-en{display:inline-block;margin:0;letter-spacing:.2em;font-size:12px}
 .ver-tag{margin-left:auto;font-size:12px;color:#ffffff70}
 .console aside{display:flex;flex-direction:column;gap:16px}
 .panel{background:var(--panel);color:var(--ink);border-radius:18px;padding:16px 18px;box-shadow:0 10px 30px rgba(10,14,50,.25)}
@@ -306,3 +314,4 @@ body.host{height:auto;min-height:100vh}
 #side.skill .pips{opacity:.35}
 .card-top .back.hot{border-color:#fff;background:linear-gradient(135deg,#ffd23f,#ff8a3d);color:#3a1d00;box-shadow:0 0 14px rgba(255,210,63,.8);animation:hotPulse .8s ease-in-out infinite alternate}
 @keyframes hotPulse{to{transform:scale(1.06)}}
+#stage .banner.low{top:122px}   /* below the Meteor King's bar */
