@@ -218,15 +218,15 @@
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
   let lastFx=0,lastCount=-1,bannerAt=-1e9,bannerTxt='';
-  const SND={steal:'steal',bank:'bank',open:'open',alarm:'alarm',gold:'gold',last:'last'};
+  const SND={steal:'steal',bank:'bank',open:'open',alarm:'alarm',last:'last',slip:'banana',busted:'busted',skill:'skill'};
   function frame(){
     requestAnimationFrame(frame);
     if($('#stage').classList.contains('hidden'))return;
     step();   // (the game moves on every frame the screen draws, not only 30 times a second: walking looked jerky)
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph;
-    window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],fx:g.fx,ld:g.leader},now,{top:64});
+    window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],fx:g.fx,ld:g.leader,tr:g.traps,dr:g.drops,cr:g.cars},now,{top:64,host:true});
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(SND[f.k])G.sfx[SND[f.k]]();
-      if(f.k==='gold'){bannerTxt='<b>金色保险箱</b> 出现了！答对拿 5 颗宝石';bannerAt=now;}
+      if(f.k==='use'){if(f.w==='police'){G.sfx.siren();const p=g.players.get(f.by);bannerTxt=`<b>🚓 警车</b> ${esc(p?.name||'')} 叫了警车！`;bannerAt=now;}else G.sfx[f.w]?.();}
       if(f.k==='last'){bannerTxt='<b>最后 30 秒！</b> 背着的宝石要存进安全屋才算分';bannerAt=now;}}
     // the top bar: time left, the five richest thieves
     const left=G.lenMs(g.len)-g.ct;

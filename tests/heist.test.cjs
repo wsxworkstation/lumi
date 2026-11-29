@@ -10,45 +10,51 @@ const qs=Array.from({length:8},(_,i)=>({no:i+1,text:`Q${i+1}`,type:'mc',options:
 let clock=0;
 function game(seed=7){const g=G.createGame({rng:G.rng(seed),check:Q.check,now:()=>clock});g.setQuestions(qs);return g;}
 function run(g,ms,step=50){for(let t=0;t<ms&&g.ph!=='end';t+=step)g.tick(step);}
-function started(n=2,seed){const g=game(seed);for(let i=0;i<n;i++)g.join('s'+i,'S'+i);g.start();run(g,C.COUNT+10);assert.equal(g.ph,'play');g.nextGold=1e12;return g;}
+function started(n=2,seed){const g=game(seed);for(let i=0;i<n;i++)g.join('s'+i,'S'+i);g.start();run(g,C.COUNT+10);assert.equal(g.ph,'play');return g;}
 const P=(g,id)=>g.players.get(id);
 const place=(g,id,x,y)=>{const p=P(g,id);p.x=x;p.y=y;p.dx=p.dy=0;return p;};
 const right=(g,id)=>{const p=P(g,id);return g.input({k:'ans',id,q:p.q,v:qs[p.q].answer});};
 const wrong=(g,id)=>{const p=P(g,id);return g.input({k:'ans',id,q:p.q,v:[9]});};
-const inBuilding=(x,y)=>C.BLOCKS.some(([bx,by,bw,bh])=>x>bx&&x<bx+bw&&y>by&&y<by+bh);
+const inObstacle=(x,y)=>C.OBST.some(([ox,oy,r])=>Math.hypot(x-ox,y-oy)<r+C.R-1e-6);
+const REF=Math.max(...C.VAULT.REFILL.slice(1).map(r=>r[1]))+200;   // long enough for any vault to fill again
+const byTier=(g,t)=>g.vaults.find(v=>v.tier===t);
 
-test('the town: walking stays on the map and never goes into or through a building', () => {
+test('the square: walking stays on the map and out of the fountains and bushes; vaults in three rings', () => {
   const r=G.rng(3);
   for(let i=0;i<3000;i++){const p=G.confine(r()*1400-100,r()*900-100);
-    assert.ok(p.x>=C.R-1e-9&&p.x<=C.W-C.R+1e-9&&p.y>=C.R-1e-9&&p.y<=C.H-C.R+1e-9);
-    for(const [bx,by,bw,bh] of C.BLOCKS){const cx=Math.max(bx,Math.min(p.x,bx+bw)),cy=Math.max(by,Math.min(p.y,by+bh));assert.ok(Math.hypot(p.x-cx,p.y-cy)>=C.R-1e-6,'out of the building');}}
-  // a long walk straight at a building stops at its wall
-  const p=G.walk(390,90,0,1,400);assert.ok(p.y<=150-C.R+1e-6,'stopped by the museum');
-  for(const [x,y] of C.SPOTS){assert.ok(!inBuilding(x,y));const q=G.confine(x,y);assert.ok(Math.hypot(q.x-x,q.y-y)<1e-6,'a vault on the street');assert.ok(!G.inSafe(x,y),'not in a safe house');}
+    assert.ok(p.x>=C.R-1e-9&&p.x<=C.W-C.R+1e-9&&p.y>=C.R-1e-9&&p.y<=C.H-C.R+1e-9);assert.ok(!inObstacle(p.x,p.y),'out of the obstacles');}
+  // a long walk straight at a fountain stops at its rim
+  const [ox,oy,or]=C.OBST[0],p=G.walk(ox,oy-150,0,1,400);assert.ok(p.y<=oy-or-C.R+1e-6,'stopped by the fountain');
+  for(const [x,y,t] of C.SPOTS){assert.ok(!inObstacle(x,y));assert.ok(!G.inGuard(x,y),'not in a safe house or its ring');assert.ok(t>=1&&t<=3);}
+  // the further in, the richer: gold in the middle, bronze out by the safe houses
+  const d=([x,y])=>Math.hypot(x-600,y-337),ring=t=>C.SPOTS.filter(s=>s[2]===t).map(d);
+  assert.ok(Math.max(...ring(3))<Math.min(...ring(2)));assert.ok(Math.max(...ring(2))<Math.min(...ring(1))+60);
+  assert.deepEqual(C.GEMS.TIER.slice(1),[1,2,4]);
   for(const [x,y] of C.SAFE)assert.ok(G.inSafe(x,y));
-  assert.equal(G.vaultCount(1),6);assert.equal(G.vaultCount(10),10);assert.equal(G.vaultCount(40),C.SPOTS.length);
+  assert.equal(G.vaultCount(1),10);assert.equal(G.vaultCount(10),12);assert.equal(G.vaultCount(30),24);assert.equal(G.vaultCount(40),C.SPOTS.length);
+  const g=started(10);assert.equal(g.vaults.length,12);assert.ok([1,2,3].every(t=>g.vaults.some(v=>v.tier===t)),'all three rings');
 });
 
-test('robots find their way round the buildings', () => {
-  let x=390,y=90;const tx=390,ty=590;   // from above the museum to below the jewellery shop
+test('robots find their way round the obstacles', () => {
+  let x=420,y=90;const tx=420,ty=320;   // from above a fountain to below it
   for(let i=0;i<400&&Math.hypot(tx-x,ty-y)>12;i++){const w=G.route(x,y,tx,ty),[dx,dy]=G.unit(w.x-x,w.y-y);const p=G.walk(x,y,dx,dy,8);x=p.x;y=p.y;}
   assert.ok(Math.hypot(tx-x,ty-y)<=12,'arrived');
 });
 
-test('everyone starts in a safe house; a vault opens next to it and a right answer gives 2 gems', () => {
+test('everyone starts in a safe house; a vault opens next to it and a right answer gives its ring\'s gems', () => {
   const g=started(2);
   for(const p of g.players.values())assert.ok(G.inSafe(p.x,p.y));
-  const v=g.vaults[0],p=place(g,'s0',v.x+40,v.y);
+  const v=byTier(g,2),p=place(g,'s0',v.x+40,v.y);
   assert.equal(g.input({k:'open',id:'s0',v:v.id}).id,'s0');
   assert.equal(p.in,v.id);assert.equal(v.st,1);assert.equal(v.by,'s0');
   // nobody else gets in, and you can't walk while inside
   place(g,'s1',v.x-30,v.y);assert.equal(g.input({k:'open',id:'s1',v:v.id}),null);
   g.input({k:'mv',id:'s0',s:1,x:v.x,y:v.y,dx:1,dy:0,t:g.ct});run(g,500);assert.deepEqual([p.x,p.y],[v.x,v.y]);
   assert.ok(right(g,'s0'));
-  assert.equal(p.in,0);assert.equal(p.bag,C.GEMS.N);assert.equal(p.score,0,'carried, not banked yet');assert.equal(p.opened,1);
+  assert.equal(p.in,0);assert.equal(p.bag,2);assert.equal(p.score,0,'carried, not banked yet');assert.equal(p.opened,1);
   assert.equal(v.st,2,'empty');assert.ok(p.sh>=g.ct+C.OUT-1,'a moment to get away');
   assert.ok(g.fx.some(f=>f.k==='open'&&f.by==='s0'));
-  run(g,C.VAULT.REFILL[1]+100);assert.equal(v.st,0,'filled again');
+  run(g,REF);assert.equal(v.st,0,'filled again');
   // too far away: no
   place(g,'s1',v.x+300,v.y);assert.equal(g.input({k:'open',id:'s1',v:v.id}),null);
 });
@@ -62,7 +68,7 @@ test('a wrong answer sets off the alarm: out, that vault locked for you 6 s, the
   place(g,'s1',v.x,v.y-30);assert.ok(g.input({k:'open',id:'s1',v:v.id}),'but not for others');g.input({k:'leave',id:'s1'});
   const v2=g.vaults[1];place(g,'s0',v2.x,v2.y+30);assert.equal(g.input({k:'open',id:'s0',v:v2.id}),null,'no vault for 2.5 s');
   run(g,C.VAULT.COOL+50);assert.ok(g.input({k:'open',id:'s0',v:v2.id}));
-  for(let i=0;i<3;i++){right(g,'s0');run(g,C.VAULT.REFILL[1]+200);g.input({k:'open',id:'s0',v:v2.id});}
+  for(let i=0;i<3;i++){right(g,'s0');run(g,REF);g.input({k:'open',id:'s0',v:v2.id});}
   assert.equal(p.q,q,'after three others');
 });
 
@@ -123,10 +129,10 @@ test('dashing needs a charge: none at the start, one for each right answer (at m
   const g=started(2),p=place(g,'s0',600,75);
   assert.equal(p.charges,0);assert.equal(g.input({k:'dash',id:'s0',dx:1,dy:0,t:g.ct}),null,'no charge');
   const v=g.vaults[0];
-  for(let i=0;i<3;i++){place(g,'s0',v.x,v.y+20);run(g,C.VAULT.REFILL[1]+100);g.input({k:'open',id:'s0',v:v.id});right(g,'s0');}
+  for(let i=0;i<3;i++){place(g,'s0',v.x,v.y+20);run(g,REF);g.input({k:'open',id:'s0',v:v.id});right(g,'s0');}
   assert.equal(p.charges,C.DASH.MAX,'at most 2');
   place(g,'s0',600,75);g.input({k:'open',id:'s0',v:v.id});
-  run(g,C.VAULT.REFILL[1]+100);place(g,'s0',v.x,v.y+20);g.input({k:'open',id:'s0',v:v.id});wrong(g,'s0');assert.equal(p.charges,2,'a wrong answer gives none');
+  run(g,REF);place(g,'s0',v.x,v.y+20);g.input({k:'open',id:'s0',v:v.id});wrong(g,'s0');assert.equal(p.charges,2,'a wrong answer gives none');
   run(g,C.VAULT.COOL+C.OUT);place(g,'s0',600,75);
   assert.ok(g.input({k:'dash',id:'s0',dx:1,dy:0,t:g.ct}));assert.equal(p.charges,1,'missed, still used');
   run(g,C.DASH.COOL+50);assert.ok(g.input({k:'dash',id:'s0',dx:-1,dy:0,t:g.ct}));run(g,C.DASH.COOL+50);
@@ -134,12 +140,10 @@ test('dashing needs a charge: none at the start, one for each right answer (at m
   const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.p.find(x=>x.id==='s0').charges,0);
 });
 
-test('golden vaults (5 gems) and every third right answer in a row gives one more', () => {
-  const g=started(1),p=P(g,'s0');g.nextGold=g.ct;run(g,50);
-  const v=g.vaults.find(v=>v.gold);assert.ok(v,'a golden vault');assert.ok(g.fx.some(f=>f.k==='gold'));
-  place(g,'s0',v.x,v.y+20);g.input({k:'open',id:'s0',v:v.id});right(g,'s0');assert.equal(p.bag,C.GEMS.GOLD);assert.ok(!v.gold);
-  const w=g.vaults.find(x=>x.st===0);for(let i=0;i<2;i++){place(g,'s0',w.x,w.y+20);run(g,C.VAULT.REFILL[1]+100);g.input({k:'open',id:'s0',v:w.id});right(g,'s0');}
-  assert.equal(p.streak,3);assert.equal(p.bag,C.GEMS.GOLD+C.GEMS.N+C.GEMS.N+C.GEMS.BONUS);
+test('gold +4, silver +2, bronze +1; every third right answer in a row gives one more', () => {
+  const g=started(1),p=P(g,'s0');
+  for(const t of [3,1,2]){const v=byTier(g,t);place(g,'s0',v.x,v.y+20);run(g,REF);assert.ok(g.input({k:'open',id:'s0',v:v.id}));right(g,'s0');}
+  assert.equal(p.streak,3);assert.equal(p.bag,4+1+2+C.GEMS.BONUS);
 });
 
 test('walking: moves from the phone, with the time they took; an old far-away place is not taken', () => {
@@ -185,14 +189,79 @@ test('a phone that goes quiet leaves its vault; kicked thieves are listed', () =
   g.kick('s1');assert.ok(g.snapshot().k.includes('s1'));
 });
 
-test('robots play a whole game: they crack vaults, rob, bank, and never end up inside a building', () => {
+test('robots play a whole game: they crack vaults, rob, bank, use skills, and never end up inside an obstacle', () => {
   for(const n of [3,12]){
     const g=game(11);for(let i=0;i<n;i++)g.join('b'+i,'B'+i,{bot:true});g.len=3;g.start();
-    let bad=0;for(let t=0;t<G.lenMs(3)+C.COUNT+500&&g.ph!=='end';t+=50){g.tick(50);for(const p of g.players.values())if(inBuilding(p.x,p.y))bad++;}
+    let bad=0,cars=0,drops=0;for(let t=0;t<G.lenMs(3)+C.COUNT+500&&g.ph!=='end';t+=50){g.tick(50);for(const p of g.players.values())if(inObstacle(p.x,p.y))bad++;cars=Math.max(cars,g.cars.length);drops=Math.max(drops,g.drops.length);}
     assert.equal(g.ph,'end');assert.equal(bad,0);
-    const T=g.end.tally;assert.ok(T.opened>n*3,`vaults opened ${T.opened}`);assert.ok(T.banked>n*5,`banked ${T.banked}`);
-    if(n>=12)assert.ok(T.steals>0);
+    const T=g.end.tally;assert.ok(T.opened>n*3,`vaults opened ${T.opened}`);assert.ok(T.banked>n*5,`banked ${T.banked}`);assert.ok(T.skills>0,'skills used');
+    if(n>=12){assert.ok(T.steals>0);assert.ok(cars>0,'a police car');}
   }
+});
+
+test('skills: banking 3 gems or more gives one (one at a time, a different one each time)', () => {
+  const g=started(2),p=place(g,'s0',300,337);const [sx,sy]=C.SAFE[2];
+  const bank=n=>{p.bag=n;place(g,'s0',sx,sy);run(g,50);place(g,'s0',300,337);};
+  bank(2);assert.equal(p.skill,'','2 is not enough');
+  bank(3);assert.ok(C.SKILL.LIST.includes(p.skill));assert.ok(g.fx.some(f=>f.k==='skill'&&f.by==='s0'));
+  const k=p.skill;bank(5);assert.equal(p.skill,k,'one at a time');
+  assert.ok(g.input({k:'use',id:'s0'}));assert.equal(p.skill,'');assert.equal(g.input({k:'use',id:'s0'}),null,'used up');
+  bank(4);assert.notEqual(p.skill,k,'a different one');
+});
+
+test('shield: 8 s nothing can rob or hit you; invisible: nobody can rob you, a dash ends it; boots: fast whatever the bag', () => {
+  const g=started(3),a=place(g,'s0',300,337),b=place(g,'s1',340,337);b.bag=4;
+  g.giveSkill('s1','shield');g.input({k:'use',id:'s1'});assert.ok(!g.stealable('s0','s1'));run(g,C.SKILL.SHIELD+50);assert.ok(g.stealable('s0','s1'));
+  g.giveSkill('s1','invis');g.input({k:'use',id:'s1'});assert.ok(!g.stealable('s0','s1'),'invisible');
+  b.charges=1;g.input({k:'dash',id:'s1',dx:0,dy:1,t:g.ct});assert.equal(b.inv,0,'a dash ends it');
+  run(g,300);place(g,'s1',340,337);run(g,C.DASH.COOL);
+  g.giveSkill('s1','boots');b.bag=20;assert.equal(G.pace(b,g.ct,g.traps),C.SPEED*C.SLOW.MIN);g.input({k:'use',id:'s1'});
+  assert.equal(G.pace(b,g.ct,g.traps),C.SPEED*C.SKILL.BOOTS.K);run(g,C.SKILL.BOOTS.T+50);assert.equal(G.pace(b,g.ct,g.traps),C.SPEED*C.SLOW.MIN);
+});
+
+test('banana skin: the first enemy on it slips (1.5 s still) and drops a gem; slime: enemies inside are slow', () => {
+  const g=started(3),a=place(g,'s0',300,337),b=place(g,'s1',600,600);b.bag=3;
+  g.giveSkill('s0','banana');g.input({k:'use',id:'s0'});run(g,100);assert.equal(g.traps.length,1,'not my own banana');
+  const t0=g.ct;place(g,'s1',a.x,a.y+10);run(g,50);
+  assert.equal(g.traps.length,0);assert.ok(b.stun>t0);assert.equal(b.bag,2);assert.equal(g.drops.length,1);assert.ok(g.fx.some(f=>f.k==='slip'&&f.w==='s1'));
+  g.input({k:'mv',id:'s1',s:1,x:b.x,y:b.y,dx:1,dy:0,t:g.ct});const x0=b.x;run(g,500);assert.equal(b.x,x0,'still while stunned');
+  assert.equal(g.input({k:'dash',id:'s1',dx:1,dy:0,t:g.ct}),null);
+  run(g,C.SKILL.BANANA.STUN);
+  place(g,'s0',900,200);g.giveSkill('s0','slime');g.input({k:'use',id:'s0'});
+  const enemy={...P(g,'s1'),x:900,y:210,sh:0,boost:0},me={...a,boost:0};
+  assert.equal(G.pace(enemy,g.ct,g.traps),G.speed(enemy.bag)*C.SKILL.SLIME.K);assert.equal(G.pace(me,g.ct,g.traps),G.speed(a.bag),'not my own slime');
+  run(g,C.SKILL.SLIME.T+50);assert.equal(g.traps.length,0,'gone after 5 s');
+});
+
+test('police car: a red line for 1 s, then a car across the square; whoever it hits drops everything and stands still 5 s', () => {
+  const g=started(4),me=place(g,'s0',200,337),hit=place(g,'s1',700,337),side=place(g,'s2',700,500),safe=place(g,'s3',900,337);
+  hit.bag=5;side.bag=3;safe.bag=2;g.giveSkill('s3','shield');g.input({k:'use',id:'s3'});
+  g.giveSkill('s0','police');assert.ok(g.input({k:'use',id:'s0',a:0}));
+  const c=g.cars[0];assert.ok(c.x0<0&&c.x1>C.W,'from edge to edge');assert.equal(c.y0,337);
+  run(g,C.SKILL.POLICE.WARN-100);assert.equal(hit.bag,5,'nothing during the warning');
+  run(g,1500);
+  assert.equal(hit.bag,0);assert.equal(hit.lost,5);assert.ok(hit.stun>g.ct+3000,'5 s still');assert.equal(g.drops.length,5);
+  assert.equal(side.bag,3,'off the line');assert.equal(safe.bag,2,'the shield');assert.equal(me.stun||0,0,'not the caller');
+  assert.ok(g.fx.some(f=>f.k==='busted'&&f.w==='s1|5'));
+  // the gems on the ground: anyone walking over them picks them up
+  const d=g.drops[0];const n0=g.drops.length;place(g,'s2',d.x,d.y);run(g,50);assert.ok(side.picked>=1);assert.equal(side.bag,3+side.picked);assert.equal(g.drops.length,n0-side.picked);
+  run(g,C.DROP.LIFE);assert.equal(g.drops.length,0,'gone after 30 s');
+  // a thief inside a vault is safe
+  const g2=started(2),v=byTier(g2,2);place(g2,'s1',v.x,v.y+20);g2.input({k:'open',id:'s1',v:v.id});P(g2,'s1').bag=3;place(g2,'s0',100,v.y);
+  g2.giveSkill('s0','police');g2.input({k:'use',id:'s0',a:Math.atan2(0,1)});run(g2,2500);assert.equal(P(g2,'s1').bag,3);
+  // the phones draw the same line
+  assert.deepEqual(G.policePath(200,337,0),{x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1});
+});
+
+test('snapshots carry skills, boots, invisibility, stillness, traps, gems on the ground and police cars', () => {
+  const g=started(2),a=place(g,'s0',300,337),b=place(g,'s1',600,500);b.bag=2;
+  g.giveSkill('s0','banana');g.input({k:'use',id:'s0'});g.giveSkill('s0','boots');g.input({k:'use',id:'s0'});g.giveSkill('s0','police');g.input({k:'use',id:'s0',a:1});
+  g.giveSkill('s1','invis');g.input({k:'use',id:'s1'});g.giveSkill('s1','slime');
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));
+  const A=s.p.find(p=>p.id==='s0'),B=s.p.find(p=>p.id==='s1');
+  assert.ok(A.boost>g.ct);assert.ok(B.inv>g.ct);assert.equal(B.skill,'slime');assert.equal(A.skill,'');
+  assert.equal(s.tr.length,1);assert.equal(s.tr[0].k,'b');assert.equal(s.cr.length,1);assert.equal(s.cr[0].by,'s0');assert.equal(typeof s.cr[0].t0,'number');
+  assert.equal(s.v[0].tier,g.vaults[0].tier);
 });
 
 test('pages: version meta, every script with ?v=__V__, the deploy stamps them, the QR points to the game', () => {
