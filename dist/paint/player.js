@@ -60,7 +60,7 @@
     const best=new Map();for(const r of rooms.values()){if(Date.now()-r.at>=6000||r.ph==='closed')continue;const o=best.get(r.room);if(!o||r.at>o.at)best.set(r.room,r);}
     const list=[...best.values()].sort((a,b)=>a.room<b.room?-1:1),down=net.downFor()>4000;
     const key='rooms:'+(down?'down':list.map(r=>r.room+'/'+r.n+'/'+(r.hid||'')).join(','));
-    if(!screen(`${COVER}${brand('SPRAY WARS')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
+    if(!screen(`<div class="cover-wrap"><img class="cover-img" src="./img/cover.webp" alt="" onerror="this.parentNode.classList.add('noimg')">${COVER}</div>${brand('SPRAY WARS')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
       :down?`<p class="sub"><b class="warn">连不上网络</b><br>请检查 Wi-Fi 或流量<br><small>Can't connect. Check your internet.</small></p>`
       :`<p class="sub dots">等老师开房间 Waiting for the teacher</p>`}`,key))return;
     ui.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>pickRoom(b.dataset.room,b.dataset.hid));
@@ -196,7 +196,7 @@
   $('#flip').onclick=()=>{tilt=-tilt;tiltSet=true;store('lumi-paint-tilt',String(tilt));applyTurn();};
   function setPlaying(on){
     if(document.body.classList.contains('playing')===on)return;
-    document.body.classList.toggle('playing',on);$('#game').classList.toggle('hidden',!on);if(on){ui.classList.add('hidden');ui.dataset.key='';}
+    document.body.classList.toggle('playing',on);$('#game').classList.toggle('hidden',!on);if(on){ui.classList.add('hidden');ui.dataset.key='';ui.innerHTML='';}
     else{joy.id=null;$('#joy').classList.add('hidden');PA?.spray(false);}
     applyTurn();
   }
@@ -211,7 +211,24 @@
   // followed it. outbox: points not sent yet [t,x,y,f] (one every 80 ms or so, and at every start, turn and stop; f says
   // whether I was painting on the way to that point).
   const trail=[],outbox=[];let lastPtT=-1e9,lastFlush=-1e9,segPaint=false,sentMv=0;
-  const others=new Map();     // id → {x,y (shown), px,py (painted up to), spent, fx,fy}
+  // The others are drawn AGO ms in the past, along the points of their real way (no guessing ahead, so nobody jumps
+  // back when they turn), and their paint is laid along the same way. (2026-11-29: guessing ahead made other sprayers
+  // jump about with several students playing.)
+  const AGO=C.DELAY;
+  const others=new Map();     // id → {pts:[{t,x,y,f}], x,y (shown), pt (painted up to this time), spent, fx,fy}
+  function merge(o,list){for(const q of list){let i=o.pts.length;while(i>0&&o.pts[i-1].t>q.t)i--;if(i>0&&o.pts[i-1].t===q.t)continue;o.pts.splice(i,0,q);}}
+  // where along the points at time t (before the first: the first; after the last: the last). i: the next point
+  function pathAt(pts,t){
+    if(!pts.length)return null;if(t<=pts[0].t)return {x:pts[0].x,y:pts[0].y,i:0};
+    for(let i=1;i<pts.length;i++)if(pts[i].t>=t){const a=pts[i-1],b=pts[i],k=(t-a.t)/Math.max(1,b.t-a.t);return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,i};}
+    const l=pts[pts.length-1];return {x:l.x,y:l.y,i:pts.length};
+  }
+  // paint another sprayer's way between two times (where they were painting): the teacher's computer paints the same
+  function paintAlong(p,o,t0,t1){
+    if(t1<=t0||p.paint-o.spent<1)return;const s=pathAt(o.pts,t0);if(!s)return;let x=s.x,y=s.y;
+    for(let i=s.i;i<o.pts.length&&p.paint-o.spent>=1;i++){const q=o.pts[i],end=q.t>=t1?pathAt(o.pts,t1):q;
+      if(q.f)o.spent+=sweep(p.team,x,y,end.x,end.y,Math.floor(p.paint-o.spent));x=end.x;y=end.y;if(q.t>=t1)break;}
+  }
   const Lay=()=>P.layout(S?.nt||2);
   function rebuild(){
     grid.set(S.grid);gver++;
@@ -219,11 +236,13 @@
     let spent=0;const budget=mine?Math.floor(mine.paint):0;
     if(mine&&S.ph==='play')for(const q of trail){if(q.t<=rt||!q.f)continue;spent+=P.spray(grid,Lay(),mine.team,q.x,q.y,budget-spent);}
     paintLeft=Math.max(0,(mine?.paint||0)-spent);
-    // the others: the part of their way the computer hasn't followed yet (their newest points), painted at once
-    for(const p of S.p){if(p.id===myId())continue;const o=others.get(p.id)||{x:p.lx,y:p.ly,fx:p.team%2?-1:1,fy:0.3};
-      o.spent=0;let x=p.x,y=p.y;
-      for(let i=0;i+2<p.pp.length;i+=3){const nx=p.pp[i],ny=p.pp[i+1];if(p.pp[i+2]&&p.paint-o.spent>=1)o.spent+=sweep(p.team,x,y,nx,ny,Math.floor(p.paint-o.spent));x=nx;y=ny;}
-      o.px=p.lx;o.py=p.ly;others.set(p.id,o);}
+    // the others: their newest points; the computer's floor has their paint up to rt, the rest is laid along their way
+    const td=gameNow()-AGO;
+    for(const p of S.p){if(p.id===myId())continue;const o=others.get(p.id)||{pts:[],x:p.x,y:p.y,fx:p.team%2?-1:1,fy:0.3,walkUntil:0};
+      if(S.ph!=='play'){o.pts=[];o.x=p.x;o.y=p.y;}
+      merge(o,[{t:p.rt,x:p.x,y:p.y,f:0}].concat(p.tr));while(o.pts.length>2&&o.pts[1].t<p.rt-1500)o.pts.shift();
+      o.spent=0;o.pt=Math.max(p.rt,td);if(S.ph==='play')paintAlong(p,o,p.rt,o.pt);
+      others.set(p.id,o);}
     for(const id of [...others.keys()])if(!S.p.some(p=>p.id===id))others.delete(id);
   }
   // paint along a straight line (another sprayer's way), with at most `budget` cells
@@ -373,7 +392,9 @@
     ask:'<svg viewBox="0 0 32 32" fill="none" stroke="#1b1830" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="22" height="24" rx="4" fill="#ffd400"/><path d="M12.5 12.5a3.6 3.6 0 1 1 5 3.3c-1 .5-1.5 1.2-1.5 2.4"/><circle cx="16" cy="22.5" r="1.3" fill="#1b1830"/></svg>',
     time:'<svg viewBox="0 0 32 32" fill="none" stroke="#1b1830" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="17" r="11" fill="#86e10e"/><path d="M16 10v7l5 3"/><path d="M12 3h8"/></svg>'};
   let spinning=false;
-  function spinMe(){const c=$('#mySprayer');if(!c){spinning=false;return;}window.PaintStage.preview(c,Number(c.dataset.team),Number(c.dataset.seq),performance.now());requestAnimationFrame(spinMe);}
+  // (only while the waiting or results screen shows it: it stops as soon as the game screen is up)
+  function spinMe(){const c=$('#mySprayer');if(!c||ui.classList.contains('hidden')||document.body.classList.contains('playing')){spinning=false;return;}
+    window.PaintStage.preview(c,Number(c.dataset.team),Number(c.dataset.seq),performance.now());requestAnimationFrame(spinMe);}
   function lobby(){
     const T=teamOf(mine?.team??0),mates=S.p.filter(p=>p.team===mine?.team).length;
     const counts=[...Array(S.nt).keys()].map(t=>`<span class="tc" style="--c:${teamOf(t).color}">${teamOf(t).zh} <b>${S.p.filter(p=>p.team===t).length}</b></span>`).join('');
@@ -423,17 +444,17 @@
     if(S.ph==='play'&&paintLeft<1&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);note('颜料用完了！答题装颜料','gold');
       setTimeout(()=>{if(paintLeft<1&&canWalk())openAsk();},450);}
     // the others: from where the computer last had them, on along their way (painting it, so their paint looks smooth too)
-    const k=Math.min(1,dt*12),ps=[];
+    const ps=[];
     for(const p of S.p){
       if(p.id===myId()){ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:pos.x,y:pos.y,fx:face.fx,fy:face.fy,mv:moved,paint:paintLeft,painting,away:false});continue;}
-      // (from their newest point, on the way they were heading)
-      const o=others.get(p.id)||{x:p.lx,y:p.ly,px:p.lx,py:p.ly,spent:0};let tx=p.lx,ty=p.ly;
-      const walking=S.ph==='play'&&p.mv&&(p.dx||p.dy);
-      if(walking){const q=P.walk(p.lx,p.ly,p.dx,p.dy,C.SPEED*P.speedK(S.grid,p.team,p.lx,p.ly,p.dx,p.dy)*Math.min(Math.max(0,t-p.lt),1200)/1000);tx=q.x;ty=q.y;
-        if(p.paint-o.spent>=1)o.spent+=sweep(p.team,o.px,o.py,tx,ty,Math.floor(p.paint-o.spent));o.px=tx;o.py=ty;}
-      if(Math.hypot(tx-o.x,ty-o.y)>120){o.x=tx;o.y=ty;}else{o.x+=(tx-o.x)*k;o.y+=(ty-o.y)*k;}
-      if(p.dx||p.dy){o.fx=p.dx;o.fy=p.dy;}others.set(p.id,o);
-      ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:o.x,y:o.y,fx:o.fx??(p.team%2?-1:1),fy:o.fy??0.3,mv:!!walking,paint:p.paint-o.spent,painting:walking&&p.paint-o.spent>=1,away:p.away&&!p.bot});
+      // (AGO ms ago, on their real way)
+      const o=others.get(p.id);if(!o)continue;
+      const td=t-AGO,at=pathAt(o.pts,td)||{x:p.x,y:p.y};
+      if(S.ph==='play'&&td>o.pt){paintAlong(p,o,o.pt,td);o.pt=td;}
+      const dx=at.x-o.x,dy=at.y-o.y,d=Math.hypot(dx,dy);o.x=at.x;o.y=at.y;
+      if(d>0.3&&d<150){o.fx=dx/d;o.fy=dy/d;o.walkUntil=tn+160;}
+      const walking=S.ph==='play'&&tn<o.walkUntil;
+      ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:o.x,y:o.y,fx:o.fx,fy:o.fy,mv:walking,paint:p.paint-o.spent,painting:walking&&p.paint-o.spent>=1,away:p.away&&!p.bot});
     }
     const dpr=cv.width/GW();
     window.PaintStage.render(ctx,GW(),GH(),dpr,{grid,ver:gver,nt:S.nt,players:ps,fx:S.fx,ct:t},tn,{padR:SIDE,top:TOP,me:myId(),scale:1.05});

@@ -133,7 +133,7 @@
     }
     function ready(p,k){
       const at=spawnAt(g.nt,p.team,k);
-      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
+      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
         queue:shuffle(g.qs.map((_,i)=>i)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},botNext:0,goal:null,goalAt:0,stuck:null});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -144,7 +144,7 @@
       if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
         p={id,name:String(name||'').trim().slice(0,24)||'?',seq,team:pickTeam(),bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0,dx:0,dy:0,paint:C.PAINT.FULL,cells:0,steals:0};
         g.players.set(id,p);
-        if(g.ph!=='lobby'){ready(p,teamSize(p.team)-1);p.simT=g.ct;p.cur.t=g.T;p.done=g.T;p.lt=g.T;}}
+        if(g.ph!=='lobby'){ready(p,teamSize(p.team)-1);p.simT=g.ct;p.cur.t=g.T;p.done=g.T;p.lt=g.T;p.vLast=g.ct;}}
       else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;p.seen=clock();p.away=false;}
       g.kicked=g.kicked.filter(k=>k!==id);
       return p;
@@ -190,13 +190,15 @@
         const t=Number(a?.[0]),x=Number(a?.[1]),y=Number(a?.[2]);if(!Number.isFinite(t)||!Number.isFinite(x)||!Number.isFinite(y))continue;
         if(t<=p.cur.t||t>g.ct+1500)continue;
         const q={t,x:clamp(x,OX+C.PR,OX+C.AW-C.PR),y:clamp(y,OY+C.PR,OY+C.AH-C.PR),f:a[3]?1:0};
-        let i=p.path.length;while(i>0&&p.path[i-1].t>t)i--;if(i>0&&p.path[i-1].t===t)continue;p.path.splice(i,0,q);
+        let i=p.path.length;while(i>0&&p.path[i-1].t>t)i--;if(i>0&&p.path[i-1].t===t)continue;p.path.splice(i,0,q);addRecent(p,q);
         if(t>=p.lt){p.lt=t;p.lx=q.x;p.ly=q.y;}
         p.lag=Math.round(g.ct-t);   // (how late points arrive: for checking the network)
       }
       [p.dx,p.dy]=unit(m.dx,m.dy);p.mv=m.mv&&(p.dx||p.dy)?1:0;p.heard=g.ct;
       return true;
     }
+    // The newest points of everyone's way (they go to the phones, which draw the others along them)
+    function addRecent(p,q){const r=p.recent;let i=r.length;while(i>0&&r[i-1].t>q.t)i--;if(i>0&&r[i-1].t===q.t)return;r.splice(i,0,q);if(r.length>30)r.shift();}
     // Paint where p stands (if the can isn't empty).
     function paintAt(p){
       if(p.paint<1)return;
@@ -204,13 +206,6 @@
         if(before){g.counts[before-1]--;p.steals++;g.tally.steals++;}
         g.counts[p.team]++;p.cells++;g.tally.cells++;});
       if(n){p.paint-=n;g.ver++;}
-    }
-    // A robot walks from its replay time to `to` by itself, painting on the way.
-    function advance(p,to){
-      while(p.simT<to){const dt=Math.min(to-p.simT,50);p.simT+=dt;
-        if(!p.dx&&!p.dy)continue;
-        let left=C.SPEED*speedK(g.grid,p.team,p.x,p.y,p.dx,p.dy)*dt/1000;
-        while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=walk(p.x,p.y,p.dx,p.dy,s);if(q.x===p.x&&q.y===p.y)break;p.x=q.x;p.y=q.y;p.walked=true;p.fx=p.dx;p.fy=p.dy;paintAt(p);}}
     }
     // A straight line to (x,y) in small steps, painting if the phone was painting (a jump if it is far: the phone was asleep).
     function lineTo(p,x,y,f){
@@ -226,23 +221,34 @@
       if(q&&T>p.cur.t){const k=(T-p.cur.t)/(q.t-p.cur.t),x=p.cur.x+(q.x-p.cur.x)*k,y=p.cur.y+(q.y-p.cur.y)*k;lineTo(p,x,y,q.f);p.cur={t:T,x,y};}
     }
 
-    /* ── Robots (to try the game alone): walk to ground that isn't theirs, answer when the can is empty. ── */
+    /* ── Robots (to try the game alone): a robot is a phone run by this computer. It walks ahead on its own (vx, vy, on
+       the computer's clock) and leaves points like a phone; the replay follows them like everybody's, so robots and
+       students are drawn and painted the same way on every screen. It walks to ground that isn't its team's and answers
+       when the can is empty. ── */
+    function botPoint(p,t){const q={t,x:p.vx,y:p.vy,f:1};p.path.push(q);addRecent(p,q);p.vLast=t;p.lt=t;p.lx=q.x;p.ly=q.y;}
+    function botWalk(p,to){
+      while(p.simT<to){const dt=Math.min(to-p.simT,50);p.simT+=dt;if(!p.dx&&!p.dy)continue;
+        let left=C.SPEED*speedK(g.grid,p.team,p.vx,p.vy,p.dx,p.dy)*dt/1000;
+        while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=walk(p.vx,p.vy,p.dx,p.dy,s);if(q.x===p.vx&&q.y===p.vy)break;p.vx=q.x;p.vy=q.y;}
+        if(p.simT-p.vLast>=80)botPoint(p,p.simT);}
+    }
+    function botHead(p,t,d){if(d[0]===p.dx&&d[1]===p.dy)return;botPoint(p,t);[p.dx,p.dy]=d;p.mv=p.dx||p.dy?1:0;}
     function pickGoal(p,T){
       let best=null,bs=1e9;
       for(let k=0;k<18;k++){const i=Math.floor(rnd()*N);if(g.L.block[i]||g.L.pad[i]>=0||g.grid[i]===p.team+1)continue;
-        const c=cellXY(i),d=Math.hypot(c.x-p.x,c.y-p.y)*(g.grid[i]?0.75:1)+rnd()*120;if(d<bs){bs=d;best={i,x:c.x,y:c.y};}}
+        const c=cellXY(i),d=Math.hypot(c.x-p.vx,c.y-p.vy)*(g.grid[i]?0.75:1)+rnd()*120;if(d<bs){bs=d;best={i,x:c.x,y:c.y};}}
       p.goal=best||{i:-1,...cellXY(Math.floor(rnd()*N))};p.goalAt=T;
     }
     function bot(p,T){
-      if(p.paint<1){p.dx=p.dy=0;
+      if(p.paint<1){botHead(p,T,[0,0]);
         if(!p.botNext)p.botNext=g.ct+C.BOT[0]+rnd()*(C.BOT[1]-C.BOT[0]);
         if(g.ct>=p.botNext&&g.ct>=p.cd&&p.q>=0){answer(p,{q:p.q,v:botValue(g.qs[p.q],rnd()<0.75)});p.botNext=p.paint>=1?0:g.ct+C.BOT[0]+rnd()*(C.BOT[1]-C.BOT[0]);}
         return;}
       const G=p.goal;
-      if(!G||Math.hypot(G.x-p.x,G.y-p.y)<16||T-p.goalAt>6000||(G.i>=0&&g.grid[G.i]===p.team+1&&rnd()<0.1))pickGoal(p,T);
-      if(p.stuck&&T-p.stuck.t>700){if(Math.hypot(p.stuck.x-p.x,p.stuck.y-p.y)<6)pickGoal(p,T);p.stuck=null;}
-      if(!p.stuck)p.stuck={t:T,x:p.x,y:p.y};
-      [p.dx,p.dy]=snapDir(p.goal.x-p.x,p.goal.y-p.y);
+      if(!G||Math.hypot(G.x-p.vx,G.y-p.vy)<16||T-p.goalAt>6000||(G.i>=0&&g.grid[G.i]===p.team+1&&rnd()<0.1))pickGoal(p,T);
+      if(p.stuck&&T-p.stuck.t>700){if(Math.hypot(p.stuck.x-p.vx,p.stuck.y-p.vy)<6)pickGoal(p,T);p.stuck=null;}
+      if(!p.stuck)p.stuck={t:T,x:p.vx,y:p.vy};
+      botHead(p,T,snapDir(p.goal.x-p.vx,p.goal.y-p.vy));
     }
 
     /* ── Phases ── */
@@ -258,7 +264,7 @@
     };
     function finish(outcome){
       // the last moment of every walk
-      for(const p of g.players.values()){if(p.bot)advance(p,g.ct);else if(p.path)follow(p,g.ct);}
+      for(const p of g.players.values())if(p.path)follow(p,g.ct);
       const scores=g.score.slice(0,g.nt).map(v=>Math.floor(v)),top=Math.max(...scores),win=scores.filter(s=>s===top).length>1?-1:scores.indexOf(top);
       const players=order().map(p=>{
         let firstOk=0;const still=[];for(const [i,ok] of p.st?.first||[]){if(ok)firstOk++;else if(!p.st.fixed.has(i))still.push(i);}
@@ -282,7 +288,7 @@
       g.ct+=dt;const T=Math.max(0,g.ct-C.DELAY);g.T=T;
       for(const p of g.players.values()){
         p.walked=false;
-        if(p.bot){bot(p,g.ct);advance(p,g.ct);continue;}
+        if(p.bot){bot(p,g.ct);botWalk(p,g.ct);p.heard=g.ct;}
         follow(p,T);
         if(p.mv&&g.ct-p.heard>C.STALE)p.mv=0;
       }
@@ -300,12 +306,12 @@
     g.snapshot=()=>{
       const s={ph:g.ph,ct:Math.round(g.ct),T:Math.round(g.T),cd:Math.round(g.cd),len:g.len,nt:g.nt,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',
         sc:g.score.slice(0,g.nt).map(v=>Math.floor(v)),cn:g.counts.slice(0,g.nt),free:g.L.free,g:gridStr(g.grid),
-        // (a student: also how far the computer has followed them (rt), their newest point (lt, lx, ly) and the points
-        //  between, so other phones can draw them where they really are and paint their way at once)
-        p:order().map(p=>{const b=p.bot,r1=v=>Math.round(v*10)/10;return [p.id,p.name,p.team,p.seq,r1(p.x),r1(p.y),Math.round((p.dx||0)*100)/100,Math.round((p.dy||0)*100)/100,
-          Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.away?1:0,b?1:0,p.dev||'',p.cells||0,p.steals||0,
-          b?(p.dx||p.dy?1:0):p.mv||0,Math.round(b?g.ct:p.done||0),Math.round(b?g.ct:p.lt||0),r1(b?p.x:p.lx??p.x),r1(b?p.y:p.ly??p.y),
-          b||!p.path?0:p.path.slice(-10).flatMap(q=>[Math.round(q.x),Math.round(q.y),q.f])];}),
+        // (also how far the computer has followed each one (rt), their newest point (lt, lx, ly) and their newest points
+        //  with times (tr: [t − ct, x, y, painting]), so phones draw the others along their real way)
+        p:order().map(p=>{const r1=v=>Math.round(v*10)/10,rt=p.done||0;return [p.id,p.name,p.team,p.seq,r1(p.x),r1(p.y),Math.round((p.dx||0)*100)/100,Math.round((p.dy||0)*100)/100,
+          Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.away?1:0,p.bot?1:0,p.dev||'',p.cells||0,p.steals||0,
+          p.mv||0,Math.round(rt),Math.round(p.lt||0),r1(p.lx??p.x),r1(p.ly??p.y),
+          (p.recent||[]).filter(q=>q.t>rt-150).slice(-16).flatMap(q=>[Math.round(q.t-g.ct),Math.round(q.x),Math.round(q.y),q.f])];}),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
       if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,
         me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.cells,p.steals,p.fixed,p.team])};}
@@ -313,11 +319,12 @@
     };
     return g;
   }
+  const points=(a,ct)=>{const out=[];if(Array.isArray(a))for(let i=0;i+4<=a.length;i+=4)out.push({t:ct+a[i],x:a[i+1],y:a[i+2],f:a[i+3]});return out;};
   /* Unpack a snapshot into objects (phones). */
   function unpack(s){
     return {...s,grid:gridFrom(s.g||''),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],team:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],paint:a[8],q:a[9],rs:a[10],rk:a[11],cd:a[12],away:!!a[13],bot:!!a[14],dev:a[15],
-        cells:a[16]||0,steals:a[17]||0,mv:a[18]||0,rt:a[19]||0,lt:a[20]||0,lx:a[21]??a[4],ly:a[22]??a[5],pp:Array.isArray(a[23])?a[23]:[]})),
+        cells:a[16]||0,steals:a[17]||0,mv:a[18]||0,rt:a[19]||0,lt:a[20]||0,lx:a[21]??a[4],ly:a[22]??a[5],tr:points(a[23],s.ct)})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7]}]))}:null};
   }

@@ -61,6 +61,9 @@ button:disabled{cursor:default;opacity:.45}
 .me-name{margin:4px 0;font:900 24px var(--read);color:#fff;text-shadow:0 2px 4px rgba(20,16,40,.6)}
 /* the room list's top: three spray splats with drips (no picture to download) */
 .cover-art{display:block;width:min(100%,380px);height:auto;margin:0 auto -18px}
+.cover-wrap .cover-art,.cover-wrap.noimg .cover-img{display:none}.cover-wrap.noimg .cover-art{display:block}
+/* Codex's cover picture (the splats above are the stand-in if it can't load) */
+.cover-img{display:block;width:100%;max-width:440px;aspect-ratio:16/9;object-fit:cover;margin:0 auto 10px;border:3px solid var(--ink);border-radius:18px;box-shadow:6px 6px 0 var(--ink);background:#5d5a70}
 /* the waiting screen: me in my team's colour on a white sticker, a waiting pill, team sizes, four tips */
 .me-card{position:relative;width:min(320px,86vw);margin:30px auto 14px;padding:26px 12px 10px;border:3px solid var(--ink);border-radius:20px;background:#fff;box-shadow:6px 6px 0 var(--ink)}
 .me-card .team-tag{position:absolute;left:50%;top:-16px;transform:translateX(-50%) rotate(-2deg);padding:4px 16px;border:3px solid var(--ink);border-radius:10px;background:var(--c);

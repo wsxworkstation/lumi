@@ -96,7 +96,7 @@ test('late and out-of-order batches still fit in; the phones are told how far th
   ph.turn(1,0);ph.walk(1500);ph.turn(0,1);ph.walk(600);
   const u=P.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(x=>x.id==='s0');
   assert.ok(u.mv&&u.lt>u.rt,'walking: the newest point is ahead of where the computer has got to');
-  assert.ok(Math.abs(u.lx-ph.x)<40&&u.pp.length%3===0);
+  assert.ok(Math.abs(u.lx-ph.x)<40&&u.tr.length>3&&u.tr.every(q=>q.t>u.rt-200&&q.t<=u.lt)&&u.tr[u.tr.length-1].t===u.lt,'the newest points, with their times');
   ph.flush();ph.turn(0,0);ph.walk(C.DELAY+300);
   assert.ok(Math.hypot(p.x-ph.x,p.y-ph.y)<0.2);
   for(const i of ph.cells)assert.equal(g.grid[i],p.team+1,'nothing the phone painted is missing');
@@ -175,6 +175,13 @@ test('pages: version meta, every script with ?v=__V__, the deploy stamps them, t
   const wf=fs.readFileSync(path.join(__dirname,'../.github/workflows/pages.yml'),'utf8');
   assert.ok(wf.includes('dist/paint/index.html')&&wf.includes('dist/paint/host.html'));
   assert.ok(fs.existsSync(path.join(__dirname,'../dist/assets/lumi-paint-qr.png')));
+  // Codex's pictures: all there, within the size agreed (docs/spray-wars-art.md), the cover too
+  const pics=['bg.webp','container.png','dumpster.png','crates.png','pad.png','fill.png','cover.webp'];
+  for(const tm of ['pink','blue','lime'])for(const b of ['','b'])for(const d of ['d','u','s'])for(const s of [0,1])pics.push(`p-${tm}${b}-${d}${s}.png`);
+  let bytes=0;for(const f of pics){const fp=path.join(dir,'img',f);assert.ok(fs.existsSync(fp),`img/${f}`);bytes+=fs.statSync(fp).size;}
+  assert.ok(bytes<=750000,`pictures ${bytes} bytes`);
+  const stage=fs.readFileSync(path.join(dir,'stage.js'),'utf8');for(const f of ['bg.webp','container.png','pad.png','fill.png'])assert.ok(stage.includes(`'${f}'`),f);
+  assert.ok(fs.readFileSync(path.join(dir,'player.js'),'utf8').includes('./img/cover.webp'));
   const audio=fs.readFileSync(path.join(dir,'audio.js'),'utf8'),used=new Set();
   for(const f of ['host.js','player.js','engine.js'])for(const m of fs.readFileSync(path.join(dir,f),'utf8').matchAll(/\bP\.sfx\.(\w+)/g))used.add(m[1]);
   used.add('tap');used.delete('unlock');

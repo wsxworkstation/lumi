@@ -1,12 +1,35 @@
 /* 喷漆大作战 — drawing the yard (shared by the big screen and the phones). Street spray look: a concrete yard inside
    brick walls covered in tags, dumpsters, crates and a container; the floor paint is soft at the edges like spray and
    drips a little; every student is a sprayer in a hoodie of the team's colour with a can in hand.
-   Everything is drawn by the program (no pictures to download). The walls, concrete and crates are drawn once into a
-   picture; the paint layer is redrawn only when the floor changes; each frame draws the sprayers and the effects. */
+   2026-11-29: Codex's pictures (dist/paint/img/, list in docs/spray-wars-art.md): the yard and walls, the container,
+   dumpsters and crates, the home-pad sign, the sprayers (3 teams × 2 looks × 3 ways × 2 steps) and the refill splash.
+   Each one is used once it has loaded; until then (or if it never loads) that thing is drawn by the program as before.
+   The walls, concrete and crates are drawn once into a picture; the paint layer redraws only the cells that changed;
+   each frame draws the sprayers and the effects. */
 (root=>{
   'use strict';
   const P=root.PaintGame,C=P.C,{W,H,CELL,COLS,ROWS,OX,OY,N}=C,TAU=Math.PI*2;
   const OUT='#1b1830';
+
+  /* ── Codex's pictures ── */
+  const BASE=(()=>{try{return new URL('./img/',document.currentScript.src).href;}catch{return './img/';}})();
+  const VER=(()=>{try{return (document.currentScript.src.match(/[?&]v=([^&#]+)/)||[])[1]||'';}catch{return '';}})();
+  const TEAMKEY=['pink','blue','lime'];
+  const ART_FILES={bg:'bg.webp',container:'container.png',dumpster:'dumpster.png',crates:'crates.png',pad:'pad.png',fill:'fill.png'};
+  for(const t of TEAMKEY)for(const b of ['','b'])for(const d of ['d','u','s'])for(const s of [0,1])ART_FILES[`p-${t}${b}-${d}${s}`]=`p-${t}${b}-${d}${s}.png`;
+  // where the drawing sits inside each prop picture [x, y, w, h] (the rest is empty space): that part is fitted to the crate's cells
+  const BOX={container:[15,21,161,101],dumpster:[19,7,105,81],crates:[11,7,121,81],pad:[16,10,96,108]};
+  const IMG={};let artVer=0;
+  if(typeof Image!=='undefined'&&typeof document!=='undefined')for(const [k,file] of Object.entries(ART_FILES)){
+    const im=new Image();im.decoding='async';im.onload=()=>{IMG[k]=im;artVer++;};im.src=BASE+file+(VER?'?v='+VER:'');}
+  // the refill splash in a team's colour (the picture is white): made once per team
+  const tintCache={};
+  function tinted(key,col){
+    const im=IMG[key];if(!im)return null;const id=key+col;if(tintCache[id])return tintCache[id];
+    const cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;const g=cv.getContext('2d');
+    g.drawImage(im,0,0);g.globalCompositeOperation='multiply';g.fillStyle=col;g.fillRect(0,0,cv.width,cv.height);
+    g.globalCompositeOperation='destination-in';g.drawImage(im,0,0);return tintCache[id]=cv;
+  }
   const NEON=['#ff2e88','#1e9bff','#86e10e','#ffd400','#ff7a00','#b05cff','#00e0c6','#ffffff'];
 
   /* Fit the 1200×675 world into the screen (top: a bar over it; padR: a column on the right). */
@@ -64,9 +87,11 @@
     g.strokeStyle=OUT;g.lineWidth=2;g.strokeRect(x0-3.5,y0-3.5,w+7,h+7);
   }
   function background(k,dpr){
-    const key=k.toFixed(4)+'|'+dpr;if(bg&&bg.key===key)return bg;
+    const key=k.toFixed(4)+'|'+dpr+'|'+(IMG.bg?1:0);if(bg&&bg.key===key)return bg;
     const cv=document.createElement('canvas');cv.width=Math.ceil(W*k*dpr);cv.height=Math.ceil(H*k*dpr);
-    const g=cv.getContext('2d');g.scale(k*dpr,k*dpr);drawWalls(g);drawYard(g);
+    const g=cv.getContext('2d');g.scale(k*dpr,k*dpr);
+    if(IMG.bg){g.imageSmoothingQuality='high';g.drawImage(IMG.bg,0,0,W,H);return bg={key,cv};}
+    drawWalls(g);drawYard(g);
     // the yard's inner shadow under the walls
     const sh=(x,y,w,h,x1,y1,x2,y2)=>{const gr=g.createLinearGradient(x1,y1,x2,y2);gr.addColorStop(0,'rgba(20,16,40,.28)');gr.addColorStop(1,'rgba(20,16,40,0)');g.fillStyle=gr;g.fillRect(x,y,w,h);};
     sh(OX,OY,C.AW,14,0,OY,0,OY+14);sh(OX,OY,14,C.AH,OX,0,OX+14,0);
@@ -77,7 +102,8 @@
   let over=null;
   function drawBlocks(g){
     C.BLOCKS.forEach(([c,r,w,h],n)=>{
-      const x=OX+c*CELL,y=OY+r*CELL,bw=w*CELL,bh=h*CELL;
+      const x=OX+c*CELL,y=OY+r*CELL,bw=w*CELL,bh=h*CELL,pic=n===0?'container':n===1||n===4?'dumpster':'crates';
+      if(IMG[pic]){const [sx,sy,sw,sh]=BOX[pic];g.drawImage(IMG[pic],sx,sy,sw,sh,x-1,y-1,bw+5,bh+6);return;}
       g.fillStyle='rgba(20,16,40,.28)';rrect(g,x+5,y+7,bw,bh,6);g.fill();
       if(n===0){   // a shipping container with a tag
         g.fillStyle='#2a9d8f';rrect(g,x,y,bw,bh,4);g.fill();g.strokeStyle=OUT;g.lineWidth=2.5;g.stroke();
@@ -105,6 +131,7 @@
       g.fillStyle=T.color;rrect(g,x,y,bw,bh,8);g.fill();
       g.save();g.setLineDash([6,5]);g.strokeStyle='#fff';g.lineWidth=2.5;rrect(g,x+3,y+3,bw-6,bh-6,6);g.stroke();g.restore();
       // a white spray can (home)
+      if(IMG.pad){const [sx,sy,sw,sh]=BOX.pad,s=Math.min(bw,bh)*0.62;g.drawImage(IMG.pad,sx,sy,sw,sh,cx-s*sw/sh/2,cy-s/2,s*sw/sh,s);return;}
       g.fillStyle='#fff';g.strokeStyle=OUT;g.lineWidth=2;rrect(g,cx-7,cy-6,14,20,4);g.fill();g.stroke();
       g.fillStyle=T.dark;g.fillRect(cx-4,cy-11,8,5);g.strokeRect(cx-4,cy-11,8,5);
       g.fillStyle=T.color;g.fillRect(cx-7,cy+1,14,5);
@@ -114,9 +141,9 @@
   // the pieces of the overlay worth drawing (crates with their shadows, pads), in world units
   const overRects=nt=>C.BLOCKS.map(([c,r,w,h])=>[OX+c*CELL-2,OY+r*CELL-2,w*CELL+10,h*CELL+12]).concat(C.PADS[nt].map(([c,r,w,h])=>[OX+c*CELL,OY+r*CELL,w*CELL,h*CELL]));
   function overlay(k,dpr,nt){
-    const key=k.toFixed(4)+'|'+dpr+'|'+nt;if(over&&over.key===key)return over;
+    const key=k.toFixed(4)+'|'+dpr+'|'+nt+'|'+['container','dumpster','crates','pad'].map(n=>IMG[n]?1:0).join('');if(over&&over.key===key)return over;
     const cv=document.createElement('canvas');cv.width=Math.ceil(W*k*dpr);cv.height=Math.ceil(H*k*dpr);
-    const g=cv.getContext('2d');g.scale(k*dpr,k*dpr);drawPads(g,nt);drawBlocks(g);
+    const g=cv.getContext('2d');g.scale(k*dpr,k*dpr);g.imageSmoothingQuality='high';drawPads(g,nt);drawBlocks(g);
     return over={key,cv};
   }
 
@@ -150,7 +177,20 @@
     return layer.cv;
   }
   /* ── A sprayer: hoodie in the team's colour, a can in hand; seen from above and a little in front ── */
+  // which picture: team, look (every other student looks different), way (d down, u up, s sideways), step
+  const SPR=0.72;  // the 96 px pictures at 0.72: about 46 tall; the feet (at 77 px) stand 12 below the middle
+  function spriteOf(p,t){
+    const fx=p.fx??1,fy=p.fy??0,way=Math.abs(fy)>Math.abs(fx)*0.8?(fy>0?'d':'u'):'s',step=p.mv?Math.floor(t/150+(p.seq||0)*0.37)%2:0;
+    return {im:IMG[`p-${TEAMKEY[p.team]||'pink'}${(p.seq||0)%2?'b':''}-${way}${step}`],way,flip:way==='s'&&fx<0};
+  }
   function sprayer(g,p,t,o={}){
+    const sp=spriteOf(p,t);
+    if(sp.im){g.save();if(p.away)g.globalAlpha=0.4;
+      g.fillStyle='rgba(20,16,30,.32)';g.beginPath();g.ellipse(p.x,p.y+12,12,4.5,0,0,TAU);g.fill();
+      const s=96*SPR;g.translate(p.x,p.y+12-77*SPR);if(sp.flip)g.scale(-1,1);g.drawImage(sp.im,-s/2,0,s,s);g.restore();return;}
+    sprayerDrawn(g,p,t,o);
+  }
+  function sprayerDrawn(g,p,t,o={}){
     const T=C.TEAMS[p.team]||C.TEAMS[0],x=p.x,y=p.y,fx=p.fx??1,fy=p.fy??0,mv=!!p.mv,seq=p.seq||0;
     const ph=mv?Math.sin(t/80+seq):0,bob=mv?Math.abs(Math.sin(t/80+seq))*1.5:0,skin=C.SKINS[seq%C.SKINS.length];
     const side=fx<-0.2?-1:fx>0.2?1:(seq%2?1:-1),back=fy<-0.5,by=y-bob;
@@ -179,7 +219,9 @@
     g.restore();
   }
   // where the can's nozzle is (the spray comes out here)
-  const nozzle=p=>{const fx=p.fx??1,fy=p.fy??0,side=fx<-0.2?-1:fx>0.2?1:((p.seq||0)%2?1:-1),bob=p.mv?Math.abs(Math.sin(performance.now()/80+(p.seq||0)))*1.5:0;
+  const nozzle=p=>{
+    const sp=spriteOf(p,performance.now());
+    if(sp.im)return sp.way==='s'?{x:p.x+(sp.flip?-14:14),y:p.y-12}:{x:p.x+(sp.way==='d'?-12:12),y:p.y-2};const fx=p.fx??1,fy=p.fy??0,side=fx<-0.2?-1:fx>0.2?1:((p.seq||0)%2?1:-1),bob=p.mv?Math.abs(Math.sin(performance.now()/80+(p.seq||0)))*1.5:0;
     return {x:p.x+side*11+fx*8,y:p.y-bob+1+fy*7};};
 
   /* ── Spray mist (on this screen only): little puffs from the can while painting ── */
@@ -207,12 +249,12 @@
     c={cv,w,h};tags.set(key,c);return c;
   }
   function label(g,p,k,me,scale,dpr){
-    const T=C.TEAMS[p.team]||C.TEAMS[0],size=Math.max(10,12*k*scale)/k,y=p.y-30;
+    const T=C.TEAMS[p.team]||C.TEAMS[0],size=Math.max(10,12*k*scale)/k,y=p.y-(IMG['p-pink-d0']?38:30);
     const name=p.name.length>8?p.name.slice(0,8)+'…':p.name,px=Math.round(size*k*dpr),pic=tagPic(name,px,me),u=1/(k*dpr);
     g.drawImage(pic.cv,p.x-pic.w*u/2,y-pic.h*u*0.85,pic.w*u,pic.h*u);
     g.textAlign='center';
     // the can's level under the name (an empty can: a "?" bubble — probably answering)
-    if(p.paint<1){const bx=p.x+14,by=p.y-48+size*0.2;g.fillStyle='#fff';g.strokeStyle=OUT;g.lineWidth=1.6;g.beginPath();g.arc(bx,by,7.5,0,TAU);g.fill();g.stroke();
+    if(p.paint<1){const bx=p.x,by=y-size*1.2-8;g.fillStyle='#fff';g.strokeStyle=OUT;g.lineWidth=1.6;g.beginPath();g.arc(bx,by,7.5,0,TAU);g.fill();g.stroke();
       g.fillStyle=T.dark;g.font=`900 11px system-ui,sans-serif`;g.textBaseline='middle';g.fillText('?',bx,by+0.5);}
     else{const w=22,f=Math.max(0,Math.min(1,p.paint/C.PAINT.FULL));g.fillStyle='rgba(27,24,48,.7)';g.fillRect(p.x-w/2-1,y+1,w+2,4);g.fillStyle=T.color;g.fillRect(p.x-w/2,y+2,w*f,2);}
   }
@@ -221,7 +263,8 @@
   }
   function effects(g,fx,t){
     for(const f of fx){const age=t-f.at;if(age<0||age>900)continue;const e=age/900;
-      if(f.k==='fill'){const T=C.TEAMS[Number(f.w)]||C.TEAMS[0];g.strokeStyle=T.light;g.lineWidth=4*(1-e);g.globalAlpha=1-e;g.beginPath();g.arc(f.x,f.y,12+e*38,0,TAU);g.stroke();
+      if(f.k==='fill'){const T=C.TEAMS[Number(f.w)]||C.TEAMS[0],pic=tinted('fill',T.color);
+        if(pic){const s=40+e*70;g.globalAlpha=1-e*e;g.drawImage(pic,f.x-s/2,f.y-6-s/2,s,s);g.globalAlpha=1;continue;}g.strokeStyle=T.light;g.lineWidth=4*(1-e);g.globalAlpha=1-e;g.beginPath();g.arc(f.x,f.y,12+e*38,0,TAU);g.stroke();
         g.fillStyle=T.color;for(let i=0;i<8;i++){const a=i*TAU/8,d=10+e*34;g.beginPath();g.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d,3*(1-e),0,TAU);g.fill();}g.globalAlpha=1;}}
   }
 
@@ -255,19 +298,21 @@
 
   /* A big sprayer for the waiting screen and the results (walking on the spot, spraying). */
   function preview(cv,team,seq,now,o={}){
-    const dpr=Math.min(2,devicePixelRatio||1),w=cv.clientWidth||cv.width,h=cv.clientHeight||cv.height;
-    if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
-    const g=cv.getContext('2d'),T=C.TEAMS[team]||C.TEAMS[0],k=Math.min(w,h)/48;
+    // (its size on screen only; a hidden one (0×0) is not drawn: sizing it from its own pixels made it double every frame
+    //  on phones that draw 2–3 pixels a point — Night Heist's lag)
+    const dpr=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return false;
+    if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+    const pics=!!IMG['p-pink-d0'],g=cv.getContext('2d'),T=C.TEAMS[team]||C.TEAMS[0],k=Math.min(w,h)/(pics?64:48),up=pics?13*k:0;
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
     // a splat of the team's colour under the sprayer
-    g.save();g.translate(w/2,h/2+k*12);g.scale(k,k);g.fillStyle=T.color;g.beginPath();g.ellipse(0,0,20,8,0,0,TAU);g.fill();
+    g.save();g.translate(w/2,h/2+k*12+up);g.scale(k,k);g.fillStyle=T.color;g.beginPath();g.ellipse(0,0,20,8,0,0,TAU);g.fill();
     for(let i=0;i<9;i++){const a=i*0.7+1,d=19+(i%3)*3;g.beginPath();g.arc(Math.cos(a)*d,Math.sin(a)*d*0.4,1.6+(i%2),0,TAU);g.fill();}g.restore();
-    g.save();g.translate(w/2,h/2);g.scale(k,k);
-    const a=o.still?0:now/900,p={x:0,y:0,team,seq,name:'',mv:!o.still,fx:Math.cos(a)>0?1:-1,fy:0.35,paint:1};
+    g.save();g.translate(w/2,h/2+up);g.scale(k,k);
+    const a=o.still?0:now/900,p={x:0,y:0,team,seq,name:'',mv:!o.still,fx:Math.cos(a)>0?1:-1,fy:pics?0:0.35,paint:1};
     sprayer(g,p,now);g.restore();
-    if(!o.still&&Math.random()<0.5){const n=nozzle({...p,x:0,y:0});g.save();g.translate(w/2,h/2);g.scale(k,k);g.globalAlpha=0.5;g.fillStyle=T.light;
+    if(!o.still&&Math.random()<0.5){const n=nozzle({...p,x:0,y:0});g.save();g.translate(w/2,h/2+up);g.scale(k,k);g.globalAlpha=0.5;g.fillStyle=T.light;
       for(let i=0;i<3;i++){g.beginPath();g.arc(n.x+p.fx*(4+Math.random()*10),n.y+(Math.random()-0.5)*8,1+Math.random()*2.5,0,TAU);g.fill();}g.restore();}
   }
 
-  root.PaintStage={render,viewport,preview,sprayer,background,overlay,paintLayer};
+  root.PaintStage={render,viewport,preview,sprayer,background,overlay,paintLayer,ART_FILES,get art(){return artVer;}};
 })(globalThis);
