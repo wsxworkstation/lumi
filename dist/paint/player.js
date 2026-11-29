@@ -1,0 +1,428 @@
+/* 喷漆大作战 — the student's phone, held sideways. Pick the teacher's room, pick your name (the same class list as the
+   online practice, so results can go to Lumi later), then paint: drag anywhere to walk; the floor you walk over takes
+   your team's colour while your can has paint; out of paint → answer a question to fill it.
+   This phone walks its sprayer itself and paints its own floor at once; it tells the teacher's computer only when it
+   starts, stops or turns (and now and then while walking). The computer replays that walk and decides the real floor,
+   which comes back in every snapshot; this phone then lays its own newest steps on top again. It never has the answers. */
+(()=>{
+  'use strict';
+  const P=window.PaintGame,C=P.C,qp=new URLSearchParams(location.search),local=qp.has('local');
+  const net=local?P.createLocalNet():P.createNet(window.STUDYLOG_CLOUD||{});
+  const cfg=window.STUDYLOG_CLOUD||{};
+  const $=s=>document.querySelector(s),ui=$('#ui'),cv=$('#cv'),ctx=cv.getContext('2d');
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const store=(k,v,s=localStorage)=>{try{if(v===undefined)return s.getItem(k);if(v===null)s.removeItem(k);else s.setItem(k,v);}catch{}return null;};
+  const now=()=>performance.now();
+  // Who I am: the same record as the online practice page ({level,id,name}), or a typed name ({guest,id,name}).
+  const ME=local?'lumi-student-local':'lumi-student';
+  const readMe=()=>{try{const v=JSON.parse(store(ME)||'null');return v&&v.id&&v.name?v:null;}catch{return null;}};
+  let me=readMe();
+  const DEV=(()=>{let d=store('lumi-paint-dev',undefined,sessionStorage);if(!d){d=Math.random().toString(36).slice(2,8);store('lumi-paint-dev',d,sessionStorage);}return d;})();
+  const myId=()=>me?(me.guest?'g:':'s:')+me.id:'';
+  P.pressFeedback();
+  const PA=window.PaintAudio;PA?.setup({key:'lumi-paint-sound'});
+  const buzz=ms=>{if(navigator.vibrate)try{navigator.vibrate(ms);}catch{}};
+  const teamOf=t=>C.TEAMS[t]||C.TEAMS[0];
+
+  let room=null,host='',up='',S=null,recvAt=0,off=null,mine=null,joinedAt=0,kicked=false,lastSnapAt=0,lastSend=0,otherDev=false;
+  const qs=[];
+  const send=m=>{lastSend=now();return net.post(up,'u',host?{...m,id:myId(),to:host}:{...m,id:myId()});};
+  const gameNow=()=>!S?0:S.ph==='play'&&off!=null?now()+off:S.ct;
+
+  /* ── Screens outside the game (room list, name, lobby, end) ── */
+  const brand=sub=>`<div class="brand"><h1 class="logo">喷漆大作战</h1><p class="logo-en">${sub}</p></div>`;
+  // the room list's top: three spray splats with drips (drawn here, nothing to download)
+  function splat(cx,cy,r,seed,col){
+    const R=P.rng(seed),n=16,pts=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,k=i%2?0.78+R()*0.12:0.98+R()*0.2;pts.push([cx+Math.cos(a)*r*k,cy+Math.sin(a)*r*k]);}
+    const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];let d=`M${mid(pts[n-1],pts[0]).join(' ')}`;
+    for(let i=0;i<n;i++){const m=mid(pts[i],pts[(i+1)%n]);d+=` Q${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)}`;}
+    const drips=[[-0.35,0.9],[0.15,1.35],[0.45,0.7]].map(([o,l])=>{const x=cx+o*r,w=r*0.17,y0=cy+r*0.5,y1=cy+r*(0.6+l*0.75);
+      return `<path d="M${x-w} ${y0} V${y1} a${w} ${w} 0 0 0 ${2*w} 0 V${y0}Z" fill="${col}" stroke="#1b1830" stroke-width="4"/>`;}).join('');
+    const dots=[0,1,2,3].map(()=>{const a=R()*6.28,dd=r*(1.25+R()*0.35);return `<circle cx="${(cx+Math.cos(a)*dd).toFixed(1)}" cy="${(cy+Math.sin(a)*dd*0.8).toFixed(1)}" r="${(3+R()*5).toFixed(1)}" fill="${col}" stroke="#1b1830" stroke-width="3"/>`;}).join('');
+    return `<g>${drips}<path d="${d}Z" fill="${col}" stroke="#1b1830" stroke-width="4" stroke-linejoin="round"/>${dots}</g>`;
+  }
+  const COVER=`<svg class="cover-art" viewBox="0 0 360 160" aria-hidden="true"><g transform="translate(5 5)" opacity=".9" fill="#1b1830">${splat(70,70,46,3,'#1b1830')}${splat(180,58,44,8,'#1b1830')}${splat(290,74,42,5,'#1b1830')}</g>${splat(70,70,46,3,'#ff2e88')}${splat(180,58,44,8,'#1e9bff')}${splat(290,74,42,5,'#86e10e')}</svg>`;
+  function screen(html,key=''){
+    if(key&&ui.dataset.key===key)return false;ui.dataset.key=key;
+    ui.innerHTML=`<div class="screen"><div class="box">${html}</div></div>`;ui.classList.remove('hidden');setPlaying(false);return true;
+  }
+
+  /* ── 1. Find the teacher's room ── */
+  const rooms=new Map();let roomTimer=0;
+  function findRooms(){
+    if(qp.get('r'))return pickRoom(qp.get('r'),'');
+    net.join('paint-lobby',(ev,p)=>{if(ev==='room'&&p?.room){rooms.set(String(p.room)+'|'+(p.hid||''),{...p,room:String(p.room),at:Date.now()});drawRooms();}});
+    clearInterval(roomTimer);drawRooms();roomTimer=setInterval(drawRooms,2000);
+  }
+  function drawRooms(){
+    if(room)return;
+    const best=new Map();for(const r of rooms.values()){if(Date.now()-r.at>=6000||r.ph==='closed')continue;const o=best.get(r.room);if(!o||r.at>o.at)best.set(r.room,r);}
+    const list=[...best.values()].sort((a,b)=>a.room<b.room?-1:1),down=net.downFor()>4000;
+    const key='rooms:'+(down?'down':list.map(r=>r.room+'/'+r.n+'/'+(r.hid||'')).join(','));
+    if(!screen(`${COVER}${brand('SPRAY WARS')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
+      :down?`<p class="sub"><b class="warn">连不上网络</b><br>请检查 Wi-Fi 或流量<br><small>Can't connect. Check your internet.</small></p>`
+      :`<p class="sub dots">等老师开房间 Waiting for the teacher</p>`}`,key))return;
+    ui.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>pickRoom(b.dataset.room,b.dataset.hid));
+  }
+  function pickRoom(code,hid){clearInterval(roomTimer);room=String(code);host=hid||'';who();}
+  const backToRooms=()=>{room=null;host='';ui.dataset.key='';findRooms();};
+
+  /* ── 2. Who are you (the class list from Lumi; a typed name if you're not on it) ── */
+  let portal=null;
+  const DEMO=[{level:'F3',students:[{id:'D01',name:'ALI BIN ABU'},{id:'D02',name:'TAN MEI LING 陈美玲'},{id:'D03',name:'陈小明'},{id:'D04',name:'SITI AISYAH'}]},
+    {level:'F4',students:[{id:'D11',name:'LIM WEI JIE 林伟杰'},{id:'D12',name:'NUR IMAN'}]}];
+  async function loadPortal(){
+    if(portal)return portal;if(local||!cfg.url){portal=DEMO;return portal;}
+    try{const res=await fetch(`${cfg.url}/rest/v1/rpc/lumi_portal`,{method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json'},body:'{}'});
+      if(!res.ok)throw Error(res.statusText);portal=(await res.json()).sort((a,b)=>a.level.localeCompare(b.level,undefined,{numeric:true}));}
+    catch{portal=null;}
+    return portal;
+  }
+  const head=()=>brand(`房间 <span class="n">${esc(room)}</span>`);
+  function who(){
+    me=readMe();
+    if(!me)return pickLevel();
+    screen(`${head()}<p class="sub">你是 Are you</p><p class="me-name">${esc(me.name)}</p>${me.level?`<p class="sub">${esc(me.level)}</p>`:''}
+      <button class="big-btn" id="yes">是我，加入 JOIN</button><p class="again"><button class="ghost" id="notme">不是我 Not me</button>${qp.get('r')?'':'<button class="ghost" id="back">换房间 Other room</button>'}</p>`);
+    $('#yes').onclick=()=>{P.sfx.unlock();joinRoom();};
+    $('#notme').onclick=()=>{store(ME,null);me=null;pickLevel();};
+    $('#back')&&($('#back').onclick=backToRooms);
+  }
+  async function pickLevel(){
+    screen(`${head()}<p class="sub dots">找名单 Loading the class list</p>`);
+    const L=await loadPortal();
+    if(!L){screen(`${head()}<p class="sub">读不到名单 Can't load the list</p><button class="big-btn" id="retry">再试一次 Try again</button><p class="again"><button class="ghost" id="guest">打名字加入 Type my name</button></p>`);
+      $('#retry').onclick=pickLevel;$('#guest').onclick=guest;return;}
+    screen(`${head()}<p class="sub">你是哪一年级？ Your form</p><div class="grid">${L.map(p=>`<button class="tile" data-level="${esc(p.level)}">${esc(p.level)}</button>`).join('')}</div>
+      <p class="again"><button class="ghost" id="guest">名单里没有我 · 打名字</button>${qp.get('r')?'':'<button class="ghost" id="back">换房间</button>'}</p>`);
+    ui.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>pickName(b.dataset.level));
+    $('#guest').onclick=guest;$('#back')&&($('#back').onclick=backToRooms);
+  }
+  function pickName(level){
+    const seen=new Set(),students=(portal.find(p=>p.level===level)?.students||[]).filter(s=>s&&s.id&&!seen.has(s.id)&&seen.add(s.id)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+    screen(`${head()}<p class="sub"><button class="link" id="lv">← 年级</button> ${esc(level)} · 点你的名字 Tap your name</p><input class="field" id="find" placeholder="找名字 Search" autocomplete="off"><div class="list names" id="names"></div>`);
+    const box=$('#names'),find=$('#find');
+    const draw=()=>{const k=find.value.trim().toLowerCase(),list=students.filter(s=>String(s.name).toLowerCase().includes(k));
+      box.innerHTML=list.map(s=>`<button class="name" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')||'<p class="sub">找不到这个名字，请问老师。</p>';
+      box.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{const s=students.find(x=>x.id===b.dataset.id);me={level,id:s.id,name:s.name};store(ME,JSON.stringify(me));P.sfx.unlock();joinRoom();});};
+    find.oninput=draw;draw();$('#lv').onclick=pickLevel;
+  }
+  function guest(){
+    screen(`${head()}<p class="sub">打你的名字 Your name</p><input class="field" id="gname" maxlength="16" autocomplete="off" placeholder="名字 Name"><button class="big-btn" id="go" disabled>加入 JOIN</button>
+      <p class="again"><button class="ghost" id="lv">← 用名单 Class list</button></p>`);
+    const input=$('#gname'),go=$('#go');input.oninput=()=>{go.disabled=!input.value.trim();};
+    input.onkeydown=e=>{if(e.key==='Enter'&&input.value.trim())go.click();};
+    go.onclick=()=>{me={guest:true,id:Math.random().toString(36).slice(2,10),name:input.value.trim().slice(0,16)};store(ME,JSON.stringify(me));P.sfx.unlock();joinRoom();};
+    $('#lv').onclick=pickLevel;if(!('ontouchstart' in window))input.focus();
+  }
+
+  /* ── 3. Join and listen ── */
+  const sendJoin=()=>send({k:'join',name:me.name,dev:DEV,lv:me.level||''});
+  function joinRoom(){
+    net.leave('paint-lobby');up=`paint-${room}-u`;joinedAt=now();goFullscreen();
+    const mineHost=p=>!p?.hid||!host||p.hid===host;
+    net.join(`paint-${room}`,(ev,p)=>{if(ev==='snap')onSnap(p);else if(ev==='q'){if(mineHost(p))onQuestions(p);}else if(ev==='closed'){if(mineHost(p))closed();}});
+    sendJoin();screen(`${head()}<p class="sub dots">正在加入 Joining</p>`,'joining');
+  }
+  function goFullscreen(){
+    if(!matchMedia('(pointer:coarse)').matches)return;
+    const el=document.documentElement;
+    try{(el.requestFullscreen?.({navigationUI:'hide'})||Promise.reject()).then(()=>window.screen.orientation?.lock?.('landscape')).catch(()=>{});}catch{}
+  }
+  function message(text,btn,fn){screen(`${brand('SPRAY WARS')}<p class="sub">${text}</p><button class="big-btn" id="again">${btn}</button>`);$('#again').onclick=fn;}
+  function closed(){up='';message('老师已经关掉房间。<br>The room is closed.','重新找房间 Find a room',()=>location.reload());}
+  // Keep telling the teacher we are here (this also rejoins after the teacher's page reloads).
+  setInterval(()=>{if(!up||kicked||otherDev||now()-joinedAt<1200)return;if(!mine)sendJoin();else if(now()-lastSend>4000)send({k:'hi'});},1500);
+  addEventListener('pagehide',()=>{if(up&&!kicked&&mine)send({k:'bye'});});
+  setInterval(()=>{$('#net').classList.toggle('hidden',!up||!S||kicked||now()-lastSnapAt<4000||S.ph==='end');},1000);
+
+  function onQuestions(p){for(const [i,q] of p.items||[])qs[i]=q;qKey='';drawAsk();}
+  let lastRs=null,lastPh='';
+  function onSnap(raw){
+    if(kicked||!up)return;
+    if(raw.hid){if(!host)host=raw.hid;else if(raw.hid!==host){if(now()-Math.max(lastSnapAt,joinedAt)<8000)return;host=raw.hid;mine=null;}}
+    const s=P.unpack(raw),t=now();lastSnapAt=t;
+    if(s.k?.includes(myId())){kicked=true;up='';message('老师把你移出了房间。<br>The teacher removed you.','再加入 Join again',()=>location.reload());return;}
+    const was=S?.ph;
+    // this phone's clock → the game's clock (the freshest snapshot wins, drifting slowly so a late one can't jerk it back)
+    const cand=s.ct-t;off=s.ph!==was||off==null?cand:Math.max(cand,off-4);
+    S=s;recvAt=t;
+    const m=s.p.find(p=>p.id===myId());
+    if(m&&m.dev&&m.dev!==DEV){mine=null;if(!otherDev){otherDev=true;
+      screen(`${head()}<p class="sub">你在另一部手机加入了。<br>You joined on another phone.</p><button class="big-btn" id="here">用这部手机 Use this phone</button>`);
+      $('#here').onclick=()=>{otherDev=false;sendJoin();screen(`${head()}<p class="sub dots">正在加入 Joining</p>`,'joining');};}return;}
+    if(otherDev)return;
+    const first=!mine&&!!m;mine=m||null;
+    if(m){if(first||lastRs==null)lastRs=m.rs;if(m.rs!==lastRs){lastRs=m.rs;result(m);}
+      // where I stand: the computer's word at the start, after (re)joining, and while the game isn't running
+      if(first||!pos||s.ph==='count'||s.ph==='lobby'){pos={x:m.x,y:m.y};trail.length=0;dir=[0,0];}
+      if(first)mvSeq=Math.max(mvSeq,m.mvs||0);}
+    if(s.ph!==lastPh){phase(was,s.ph);lastPh=s.ph;}
+    rebuild();events(s);screens();
+  }
+  function phase(was,ph){
+    if(ph==='play'&&was==='count'){P.sfx.go();buzz(60);}
+    if(ph==='count'){closeAsk();emptySaid=false;}
+    if(ph==='end'){closeAsk();PA?.spray(false);if(S.end&&S.end.o!=='stop'){const w=S.end.win;PA?.jingle(w>=0&&w===mine?.team?'win':'lose');}}
+    if(ph==='lobby'){closeAsk();PA?.spray(false);}
+    if(ph==='pause'||ph==='end'||ph==='lobby')setDir(0,0,true);
+  }
+  /* What happened that this student should hear about. */
+  let lastFx=-1;
+  function events(s){
+    const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
+    for(const f of s.fx){if(f.id<=lastFx)continue;
+      if(f.k==='lead'){const T=teamOf(Number(f.w));note(Number(f.w)===mine?.team?`你们${T.zh}领先了！`:`${T.zh}领先了！快去抢回来`,Number(f.w)===mine?.team?'good':'bad');P.sfx.lead();}
+      else if(f.k==='final'){note('最后 30 秒！快去抢地盘','gold');P.sfx.final();buzz(120);}}
+    lastFx=Math.max(lastFx,top);
+  }
+  let noteTimer=0;
+  function note(text,kind=''){const n=$('#note');n.textContent=text;n.className='show '+kind;clearTimeout(noteTimer);noteTimer=setTimeout(()=>{n.className='';},2400);}
+
+  /* ── Playing sideways ── Rotation lock on, or a scanner / chat app's browser that never turns: the page stays tall even
+     when the phone is held sideways. Then the game itself is turned 90° (the name and lobby screens stay as they are).
+     Which way round comes from the motion sensor where the phone gives it freely (Android); the ↻ button flips it. */
+  const coarse=matchMedia('(pointer:coarse)').matches;let turn=0,tilt=1,tiltSet=false;
+  try{tilt=store('lumi-paint-tilt')==='-1'?-1:1;tiltSet=store('lumi-paint-tilt')!=null;}catch{}
+  addEventListener('devicemotion',e=>{if(tiltSet)return;const x=e.accelerationIncludingGravity?.x;if(x==null||Math.abs(x)<6)return;const t=x>0?1:-1;if(t!==tilt){tilt=t;applyTurn();}});
+  const GW=()=>turn?innerHeight:innerWidth,GH=()=>turn?innerWidth:innerHeight;
+  function pt(e){const x=e.clientX,y=e.clientY;return turn===1?{x:y,y:innerWidth-x}:turn===-1?{x:innerHeight-y,y:x}:{x,y};}
+  function applyTurn(){
+    const want=document.body.classList.contains('playing')&&coarse&&innerHeight>innerWidth?tilt:0,g=$('#game');
+    turn=want;document.body.classList.toggle('turned',!!turn);
+    g.style.cssText=turn?`width:${innerHeight}px;height:${innerWidth}px;left:${turn===1?innerWidth:0}px;top:${turn===1?0:innerHeight}px;transform:rotate(${turn*90}deg)`:'';
+    resize();
+  }
+  $('#flip').onclick=()=>{tilt=-tilt;tiltSet=true;store('lumi-paint-tilt',String(tilt));applyTurn();};
+  function setPlaying(on){
+    if(document.body.classList.contains('playing')===on)return;
+    document.body.classList.toggle('playing',on);$('#game').classList.toggle('hidden',!on);if(on){ui.classList.add('hidden');ui.dataset.key='';}
+    else{joy.id=null;$('#joy').classList.add('hidden');PA?.spray(false);}
+    applyTurn();
+  }
+  function resize(){const dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
+  addEventListener('resize',()=>applyTurn());
+
+  /* ── The floor on this phone: the computer's floor, then my own newest steps on top (and where the others are heading) ── */
+  const SIDE=112,TOP=34;   // the paint column on the right, the score row on top (CSS px)
+  const grid=new Uint8Array(C.N);let gver=0,pos=null,dir=[0,0],face={fx:1,fy:0.3},paintLeft=C.PAINT.FULL,mvSeq=0,lastMvAt=-1e9,painting=false,emptySaid=false;
+  const trail=[];             // my steps while painting: {t,x,y} (laid on top of each new floor)
+  const others=new Map();     // id → {x,y (shown), lx,ly (painted up to), spent}
+  const Lay=()=>P.layout(S?.nt||2);
+  function rebuild(){
+    grid.set(S.grid);gver++;
+    const T=S.T;while(trail.length&&trail[0].t<T-1500)trail.shift();
+    let spent=0;const budget=mine?Math.floor(mine.paint):0;
+    if(mine&&S.ph==='play')for(const q of trail){if(q.t<=T)continue;spent+=P.spray(grid,Lay(),mine.team,q.x,q.y,budget-spent);}
+    paintLeft=Math.max(0,(mine?.paint||0)-spent);
+    for(const p of S.p){if(p.id===myId())continue;const o=others.get(p.id)||{x:p.x,y:p.y};o.lx=p.x;o.ly=p.y;o.spent=0;others.set(p.id,o);}
+    for(const id of [...others.keys()])if(!S.p.some(p=>p.id===id))others.delete(id);
+  }
+  // paint along a straight line (another sprayer heading somewhere), with at most `budget` cells
+  function sweep(team,x0,y0,x1,y1,budget){
+    const d=Math.hypot(x1-x0,y1-y0),n=Math.ceil(d/C.STEP);let used=0;
+    for(let i=1;i<=n&&used<budget;i++)used+=P.spray(grid,Lay(),team,x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,budget-used);
+    if(used)gver++;return used;
+  }
+
+  /* ── Walking: drag anywhere on the yard (a joystick appears under the finger), or the arrow keys / WASD ── */
+  const joy={id:null,bx:0,by:0,a:0,l:0},keys=new Set(),joyEl=$('#joy'),knob=joyEl.firstElementChild;
+  const canWalk=()=>S&&S.ph==='play'&&mine&&pos&&$('#ask').classList.contains('hidden');
+  cv.addEventListener('pointerdown',e=>{
+    if(!document.body.classList.contains('playing')||joy.id!=null)return;e.preventDefault();P.sfx.unlock();
+    const p=pt(e);joy.id=e.pointerId;joy.bx=p.x;joy.by=p.y;joy.l=0;cv.setPointerCapture?.(e.pointerId);
+    joyEl.style.left=p.x+'px';joyEl.style.top=p.y+'px';joyEl.classList.remove('hidden');knob.style.transform='';$('#joyHint').classList.add('hidden');hinted=true;
+  });
+  cv.addEventListener('pointermove',e=>{if(e.pointerId!==joy.id)return;const p=pt(e);let x=p.x-joy.bx,y=p.y-joy.by;const l=Math.hypot(x,y),max=46;
+    if(l>max){x*=max/l;y*=max/l;}knob.style.transform=`translate(${x}px,${y}px)`;joy.l=l;joy.a=Math.atan2(y,x);});
+  const endJoy=e=>{if(e.pointerId!==joy.id)return;joy.id=null;joy.l=0;joyEl.classList.add('hidden');};
+  cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+  addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);e.preventDefault();}});
+  addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+  addEventListener('blur',()=>keys.clear());
+  let forced=null;   // (test mode: a script holds a direction)
+  // the way I want to go: 8 directions; the current one is kept until the finger is clearly (30°) off it, so a wobbly
+  // thumb doesn't turn back and forth (every turn is a message)
+  function wanted(){
+    if(forced)return forced;
+    if(keys.size){const x=(keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft')),y=(keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));return P.snapDir(x,y);}
+    if(joy.id==null||joy.l<12)return [0,0];
+    if(dir[0]||dir[1]){const ca=Math.atan2(dir[1],dir[0]),d=Math.abs(Math.atan2(Math.sin(joy.a-ca),Math.cos(joy.a-ca)));if(d<Math.PI/6)return dir;}
+    return P.snapDir(Math.cos(joy.a),Math.sin(joy.a));
+  }
+  // Change the way I walk and tell the teacher's computer where I was and when (it replays my walk from that).
+  function setDir(dx,dy,quiet){
+    if(dx===dir[0]&&dy===dir[1])return;dir=[dx,dy];if(dx||dy)face={fx:dx,fy:dy};
+    if(!quiet&&pos&&S&&(S.ph==='play'))sendMove();
+  }
+  function sendMove(){lastMvAt=now();send({k:'mv',s:++mvSeq,x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,dx:dir[0],dy:dir[1],t:Math.round(gameNow())});}
+
+  /* ── The question card (filling the can) ── Opens by itself when the can runs dry, or with 装颜料. No time limit.
+     A right answer fills the can: "颜料满了" for a moment, then back to the yard. A wrong one: the next question after 3 s.
+     Redrawn only when it changes, so typing is never lost. */
+  let qKey='',busyAns=false,ansAt=0,needAt=0,flash=null,armTimer=0;
+  function openAsk(){if(!mine||S?.ph!=='play')return;setDir(0,0);joy.id=null;joyEl.classList.add('hidden');$('#note').className='';
+    const box=$('#ask');box.classList.remove('hidden');box.classList.add('arming');clearTimeout(armTimer);armTimer=setTimeout(()=>box.classList.remove('arming'),600);qKey='';drawAsk();}
+  function closeAsk(){$('#ask').classList.add('hidden');qKey='';}
+  $('#reload').onclick=()=>{P.sfx.unlock();if($('#ask').classList.contains('hidden'))openAsk();else closeAsk();};
+  function askState(){
+    if(!mine)return 'none';
+    if(flash&&now()<flash.until)return 'flash:'+flash.n;
+    if(mine.paint>=C.PAINT.FULL&&paintLeft>=C.PAINT.FULL-0.5)return 'full';
+    if(gameNow()<mine.cd)return 'cool:'+mine.q;
+    if(mine.q<0)return 'none';
+    if(!qs[mine.q])return 'load:'+mine.q;
+    return `q:${mine.q}:${mine.rs}`;
+  }
+  function drawAsk(){
+    const box=$('#ask');if(box.classList.contains('hidden')||!S)return;
+    const key=askState();
+    if(key.startsWith('load')&&now()-needAt>1500){needAt=now();send({k:'need',q:mine.q});}
+    if(key===qKey){if(key.startsWith('cool'))setText($('#coolN'),String(Math.max(0,Math.ceil((mine.cd-gameNow())/1000))));return;}
+    qKey=key;busyAns=false;
+    const T=teamOf(mine.team),pct=Math.round(paintLeft/C.PAINT.FULL*100);
+    const top=`<div class="card-top" style="--tc:${T.color}"><b>装颜料 REFILL</b><span class="card-can"><i style="width:${pct}%"></i></span><em>${pct}%</em><button class="back" id="askClose">${paintLeft>=1?'回去涂 ✕':'先走走 ✕'}</button></div>`;
+    if(key.startsWith('flash'))box.innerHTML=`<div class="card">${top}<div class="state ok"><div class="mark">✓</div><h2>答对了！颜料满了</h2><p>快去涂地盘！Go paint!</p></div></div>`;
+    else if(key==='full')box.innerHTML=`<div class="card">${top}<div class="state full"><div class="mark">满</div><h2>颜料是满的！</h2><p>先去涂，用完了再回来答题。<br>Your can is full: go paint!</p><button class="big-go" id="askBack">去涂地盘 ▸</button></div></div>`;
+    else if(key.startsWith('cool'))box.innerHTML=`<div class="card">${top}<div class="state bad"><div class="mark">✗</div><h2>答错了</h2><p>这题等一下会再出现。This question will come back.</p><p class="cool"><b id="coolN">${Math.max(0,Math.ceil((mine.cd-gameNow())/1000))}</b> 秒后下一题</p></div></div>`;
+    else if(key.startsWith('load')||key==='none')box.innerHTML=`<div class="card">${top}<div class="state"><p class="dots">题目加载中 Loading</p></div></div>`;
+    else{const q=qs[mine.q];box.innerHTML=`<div class="card">${top}<p class="tag">答对，颜料装满</p>${questionHtml(q)}</div>`;wireQuestion(q,mine.q);}
+    $('#askClose')&&($('#askClose').onclick=closeAsk);$('#askBack')&&($('#askBack').onclick=closeAsk);
+  }
+  const setText=(el,t)=>{if(el&&el.textContent!==t)el.textContent=t;};
+  function questionHtml(q){
+    const letter=k=>'ABCDE'[k];
+    const body=q.type==='fill'?`<div class="fill-row"><input class="fill" id="fill" autocomplete="off" autocapitalize="off" placeholder="写答案 Your answer"><button class="go" id="send">确定</button></div>`
+      :`<div class="opts ${q.options.every(o=>String(o).length<=18)?'two':''}">${q.options.map((o,k)=>`<button class="opt c${k}" data-n="${k+1}"><span class="k">${letter(k)}</span><span>${esc(o)}</span></button>`).join('')}</div>${q.type==='multi'?'<button class="go wide" id="send" disabled>确定 Check</button>':''}`;
+    return `<p class="q">${esc(q.text)}</p>${q.img?`<img class="q-img" src="${esc(q.img)}" alt="">`:''}${q.type==='multi'?'<p class="hint">选出全部正确答案 Choose all correct answers</p>':''}${body}<p class="msg" id="msg"></p>`;
+  }
+  function wireQuestion(q,i){
+    const box=$('#ask');
+    const submit=(v,els)=>{if(busyAns||S?.ph!=='play')return;busyAns=true;ansAt=now();els.forEach(e=>e.classList.add('sent'));box.querySelectorAll('.opt,#send,#fill').forEach(e=>e.disabled=true);
+      setText($('#msg'),'检查中… Checking');send({k:'ans',q:i,v});
+      setTimeout(()=>{if(busyAns&&now()-ansAt>=2900&&qKey===`q:${mine?.q}:${mine?.rs}`){busyAns=false;box.querySelectorAll('.opt,#send,#fill').forEach(e=>e.disabled=false);
+        box.querySelectorAll('.sent').forEach(e=>e.classList.remove('sent'));setText($('#msg'),'没收到，再按一次 Try again');}},3000);};
+    if(q.type==='fill'){const inp=$('#fill'),go=()=>inp.value.trim()&&submit(inp.value,[inp]);$('#send').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go();};if(!coarse)inp.focus();}
+    else if(q.type==='multi'){const send2=$('#send'),opts=[...box.querySelectorAll('.opt')];
+      opts.forEach(b=>b.onclick=()=>{b.classList.toggle('sel');send2.disabled=!opts.some(o=>o.classList.contains('sel'));});
+      send2.onclick=()=>{const sel=opts.filter(o=>o.classList.contains('sel'));submit(sel.map(o=>Number(o.dataset.n)),sel);};}
+    else box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>submit([Number(b.dataset.n)],[b]));
+  }
+  function result(m){
+    busyAns=false;qKey='';
+    if(m.rk===1){P.sfx.fill();buzz(40);emptySaid=false;flash={n:m.rs,until:now()+750};
+      setTimeout(()=>{drawAsk();if(!$('#ask').classList.contains('hidden')&&mine&&mine.paint>=C.PAINT.FULL)closeAsk();},780);}
+    else if(m.rk===0){P.sfx.wrong();buzz(90);}
+    drawAsk();
+  }
+
+  /* ── HUD ── */
+  const showMute=()=>{$('#mute').innerHTML=PA?.mode==='off'
+    ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>'
+    :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/></svg>';};
+  $('#mute').onclick=()=>{if(!PA)return;PA.unlock();PA.mode=PA.mode==='off'?'sfx':'off';showMute();};
+  if(PA&&PA.mode==='all')PA.mode='sfx';   // (the music plays on the big screen; phones only have the effects)
+  showMute();
+  let hudKey='',lastTick=0;
+  function drawHud(){
+    const T=teamOf(mine.team),pct=Math.round(paintLeft/C.PAINT.FULL*100),left=P.lenMs(S.len)-gameNow();
+    const secs=Math.max(0,Math.ceil(left/1000)),clock=S.ph==='pause'?'暂停':`${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;
+    if(S.ph==='play'&&secs<=10&&secs>0&&secs!==lastTick){lastTick=secs;PA?.tick(secs);}
+    const key=[clock,S.sc.join(','),pct,mine.team,S.ph,S.nt].join('|');if(key===hudKey)return;hudKey=key;
+    $('#game').style.setProperty('--tc',T.color);$('#game').style.setProperty('--td',T.dark);
+    setText($('#hClock'),clock);$('#hClock').classList.toggle('hot',S.ph==='play'&&left<=C.FINAL);
+    const html=S.sc.map((v,t)=>`<span class="mt${t===mine.team?' me':''}" style="--c:${teamOf(t).color}"><i></i>${v.toLocaleString()}${t===mine.team?'<small>我</small>':''}</span>`).join('');
+    if($('#hTeams').innerHTML!==html)$('#hTeams').innerHTML=html;
+    $('#tankFill').style.height=pct+'%';setText($('#tankPct'),String(pct));
+    $('#can').classList.toggle('empty',pct<1);$('#reload').classList.toggle('glow',pct<1);$('#reload').disabled=pct>=100;
+    $('#pause').classList.toggle('hidden',S.ph!=='pause');
+  }
+
+  /* ── Screens by phase ── */
+  let hinted=false;
+  function screens(){
+    if(!S||!up||kicked||otherDev)return;
+    if(S.ph==='lobby')return lobby();
+    if(S.ph==='end')return ending();
+    if(!mine){screen(`${head()}<p class="sub dots">正在加入 Joining</p>`,'joining');return;}
+    setPlaying(true);
+    const c=$('#count');if(S.ph==='count'){c.classList.remove('hidden');setText(c,String(Math.max(1,Math.ceil(S.cd/1000))));}else c.classList.add('hidden');
+    $('#joyHint').classList.toggle('hidden',hinted||S.ph!=='play'||S.ct>20000);
+    drawHud();drawAsk();
+  }
+  const ICON={walk:'<svg viewBox="0 0 32 32" fill="none" stroke="#1b1830" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="11" fill="#fff"/><circle cx="20" cy="12" r="4.5" fill="#1e9bff"/><path d="M10 22l3-3"/></svg>',
+    paint:'<svg viewBox="0 0 32 32"><rect x="10" y="9" width="11" height="19" rx="3" fill="#ff2e88" stroke="#1b1830" stroke-width="2.2"/><rect x="12.5" y="4.5" width="6" height="5" fill="#fff" stroke="#1b1830" stroke-width="2"/><circle cx="25" cy="6" r="1.8" fill="#ff2e88"/><circle cx="27" cy="10" r="1.4" fill="#ff2e88"/></svg>',
+    ask:'<svg viewBox="0 0 32 32" fill="none" stroke="#1b1830" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="22" height="24" rx="4" fill="#ffd400"/><path d="M12.5 12.5a3.6 3.6 0 1 1 5 3.3c-1 .5-1.5 1.2-1.5 2.4"/><circle cx="16" cy="22.5" r="1.3" fill="#1b1830"/></svg>',
+    time:'<svg viewBox="0 0 32 32" fill="none" stroke="#1b1830" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="17" r="11" fill="#86e10e"/><path d="M16 10v7l5 3"/><path d="M12 3h8"/></svg>'};
+  let spinning=false;
+  function spinMe(){const c=$('#mySprayer');if(!c){spinning=false;return;}window.PaintStage.preview(c,Number(c.dataset.team),Number(c.dataset.seq),performance.now());requestAnimationFrame(spinMe);}
+  function lobby(){
+    const T=teamOf(mine?.team??0),mates=S.p.filter(p=>p.team===mine?.team).length;
+    const counts=[...Array(S.nt).keys()].map(t=>`<span class="tc" style="--c:${teamOf(t).color}">${teamOf(t).zh} <b>${S.p.filter(p=>p.team===t).length}</b></span>`).join('');
+    const drew=screen(`${head()}<div class="me-card" style="--c:${T.color};--cd:${T.dark}"><span class="team-tag">你是 ${T.zh} ${T.en}</span><canvas class="my-sprayer" id="mySprayer" data-team="${mine?.team??0}" data-seq="${mine?.seq??0}"></canvas>
+      <p class="me-name">${esc(me?.name||'')}</p></div>
+      <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">${counts}</p>
+      <div class="tips4"><div>${ICON.walk}<b>拖动走路</b><span>手指按住画面拖</span></div><div>${ICON.paint}<b>走过就涂色</b><span>别队的格子也能抢</span></div>
+        <div>${ICON.ask}<b>颜料用完就答题</b><span>答对，颜料装满</span></div><div>${ICON.time}<b>占得越久分越多</b><span>自己的颜色走得快</span></div></div>
+      <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+S.p.length+':'+(mine?.team??'')+':'+S.nt+':'+mates);
+    if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinMe);}
+  }
+  function ending(){
+    const e=S.end;if(!e)return;const m=e.me.get(myId()),team=m?m.team:mine?.team??0,T=teamOf(team),won=e.win===team,W=e.win>=0?teamOf(e.win):null;
+    const rib=e.o==='stop'?['结束','GAME OVER']:e.win<0?['平手！','DRAW']:won?['你们赢了！','YOU WIN']:[`${W.zh}赢了`,'NICE TRY'];
+    const tile=(n,label,sub='')=>`<div class="st"><b>${n}</b><small>${label}</small>${sub?`<em>${sub}</em>`:''}</div>`;
+    const top=Math.max(1,...e.sc);
+    const drew=screen(`<div class="res res-phone ${won?'res-win':'res-lose'} res-${e.o}" style="--wc:${W?W.color:'#ffd400'};--c:${T.color}">
+      <div class="res-ribbon"><b>${rib[0]}</b><span>${rib[1]}</span></div>
+      <canvas class="my-sprayer" id="mySprayer" data-team="${team}" data-seq="${mine?.seq??0}"></canvas>
+      <div class="res-bars">${e.sc.map((s,t)=>`<div class="tb ${t===e.win?'win':''} ${t===team?'me':''}" style="--tc:${teamOf(t).color};--td:${teamOf(t).dark}"><b class="tn">${t===e.win?'👑 ':''}${teamOf(t).zh}</b><div class="tt"><i style="width:${Math.round(s/top*100)}%"></i></div><b class="ts">${s.toLocaleString()}</b></div>`).join('')}</div>
+      ${m?`<p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(m.cells,'涂了几格')}${tile(m.steals,'抢了几格')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对')}${tile(m.right,'一共答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
+      <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+e.o+e.win+e.sc.join(','));
+    if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinMe);}
+  }
+
+  /* ── Every frame: walk, paint, draw ── */
+  let last=now();
+  function frame(){
+    requestAnimationFrame(frame);
+    const tn=now(),dt=Math.min(0.1,(tn-last)/1000);last=tn;
+    if(!S||!mine||!pos||S.ph==='lobby'||S.ph==='end'||$('#game').classList.contains('hidden'))return;
+    const t=gameNow(),L=Lay();
+    // my walk: start and stop at once; a turn only every 150 ms (each one is a message); now and then where I am
+    if(canWalk()){const w=wanted();
+      if(w[0]!==dir[0]||w[1]!==dir[1]){if(!(w[0]||w[1])||!(dir[0]||dir[1])||tn-lastMvAt>=150)setDir(w[0],w[1]);}
+      else if((dir[0]||dir[1])&&tn-lastMvAt>2500)sendMove();}
+    else if(dir[0]||dir[1])setDir(0,0,S.ph!=='play');
+    let painted=false,moved=false;
+    if(S.ph==='play'&&(dir[0]||dir[1])){
+      let left=C.SPEED*P.speedK(grid,mine.team,pos.x,pos.y,dir[0],dir[1])*dt;
+      while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=P.walk(pos.x,pos.y,dir[0],dir[1],s);if(q.x===pos.x&&q.y===pos.y)break;pos=q;moved=true;
+        if(paintLeft>=1){const n=P.spray(grid,L,mine.team,pos.x,pos.y,Math.floor(paintLeft));if(n){paintLeft-=n;gver++;painted=true;}trail.push({t,x:pos.x,y:pos.y});}}}
+    painting=moved&&paintLeft>=1;PA?.spray(painting||painted);
+    // the can ran dry: say so, and open the questions (once)
+    if(S.ph==='play'&&paintLeft<1&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);note('颜料用完了！答题装颜料','gold');
+      setTimeout(()=>{if(paintLeft<1&&canWalk())openAsk();},450);}
+    // the others: from where the computer last had them, on along their way (painting it, so their paint looks smooth too)
+    const since=Math.max(0,t-S.T),k=Math.min(1,dt*12),ps=[];
+    for(const p of S.p){
+      if(p.id===myId()){ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:pos.x,y:pos.y,fx:face.fx,fy:face.fy,mv:moved,paint:paintLeft,painting,away:false});continue;}
+      const o=others.get(p.id)||{x:p.x,y:p.y,lx:p.x,ly:p.y,spent:0};let tx=p.x,ty=p.y;
+      const walking=S.ph==='play'&&(p.dx||p.dy);
+      if(walking){const q=P.walk(p.x,p.y,p.dx,p.dy,C.SPEED*P.speedK(S.grid,p.team,p.x,p.y,p.dx,p.dy)*Math.min(since,900)/1000);tx=q.x;ty=q.y;
+        if(p.paint-o.spent>=1&&Math.hypot(tx-o.lx,ty-o.ly)<120)o.spent+=sweep(p.team,o.lx,o.ly,tx,ty,Math.floor(p.paint-o.spent));o.lx=tx;o.ly=ty;}
+      if(Math.hypot(tx-o.x,ty-o.y)>120){o.x=tx;o.y=ty;}else{o.x+=(tx-o.x)*k;o.y+=(ty-o.y)*k;}
+      if(p.dx||p.dy){o.fx=p.dx;o.fy=p.dy;}others.set(p.id,o);
+      ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:o.x,y:o.y,fx:o.fx??(p.team%2?-1:1),fy:o.fy??0.3,mv:!!walking,paint:p.paint-o.spent,painting:walking&&p.paint-o.spent>=1,away:p.away&&!p.bot});
+    }
+    const dpr=cv.width/GW();
+    window.PaintStage.render(ctx,GW(),GH(),dpr,{grid,ver:gver,nt:S.nt,players:ps,fx:S.fx,ct:t},tn,{padR:SIDE,top:TOP,me:myId(),scale:1.05});
+  }
+  requestAnimationFrame(frame);
+  setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();}},250);
+
+  findRooms();
+  const ver=P.freshen(()=>!!room);if(ver)$('#ver').textContent='版本 '+ver;
+  // test mode only: a script can hold a direction, read where I am and how much paint is left
+  if(local)window.__phone={get S(){return S;},get mine(){return mine;},get pos(){return pos;},get paint(){return paintLeft;},get grid(){return grid;},id:myId,
+    hold(dx,dy){forced=dx||dy?P.snapDir(dx,dy):null;},openAsk,closeAsk};
+})();

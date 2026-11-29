@@ -1,0 +1,399 @@
+/* 喷漆大作战 SPRAY WARS — the rules, shared by the teacher's console (host.js) and the students' phones (player.js).
+   Two or three teams on a concrete yard. Every student is a sprayer: drag on the phone to walk, and the floor you walk
+   over takes your team's colour while there is paint in your can. A right answer fills the can (no time limit; a wrong
+   one waits 3 s). Walking over another team's colour takes those cells. Your speed comes from what is just in front
+   of you: your own colour is fast, another team's is slow, bare concrete is normal.
+   Points: every second each team gets (its cells ÷ RATE), so holding ground for a long time counts, not just the last
+   seconds (the teacher's worry about a plain "most floor at the end").
+   The teacher's computer is the referee: it runs createGame, checks every answer (phones never get the answers) and
+   paints the floor. Phones say where they are only when they start, stop or turn (and now and then while walking); the
+   computer replays every phone's walk a little behind real time (DELAY), so it follows the turns exactly. */
+(root=>{
+  'use strict';
+  const W=1200,H=675,CELL=24,COLS=46,ROWS=25,OX=48,OY=38,N=COLS*ROWS;
+  const C={W,H,CELL,COLS,ROWS,OX,OY,N,AW:COLS*CELL,AH:ROWS*CELL,
+    PR:12,                    // a sprayer's body (for walls and crates)
+    SPEED:165,                // px a second on bare concrete
+    FAST:1.22,SLOW:0.72,      // in front of you: your team's colour / another team's
+    AHEAD:44,                 // how far in front decides the speed (further than the spray reaches, so it is never your fresh paint)
+    BRUSH:26,                 // the spray colours the cells within this of you
+    STEP:9,                   // walking is worked out in steps this small (no gaps in the paint)
+    PAINT:{FULL:80},          // a full can colours 80 cells (about 5 seconds of walking on new ground)
+    COOL:3000,                // a wrong answer: the next question after 3 s
+    COUNT:3000,AWAY:10000,MAX_PLAYERS:40,
+    DELAY:450,                // the computer replays phones' walks this far behind (so their messages are already here: phone → cloud → computer)
+    STALE:4500,               // a walking phone that has said nothing for this long is stopped
+    MINUTES:[3,7],
+    RATE:10,                  // points a second = cells ÷ 10
+    FINAL:30000,              // "the last 30 seconds"
+    // street-spray colours: neon pink, electric blue, lime
+    TEAMS:[{zh:'粉队',en:'PINK',color:'#ff2e88',dark:'#a8004f',light:'#ffa3cf'},
+      {zh:'蓝队',en:'BLUE',color:'#1e9bff',dark:'#00509e',light:'#a3d6ff'},
+      {zh:'绿队',en:'LIME',color:'#86e10e',dark:'#3d7d00',light:'#d2f79a'}],
+    // crates and a container on the yard (cells: column, row, width, height), the same for two or three teams
+    BLOCKS:[[21,11,4,3],[9,5,3,2],[34,5,3,2],[9,18,3,2],[34,18,3,2]],
+    // each team's home pad (always its colour; nobody can paint it; not counted)
+    PADS:{2:[[0,11,3,3],[43,11,3,3]],3:[[0,0,3,3],[43,0,3,3],[21,22,4,3]]},
+    BOT:[4000,8000],          // a robot answers in 4–8 s
+    SKINS:['#f6d2b4','#e8b48c','#c98d62','#a86b44','#7d4a2c','#f1c39b']
+  };
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+  /* Room numbers count up from 0001: the smallest one nobody is using. */
+  function pickRoom(used){for(let n=1;n<10000;n++){const c=String(n).padStart(4,'0');if(!used.has(c))return c;}return '0001';}
+  const lenMs=len=>{const m=Number(len);return m>=1&&m<=30?Math.round(m*60000):4*60000;};
+
+  /* ── The yard ── */
+  const RECTS=C.BLOCKS.map(([c,r,w,h])=>({x:OX+c*CELL,y:OY+r*CELL,w:w*CELL,h:h*CELL}));
+  const layouts={};
+  function layout(nt){
+    nt=nt===3?3:2;if(layouts[nt])return layouts[nt];
+    const block=new Uint8Array(N),pad=new Int8Array(N).fill(-1);
+    for(const [c,r,w,h] of C.BLOCKS)for(let y=r;y<r+h;y++)for(let x=c;x<c+w;x++)block[y*COLS+x]=1;
+    C.PADS[nt].forEach(([c,r,w,h],t)=>{for(let y=r;y<r+h;y++)for(let x=c;x<c+w;x++)pad[y*COLS+x]=t;});
+    let free=0;for(let i=0;i<N;i++)if(!block[i]&&pad[i]<0)free++;
+    return layouts[nt]={nt,block,pad,free};
+  }
+  const cellOf=(x,y)=>{const c=Math.floor((x-OX)/CELL),r=Math.floor((y-OY)/CELL);return c<0||r<0||c>=COLS||r>=ROWS?-1:r*COLS+c;};
+  const cellXY=i=>({x:OX+(i%COLS+0.5)*CELL,y:OY+(Math.floor(i/COLS)+0.5)*CELL});
+  // A fresh floor: bare, with the home pads in their teams' colours.
+  function newGrid(nt){const L=layout(nt),g=new Uint8Array(N);for(let i=0;i<N;i++)if(L.pad[i]>=0)g[i]=L.pad[i]+1;return g;}
+  /* Does a sprayer standing at (x,y) touch a wall or a crate? */
+  function hits(x,y){
+    const r=C.PR;if(x<OX+r||x>OX+C.AW-r||y<OY+r||y>OY+C.AH-r)return true;
+    for(const b of RECTS){const qx=clamp(x,b.x,b.x+b.w),qy=clamp(y,b.y,b.y+b.h);if((qx-x)**2+(qy-y)**2<r*r)return true;}
+    return false;
+  }
+  /* Walk dist px along (dx,dy) from (x,y), sliding along walls and crates. */
+  function walk(x,y,dx,dy,dist){
+    let left=dist;
+    while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const nx=x+dx*s;if(!hits(nx,y))x=nx;const ny=y+dy*s;if(!hits(x,ny))y=ny;}
+    return {x,y};
+  }
+  /* How fast: what is AHEAD px in front decides (your colour fast, another team's slow, bare concrete normal). */
+  function speedK(grid,team,x,y,dx,dy){
+    if(!dx&&!dy)return 1;
+    let i=cellOf(x+dx*C.AHEAD,y+dy*C.AHEAD);if(i<0)i=cellOf(x,y);
+    const v=i<0?0:grid[i];return v===team+1?C.FAST:v?C.SLOW:1;
+  }
+  /* Spray: the cells within BRUSH of (x,y) take the team's colour, at most budget of them (cells already that colour
+     cost nothing; pads and crates never change). on(i, before) for each. Returns how many. */
+  function spray(grid,L,team,x,y,budget,on){
+    const R=C.BRUSH,v=team+1;let n=0;if(budget<1)return 0;
+    const c0=Math.max(0,Math.floor((x-R-OX)/CELL)),c1=Math.min(COLS-1,Math.floor((x+R-OX)/CELL));
+    const r0=Math.max(0,Math.floor((y-R-OY)/CELL)),r1=Math.min(ROWS-1,Math.floor((y+R-OY)/CELL));
+    for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
+      const i=r*COLS+c;if(grid[i]===v||L.block[i]||L.pad[i]>=0)continue;
+      const cx=OX+(c+0.5)*CELL,cy=OY+(r+0.5)*CELL;if((cx-x)**2+(cy-y)**2>R*R)continue;
+      const before=grid[i];grid[i]=v;n++;if(on)on(i,before);if(n>=budget)return n;
+    }
+    return n;
+  }
+  /* Where team t's k-th sprayer starts: just off its home pad, towards the middle, in rows of four. */
+  function spawnAt(nt,t,k){
+    const [c,r,w,h]=C.PADS[nt===3?3:2][t],px=OX+(c+w/2)*CELL,py=OY+(r+h/2)*CELL,mx=OX+C.AW/2,my=OY+C.AH/2;
+    const d=Math.hypot(mx-px,my-py)||1,ux=(mx-px)/d,uy=(my-py)/d,row=Math.floor(k/4),col=k%4-1.5;
+    let x=px+ux*(62+row*32)-uy*col*32,y=py+uy*(62+row*32)+ux*col*32;
+    x=clamp(x,OX+C.PR+1,OX+C.AW-C.PR-1);y=clamp(y,OY+C.PR+1,OY+C.AH-C.PR-1);
+    for(let s=0;s<40&&hits(x,y);s++){const a=s*2.4,rr=8+s*3;x=clamp(x+Math.cos(a)*rr,OX+C.PR+1,OX+C.AW-C.PR-1);y=clamp(y+Math.sin(a)*rr,OY+C.PR+1,OY+C.AH-C.PR-1);}
+    return {x,y};
+  }
+  /* The grid travels as text: one digit a cell (0 bare, 1–3 a team). */
+  const gridStr=g=>{let s='';for(let i=0;i<N;i+=230)s+=String.fromCharCode.apply(null,Array.from(g.subarray(i,i+230),v=>48+v));return s;};
+  const gridFrom=(s,out=new Uint8Array(N))=>{for(let i=0;i<N;i++){const v=(s.charCodeAt(i)||48)-48;out[i]=v>=0&&v<=3?v:0;}return out;};
+  // only the 8 directions (the phones snap the joystick to them)
+  const DIRS=[[1,0],[0.71,0.71],[0,1],[-0.71,0.71],[-1,0],[-0.71,-0.71],[0,-1],[0.71,-0.71]];
+  function snapDir(dx,dy){dx=Number(dx)||0;dy=Number(dy)||0;if(Math.hypot(dx,dy)<0.3)return [0,0];const k=Math.round(Math.atan2(dy,dx)/(Math.PI/4));return DIRS[(k%8+8)%8];}
+
+  /* A wrong answer for a bot (a number that is never an option, or text no answer key accepts). */
+  function botValue(q,ok){if(q.type==='fill')return ok?(q.accept||[''])[0]:'\u0000';return ok?q.answer:[0];}
+
+  /* ── The game (runs on the teacher's computer) ── */
+  function createGame(opt={}){
+    const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
+    const g={ph:'lobby',paused:'',cd:0,ct:0,T:0,len:4,nt:2,qs:[],players:new Map(),kicked:[],seq:0,
+      L:layout(2),grid:newGrid(2),counts:[0,0,0],score:[0,0,0],fx:[],id:1,ver:0,lead:-1,leadAt:0,finalSaid:false,
+      tally:{right:0,cells:0,steals:0},qStat:[],end:null};
+    const here=p=>p.bot||!p.away;
+    const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
+    g.order=order;
+    function fx(k,x,y,by='',w=''){g.fx.push({id:g.id++,k,x:Math.round(x),y:Math.round(y),at:g.ct,by,w});}
+    const teamSize=t=>{let n=0;for(const p of g.players.values())if(p.team===t)n++;return n;};
+    function pickTeam(){let best=0;for(let t=1;t<g.nt;t++)if(teamSize(t)<teamSize(best))best=t;return best;}
+    /* Two or three teams (in the room only): everyone is dealt out again in joining order. */
+    g.setTeams=n=>{if(g.ph!=='lobby')return false;g.nt=n===3?3:2;g.L=layout(g.nt);g.grid=newGrid(g.nt);g.ver++;order().forEach((p,i)=>{p.team=i%g.nt;});return true;};
+    // Teams stay within one of each other: when some have left, the newest of the biggest team moves.
+    function balance(){
+      for(let k=0;k<50;k++){const size=[0,1,2].slice(0,g.nt).map(teamSize),big=size.indexOf(Math.max(...size)),small=size.indexOf(Math.min(...size));
+        if(size[big]-size[small]<=1)return;const p=order().filter(q=>q.team===big).pop();p.team=small;}
+    }
+    function ready(p,k){
+      const at=spawnAt(g.nt,p.team,k);
+      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,mq:[],mvs:0,simT:0,lastMv:0,
+        queue:shuffle(g.qs.map((_,i)=>i)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},botNext:0,goal:null,goalAt:0,stuck:null});
+      p.q=p.queue.length?p.queue.shift():-1;
+    }
+    function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+    g.setQuestions=list=>{g.qs=list.slice();};
+    g.join=(id,name,o={})=>{
+      id=String(id||'');if(!id)return null;let p=g.players.get(id);
+      if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
+        p={id,name:String(name||'').trim().slice(0,24)||'?',seq,team:pickTeam(),bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0,dx:0,dy:0,paint:C.PAINT.FULL,cells:0,steals:0};
+        g.players.set(id,p);
+        if(g.ph!=='lobby'){ready(p,teamSize(p.team)-1);p.simT=g.T;}}
+      else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;p.seen=clock();p.away=false;}
+      g.kicked=g.kicked.filter(k=>k!==id);
+      return p;
+    };
+    g.kick=id=>{if(g.players.delete(id))g.kicked.push(id);};
+    g.input=m=>{
+      if(!m||!m.id)return null;
+      if(m.k==='join')return g.join(m.id,m.name,{dev:m.dev,lv:m.lv});
+      const p=g.players.get(m.id);if(!p)return null;
+      p.seen=clock();p.away=false;
+      switch(m.k){
+        case 'hi':return p;
+        case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);else{p.dx=p.dy=0;p.mq=[];}return p;
+        case 'ans':return answer(p,m)?p:null;
+        case 'mv':return queueMove(p,m)?p:null;
+      }
+      return null;
+    };
+    /* Students silent for 10 s have left (phones say "hi" every 4 s): gone from the room, standing still in a game. */
+    g.sweep=()=>{let changed=false;const t=clock();
+      for(const p of [...g.players.values()]){if(p.bot)continue;const away=t-p.seen>C.AWAY;
+        if(away&&g.ph==='lobby'){g.players.delete(p.id);changed=true;}
+        else if(away!==p.away){p.away=away;if(away){p.dx=p.dy=0;if(p.mq)p.mq=[];}changed=true;}}
+      return changed;};
+
+    function answer(p,m){
+      if(g.ph!=='play'||p.q<0||Number(m.q)!==p.q||g.ct<p.cd||p.paint>=C.PAINT.FULL)return false;
+      const i=p.q,ok=!!check(g.qs[i],m.v),S=g.qStat[i];S.tries++;if(!ok)S.wrong++;
+      if(!p.st.first.has(i)){p.st.first.set(i,ok);S.first++;if(!ok)S.firstWrong++;}
+      else if(ok&&p.st.first.get(i)===false)p.st.fixed.add(i);
+      if(ok){p.st.right++;g.tally.right++;p.paint=C.PAINT.FULL;p.queue.push(i);fx('fill',p.x,p.y,p.id,String(p.team));}
+      else{p.st.wrong++;p.cd=g.ct+C.COOL;p.queue.splice(Math.min(3,p.queue.length),0,i);}
+      p.q=p.queue.shift();p.rs++;p.rk=ok?1:0;
+      return true;
+    }
+
+    /* ── Walking ── A phone's message: where it was (x,y) at its game time t, and the way it walks from there. Kept in
+       order and played back when the replay reaches t. */
+    function queueMove(p,m){
+      if(g.ph!=='play'&&g.ph!=='pause')return false;
+      const s=Number(m.s)||0;if(s<=p.mvs)return false;p.mvs=s;
+      const [dx,dy]=snapDir(m.dx,m.dy);let x=Number(m.x),y=Number(m.y);
+      const pos=Number.isFinite(x)&&Number.isFinite(y)&&!hits(x,y);if(!pos){x=NaN;y=NaN;}
+      const t=clamp(Number(m.t)||g.T,0,g.ct+200);
+      p.lag=Math.round(g.ct-t);   // (how late messages arrive: for checking the network)
+      const e={t,x,y,dx,dy};let i=p.mq.length;while(i>0&&p.mq[i-1].t>t)i--;p.mq.splice(i,0,e);
+      return true;
+    }
+    // Paint where p stands (if the can isn't empty).
+    function paintAt(p){
+      if(p.paint<1)return;
+      const n=spray(g.grid,g.L,p.team,p.x,p.y,Math.floor(p.paint),(i,before)=>{
+        if(before){g.counts[before-1]--;p.steals++;g.tally.steals++;}
+        g.counts[p.team]++;p.cells++;g.tally.cells++;});
+      if(n){p.paint-=n;g.ver++;}
+    }
+    // Walk p from its replay time to `to`, painting on the way.
+    function advance(p,to){
+      while(p.simT<to){const dt=Math.min(to-p.simT,50);p.simT+=dt;
+        if(!p.dx&&!p.dy)continue;
+        let left=C.SPEED*speedK(g.grid,p.team,p.x,p.y,p.dx,p.dy)*dt/1000;
+        while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=walk(p.x,p.y,p.dx,p.dy,s);if(q.x===p.x&&q.y===p.y)break;p.x=q.x;p.y=q.y;paintAt(p);}}
+    }
+    // A straight line from where the replay has p to where the phone said it was (painting it), or a jump if far.
+    function slideTo(p,x,y){
+      const d=Math.hypot(x-p.x,y-p.y);
+      if(d>90){p.x=x;p.y=y;paintAt(p);return;}
+      const n=Math.ceil(d/C.STEP),x0=p.x,y0=p.y;for(let i=1;i<=n;i++){p.x=x0+(x-x0)*i/n;p.y=y0+(y-y0)*i/n;paintAt(p);}
+    }
+    function apply(p,e){
+      if(e.t>p.simT)advance(p,e.t);
+      if(Number.isFinite(e.x)){let x=e.x,y=e.y;
+        // (it arrived late: where it is by now)
+        if(e.t<p.simT&&(e.dx||e.dy)){const q=walk(x,y,e.dx,e.dy,C.SPEED*speedK(g.grid,p.team,x,y,e.dx,e.dy)*(p.simT-e.t)/1000);x=q.x;y=q.y;}
+        slideTo(p,x,y);}
+      p.dx=e.dx;p.dy=e.dy;p.lastMv=Math.max(e.t,p.simT-200);
+    }
+
+    /* ── Robots (to try the game alone): walk to ground that isn't theirs, answer when the can is empty. ── */
+    function pickGoal(p,T){
+      let best=null,bs=1e9;
+      for(let k=0;k<18;k++){const i=Math.floor(rnd()*N);if(g.L.block[i]||g.L.pad[i]>=0||g.grid[i]===p.team+1)continue;
+        const c=cellXY(i),d=Math.hypot(c.x-p.x,c.y-p.y)*(g.grid[i]?0.75:1)+rnd()*120;if(d<bs){bs=d;best={i,x:c.x,y:c.y};}}
+      p.goal=best||{i:-1,...cellXY(Math.floor(rnd()*N))};p.goalAt=T;
+    }
+    function bot(p,T){
+      if(p.paint<1){p.dx=p.dy=0;
+        if(!p.botNext)p.botNext=g.ct+C.BOT[0]+rnd()*(C.BOT[1]-C.BOT[0]);
+        if(g.ct>=p.botNext&&g.ct>=p.cd&&p.q>=0){answer(p,{q:p.q,v:botValue(g.qs[p.q],rnd()<0.75)});p.botNext=p.paint>=1?0:g.ct+C.BOT[0]+rnd()*(C.BOT[1]-C.BOT[0]);}
+        return;}
+      const G=p.goal;
+      if(!G||Math.hypot(G.x-p.x,G.y-p.y)<16||T-p.goalAt>6000||(G.i>=0&&g.grid[G.i]===p.team+1&&rnd()<0.1))pickGoal(p,T);
+      if(p.stuck&&T-p.stuck.t>700){if(Math.hypot(p.stuck.x-p.x,p.stuck.y-p.y)<6)pickGoal(p,T);p.stuck=null;}
+      if(!p.stuck)p.stuck={t:T,x:p.x,y:p.y};
+      [p.dx,p.dy]=snapDir(p.goal.x-p.x,p.goal.y-p.y);
+    }
+
+    /* ── Phases ── */
+    g.start=()=>{
+      if(!g.qs.length)return false;
+      for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);
+      balance();
+      Object.assign(g,{ct:0,T:0,grid:newGrid(g.nt),L:layout(g.nt),counts:[0,0,0],score:[0,0,0],fx:[],end:null,lead:-1,leadAt:0,finalSaid:false,
+        tally:{right:0,cells:0,steals:0},qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
+      g.ver++;
+      const k=[0,0,0];for(const p of order())ready(p,k[p.team]++);
+      g.ph='count';g.cd=C.COUNT;return true;
+    };
+    function finish(outcome){
+      // the last moment of every walk
+      for(const p of g.players.values()){if(!p.bot)while(p.mq&&p.mq.length)apply(p,p.mq.shift());advance(p,g.ct);}
+      const scores=g.score.slice(0,g.nt).map(v=>Math.floor(v)),top=Math.max(...scores),win=scores.filter(s=>s===top).length>1?-1:scores.indexOf(top);
+      const players=order().map(p=>{
+        let firstOk=0;const still=[];for(const [i,ok] of p.st?.first||[]){if(ok)firstOk++;else if(!p.st.fixed.has(i))still.push(i);}
+        return {id:p.id,name:p.name,team:p.team,bot:p.bot,lv:p.lv,firstOk,firstN:p.st?.first.size||0,right:p.st?.right||0,wrong:p.st?.wrong||0,fixed:p.st?.fixed.size||0,still,
+          cells:p.cells||0,steals:p.steals||0};
+      });
+      const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
+        .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
+      g.end={outcome,win,scores,counts:g.counts.slice(0,g.nt),free:g.L.free,players,hard,tally:{...g.tally},len:g.ct};
+      g.ph='end';
+    }
+    g.finish=finish;
+    g.stop=()=>{if(g.ph==='pause')g.ph=g.paused;if(g.ph==='lobby'||g.ph==='end')return;finish('stop');};
+    g.toLobby=()=>{g.ph='lobby';g.fx=[];g.end=null;g.grid=newGrid(g.nt);g.ver++;for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);};
+    g.pause=()=>{if(g.ph==='play'||g.ph==='count'){g.paused=g.ph;g.ph='pause';for(const p of g.players.values())if(!p.bot){if(p.mq)while(p.mq.length)apply(p,p.mq.shift());p.dx=p.dy=0;}}};
+    g.resume=()=>{if(g.ph==='pause')g.ph=g.paused;};
+
+    g.tick=dt=>{
+      if(g.ph==='count'){g.cd-=dt;if(g.cd<=0){g.cd=0;g.ph='play';}return;}
+      if(g.ph!=='play')return;
+      g.ct+=dt;const T=Math.max(0,g.ct-C.DELAY);g.T=T;
+      for(const p of g.players.values()){
+        if(p.bot){bot(p,T);advance(p,T);continue;}
+        while(p.mq.length&&p.mq[0].t<=T)apply(p,p.mq.shift());
+        if((p.dx||p.dy)&&T-p.lastMv>C.STALE){advance(p,p.lastMv+C.STALE);p.dx=p.dy=0;}
+        advance(p,T);
+      }
+      for(let t=0;t<g.nt;t++)g.score[t]+=g.counts[t]*dt/1000/C.RATE;
+      // who leads (said when it changes, at most every 4 s)
+      if(g.ct-g.leadAt>=1000){g.leadAt=g.ct;const s=g.score.slice(0,g.nt),top=Math.max(...s),lead=s.indexOf(top);
+        if(top>=1&&s.filter(v=>top-v<1).length===1&&lead!==g.lead){if(g.lead>=0||g.ct>8000)fx('lead',600,300,'',String(lead));g.lead=lead;}}
+      const L=lenMs(g.len);
+      if(!g.finalSaid&&L>=120000&&g.ct>=L-C.FINAL){g.finalSaid=true;fx('final',600,300);}
+      if(g.ct>=L)return finish('time');
+      while(g.fx.length&&g.fx[0].at<g.ct-4000)g.fx.shift();
+    };
+
+    /* ── Snapshot for the phones (compact arrays) ── */
+    g.snapshot=()=>{
+      const s={ph:g.ph,ct:Math.round(g.ct),T:Math.round(g.T),cd:Math.round(g.cd),len:g.len,nt:g.nt,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',
+        sc:g.score.slice(0,g.nt).map(v=>Math.floor(v)),cn:g.counts.slice(0,g.nt),free:g.L.free,g:gridStr(g.grid),
+        p:order().map(p=>[p.id,p.name,p.team,p.seq,Math.round(p.x*10)/10,Math.round(p.y*10)/10,p.dx,p.dy,Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),
+          p.away?1:0,p.bot?1:0,p.dev||'',p.cells||0,p.steals||0,p.mvs||0]),
+        fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
+      if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,
+        me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.cells,p.steals,p.fixed,p.team])};}
+      return s;
+    };
+    return g;
+  }
+  /* Unpack a snapshot into objects (phones). */
+  function unpack(s){
+    return {...s,grid:gridFrom(s.g||''),
+      p:(s.p||[]).map(a=>({id:a[0],name:a[1],team:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],paint:a[8],q:a[9],rs:a[10],rk:a[11],cd:a[12],away:!!a[13],bot:!!a[14],dev:a[15],
+        cells:a[16]||0,steals:a[17]||0,mvs:a[18]||0})),
+      fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
+      end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7]}]))}:null};
+  }
+  /* Snapshots: Supabase's free plan allows 100 messages a second, and every phone that receives one counts.
+     The regular gap for this many phones, given how many messages a second the phones are sending up (up). */
+  function snapGap(phones,up=0){const room=Math.max(25,88-up);return Math.max(phones<=8?300:250,Math.round((phones+1)*1000/room));}
+
+  /* Results as a table (tab separated, pastes straight into Excel). Robots are left out. */
+  function resultTable(end){
+    const head=['名字 Name','队 Team','第一次就答对 First try','第一次答对率 %','一共答对 Right','答错 Wrong','订正 Fixed','还不会的题 Still wrong','涂了几格 Cells','抢了几格 Taken'];
+    const rows=end.players.filter(p=>!p.bot).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[p.name,C.TEAMS[p.team]?.zh||'',`${p.firstOk}/${p.firstN}`,p.firstN?Math.round(p.firstOk/p.firstN*100):'',
+      p.right,p.wrong,p.fixed,p.still.map(i=>i+1).join(' '),p.cells,p.steals]);
+    return [head,...rows].map(r=>r.join('\t')).join('\n');
+  }
+
+  /* ── Network: Supabase Realtime (Phoenix websocket) for listening and the host's pushes; REST broadcast for phones'
+     messages. (The same small client as the other games, kept separate so they never break each other.) ── */
+  function createNet(cfg){
+    const handlers=new Map(),joinRefs=new Map();let ws=null,ref=0,hb=null,closed=false,open=false,status=()=>{},downSince=Date.now();
+    const raw=(topic,event,payload,jr)=>{if(open)ws.send(JSON.stringify({topic,event,payload,ref:String(++ref),join_ref:jr}));};
+    const joinMsg=topic=>{const jr=String(++ref);joinRefs.set(topic,jr);raw('realtime:'+topic,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},postgres_changes:[],private:false}},jr);};
+    function connect(){
+      ws=new WebSocket(cfg.url.replace(/^http/,'ws')+`/realtime/v1/websocket?apikey=${encodeURIComponent(cfg.key)}&vsn=1.0.0`);
+      ws.onopen=()=>{open=true;for(const t of handlers.keys())joinMsg(t);clearInterval(hb);hb=setInterval(()=>raw('phoenix','heartbeat',{}),25000);status(true);};
+      ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
+        if(m.event==='broadcast'){const h=handlers.get(String(m.topic).replace(/^realtime:/,''));if(h)h(m.payload.event,m.payload.payload);}
+        else if(m.event==='phx_error'||m.event==='phx_close'){const t=String(m.topic).replace(/^realtime:/,'');if(!closed&&handlers.has(t))setTimeout(()=>handlers.has(t)&&joinMsg(t),1000);}};
+      ws.onclose=()=>{if(open)downSince=Date.now();open=false;clearInterval(hb);status(false);setTimeout(()=>{if(!closed)connect();},1000);};
+      ws.onerror=()=>{};
+    }
+    return {
+      join(topic,fn){handlers.set(topic,fn);if(!ws)connect();else if(open)joinMsg(topic);},
+      leave(topic){if(open&&joinRefs.has(topic))raw('realtime:'+topic,'phx_leave',{},joinRefs.get(topic));handlers.delete(topic);joinRefs.delete(topic);},
+      push(topic,event,payload){if(!open)return false;raw('realtime:'+topic,'broadcast',{type:'broadcast',event,payload},joinRefs.get(topic));return true;},
+      post(topic,event,payload){return fetch(cfg.url+'/realtime/v1/api/broadcast',{method:'POST',keepalive:true,headers:{apikey:cfg.key,'Content-Type':'application/json'},body:JSON.stringify({messages:[{topic,event,payload}]})}).then(r=>r.ok,()=>false);},
+      onStatus(fn){status=fn;if(open)fn(true);},
+      downFor(){return open?0:Date.now()-downSince;},
+      close(){closed=true;clearInterval(hb);ws?.close();}
+    };
+  }
+  /* Same interface inside one browser (?local): tabs talk through BroadcastChannel, for testing without the cloud. */
+  function createLocalNet(){
+    const chans=new Map(),send=(topic,event,payload)=>{const c=new BroadcastChannel('paint:'+topic);c.postMessage({event,payload});c.close();return true;};
+    return {
+      join(topic,fn){const c=new BroadcastChannel('paint:'+topic);c.onmessage=e=>fn(e.data.event,e.data.payload);chans.set(topic,c);},
+      leave(topic){chans.get(topic)?.close();chans.delete(topic);},
+      push:send,post:(t,e,p)=>Promise.resolve(send(t,e,p)),onStatus:fn=>fn(true),downFor:()=>0,close(){for(const c of chans.values())c.close();}
+    };
+  }
+
+  /* GitHub Pages lets a browser keep a page for 10 minutes. At start-up, ask for this page again (skipping every cache);
+     if it carries a newer version, switch to it once (unless busy() says not now). Returns this page's version. */
+  function latestVersion(){
+    if(typeof fetch==='undefined'||typeof location==='undefined')return Promise.resolve('');
+    return fetch(location.pathname+'?fresh='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'')
+      .then(t=>(/name="paint-version" content="([0-9a-f]{7})"/.exec(t)||[])[1]||'').catch(()=>'');
+  }
+  function freshen(busy=()=>false,onNewer){
+    if(typeof document==='undefined')return '';
+    const ver=document.querySelector('meta[name="paint-version"]')?.content||'';
+    if(!/^[0-9a-f]{7}$/.test(ver)||/[?&]local\b/.test(location.search))return ver;
+    latestVersion().then(v=>{
+      if(!v||v===ver)return;if(busy()){onNewer?.(v);return;}
+      let tried='';try{tried=sessionStorage.getItem('lumi-paint-upd')||'';}catch{}
+      if(tried===v){onNewer?.(v);return;}
+      try{sessionStorage.setItem('lumi-paint-upd',v);}catch{}
+      const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q);
+    });
+    return ver;
+  }
+
+  /* ── Sound lives in audio.js (PaintAudio); without it (the tests) these do nothing. ── */
+  const PA=()=>root.PaintAudio;
+  const sfx=new Proxy({},{get:(_,k)=>k==='unlock'?()=>PA()?.unlock():()=>PA()?.sfx(k)});
+  /* Every button shows it was pressed: it squashes (class "pressed", also on iPhones), a tiny tick, a short buzz on Android. */
+  function pressFeedback(){
+    if(typeof document==='undefined')return;
+    const sel='button,.btn,[role="button"]';let held=null;
+    const off=()=>{if(held){held.classList.remove('pressed');held=null;}};
+    document.addEventListener('pointerdown',e=>{const b=e.target.closest?.(sel);if(!b||b.disabled)return;off();held=b;b.classList.add('pressed');
+      if(b.hasAttribute('data-quiet'))return;sfx.unlock();sfx.tap();if(navigator.vibrate)try{navigator.vibrate(8);}catch{}},true);
+    for(const ev of ['pointerup','pointercancel','dragstart'])document.addEventListener(ev,off,true);
+    document.addEventListener('touchstart',()=>{},{passive:true});
+  }
+
+  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,botValue,createGame,unpack,snapGap,resultTable,
+    createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;
+  root.PaintGame=api;
+})(globalThis);

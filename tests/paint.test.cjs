@@ -1,0 +1,169 @@
+/* 喷漆大作战 SPRAY WARS: the yard, walking and painting (the phone and the teacher's computer must agree), paint and
+   answers, points, teams, robots, snapshots and the pages. */
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const P=require('../dist/paint/engine.js');
+const Q=require('../dist/quiz-import.js');
+const {C}=P;
+
+const qs=Array.from({length:8},(_,i)=>({no:i+1,text:`Q${i+1}`,type:'mc',options:['a','b','c','d'],answer:[1+(i%4)]}));
+function game(seed=7,nt=2){const g=P.createGame({rng:P.rng(seed),check:Q.check,now:()=>0});g.setQuestions(qs);if(nt===3)g.setTeams(3);return g;}
+function run(g,ms,step=50){for(let t=0;t<ms&&g.ph!=='end';t+=step)g.tick(step);}
+function started(n=2,nt=2,seed){const g=game(seed,nt);for(let i=0;i<n;i++)g.join('s'+i,'S'+i);g.start();run(g,C.COUNT+10);assert.equal(g.ph,'play');return g;}
+const right=(g,id)=>{const p=g.players.get(id);return g.input({k:'ans',id,q:p.q,v:qs[p.q].answer});};
+const wrong=(g,id)=>{const p=g.players.get(id);return g.input({k:'ans',id,q:p.q,v:[9]});};
+const own=(g,t)=>{let n=0;for(let i=0;i<C.N;i++)if(g.grid[i]===t+1&&g.L.pad[i]<0)n++;return n;};
+
+test('the yard: crates and pads in place, the same both ways round; everyone starts clear of walls and crates', () => {
+  for(const nt of [2,3]){const L=P.layout(nt);let blocks=0,pads=0;for(let i=0;i<C.N;i++){if(L.block[i])blocks++;if(L.pad[i]>=0)pads++;}
+    assert.equal(L.free,C.N-blocks-pads);
+    for(let t=0;t<nt;t++)for(let k=0;k<14;k++){const s=P.spawnAt(nt,t,k);assert.ok(!P.hits(s.x,s.y),`team ${t} #${k} starts clear`);}}
+  // the crates are point-symmetric: neither side of a two-team game has an easier yard
+  const L=P.layout(2);for(let i=0;i<C.N;i++)assert.equal(L.block[i],L.block[C.N-1-i]);
+  for(let i=0;i<C.N;i++)if(P.layout(2).pad[i]>=0)assert.equal(P.layout(2).pad[C.N-1-i],1-P.layout(2).pad[i]);
+});
+
+test('walking: walls and crates stop you (you slide along them); the spray colours the cells around you', () => {
+  const [c,r]=C.BLOCKS[0],x0=C.OX+(c-1)*C.CELL,y=C.OY+(r+1.5)*C.CELL;
+  const q=P.walk(x0,y,1,0,200);assert.ok(q.x<C.OX+c*C.CELL-C.PR+0.01,'stopped by the container');assert.equal(q.y,y);
+  const s=P.walk(x0,y,0.71,0.71,300);assert.ok(s.y>y,'slides along it');
+  const w=P.walk(C.OX+30,C.OY+30,-1,-1,500);assert.ok(w.x>=C.OX+C.PR&&w.y>=C.OY+C.PR,'the walls hold');
+  const L=P.layout(2),grid=P.newGrid(2),x=C.OX+20*C.CELL+12,yy=C.OY+5*C.CELL+12;
+  const got=[];const n=P.spray(grid,L,0,x,yy,99,(i,b)=>got.push([i,b]));
+  assert.ok(n>=5&&n<=12,`a spray colours a handful of cells (${n})`);assert.equal(got.length,n);assert.ok(got.every(([i,b])=>grid[i]===1&&b===0));
+  assert.equal(P.spray(grid,L,0,x,yy,99),0,'your own colour costs nothing');
+  assert.equal(P.spray(grid,L,1,x,yy,3),3,'at most the paint left');
+  // pads and crates never change colour
+  const pad=P.spray(grid,L,1,C.OX+1.5*C.CELL,C.OY+12.5*C.CELL,99);const g2=P.newGrid(2);
+  for(let i=0;i<C.N;i++)if(L.pad[i]>=0)assert.equal(grid[i],g2[i]);assert.ok(pad>=0);
+  for(let i=0;i<C.N;i++)if(L.block[i])assert.equal(grid[i],0);
+});
+
+test('speed: what is in front of you decides — your colour fast, another team\'s slow, bare concrete normal', () => {
+  const grid=P.newGrid(2),x=C.OX+15*C.CELL+12,y=C.OY+8*C.CELL+12,ahead=P.cellOf(x+C.AHEAD,y);
+  assert.equal(P.speedK(grid,0,x,y,1,0),1);
+  grid[ahead]=1;assert.equal(P.speedK(grid,0,x,y,1,0),C.FAST);
+  grid[ahead]=2;assert.equal(P.speedK(grid,0,x,y,1,0),C.SLOW);
+  assert.equal(P.speedK(grid,1,x,y,1,0),C.FAST);
+  assert.equal(P.speedK(grid,0,x,y,0,0),1,'standing still');
+  assert.ok(C.AHEAD>C.BRUSH+C.CELL*0.71,'the cell that decides is never one the spray has just coloured');
+});
+
+test('teams: dealt out evenly as students join; 3 teams deals everyone again; the teacher can move someone; balanced at the start', () => {
+  const g=game();for(let i=0;i<7;i++)g.join('s'+i,'S'+i);
+  const size=t=>[...g.players.values()].filter(p=>p.team===t).length;
+  assert.deepEqual([size(0),size(1)],[4,3]);
+  g.setTeams(3);assert.deepEqual([size(0),size(1),size(2)],[3,2,2]);
+  g.setTeams(2);for(const id of ['s0','s2','s4'])g.players.get(id).team=1;   // (moved by the teacher)
+  g.players.get('s6').team=1;g.start();
+  assert.ok(Math.abs(size(0)-size(1))<=1,'evened out at the start');
+  assert.equal(g.setTeams(3),false,'not during a game');
+});
+
+/* A phone in miniature: walks itself on its own floor (the same functions as player.js) and sends what player.js sends. */
+function phone(g,id){
+  const p=g.players.get(id),ph={x:p.x,y:p.y,dir:[0,0],seq:0,grid:Uint8Array.from(g.grid),cells:new Set()};
+  ph.turn=(dx,dy)=>{ph.dir=P.snapDir(dx,dy);g.input({k:'mv',id,s:++ph.seq,x:ph.x,y:ph.y,dx:ph.dir[0],dy:ph.dir[1],t:g.ct});};
+  ph.walk=ms=>{for(let t=0;t<ms;t+=50){g.tick(50);if(!ph.dir[0]&&!ph.dir[1])continue;
+    let left=C.SPEED*P.speedK(ph.grid,p.team,ph.x,ph.y,ph.dir[0],ph.dir[1])*0.05;
+    while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=P.walk(ph.x,ph.y,ph.dir[0],ph.dir[1],s);if(q.x===ph.x&&q.y===ph.y)break;ph.x=q.x;ph.y=q.y;
+      P.spray(ph.grid,g.L,p.team,ph.x,ph.y,99,i=>ph.cells.add(i));}}};
+  return ph;
+}
+
+test('the teacher\'s computer replays a phone\'s walk exactly (turns and all) and paints the same floor', () => {
+  const g=started(2),p=g.players.get('s0'),ph=phone(g,'s0');
+  ph.turn(1,0);ph.walk(700);ph.turn(1,1);ph.walk(500);ph.turn(0,-1);ph.walk(600);ph.turn(0,0);ph.walk(C.DELAY+200);
+  assert.ok(Math.hypot(p.x-ph.x,p.y-ph.y)<0.5,`same place (${p.x.toFixed(1)},${p.y.toFixed(1)}) vs (${ph.x.toFixed(1)},${ph.y.toFixed(1)})`);
+  for(const i of ph.cells)assert.equal(g.grid[i],p.team+1,'every cell the phone painted is painted here');
+  assert.equal(p.cells,ph.cells.size);assert.equal(p.paint,C.PAINT.FULL-ph.cells.size);
+  assert.equal(g.counts[p.team],own(g,p.team));
+});
+
+test('a late message still lands where the phone is; a phone that goes silent while walking is stopped', () => {
+  const g=started(2),p=g.players.get('s0');
+  run(g,1000);const x=p.x,y=p.y;
+  // the phone turned right 500 ms ago (behind the replay): the computer works out where it is by now
+  g.input({k:'mv',id:'s0',s:1,x,y,dx:1,dy:0,t:g.T-500});run(g,50);
+  assert.ok(p.x>x+C.SPEED*0.4,'caught up');
+  run(g,C.STALE+C.DELAY+500);const sx=p.x;run(g,1000);assert.equal(p.x,sx,'stopped');assert.equal(p.dx,0);
+  // old or repeated messages are ignored
+  assert.equal(g.input({k:'mv',id:'s0',s:1,x,y,dx:0,dy:1,t:g.ct}),null);
+});
+
+test('paint: new cells cost, your own are free; an empty can paints nothing; a right answer fills it, a wrong one waits 3 s', () => {
+  const g=started(2),p=g.players.get('s0');
+  assert.equal(right(g,'s0'),null,'a full can: no answering');
+  p.paint=12;g.input({k:'mv',id:'s0',s:1,x:p.x,y:p.y,dx:1,dy:0,t:g.ct});run(g,C.DELAY+2500);
+  assert.ok(p.paint<1,'walked it dry');const cells=p.cells;assert.equal(cells,12,'one cell of paint a cell');
+  run(g,1500);assert.equal(p.cells,cells,'nothing more without paint');
+  const q=p.q;assert.ok(wrong(g,'s0'));assert.equal(p.paint,0);assert.equal(wrong(g,'s0'),null,'waiting 3 s');
+  assert.notEqual(p.q,q);assert.equal(p.queue.indexOf(q),2,'the wrong question comes back after three others');
+  run(g,C.COOL);assert.ok(right(g,'s0'));assert.equal(p.paint,C.PAINT.FULL);assert.equal(g.tally.right,1);
+  assert.ok(g.fx.some(f=>f.k==='fill'&&f.by==='s0'));
+  const st=p.st;assert.equal(st.first.get(q),false);
+});
+
+test('points: every second each team gets its cells ÷ RATE; the team with the most points wins (a tie is a draw)', () => {
+  const g=started(2);g.counts=[100,40,0];const before=g.score.slice();run(g,1000);
+  assert.ok(Math.abs(g.score[0]-before[0]-100/C.RATE)<1e-6&&Math.abs(g.score[1]-before[1]-40/C.RATE)<1e-6);
+  g.score=[500.4,300,0];g.finish('time');assert.equal(g.end.win,0);assert.deepEqual(g.end.scores,[500,300]);
+  const h=started(2);h.score=[200.2,200.7,0];h.finish('time');assert.equal(h.end.win,-1,'a draw');
+  // the game ends by itself when the time is up
+  const k=started(2);k.len=3;k.ct=3*60000-100;run(k,300);assert.equal(k.ph,'end');assert.equal(k.end.outcome,'time');
+});
+
+test('who leads and the last 30 seconds are announced', () => {
+  const g=started(2);g.counts=[0,50,0];run(g,9500);
+  assert.equal(g.lead,1);assert.ok(!g.fx.some(f=>f.k==='lead'),'not in the first seconds (somebody is always first)');
+  g.counts=[300,50,0];run(g,6000);assert.ok(g.fx.some(f=>f.k==='lead'&&f.w==='0'),'a new leader');
+  g.ct=P.lenMs(g.len)-C.FINAL-10;run(g,100);assert.ok(g.fx.some(f=>f.k==='final'));
+});
+
+test('snapshots: the floor and everyone travel to the phones and come back the same', () => {
+  const g=started(3,3);run(g,2000);g.grid[100]=2;g.grid[101]=3;
+  const s=JSON.parse(JSON.stringify(g.snapshot())),u=P.unpack(s);
+  assert.deepEqual(Array.from(u.grid),Array.from(g.grid));assert.equal(s.g.length,C.N);
+  assert.equal(u.nt,3);assert.equal(u.p.length,3);const p=g.players.get('s1'),q=u.p.find(x=>x.id==='s1');
+  assert.equal(q.team,p.team);assert.ok(Math.abs(q.x-p.x)<0.1);assert.equal(q.paint,Math.floor(p.paint));
+  g.finish('time');const e=P.unpack(JSON.parse(JSON.stringify(g.snapshot()))).end;
+  assert.equal(e.sc.length,3);assert.ok(e.me.get('s0'));assert.equal(e.me.get('s0').team,g.players.get('s0').team);
+});
+
+test('robots play whole games (2 and 3 teams): every team paints, points add up, results list everyone', () => {
+  for(const [n,nt] of [[6,2],[13,3],[30,2]]){
+    const g=game(3,nt);g.len=3;for(let i=0;i<n;i++)g.join('b'+i,'B'+i,{bot:true});g.join('s0','Ali');g.start();
+    run(g,3*60000+C.COUNT+500);assert.equal(g.ph,'end');
+    const e=g.end;assert.equal(e.scores.length,nt);assert.ok(e.scores.every(s=>s>100),`${n} robots, ${nt} teams: ${e.scores}`);
+    assert.ok(e.tally.right>n,'robots answer');assert.ok(e.tally.steals>0,'and take each other\'s floor');
+    for(let t=0;t<nt;t++)assert.equal(e.counts[t],own(g,t),'the counts follow the floor');
+    assert.equal(e.players.length,n+1);
+    const tsv=P.resultTable(e).split('\n');assert.equal(tsv.length,2,'robots are left out of the table');assert.match(tsv[1],/^Ali\t/);
+  }
+});
+
+test('the network budget: snapshots leave room for what the phones send (Supabase free plan: 100 a second)', () => {
+  for(const n of [1,5,10,20,30,40])for(const up of [0,20,45]){const gap=P.snapGap(n,up);const rate=(n+1)*1000/gap+up;
+    assert.ok(gap>=250,'never faster than 4 a second');assert.ok(rate<=Math.max(92,(n+1)*1000/250+up)||gap===Math.round((n+1)*1000/25),`${n} phones, ${up} up: ${rate.toFixed(0)}/s`);}
+  assert.equal(P.snapDir(0.9,0.1).join(),'1,0');assert.equal(P.snapDir(0.6,0.6).join(),'0.71,0.71');assert.equal(P.snapDir(0.1,0.1).join(),'0,0');
+});
+
+test('pages: version meta, every script with ?v=__V__, the deploy stamps them, the QR exists, every sound exists', () => {
+  const dir=path.join(__dirname,'../dist/paint');
+  for(const f of ['index.html','host.html']){
+    const html=fs.readFileSync(path.join(dir,f),'utf8');
+    assert.match(html,/<meta name="paint-version" content="__V__">/);
+    assert.ok(html.includes('./stage.js?v=__V__')&&html.includes('./engine.js?v=__V__'),`${f} loads the game`);
+    for(const m of html.matchAll(/(?:src|href)="(\.{1,2}\/[^"]+\.(?:js|css))([^"]*)"/g))assert.equal(m[2],'?v=__V__',`${f}: ${m[1]}`);
+    for(const m of html.matchAll(/src="(\.{1,2}\/[^"?]+)/g))assert.ok(fs.existsSync(path.join(dir,m[1])),`${f}: ${m[1]} exists`);
+  }
+  const wf=fs.readFileSync(path.join(__dirname,'../.github/workflows/pages.yml'),'utf8');
+  assert.ok(wf.includes('dist/paint/index.html')&&wf.includes('dist/paint/host.html'));
+  assert.ok(fs.existsSync(path.join(__dirname,'../dist/assets/lumi-paint-qr.png')));
+  const audio=fs.readFileSync(path.join(dir,'audio.js'),'utf8'),used=new Set();
+  for(const f of ['host.js','player.js','engine.js'])for(const m of fs.readFileSync(path.join(dir,f),'utf8').matchAll(/\bP\.sfx\.(\w+)/g))used.add(m[1]);
+  used.add('tap');used.delete('unlock');
+  for(const n of used)assert.match(audio,new RegExp(`\\n\\s+${n}\\(\\)\\{`),`sound "${n}" is made in audio.js`);
+});

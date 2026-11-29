@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#3d3550">
+  <meta name="paint-version" content="__V__">
+  <title>喷漆大作战 老师控制台</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik+Spray+Paint&family=ZCOOL+QingKe+HuangYou&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./paint.css?v=__V__">
+</head>
+<body class="host">
+  <main class="console" id="setup">
+    <header><h1 class="logo">喷漆大作战</h1><span class="logo-en">SPRAY WARS · 老师控制台（测试版）</span><span class="ver-tag" id="ver"></span></header>
+    <aside>
+      <section class="panel join-card">
+        <h2>学生扫码加入</h2>
+        <img src="../assets/lumi-paint-qr.png" alt="QR">
+        <p class="code" id="code">····</p>
+        <p class="url" id="url"></p>
+      </section>
+      <section class="panel">
+        <h2>题目</h2>
+        <div class="row">
+          <label class="btn">上传 Excel<input id="file" type="file" accept=".xlsx" hidden></label>
+          <button class="btn" id="demo">用示范题目</button>
+        </div>
+        <p class="msgs" id="qmsg">还没有题目。Excel 用线上练习同一个模板（Quizizz 格式）。</p>
+      </section>
+      <section class="panel">
+        <h2>设定</h2>
+        <p class="msgs">几队（系统自动平均分）</p>
+        <div class="seg" id="teams"><button data-t="2" class="on">2 队</button><button data-t="3">3 队</button></div>
+        <p class="msgs">一局几分钟</p>
+        <div class="seg" id="len"><button data-l="3">3<small>分钟</small></button><button data-l="4" class="on">4<small>分钟</small></button><button data-l="5">5<small>分钟</small></button><button data-l="6">6<small>分钟</small></button><button data-l="7">7<small>分钟</small></button></div>
+        <p class="msgs">声音（这台电脑）</p>
+        <div class="seg" id="sound"><button data-m="all" class="on">音乐＋音效</button><button data-m="sfx">只有音效</button><button data-m="off">静音</button></div>
+        <div class="row" style="margin-top:10px"><span class="msgs" style="margin:0">音乐大小</span><input id="musicVol" type="range" min="0" max="100" value="40" style="flex:1"><button class="btn" id="hear">试听</button></div>
+      </section>
+      <section class="panel how">
+        <h2>怎么玩</h2>
+        <ol>
+          <li>手机横拿，手指在画面上<b>拖动走路</b>。罐子里有颜料时，<b>走过的地板会变成自己队的颜色</b>。</li>
+          <li>颜料用完就答题：<b>答对，颜料装满</b>；不限时，答错等 3 秒，这题等一下再出现。</li>
+          <li>走过别队的颜色，就把那些格子<b>抢过来</b>。</li>
+          <li>前面是自己队的颜色<b>走得快</b>，是别队的颜色<b>走得慢</b>。</li>
+          <li>分数：<b>每秒你们队占几格就加几分</b>（÷10），占得越久分越多。时间到，分数最高的队赢。</li>
+        </ol>
+      </section>
+    </aside>
+    <section class="panel">
+      <div class="row" style="justify-content:space-between;margin-top:0">
+        <h2 style="margin:0">队伍 <span id="pcount"></span></h2>
+        <div class="row" style="margin:0"><button class="btn" id="bot1">+1 机器人</button><button class="btn" id="bot5">+5 机器人</button><button class="btn" id="nobots">清除机器人</button></div>
+      </div>
+      <p class="msgs" style="margin-top:6px">点学生的名字可以换队。</p>
+      <div id="players"></div>
+      <button class="big-btn" id="start" disabled>开始 START</button>
+      <p class="msgs" id="startHint"></p>
+      <p class="msgs" id="lastResults"></p>
+    </section>
+  </main>
+  <div id="stage" class="hidden">
+    <canvas id="cv"></canvas>
+    <div class="bar">
+      <div class="bar-left"><div class="clock" id="clock"></div><div class="phase" id="phase"></div></div>
+      <div class="teams-bar" id="tbar"></div>
+      <div class="ctrl"><span class="rate" id="rate"></span><button class="btn" id="hsound" data-quiet></button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
+    </div>
+    <div id="banner" class="banner hidden"></div>
+    <div id="count3" class="count-big hidden"></div>
+    <div class="end-panel hidden" id="end"></div>
+  </div>
+  <div id="update" class="update-bar hidden"><span><b>有新版本</b> 等这一局玩完、学生都离开后，按「更新」。</span><button class="btn primary" id="updateBtn">更新</button></div>
+  <div id="netWarn" class="net-warn hidden"><b>连不上云端，学生看不到这个房间</b>请检查这台电脑的网络：把 Wi-Fi 关掉再打开，或改用手机热点。<small>Can't reach the server. Students can't see this room. Check this computer's internet.</small></div>
+  <script src="../vendor/jszip.min.js?v=__V__"></script>
+  <script src="../xlsx-lite.js?v=__V__"></script>
+  <script src="../quiz-import.js?v=__V__"></script>
+  <script src="../cloud-config.js?v=__V__"></script>
+  <script src="./audio.js?v=__V__"></script>
+  <script src="./engine.js?v=__V__"></script>
+  <script src="./stage.js?v=__V__"></script>
+  <script src="./host.js?v=__V__"></script>
+</body>
+</html>
