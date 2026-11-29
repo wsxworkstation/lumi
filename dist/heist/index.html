@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#232b6e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="heist-version" content="__V__">
+  <title>午夜怪盗 NIGHT HEIST</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./heist.css?v=__V__">
+</head>
+<body class="phone">
+  <div id="game" class="hidden">
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <div class="hud-l"><b class="clock" id="hClock"></b><span class="rank" id="hRank"></span></div>
+      <div class="hud-r"><button class="icon-btn" id="flip" data-quiet aria-label="画面翻转 Flip" title="画面上下颠倒就按这里"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg></button><button class="icon-btn" id="mute" data-quiet aria-label="声音 Sound"></button></div>
+    </div>
+    <div id="side">
+      <div class="purse"><div><small>背着 CARRY</small><b id="bagN">0</b></div><div><small>已存 SAFE</small><b id="scoreN">0</b></div></div>
+      <div class="acts">
+        <button class="act open hidden" id="openBtn" data-quiet><span>开锁</span><small>答题 OPEN</small></button>
+        <button class="act dash" id="dashBtn" data-quiet><span>冲刺</span><small>抢宝石 DASH</small><i id="dashCd"></i></button>
+      </div>
+    </div>
+    <div id="joy" class="joy hidden"><i></i></div>
+    <div id="ask" class="hidden"></div>
+    <div id="count" class="hidden"></div>
+    <div id="pause" class="pause-cover hidden"><div><b>老师暂停了</b><small>Paused by the teacher</small></div></div>
+    <div id="note"></div>
+    <div id="net" class="hidden">连线中… Reconnecting</div>
+  </div>
+  <div id="ui"></div>
+  <div id="ver"></div>
+  <script src="../cloud-config.js?v=__V__"></script>
+  <script src="./audio.js?v=__V__"></script>
+  <script src="./engine.js?v=__V__"></script>
+  <script src="./stage.js?v=__V__"></script>
+  <script src="./player.js?v=__V__"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#232b6e">
+  <meta name="heist-version" content="__V__">
+  <title>午夜怪盗 老师控制台</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./heist.css?v=__V__">
+</head>
+<body class="host">
+  <main class="console" id="setup">
+    <header><h1 class="logo">午夜怪盗</h1><span class="logo-en">NIGHT HEIST · 老师控制台（测试版）</span><span class="ver-tag" id="ver"></span></header>
+    <aside>
+      <section class="panel join-card">
+        <h2>学生扫码加入</h2>
+        <img src="../assets/lumi-heist-qr.png" alt="QR">
+        <p class="code" id="code">····</p>
+        <p class="url" id="url"></p>
+      </section>
+      <section class="panel">
+        <h2>题目</h2>
+        <div class="row">
+          <label class="btn">上传 Excel<input id="file" type="file" accept=".xlsx" hidden></label>
+          <button class="btn" id="demo">用示范题目</button>
+        </div>
+        <p class="msgs" id="qmsg">还没有题目。Excel 用线上练习同一个模板（Quizizz 格式）。</p>
+      </section>
+      <section class="panel">
+        <h2>设定</h2>
+        <p class="msgs">一局几分钟</p>
+        <div class="seg" id="len"><button data-l="3">3<small>分钟</small></button><button data-l="4">4<small>分钟</small></button><button data-l="5" class="on">5<small>分钟</small></button><button data-l="6">6<small>分钟</small></button><button data-l="7">7<small>分钟</small></button></div>
+        <p class="msgs">音效（这台电脑）</p>
+        <div class="seg" id="sound"><button data-m="on" class="on">开</button><button data-m="off">静音</button></div>
+      </section>
+      <section class="panel how">
+        <h2>怎么玩</h2>
+        <ol>
+          <li>每个学生是一个<b>怪盗</b>，个人赛。手机横拿，左手拖动走路。</li>
+          <li>走到<b>保险箱</b>旁边按「开锁」＝答题，<b>不限时</b>，在箱子里别人碰不到你。答对拿 <b>2 颗宝石</b>（金色保险箱 5 颗，连对 3 题多 1 颗）；答错警报响，这个箱子锁你 6 秒。</li>
+          <li>宝石先背在身上，背越多走越慢。要走进四个角的<b>安全屋</b>才存成分数，存好的永远偷不走。</li>
+          <li>按「冲刺」撞到别人，<b>抢走他身上一半的宝石</b>。第一名头上有「通缉」，抢他多拿 1 颗。</li>
+          <li>公平：被抢的人有 3 秒保护罩，同一个人 10 秒内不能被同一人再抢；冲刺要等 2.6 秒。</li>
+          <li>时间到，<b>存进安全屋最多的人赢</b>（还背在身上的不算）。</li>
+        </ol>
+      </section>
+    </aside>
+    <section class="panel">
+      <div class="row" style="justify-content:space-between;margin-top:0">
+        <h2 style="margin:0">怪盗 <span id="pcount"></span></h2>
+        <div class="row" style="margin:0"><button class="btn" id="bot1">+1 机器人</button><button class="btn" id="bot5">+5 机器人</button><button class="btn" id="nobots">清除机器人</button></div>
+      </div>
+      <div id="players"></div>
+      <button class="big-btn" id="start" disabled>开始 START</button>
+      <p class="msgs" id="startHint"></p>
+      <p class="msgs" id="lastResults"></p>
+    </section>
+  </main>
+  <div id="stage" class="hidden">
+    <canvas id="cv"></canvas>
+    <div class="bar">
+      <div class="bar-left"><div class="clock" id="clock"></div><div class="phase" id="phase"></div></div>
+      <div class="board" id="board"></div>
+      <div class="ctrl"><span class="rate" id="rate"></span><button class="btn" id="hsound" data-quiet></button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
+    </div>
+    <div id="banner" class="banner hidden"></div>
+    <div id="count3" class="count-big hidden"></div>
+    <div class="end-panel hidden" id="end"></div>
+  </div>
+  <div id="update" class="update-bar hidden"><span><b>有新版本</b> 等这一局玩完、学生都离开后，按「更新」。</span><button class="btn primary" id="updateBtn">更新</button></div>
+  <div id="netWarn" class="net-warn hidden"><b>连不上云端，学生看不到这个房间</b>请检查这台电脑的网络：把 Wi-Fi 关掉再打开，或改用手机热点。<small>Can't reach the server. Students can't see this room. Check this computer's internet.</small></div>
+  <script src="../vendor/jszip.min.js?v=__V__"></script>
+  <script src="../xlsx-lite.js?v=__V__"></script>
+  <script src="../quiz-import.js?v=__V__"></script>
+  <script src="../cloud-config.js?v=__V__"></script>
+  <script src="./audio.js?v=__V__"></script>
+  <script src="./engine.js?v=__V__"></script>
+  <script src="./stage.js?v=__V__"></script>
+  <script src="./host.js?v=__V__"></script>
+</body>
+</html>
