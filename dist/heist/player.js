@@ -1,12 +1,13 @@
 /* 午夜怪盗 — the student's phone, held sideways. Pick the teacher's room, pick your name (the same class list as the
    online practice, so results can go to Lumi later), then play: the left thumb drags to walk (anywhere on the map), the
-   buttons on the right open a vault (= answer a question) and dash (rob whoever you run into). The phone walks its own
-   thief at once and tells the teacher's computer when it starts, stops or turns; everyone else is drawn from the
-   snapshots. The phone never has the answers. */
+   buttons on the right open a vault (= answer a question) and dash (rob whoever you run into; each dash needs a charge
+   from a right answer). The phone walks its own thief at once and is trusted with where it is (it is never pulled back:
+   on the first try that made thieves jump); it tells the teacher's computer when it starts, stops or turns; everyone
+   else is drawn from the snapshots. Tapping 开锁 shows the question at once. The phone never has the answers. */
 (()=>{
   'use strict';
   const G=window.HeistGame,C=G.C,qp=new URLSearchParams(location.search),local=qp.has('local');
-  const net=local?G.createLocalNet():G.createNet(window.STUDYLOG_CLOUD||{});
+  const net=local?G.createLocalNet(Number(qp.get('lag'))||0):G.createNet(window.STUDYLOG_CLOUD||{});
   const cfg=window.STUDYLOG_CLOUD||{};
   const $=s=>document.querySelector(s),ui=$('#ui'),cv=$('#cv'),ctx=cv.getContext('2d');
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -146,25 +147,25 @@
     if(otherDev)return;
     const first=!mine&&!!m;mine=m||null;
     if(s.ph!==lastPh){phase(was,s.ph);lastPh=s.ph;}
-    if(m){if(first||lastRs==null)lastRs=m.rs;if(m.rs!==lastRs){lastRs=m.rs;result(m);}sync(m);}
+    if(m){if(first||lastRs==null)lastRs=m.rs;if(m.rs!==lastRs){lastRs=m.rs;result(m);}sync(m);confirmOpen(m);}
     events(s);screens();
   }
   function phase(was,ph){
-    if(ph==='count'){placed=false;myDash=null;closeAsk();}
+    if(ph==='count'){placed=false;myDash=null;pending=null;heldAns=null;lastDashAt=-1e9;closeAsk();}
     if(ph==='play'&&was==='count')G.sfx.go();
     if(ph==='end'){closeAsk();myDash=null;if(S.end&&S.end.o!=='stop'){const r=S.end.r.find(x=>x.id===myId());G.sfx[r&&r.rank===1?'win':'end']();}}
     if(ph==='lobby'){closeAsk();myDash=null;}
   }
 
-  /* ── My thief: where the phone has it. It follows the teacher's computer when that is far off (and has seen all my moves). ── */
+  /* ── My thief: where the phone has it. The phone is trusted: it is put where the teacher's computer has it only when a
+     game starts, when it comes out of a vault, or when the two are very far apart (the computer turned down an old
+     message). (Pulling it back whenever the two differed a little made thieves jump on the first try.) ── */
   const pos={x:0,y:0,fx:1,fy:0};let placed=false,wasIn=0,myDash=null,dashReady=0,moveKey='0,0',moveAt=0,moveSeq=0,walking=false;
   function sync(m){
     if(!['play','pause','count'].includes(S.ph))return;
     if(m.in){const v=S.v.find(v=>v.id===m.in);if(v){pos.x=v.x;pos.y=v.y;}myDash=null;}
     else if(wasIn||!placed){pos.x=m.x;pos.y=m.y;placed=true;moveKey='';}
-    else if(!myDash&&!m.dash&&m.mseq>=moveSeq){
-      const exp=G.walk(m.x,m.y,m.dx,m.dy,G.speed(m.bag)*G.clamp(gameNow()-S.ct,0,800)/1000);
-      if(Math.hypot(exp.x-pos.x,exp.y-pos.y)>90){pos.x=exp.x;pos.y=exp.y;}}
+    else if(!myDash&&!m.dash&&m.mseq>=moveSeq&&Math.hypot(m.x-pos.x,m.y-pos.y)>C.MOVE_OK-10){pos.x=m.x;pos.y=m.y;moveKey='';}
     wasIn=m.in;
   }
 
@@ -238,17 +239,27 @@
     if(k===' '){e.preventDefault();doDash();}if(k==='e')doOpen();});
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   addEventListener('blur',()=>keys.clear());
+  // 8 directions. A thumb wobbling on the line between two of them doesn't flip back and forth: the direction only
+  // changes once the thumb is well past the line.
+  let stickA=null;
   function stick(){
     let dx=joy.dx,dy=joy.dy;
     if(keys.size){const kx=(keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft')),ky=(keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));if(kx||ky){dx=kx;dy=ky;}}
-    if(!dx&&!dy)return [0,0];
-    const a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4);return [+Math.cos(a).toFixed(2),+Math.sin(a).toFixed(2)];
+    if(!dx&&!dy){stickA=null;return [0,0];}
+    const raw=Math.atan2(dy,dx),q=Math.round(raw/(Math.PI/4))*(Math.PI/4);
+    if(stickA==null||Math.abs(Math.atan2(Math.sin(raw-stickA),Math.cos(raw-stickA)))>Math.PI/8+0.17)stickA=q;
+    return [+Math.cos(stickA).toFixed(2),+Math.sin(stickA).toFixed(2)];
   }
+  // Dash charges (one a right answer, at most 2). A dash just sent counts as used until the teacher's computer has it.
+  let lastDashT0=-1e9,lastDashAt=-1e9;
+  const pendingDash=()=>now()-lastDashAt<1500&&(mine?.dcd||0)<lastDashT0+C.DASH.COOL-5?1:0;
+  const charges=()=>Math.max(0,(mine?.charges||0)-pendingDash());
   function doDash(){
     if(!canAct()||myDash||now()<guardUntil)return;
     const t=gameNow();if(t<Math.max(dashReady,(mine.dcd||0)-100)){G.sfx.empty();return;}
+    if(charges()<=0){G.sfx.empty();buzz(40);note('答对题目才有冲刺 Answer to get a dash','bad');return;}
     let [dx,dy]=stick();if(!dx&&!dy){dx=pos.fx;dy=pos.fy;}[dx,dy]=G.unit(dx,dy);
-    myDash={x:pos.x,y:pos.y,dx,dy,t0:t};dashReady=t+C.DASH.COOL;pos.fx=dx;pos.fy=dy;
+    myDash={x:pos.x,y:pos.y,dx,dy,t0:t};dashReady=t+C.DASH.COOL;pos.fx=dx;pos.fy=dy;lastDashT0=t;lastDashAt=now();
     send({k:'dash',x:Math.round(pos.x),y:Math.round(pos.y),dx:+dx.toFixed(2),dy:+dy.toFixed(2),t:Math.round(t)});
     G.sfx.dash();buzz(15);
   }
@@ -258,12 +269,22 @@
     for(const v of S.v){if(v.st!==0)continue;const d=Math.hypot(v.x-pos.x,v.y-pos.y);if(d<bd){bd=d;best=v;}}
     return best;
   }
-  let openWait=0,leaveAt=-1e9;
+  // Tapping 开锁 shows the question at once (the phone has the questions, never the answers); the teacher's computer
+  // confirms in a moment. An answer given before that waits for it. If someone else got in first, the card goes.
+  let openWait=0,leaveAt=-1e9,pending=null,heldAns=null;
   function doOpen(){
     const v=nearVault();if(!v||!canAct()||now()<openWait)return;
     const t=gameNow();if((v.lock[myId()]||0)>t||t<(mine.cd||0)){G.sfx.empty();return;}
     openWait=now()+1500;send({k:'open',v:v.id});G.sfx.enter();buzz(10);
+    if(mine.q>=0&&qs[mine.q]){pending={v:v.id,at:now()};heldAns=null;openAsk();}
   }
+  function confirmOpen(m){
+    if(!pending)return;
+    if(m.in===pending.v){pending=null;if(heldAns){send({k:'ans',...heldAns});heldAns=null;}return;}
+    const v=S.v.find(x=>x.id===pending.v),taken=v&&v.st!==0&&v.by!==myId();
+    if(taken||now()-pending.at>2500){pending=null;heldAns=null;if(!mine.in){closeAsk();note(taken?'被别人抢先了，换一个保险箱':'开不了，再试一次','bad');}}
+  }
+  const sendAns=(q,v)=>{if(mine?.in)send({k:'ans',q,v});else heldAns={q,v};};
 
   /* ── The question card (cracking the vault). No time limit. Opens when the teacher's computer says I am inside. A right
      answer shows "+2" for a moment, then the card goes and I am out with my gems (1.5 s nobody can rob me); a wrong one
@@ -274,7 +295,7 @@
   function closeAsk(){if(asking())guardUntil=now()+450;$('#ask').classList.add('hidden');qKey='';}
   function askState(){
     if(flash&&now()<flash.until)return 'flash:'+flash.n;
-    if(!mine||!mine.in)return 'none';
+    if(!mine||!(mine.in||pending))return 'none';
     if(mine.q<0)return 'none';
     if(!qs[mine.q])return 'load:'+mine.q;
     return `q:${mine.q}:${mine.rs}`;
@@ -286,14 +307,14 @@
     if(key.startsWith('load')&&now()-needAt>1500){needAt=now();send({k:'need',q:mine.q});}
     if(key===qKey)return;
     qKey=key;busyAns=false;
-    const v=mine&&S.v.find(x=>x.id===mine.in),gain=(v?.gold?C.GEMS.GOLD:C.GEMS.N)+((mine?.streak||0)%C.GEMS.STREAK===C.GEMS.STREAK-1?C.GEMS.BONUS:0);
+    const vid=mine?.in||pending?.v,v=vid&&S.v.find(x=>x.id===vid),gain=(v?.gold?C.GEMS.GOLD:C.GEMS.N)+((mine?.streak||0)%C.GEMS.STREAK===C.GEMS.STREAK-1?C.GEMS.BONUS:0);
     const top=`<div class="card-top"><b>开锁中 UNLOCKING</b><span class="reward ${v?.gold?'gold':''}"><i class="gem"></i>答对 +${gain}</span>${key.startsWith('flash')?'':'<button class="back" id="askLeave">离开 ✕</button>'}</div>`;
     if(key.startsWith('flash'))box.innerHTML=flash.ok
       ?`<div class="card">${top}<div class="state ok"><div class="mark">✓</div><h2>开锁成功！+${flash.gain} 颗</h2><p>快把宝石带回安全屋！</p></div></div>`
       :`<div class="card">${top}<div class="state bad"><div class="mark">!</div><h2>警报响了！</h2><p>答错了，这题等一下会再出现。快跑！</p></div></div>`;
     else if(key.startsWith('load'))box.innerHTML=`<div class="card">${top}<div class="state"><p class="dots">题目加载中 Loading</p></div></div>`;
     else{const q=qs[mine.q];box.innerHTML=`<div class="card">${top}${questionHtml(q)}</div>`;wireQuestion(q,mine.q);}
-    $('#askLeave')&&($('#askLeave').onclick=()=>{send({k:'leave'});leaveAt=now();closeAsk();});
+    $('#askLeave')&&($('#askLeave').onclick=()=>{send({k:'leave'});leaveAt=now();pending=null;heldAns=null;closeAsk();});
   }
   function questionHtml(q){
     const letter=k=>'ABCDE'[k];
@@ -305,7 +326,7 @@
   function wireQuestion(q,i){
     const box=$('#ask');
     const submit=(v,els)=>{if(busyAns||S?.ph!=='play')return;busyAns=true;ansAt=now();els.forEach(e=>e.classList.add('sent'));box.querySelectorAll('.opt,#send,#fill').forEach(e=>e.disabled=true);
-      setText($('#msg'),'检查中… Checking');send({k:'ans',q:i,v});
+      setText($('#msg'),'检查中… Checking');sendAns(i,v);
       setTimeout(()=>{if(busyAns&&now()-ansAt>=2900&&qKey===`q:${mine?.q}:${mine?.rs}`){busyAns=false;box.querySelectorAll('.opt,#send,#fill').forEach(e=>e.disabled=false);
         box.querySelectorAll('.sent').forEach(e=>e.classList.remove('sent'));setText($('#msg'),'没收到，再按一次 Try again');}},3000);};
     if(q.type==='fill'){const inp=$('#fill'),go=()=>inp.value.trim()&&submit(inp.value,[inp]);$('#send').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go();};if(!coarse)inp.focus();}
@@ -319,7 +340,7 @@
     if(m.rk===1){buzz(30);flash={n:m.rs,ok:true,gain:m.gain,until:now()+900};}
     else if(m.rk===0){buzz([90,50,90]);flash={n:m.rs,ok:false,until:now()+1100};}
     if(flash&&!asking())openAsk();   // (the answer came after the card was closed: show it anyway)
-    setTimeout(()=>{if(!mine?.in)closeAsk();else{qKey='';drawAsk();}},flash?flash.until-now()+20:0);
+    setTimeout(()=>{if(!mine?.in&&!pending)closeAsk();else{qKey='';drawAsk();}},flash?flash.until-now()+20:0);
     drawAsk();
   }
 
@@ -340,7 +361,10 @@
     const v=nearVault(),ob=$('#openBtn');ob.classList.toggle('hidden',!v);
     if(v){const lock=(v.lock[myId()]||0)-t,cool=(mine.cd||0)-t;ob.disabled=lock>0||cool>0||now()<openWait;
       setText(ob.firstElementChild,lock>0?`锁住 ${Math.ceil(lock/1000)}`:cool>0?`等 ${Math.ceil(cool/1000)}`:now()<openWait?'…':v.gold?'开金箱':'开锁');ob.classList.toggle('gold',v.gold);}
-    const dk=G.clamp((Math.max(dashReady,(mine?.dcd||0))-t)/C.DASH.COOL,0,1);$('#dashCd').style.height=dk*100+'%';$('#dashBtn').classList.toggle('ready',dk<=0);
+    const dk=G.clamp((Math.max(dashReady,(mine?.dcd||0))-t)/C.DASH.COOL,0,1),ch=charges();$('#dashCd').style.height=dk*100+'%';
+    $('#dashBtn').classList.toggle('ready',dk<=0&&ch>0);$('#dashBtn').classList.toggle('empty',ch<=0);
+    setText($('#dashTxt'),ch>0?'抢宝石 DASH':'答对得冲刺');
+    const pips=Array.from({length:C.DASH.MAX},(_,i)=>`<i class="${i<ch?'on':''}"></i>`).join('');if($('#dashPips').innerHTML!==pips)$('#dashPips').innerHTML=pips;
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
   }
 
@@ -353,6 +377,7 @@
     setPlaying(true);
     const c=$('#count');if(S.ph==='count'){c.classList.remove('hidden');setText(c,String(Math.max(1,Math.ceil(S.cd/1000))));}else c.classList.add('hidden');
     if(mine.in&&!asking()&&now()-leaveAt>1500)openAsk();
+    if(pending)confirmOpen(mine);
     drawHud();drawAsk();
   }
   const ICON={walk:'<svg viewBox="0 0 32 32" fill="none" stroke="#5ee7ff" stroke-width="2.6" stroke-linecap="round"><circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="4.5" fill="#5ee7ff"/></svg>',
@@ -365,7 +390,7 @@
       <p class="me-name">${esc(me?.name||'')}</p><p class="small">你的怪盗 Your thief</p></div>
       <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">今晚有 <b>${n}</b> 个怪盗</p>
       <div class="tips4"><div>${ICON.walk}<b>拖动走路</b><span>左手在画面上拖</span></div><div>${ICON.vault}<b>开保险箱</b><span>答对拿宝石</span></div>
-        <div>${ICON.safe}<b>回安全屋</b><span>存进去才算分</span></div><div>${ICON.dash}<b>冲刺抢宝石</b><span>撞到别人抢一半</span></div></div>
+        <div>${ICON.safe}<b>回安全屋</b><span>存进去才算分</span></div><div>${ICON.dash}<b>冲刺抢宝石</b><span>答对得冲刺，撞人抢一半</span></div></div>
       <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col);
     if(drew!==false)startPreviews();
   }
@@ -395,9 +420,10 @@
     if(myDash){const P=G.dashPos(myDash,t);pos.x=P.x;pos.y=P.y;qx=qy=0;if(t>=myDash.t0+C.DASH.T){myDash=null;moveKey='';}}
     else if(play&&!mine.in&&(qx||qy)){const P=G.walk(pos.x,pos.y,qx,qy,G.speed(mine.bag)*dt);pos.x=P.x;pos.y=P.y;pos.fx=qx;pos.fy=qy;}
     walking=!!(qx||qy);
-    // Tell the teacher's computer only when I start, stop or turn (turns at most every half second), to save messages.
+    // Tell the teacher's computer when I start, stop or turn (and every 1.5 s while walking), to save messages.
     if(play&&!mine.in&&!myDash){const key=walking?`${qx},${qy}`:'0,0',moving=key!=='0,0',wasMoving=moveKey!=='0,0',gap=tn-moveAt;
-      const due=moveKey===''||(key!==moveKey&&gap>120&&(gap>500||!moving||!wasMoving))||(moving&&gap>3000);
+      // (with many thieves a turn is told a little later: the free plan's messages are shared by the whole class)
+      const turnGap=G.clamp(S.p.length*15,120,450),due=moveKey===''||(key!==moveKey&&gap>(moving&&wasMoving?turnGap:90))||(moving&&gap>1500);
       if(due){moveKey=key;moveAt=tn;send({k:'mv',s:++moveSeq,x:Math.round(pos.x),y:Math.round(pos.y),dx:qx,dy:qy,t:Math.round(t)});}}
     // everyone else, smoothed toward where the teacher's computer has them heading
     const since=G.clamp((t-S.ct)/1000,0,1),k=Math.min(1,dt*10);
@@ -417,5 +443,5 @@
 
   findRooms();
   const ver=G.freshen(()=>!!room);if(ver)$('#ver').textContent='版本 '+ver;
-  if(local){window.__phone={get S(){return S;},get mine(){return mine;},id:myId,pos,doDash,doOpen,nearVault,setStick:(x,y)=>{joy.dx=x;joy.dy=y;}};}   // test mode only
+  if(local){window.__phone={get S(){return S;},get mine(){return mine;},id:myId,pos,doDash,doOpen,nearVault,charges,setStick:(x,y)=>{joy.dx=x;joy.dy=y;}};}   // test mode only
 })();

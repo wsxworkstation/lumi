@@ -83,6 +83,11 @@
     });
     // lamp posts
     for(const [x,y] of LAMPS){c.fillStyle='#ffe7a8';c.beginPath();c.arc(x,y,3,0,TAU);c.fill();c.fillStyle='rgba(255,231,168,.5)';c.beginPath();c.arc(x,y,6,0,TAU);c.fill();}
+    // the ring round each safe house where nobody can be robbed (waiting at the door to rob people doesn't work)
+    for(const [x,y] of C.SAFE){const R=C.SAFE_R+C.GUARD;
+      c.fillStyle='rgba(51,224,192,.08)';c.beginPath();c.arc(x,y,R,0,TAU);c.fill();
+      c.strokeStyle='rgba(125,255,227,.45)';c.lineWidth=2;c.setLineDash([2,7]);c.beginPath();c.arc(x,y,R,0,TAU);c.stroke();c.setLineDash([]);
+      const a=Math.atan2(337-y,600-x),r=C.SAFE_R+C.GUARD/2;label(c,'保护区',x+Math.cos(a)*r,y+Math.sin(a)*r,{size:11,color:'#bdfff2',weight:800,stroke:'rgba(10,60,55,.8)',sw:3});}
     // the safe houses: a glowing teal circle with a door
     for(const [x,y] of C.SAFE){
       const g=c.createRadialGradient(x,y,10,x,y,C.SAFE_R);g.addColorStop(0,'rgba(51,224,192,.30)');g.addColorStop(1,'rgba(51,224,192,.10)');

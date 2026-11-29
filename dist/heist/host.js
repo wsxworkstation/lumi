@@ -4,7 +4,7 @@
 (()=>{
   'use strict';
   const G=window.HeistGame,C=G.C,qp=new URLSearchParams(location.search),local=qp.has('local');
-  const net=local?G.createLocalNet():G.createNet(window.STUDYLOG_CLOUD||{});
+  const net=local?G.createLocalNet(Number(qp.get('lag'))||0):G.createNet(window.STUDYLOG_CLOUD||{});
   const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // This page's own id (kept across a refresh). Phones only listen to the page whose room they picked.
   const HID=(()=>{let h='';try{h=sessionStorage.getItem('lumi-heist-hid')||'';}catch{}if(!/^[a-z0-9]{8}$/.test(h)){h=(Math.random().toString(36)+'00000000').slice(2,10);try{sessionStorage.setItem('lumi-heist-hid',h);}catch{}}return h;})();

@@ -85,7 +85,7 @@ test('carrying gems slows you down (at most 45 %)', () => {
 });
 
 test('a dash into someone carrying gems grabs half (rounded up); they get a shield; the same pair waits 10 s', () => {
-  const g=started(3),a=place(g,'s0',300,337),b=place(g,'s1',400,337);b.bag=5;
+  const g=started(3),a=place(g,'s0',300,337),b=place(g,'s1',400,337);b.bag=5;a.charges=2;
   assert.ok(g.input({k:'dash',id:'s0',x:300,y:337,dx:1,dy:0,t:g.ct}));run(g,300);
   assert.equal(b.bag,2);assert.equal(a.bag,3);assert.equal(a.stole,3);assert.equal(b.lost,3);assert.equal(a.steals,1);
   assert.ok(b.sh>g.ct,'shield');assert.ok(g.fx.some(f=>f.k==='steal'&&f.by==='s0'&&f.w==='s1|3|0'));
@@ -102,16 +102,36 @@ test('nobody can be robbed inside a vault, inside a safe house, with a shield, o
   b.bag=4;assert.ok(g.stealable('s0','s1'));
   b.sh=g.ct+1000;assert.ok(!g.stealable('s0','s1'),'shield');b.sh=0;
   const [sx,sy]=C.SAFE[0];place(g,'s1',sx,sy);b.bag=4;assert.ok(!g.stealable('s0','s1'),'safe house');
+  // the ring round a safe house: waiting at the door to rob people doesn't work
+  place(g,'s1',sx+C.SAFE_R+C.GUARD-8,sy);assert.ok(!g.stealable('s0','s1'),'in the guard ring');
+  place(g,'s1',sx+C.SAFE_R+C.GUARD+8,sy);assert.ok(g.stealable('s0','s1'),'just outside it');
+  a.charges=2;place(g,'s0',sx+C.SAFE_R+C.GUARD+90,sy);place(g,'s1',sx+C.SAFE_R+C.GUARD-10,sy);g.input({k:'dash',id:'s0',x:a.x,y:a.y,dx:-1,dy:0,t:g.ct});run(g,300);assert.equal(b.bag,4,'a dash into the ring takes nothing');
+  run(g,C.DASH.COOL);
   const v=g.vaults[0];place(g,'s1',v.x,v.y+20);g.input({k:'open',id:'s1',v:v.id});assert.ok(!g.stealable('s0','s1'),'in a vault');
   place(g,'s0',v.x-60,v.y);g.input({k:'dash',id:'s0',x:v.x-60,y:v.y,dx:1,dy:0,t:g.ct});run(g,300);assert.equal(b.bag,4);
 });
 
 test('the leader (most banked gems) is wanted: robbing them gives one more', () => {
   const g=started(3),a=place(g,'s0',300,337),b=place(g,'s1',400,337);
-  b.score=10;P(g,'s2').score=4;b.bag=4;run(g,50);assert.equal(g.leader,'s1');
+  b.score=10;P(g,'s2').score=4;b.bag=4;a.charges=1;run(g,50);assert.equal(g.leader,'s1');
   g.input({k:'dash',id:'s0',x:300,y:337,dx:1,dy:0,t:g.ct});run(g,300);
   assert.equal(a.bag,3,'2 + 1 bounty');assert.equal(b.bag,2);
   P(g,'s2').score=10;run(g,50);assert.equal(g.leader,'','two level: nobody');
+});
+
+test('dashing needs a charge: none at the start, one for each right answer (at most 2), used up missed or not', () => {
+  const g=started(2),p=place(g,'s0',600,75);
+  assert.equal(p.charges,0);assert.equal(g.input({k:'dash',id:'s0',dx:1,dy:0,t:g.ct}),null,'no charge');
+  const v=g.vaults[0];
+  for(let i=0;i<3;i++){place(g,'s0',v.x,v.y+20);run(g,C.VAULT.REFILL[1]+100);g.input({k:'open',id:'s0',v:v.id});right(g,'s0');}
+  assert.equal(p.charges,C.DASH.MAX,'at most 2');
+  place(g,'s0',600,75);g.input({k:'open',id:'s0',v:v.id});
+  run(g,C.VAULT.REFILL[1]+100);place(g,'s0',v.x,v.y+20);g.input({k:'open',id:'s0',v:v.id});wrong(g,'s0');assert.equal(p.charges,2,'a wrong answer gives none');
+  run(g,C.VAULT.COOL+C.OUT);place(g,'s0',600,75);
+  assert.ok(g.input({k:'dash',id:'s0',dx:1,dy:0,t:g.ct}));assert.equal(p.charges,1,'missed, still used');
+  run(g,C.DASH.COOL+50);assert.ok(g.input({k:'dash',id:'s0',dx:-1,dy:0,t:g.ct}));run(g,C.DASH.COOL+50);
+  assert.equal(g.input({k:'dash',id:'s0',dx:1,dy:0,t:g.ct}),null,'none left');
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.p.find(x=>x.id==='s0').charges,0);
 });
 
 test('golden vaults (5 gems) and every third right answer in a row gives one more', () => {
@@ -125,9 +145,11 @@ test('golden vaults (5 gems) and every third right answer in a row gives one mor
 test('walking: moves from the phone, with the time they took; an old far-away place is not taken', () => {
   const g=started(1),p=place(g,'s0',600,75);
   g.input({k:'mv',id:'s0',s:1,x:600,y:75,dx:1,dy:0,t:g.ct-200});
-  assert.ok(Math.abs(p.x-(600+C.SPEED*0.2))<1,'the 0.2 s on the way added back');
+  assert.ok(Math.abs(p.x-(600+C.SPEED*0.1))<1,'half of the 0.2 s gap (the trip here) walked on');
+  // the phone is trusted: a place a little off from where this computer had the thief is taken as it is
+  g.input({k:'mv',id:'s0',s:2,x:p.x+120,y:75,dx:1,dy:0,t:g.ct});assert.ok(Math.abs(p.x-(600+C.SPEED*0.1+120))<1);place(g,'s0',600,75);
   g.input({k:'mv',id:'s0',s:1,x:900,y:75,dx:0,dy:0,t:g.ct});assert.ok(p.x<700,'an old message (same number) is ignored');
-  g.input({k:'mv',id:'s0',s:2,x:1000,y:75,dx:0,dy:0,t:g.ct});assert.ok(p.x<700,'too far from where it is: not taken');
+  g.input({k:'mv',id:'s0',s:3,x:1000,y:75,dx:0,dy:0,t:g.ct});assert.ok(p.x<700,'too far from where it is: not taken');
   run(g,1000);assert.ok(p.x<700,'stopped');
 });
 
@@ -148,10 +170,10 @@ test('the last 30 seconds are announced', () => {
 
 test('snapshots unpack to the same state', () => {
   const g=started(2),v=g.vaults[0];place(g,'s0',v.x,v.y+20);g.input({k:'open',id:'s0',v:v.id});wrong(g,'s0');
-  const b=place(g,'s1',300,337);b.bag=3;g.input({k:'dash',id:'s1',x:300,y:337,dx:1,dy:0,t:g.ct});
+  const b=place(g,'s1',300,337);b.bag=3;b.charges=2;g.input({k:'dash',id:'s1',x:300,y:337,dx:1,dy:0,t:g.ct});
   const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));
   assert.equal(s.v.length,g.vaults.length);assert.equal(s.v[0].lock.s0,Math.round(v.lock.s0));
-  const p=s.p.find(x=>x.id==='s1');assert.equal(p.bag,3);assert.ok(p.dash);assert.equal(p.dash.dx,1);assert.equal(p.mseq,0);
+  const p=s.p.find(x=>x.id==='s1');assert.equal(p.bag,3);assert.ok(p.dash);assert.equal(p.dash.dx,1);assert.equal(p.mseq,0);assert.equal(p.charges,1);
   assert.ok(s.fx.some(f=>f.k==='alarm'));
   g.finish('time');const e=G.unpack(JSON.parse(JSON.stringify(g.snapshot()))).end;assert.equal(e.r.length,2);assert.equal(typeof e.r[0].rank,'number');
 });

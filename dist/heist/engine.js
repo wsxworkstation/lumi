@@ -4,11 +4,14 @@
    vault nobody can touch you). Right: gems go into your bag (2; a golden vault 5). They only count once you carry them
    into a safe house: on the way, anyone can dash into you and grab half of what you carry. Banked gems can never be taken.
    The leader (the most banked gems) is "wanted": robbing them gives one gem more. Fair play: a robbed thief has 3 s of
-   shield, the same thief can't rob the same person again for 10 s, the dash has a cool-down, and coming out of a vault
-   after a right answer gives 1.5 s to get away.
+   shield, the same thief can't rob the same person again for 10 s, coming out of a vault after a right answer gives 1.5 s
+   to get away, and nobody can be robbed in the ring round a safe house.
+   Dashing needs a charge, and charges come only from right answers (1 each, at most 2): waiting outside a safe house to
+   rob people without answering doesn't work (the teacher's worry after the first try, 2026-11-29).
    The teacher's computer is the referee: it runs createGame, checks every answer (phones never get the answers), moves
-   everyone and decides every steal. A phone walks its own thief at once and tells the computer only when it starts,
-   stops or turns (to save messages); everyone else is drawn from the snapshots. */
+   everyone else between messages and decides every steal. A phone walks its own thief and is trusted with where it is
+   (it is never pulled back: that made thieves jump on the first try); it tells the computer when it starts, stops or
+   turns (to save messages); everyone else is drawn from the snapshots. */
 (root=>{
   'use strict';
   const W=1200,H=675;
@@ -16,18 +19,19 @@
     R:18,                                   // a thief's size
     SPEED:220,                              // px a second
     SLOW:{PER:0.03,MIN:0.55},               // each gem carried: 3 % slower (at most 45 % slower) — greed has a price
-    DASH:{T:220,SPEED:700,COOL:2600,REACH:22},   // a dash: 0.22 s, about 150 px; touching someone (plus REACH) robs them
+    DASH:{T:220,SPEED:700,COOL:1000,REACH:22,MAX:2,START:0},   // a dash: 0.22 s, about 150 px; touching someone (plus REACH) robs them;
+                                            // each dash uses a charge (one a right answer, at most 2), missed or not
     STEAL:{PART:0.5,SHIELD:3000,PAIR:10000,BOUNTY:1},
     OUT:1500,                               // just out of a vault with gems: 1.5 s nobody can rob you
     GEMS:{N:2,GOLD:5,STREAK:3,BONUS:1},     // every third right answer in a row: 1 more
     VAULT:{R:20,REACH:64,REFILL:[9000,13000],LOCK:6000,COOL:2500},   // a wrong answer: that vault is locked for you 6 s, and no vault for 2.5 s
     GOLD:{FIRST:30000,EVERY:40000},         // a golden vault now and then (one at a time)
-    SAFE:[[95,95],[1105,95],[95,580],[1105,580]],SAFE_R:82,
+    SAFE:[[95,95],[1105,95],[95,580],[1105,580]],SAFE_R:82,GUARD:50,   // GUARD: the ring round a safe house where nobody can be robbed
     BLOCKS:[[270,150,240,120],[690,150,240,120],[270,405,240,120],[690,405,240,120]],   // the buildings: x, y, width, height
     // where vaults stand, the first ones first (a small class gets the middle of the town)
     SPOTS:[[600,337],[390,337],[810,337],[190,210],[1010,465],[1010,210],[190,465],[390,90],[810,590],[810,90],[390,590],
       [600,210],[600,465],[170,337],[1030,337],[600,80],[600,600]],
-    COUNT:3000,AWAY:10000,MAX_PLAYERS:40,MINUTES:[3,7],LAST:30000,MOVE_OK:160,
+    COUNT:3000,AWAY:10000,MAX_PLAYERS:40,MINUTES:[3,7],LAST:30000,MOVE_OK:260,   // MOVE_OK: a phone's place is taken unless it is this far off
     COLORS:['#ff5c7a','#3dd6ff','#ffd23f','#7dff6b','#ff9a3d','#c08bff','#ff6bd6','#3dffc8','#6b9bff','#ffffff','#ffb3a1','#b8ff3d'],
     BOT:[4000,9000]                         // a robot answers in 4–13 s
   };
@@ -55,6 +59,7 @@
   // a dash {x,y,dx,dy,t0}: where it is at time t
   const dashPos=(d,t)=>walk(d.x,d.y,d.dx,d.dy,C.DASH.SPEED*clamp(t-d.t0,0,C.DASH.T)/1000);
   const inSafe=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<C.SAFE_R**2);
+  const inGuard=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<(C.SAFE_R+C.GUARD)**2);
   const nearestSafe=(x,y)=>C.SAFE.reduce((a,s)=>Math.hypot(s[0]-x,s[1]-y)<Math.hypot(a[0]-x,a[1]-y)?s:a);
   const vaultCount=n=>clamp(Math.round(n*0.6)+4,6,C.SPOTS.length);
   const unit=(dx,dy)=>{dx=Number(dx)||0;dy=Number(dy)||0;const l=Math.hypot(dx,dy);return l>0.01?[dx/l,dy/l]:[0,0];};
@@ -96,7 +101,7 @@
 
     /* Each thief gets the questions in their own shuffled order; a wrong one comes back after three others. */
     function ready(p,i){
-      Object.assign(p,{bag:0,score:0,stole:0,steals:0,lost:0,opened:0,banked:0,in:0,sh:0,dash:null,dcd:0,cd:0,dx:0,dy:0,fx:1,fy:0,mseq:0,rs:0,rk:-1,gain:0,streak:0,
+      Object.assign(p,{bag:0,score:0,stole:0,steals:0,lost:0,opened:0,banked:0,in:0,sh:0,dash:null,dcd:0,cd:0,charges:C.DASH.START,dashes:0,dx:0,dy:0,fx:1,fy:0,mseq:0,rs:0,rk:-1,gain:0,streak:0,
         pairs:new Map(),queue:shuffle(g.qs.map((_,k)=>k)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},bt:{next:0,ans:0,greed:3+Math.floor(rnd()*6),mean:0.15+rnd()*0.5,mode:'',goal:null}});
       p.q=p.queue.length?p.queue.shift():-1;home(p,i);
     }
@@ -135,22 +140,23 @@
         else if(away!==p.away){p.away=away;if(away){p.dx=p.dy=0;if(p.in)leave(p);}changed=true;}}
       return changed;};
 
-    /* Walking. The phone stamps its message with the game time, so the walk made while it travelled is added back.
-       A place too far from where this computer has the thief (an old message) is not taken. */
+    /* Walking. The phone is trusted with where its thief is (unless it is far off: an old message). Its message carries
+       the phone's game time, which runs a little behind this computer's; about half the gap is the trip here, so half
+       of it is walked on. */
     function where(p,m){const x=Number(m.x),y=Number(m.y);if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(x-p.x,y-p.y)>C.MOVE_OK)return {x:p.x,y:p.y};return confine(x,y);}
     function move(p,m){
       const s=Number(m.s)||0;if(s<=p.mseq)return false;p.mseq=s;
       const [dx,dy]=unit(m.dx,m.dy);p.dx=dx;p.dy=dy;if(dx||dy){p.fx=dx;p.fy=dy;}
       if(!live()||p.in||p.dash)return true;
-      const at=where(p,m),lag=clamp(g.ct-(Number(m.t)||g.ct),0,600),q=walk(at.x,at.y,dx,dy,speed(p.bag)*lag/1000);p.x=q.x;p.y=q.y;return true;
+      const at=where(p,m),lag=clamp(g.ct-(Number(m.t)||g.ct),0,600)/2,q=walk(at.x,at.y,dx,dy,speed(p.bag)*lag/1000);p.x=q.x;p.y=q.y;return true;
     }
-    /* A dash, from where the phone was when it started (t, by the phone's game clock). */
+    /* A dash, from where the phone was when it started (t, by the phone's game clock). It needs a charge. */
     function dash(p,m){
-      if(!live()||p.in||p.dash)return false;
+      if(!live()||p.in||p.dash||!(p.charges>0))return false;
       const t=Number(m.t),t0=Number.isFinite(t)?clamp(t,g.ct-300,g.ct):g.ct;if(t0<p.dcd-80)return false;
       let [dx,dy]=unit(m.dx,m.dy);if(!dx&&!dy){dx=p.fx;dy=p.fy;}
       const at=m.x!=null?where(p,m):{x:p.x,y:p.y};
-      p.dash={x:at.x,y:at.y,dx,dy,t0,ck:t0,hit:''};p.dcd=t0+C.DASH.COOL;p.fx=dx;p.fy=dy;
+      p.dash={x:at.x,y:at.y,dx,dy,t0,ck:t0,hit:''};p.dcd=t0+C.DASH.COOL;p.fx=dx;p.fy=dy;p.charges--;p.dashes++;
       return true;
     }
     g.dash=(id,dx,dy)=>{const p=g.players.get(id);return !!p&&dash(p,{dx,dy,t:g.ct});};
@@ -172,6 +178,7 @@
       p.gain=0;p.in=0;
       if(ok){p.st.right++;g.tally.right++;p.streak++;
         p.gain=(v?.gold?C.GEMS.GOLD:C.GEMS.N)+(p.streak%C.GEMS.STREAK===0?C.GEMS.BONUS:0);p.bag+=p.gain;p.opened++;g.tally.opened++;
+        p.charges=Math.min(C.DASH.MAX,(p.charges||0)+1);
         p.sh=Math.max(p.sh,g.ct+C.OUT);p.queue.push(i);
         if(v){v.st=2;v.by='';v.gold=false;v.next=g.ct+C.VAULT.REFILL[0]+rnd()*(C.VAULT.REFILL[1]-C.VAULT.REFILL[0]);fx('open',v.x,v.y,p.id,p.gain);}}
       else{p.st.wrong++;p.streak=0;p.cd=g.ct+C.VAULT.COOL;p.queue.splice(Math.min(3,p.queue.length),0,i);
@@ -182,7 +189,7 @@
     g.answer=(id,q,v)=>{const p=g.players.get(id);return !!p&&answer(p,{q,v});};
 
     /* Robbing: who can be robbed, and the robbery itself (half the bag, rounded up; one more from the wanted leader). */
-    const stealable=(p,q)=>q!==p&&!q.in&&q.bag>0&&q.sh<=g.ct&&!inSafe(q.x,q.y)&&g.ct-(p.pairs.get(q.id)??-1e9)>=C.STEAL.PAIR;
+    const stealable=(p,q)=>q!==p&&!q.in&&q.bag>0&&q.sh<=g.ct&&!inGuard(q.x,q.y)&&g.ct-(p.pairs.get(q.id)??-1e9)>=C.STEAL.PAIR;
     g.stealable=(a,b)=>{const p=g.players.get(a),q=g.players.get(b);return !!p&&!!q&&stealable(p,q);};
     function steal(p,q){
       const n=Math.max(1,Math.ceil(q.bag*C.STEAL.PART)),bonus=q.id===g.leader?C.STEAL.BOUNTY:0;
@@ -259,7 +266,7 @@
         const left=lenMs(g.len)-t;
         if(p.bag>0&&(p.bag>=B.greed||left<25000)){const s=nearestSafe(p.x,p.y);B.goal={x:s[0],y:s[1]};B.mode='bank';}
         else{
-          let prey=null,pd=200;if(t>=p.dcd)for(const q of g.players.values())if(stealable(p,q)&&q.bag>=3){const d=dist(p,q);if(d<pd){pd=d;prey=q;}}
+          let prey=null,pd=200;if(t>=p.dcd&&p.charges>0)for(const q of g.players.values())if(stealable(p,q)&&q.bag>=3){const d=dist(p,q);if(d<pd){pd=d;prey=q;}}
           // (each robot has its own temper: some rob a lot, some hardly ever)
           if(prey&&(was===prey.id||rnd()<B.mean*0.5)){B.goal={x:prey.x,y:prey.y};B.mode='hunt';B.prey=prey.id;}
           else{let best=null,bd=1e9;for(const v of g.vaults){if(v.st!==0||(v.lock[p.id]||0)>t)continue;const d=dist(p,v)-(v.gold?250:0);if(d<bd){bd=d;best=v;}}
@@ -267,7 +274,7 @@
         B.way=B.goal?route(p.x,p.y,B.goal.x,B.goal.y):null;}
       if(!B.goal){p.dx=p.dy=0;return;}
       if(B.mode==='hunt'){const q=g.players.get(B.prey);
-        if(q&&stealable(p,q)&&dist(p,q)<130&&t>=p.dcd){const [dx,dy]=unit(q.x-p.x,q.y-p.y);dash(p,{dx,dy,t});return;}}
+        if(q&&stealable(p,q)&&dist(p,q)<130&&t>=p.dcd&&p.charges>0){const [dx,dy]=unit(q.x-p.x,q.y-p.y);dash(p,{dx,dy,t});return;}}
       if(B.mode==='vault'){const v=g.vault(B.v);if(v&&dist(p,v)<C.VAULT.REACH-8&&t>=p.cd){if(open(p,v.id)){p.dx=p.dy=0;return;}B.next=0;}}
       const w=B.way||B.goal,[dx,dy]=unit(w.x-p.x,w.y-p.y);p.dx=dx;p.dy=dy;if(dx||dy){p.fx=dx;p.fy=dy;}
       if(Math.hypot(w.x-p.x,w.y-p.y)<10)B.next=0;
@@ -280,7 +287,7 @@
         v:g.vaults.map(v=>[v.id,v.x,v.y,v.st,v.by,Math.round(v.next),v.gold?1:0,Object.entries(v.lock).filter(([,u])=>u>g.ct).map(([id,u])=>[id,Math.round(u)])]),
         p:order().map(p=>[p.id,p.name,p.col,p.seq,r1(p.x||0),r1(p.y||0),r2(p.dx||0),r2(p.dy||0),p.bag||0,p.score||0,p.in||0,Math.round(p.sh||0),
           p.dash?[r1(p.dash.x),r1(p.dash.y),r2(p.dash.dx),r2(p.dash.dy),Math.round(p.dash.t0)]:0,Math.round(p.dcd||0),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.gain||0,
-          p.away?1:0,p.bot?1:0,p.dev||'',p.stole||0,p.lost||0,p.opened||0,p.streak||0,r2(p.fx??1),r2(p.fy??0),p.mseq||0]),
+          p.away?1:0,p.bot?1:0,p.dev||'',p.stole||0,p.lost||0,p.opened||0,p.streak||0,r2(p.fx??1),r2(p.fy??0),p.mseq||0,p.charges||0]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
       if(g.end){const e=g.end;s.end={o:e.outcome,th:e.thief,op:e.opener,ta:e.tally,
         r:e.players.map(p=>[p.id,p.rank,p.score,p.stole,p.lost,p.opened,p.firstOk,p.firstN,p.right,p.fixed,p.bag,p.name,p.col,p.bot?1:0])};}
@@ -294,13 +301,13 @@
       v:(s.v||[]).map(a=>({id:a[0],x:a[1],y:a[2],st:a[3],by:a[4],next:a[5],gold:!!a[6],lock:Object.fromEntries(a[7]||[])})),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],bag:a[8],score:a[9],in:a[10],sh:a[11],
         dash:Array.isArray(a[12])?{x:a[12][0],y:a[12][1],dx:a[12][2],dy:a[12][3],t0:a[12][4]}:null,dcd:a[13],q:a[14],rs:a[15],rk:a[16],cd:a[17],gain:a[18],
-        away:!!a[19],bot:!!a[20],dev:a[21],stole:a[22],lost:a[23],opened:a[24],streak:a[25],fx:a[26],fy:a[27],mseq:a[28]})),
+        away:!!a[19],bot:!!a[20],dev:a[21],stole:a[22],lost:a[23],opened:a[24],streak:a[25],fx:a[26],fy:a[27],mseq:a[28],charges:a[29]||0})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],stole:a[3],lost:a[4],opened:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],bag:a[10],name:a[11],col:a[12],bot:!!a[13]}))}:null};
   }
   /* Snapshots: Supabase's free plan allows 100 messages a second, and every phone that receives one counts (and so do
      the phones' own walking messages). Returns [the shortest gap after something happened, the regular gap] in ms. */
-  function snapGaps(phones){const min=Math.max(180,Math.round((phones+1)*1000/50));return [min,Math.max(min,phones<=8?300:Math.round((phones+1)*1000/38))];}
+  function snapGaps(phones){const min=Math.max(150,Math.round((phones+1)*1000/50));return [min,Math.max(min,180,Math.round((phones+1)*1000/38))];}
 
   /* Results as a table (tab separated, pastes straight into Excel). Robots are left out. */
   function resultTable(end){
@@ -335,9 +342,11 @@
       close(){closed=true;clearInterval(hb);ws?.close();}
     };
   }
-  /* Same interface inside one browser (?local): tabs talk through BroadcastChannel, for testing without the cloud. */
-  function createLocalNet(){
-    const chans=new Map(),send=(topic,event,payload)=>{const c=new BroadcastChannel('heist:'+topic);c.postMessage({event,payload});c.close();return true;};
+  /* Same interface inside one browser (?local): tabs talk through BroadcastChannel, for testing without the cloud.
+     lag (?lag=200): every message waits that long (±25 %), like the real cloud from Malaysia. */
+  function createLocalNet(lag=0){
+    const chans=new Map(),post=(topic,event,payload)=>{const c=new BroadcastChannel('heist:'+topic);c.postMessage({event,payload});c.close();};
+    const send=(topic,event,payload)=>{if(lag>0)setTimeout(()=>post(topic,event,payload),lag*(0.75+Math.random()*0.5));else post(topic,event,payload);return true;};
     return {
       join(topic,fn){const c=new BroadcastChannel('heist:'+topic);c.onmessage=e=>fn(e.data.event,e.data.payload);chans.set(topic,c);},
       leave(topic){chans.get(topic)?.close();chans.delete(topic);},
@@ -380,7 +389,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,clamp,rng,pickRoom,lenMs,confine,walk,speed,dashPos,inSafe,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,W,H,clamp,rng,pickRoom,lenMs,confine,walk,speed,dashPos,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.HeistGame=api;
