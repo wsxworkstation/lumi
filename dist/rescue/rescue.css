@@ -306,7 +306,7 @@ body.host{height:auto;min-height:100vh}
 .skill-tag{width:100%;display:grid;justify-items:center;gap:3px;padding:7px 4px 8px;border:2px solid var(--sk);border-radius:12px;background:rgba(20,26,80,.85);
   box-shadow:0 0 16px var(--sk);text-align:center;pointer-events:none;animation:skIn .3s cubic-bezier(.2,1.5,.4,1)}
 @keyframes skIn{from{transform:scale(.5);opacity:0}}
-.skill-tag b{font:900 16px var(--read);color:var(--sk);white-space:nowrap}
+.skill-tag b{display:flex;align-items:center;gap:3px;font:900 15px var(--read);color:var(--sk);white-space:nowrap}
 .skill-tag span{font:800 11px/1.3 var(--read);color:#fff}
 .skill-tag i{width:100%;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
 .skill-tag i em{display:block;height:100%;width:100%;background:var(--sk)}
@@ -315,3 +315,8 @@ body.host{height:auto;min-height:100vh}
 .card-top .back.hot{border-color:#fff;background:linear-gradient(135deg,#ffd23f,#ff8a3d);color:#3a1d00;box-shadow:0 0 14px rgba(255,210,63,.8);animation:hotPulse .8s ease-in-out infinite alternate}
 @keyframes hotPulse{to{transform:scale(1.06)}}
 #stage .banner.low{top:122px}   /* below the Meteor King's bar */
+/* Codex's emblem over the title (on the room list it sits on the bottom edge of the cover picture), and in the console's header */
+.logo-img{display:block;width:min(200px,52vw);height:auto;margin:0 auto -10px;filter:drop-shadow(0 6px 14px rgba(10,14,50,.5))}
+.cover-art+.brand .logo-img{width:min(230px,60vw);margin-top:-70px}
+.console header .logo-img{display:inline-block;width:82px;margin:0 2px -4px 0;vertical-align:middle}
+.skill-tag b img{width:22px;height:22px;flex:none}

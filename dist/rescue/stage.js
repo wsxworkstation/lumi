@@ -18,11 +18,20 @@
      (meteors by kind; b = the Meteor King), u (UFO), a0 a1 (alien, two frames), d (alien bomb). Until a picture has
      loaded, that thing is drawn in code, so a missing or slow file never breaks the game. See docs/star-ring-art.md. */
   // 2026-11-29: Codex's pictures (originals and prompts in design-samples/star-ring-2026-11-29/).
-  const ART_FILES={bg:'bg.webp',s:'s.png',m:'m.png',l:'l.png',p:'p.png',r:'r.png',x:'x.png',g:'g.png',f:'f.png',b:'b.png',u:'u.png',a0:'a0.png',a1:'a1.png',d:'d.png'};
+  const ART_FILES={bg:'bg.webp',s:'s.png',m:'m.png',l:'l.png',p:'p.png',r:'r.png',x:'x.png',g:'g.png',f:'f.png',b:'b.png',u:'u.png',a0:'a0.png',a1:'a1.png',d:'d.png',
+    // the second batch (design-samples/star-ring-fx-2026-11-29/): skill orbs, the black hole meteor, explosions and sparks
+    'k-spread':'k-spread.png','k-rapid':'k-rapid.png','k-laser':'k-laser.png','k-homing':'k-homing.png','k-big':'k-big.png',h:'h.png',
+    'fx-boom':'fx-boom.png','fx-big':'fx-big.png','fx-ufo':'fx-ufo.png','fx-alien':'fx-alien.png','fx-blast':'fx-blast.png','fx-nova':'fx-nova.png',
+    'fx-gold':'fx-gold.png','fx-hit':'fx-hit.png','fx-ring':'fx-ring.png','fx-spark':'fx-spark.png','fx-warp':'fx-warp.png'};
   const ART=new Map();let artRev=0;
   if(typeof Image==='function'&&typeof document!=='undefined'){const src=document.currentScript?.src||location.href,base=new URL('./img/',src),v=new URL(src).searchParams.get('v');
     for(const [k,f] of Object.entries(ART_FILES)){const im=new Image();im.decoding='async';im.onload=()=>{ART.set(k,im);artRev++;};const u=new URL(f,base);if(v)u.searchParams.set('v',v);im.src=u.href;}}
   const art=k=>ART.get(k);
+  // a white picture (the ring) in any colour, made once and kept
+  const tints=new Map();
+  function tinted(k,col){const pic=art(k);if(!pic)return null;let cv=tints.get(k+col);if(cv)return cv;
+    cv=document.createElement('canvas');cv.width=pic.naturalWidth;cv.height=pic.naturalHeight;const c=cv.getContext('2d');c.drawImage(pic,0,0);
+    c.globalCompositeOperation='source-in';c.fillStyle=col;c.fillRect(0,0,cv.width,cv.height);c.globalCompositeOperation='lighter';c.globalAlpha=0.4;c.drawImage(pic,0,0);tints.set(k+col,cv);return cv;}
   function viewport(cw,ch,o={}){
     const top=o.top||0,l=o.padL||0,r=o.padR||0,aw=cw-l-r,ah=ch-top,k=Math.min(aw/W,ah/H);
     return {k,ox:l+(aw-W*k)/2,oy:top+(ah-H*k)/2};
@@ -167,7 +176,7 @@
   function swirl(c,x,y,r,rot,alpha=1){
     const pic=art('fx-warp');
     c.save();c.globalAlpha=alpha;
-    if(pic){c.translate(x,y);c.rotate(rot);c.globalCompositeOperation='lighter';c.drawImage(pic,-r,-r,2*r,2*r);c.restore();return;}
+    if(pic){c.globalCompositeOperation='source-over';c.translate(x,y);c.rotate(rot);c.drawImage(pic,-r*1.2,-r*1.2,2.4*r,2.4*r);c.restore();return;}
     c.globalCompositeOperation='lighter';
     const g=c.createRadialGradient(x,y,r*0.2,x,y,r);g.addColorStop(0,'rgba(155,77,255,.55)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
     c.lineCap='round';
@@ -264,6 +273,9 @@
     const hex=()=>{c.beginPath();for(let i=0;i<6;i++){const a=rot+i*TAU/6,x=P.x+Math.cos(a)*r,y=P.y+Math.sin(a)*r;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();};
     c.save();c.globalCompositeOperation='lighter';c.globalAlpha=taken?0.12:0.3+0.25*p;
     const g=c.createRadialGradient(P.x,P.y,0,P.x,P.y,r*2.8);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(P.x,P.y,r*2.8,0,TAU);c.fill();
+    const pic=art('k-'+m.sk);
+    if(pic){c.globalCompositeOperation='source-over';c.globalAlpha=taken?0.45:1;c.save();c.translate(P.x,P.y);c.rotate(Math.sin(now/600)*0.14);const d=r*2.8*(1+0.04*p);c.drawImage(pic,-d/2,-d/2,d,d);c.restore();
+      text(c,taken?'让给别人':I.name,P.x,P.y+r+17,{size:16,color:taken?'#c6ccf5':col,weight:900,glowing:false,alpha:taken?0.7:1});c.restore();return P;}
     c.globalCompositeOperation='source-over';c.globalAlpha=taken?0.45:1;hex();c.fillStyle='rgba(22,26,84,.9)';c.fill();
     c.globalCompositeOperation='lighter';glow(c,()=>{hex();c.stroke();},col,2.4);c.globalAlpha=taken?0.45:1;
     if(!taken)for(let i=0;i<3;i++){const a=-rot*2.5+i*TAU/3;c.fillStyle='#fff';c.beginPath();c.arc(P.x+Math.cos(a)*(r+8),P.y+Math.sin(a)*(r+8),2.2,0,TAU);c.fill();}
@@ -296,33 +308,38 @@
     const burst=(n,len,col,life,w=2)=>{const k=age/life;if(k>=1)return;c.strokeStyle=col;c.lineWidth=w;c.globalAlpha=1-k;
       for(let i=0;i<n;i++){const a=i*TAU/n+f.id,d1=len*k,d2=len*(k+0.25);c.beginPath();c.moveTo(f.x+Math.cos(a)*d1,f.y+Math.sin(a)*d1);c.lineTo(f.x+Math.cos(a)*d2,f.y+Math.sin(a)*d2);c.stroke();}c.globalAlpha=1;};
     const wave=(rad,col,life,w=3)=>{const k=age/life;if(k>=1)return;c.strokeStyle=col;c.lineWidth=w*(1-k)+0.5;c.globalAlpha=1-k;c.beginPath();c.arc(f.x,f.y,rad*k,0,TAU);c.stroke();c.globalAlpha=1;};
-    if(f.k==='hit'){burst(6,18,COL[f.w]||'#fff',260);}
+    // a picture from s0 to s1 across over life ms, fading; false when it hasn't loaded
+    const spr=(k,s0,s1,life,{col,sx=1,sy=1,a0=1,rot=true}={})=>{const pic=col?tinted(k,col):art(k);if(!pic)return false;const t=age/life;if(t>=1||t<0)return true;
+      const d=s0+(s1-s0)*(1-Math.pow(1-t,2.4));c.save();if(!col&&k!=='fx-spark')c.globalCompositeOperation='source-over';c.translate(f.x,f.y);if(rot)c.rotate((f.id*2.39)%TAU);c.scale(sx,sy);c.globalAlpha=a0*(1-Math.pow(t,1.7));c.drawImage(pic,-d/2,-d/2,d,d);c.restore();c.globalAlpha=1;return true;};
+    if(f.k==='hit'){if(!spr('fx-spark',12,34,240))burst(6,18,COL[f.w]||'#fff',260);}
     else if(f.k==='boom'){const big={b:5,l:2.2,u:1.8,m:1.5,p:1.3,a:1.2}[f.w]||1,col=COL[f.w]||'#fff';
       if(age<120){c.globalAlpha=(1-age/120)*0.8;c.fillStyle='#fff';c.beginPath();c.arc(f.x,f.y,22*big,0,TAU);c.fill();c.globalAlpha=1;}
-      burst(10+Math.round(big*4),60*big,col,700*Math.min(2,big));wave(55*big,col,600*Math.min(2,big));
+      const r=(C.KIND[f.w]||{r:20}).r,pk=f.w==='b'||f.w==='l'?'fx-big':f.w==='u'?'fx-ufo':f.w==='a'||f.w==='e'||f.w==='d'?'fx-alien':'fx-boom';
+      if(spr(pk,r*1.4,r*(f.w==='b'?5:4.6)+20,f.w==='b'?1100:f.w==='l'?800:600))spr('fx-ring',r,r*5.2+30,650,{col,a0:0.8});
+      else{burst(10+Math.round(big*4),60*big,col,700*Math.min(2,big));wave(55*big,col,600*Math.min(2,big));}
       if(f.w==='b'||f.w==='l')shake=Math.max(0,(1-age/700))*(f.w==='b'?16:6);}
-    else if(f.k==='ring'){const dmg=Number(f.w)||0;wave(70,'#ff3d5a',700,4);burst(12,50,'#ff8a3d',600);
+    else if(f.k==='ring'){const dmg=Number(f.w)||0;if(spr('fx-hit',50,170,560,{sx:1.7,sy:0.75,rot:false}))spr('fx-ring',30,150,600,{col:'#ff3d5a',sy:0.5,rot:false});else{wave(70,'#ff3d5a',700,4);burst(12,50,'#ff8a3d',600);}
       if(age<1000)text(c,`-${dmg}`,f.x,f.y-50-age/25,{size:26,color:'#ff3d5a',alpha:1-age/1000});
       shake=Math.max(0,(1-age/450))*(dmg>=20?12:dmg>=10?7:4);}
     else if(f.k==='laser'){const tx=Number(f.w)||f.x,ty=R.ringY(tx),k=age/420;if(k<1){const beam=()=>{c.beginPath();c.moveTo(f.x,f.y+8);c.lineTo(tx,ty);c.stroke();};
         c.globalAlpha=1-k;glow(c,beam,'#ff3d5a',6*(1-k)+1);c.strokeStyle='#fff';c.lineWidth=2;c.globalAlpha=(1-k)*0.9;beam();c.globalAlpha=1;}
       const g2={...f,x:tx,y:ty};effect(c,{...g2,k:'spark'},ct,now);}
-    else if(f.k==='spark'){burst(10,40,'#ff8a3d',500);}
-    else if(f.k==='blast'){const k=age/700;if(k<1){c.fillStyle=`rgba(255,212,0,${0.35*(1-k)})`;c.beginPath();c.arc(f.x,f.y,C.BLAST.R*Math.min(1,k*2.5),0,TAU);c.fill();}
-      wave(C.BLAST.R,'#ffd400',700,5);burst(18,C.BLAST.R*0.9,'#ff8a3d',650,3);if(age<1100)text(c,'轰！',f.x,f.y-30-age/30,{size:30,color:'#ffd400',alpha:1-age/1100});
+    else if(f.k==='spark'){if(!spr('fx-spark',16,60,450))burst(10,40,'#ff8a3d',500);}
+    else if(f.k==='blast'){if(spr('fx-blast',70,C.BLAST.R*2.3,750))spr('fx-ring',60,C.BLAST.R*2.2,700,{col:'#ffd400'});else{const k=age/700;if(k<1){c.fillStyle=`rgba(255,212,0,${0.35*(1-k)})`;c.beginPath();c.arc(f.x,f.y,C.BLAST.R*Math.min(1,k*2.5),0,TAU);c.fill();}
+      wave(C.BLAST.R,'#ffd400',700,5);burst(18,C.BLAST.R*0.9,'#ff8a3d',650,3);}if(age<1100)text(c,'轰！',f.x,f.y-30-age/30,{size:30,color:'#ffd400',alpha:1-age/1100});
       shake=Math.max(0,(1-age/600))*9;}
-    else if(f.k==='rage'){wave(46,'#ff4040',500,3);}
-    else if(f.k==='gold'){wave(180,'#ffe53d',1100,4);if(age<1500)text(c,'全员 +2 发',f.x,f.y-40-age/30,{size:28,color:'#ffe53d',alpha:1-age/1500});}
+    else if(f.k==='rage'){if(!spr('fx-ring',20,110,500,{col:'#ff4040'}))wave(46,'#ff4040',500,3);}
+    else if(f.k==='gold'){if(!spr('fx-gold',60,340,1000))wave(180,'#ffe53d',1100,4);if(age<1500)text(c,'全员 +2 发',f.x,f.y-40-age/30,{size:28,color:'#ffe53d',alpha:1-age/1500});}
     else if(f.k==='away'){if(age<700)text(c,'飞走了',f.x,f.y-30-age/20,{size:18,color:'#ffe53d',alpha:1-age/700});}
     else if(f.k==='warp'){const [nx,ny]=String(f.w).split(',').map(Number),G=C.WARP.GAP;
       if(age<650){const k=age/650;swirl(c,f.x,f.y,48*(1-k*0.85),now/90,1-k*0.6);}
       if(age>G-250&&age<G+700){const k=(age-G+250)/950;swirl(c,nx,ny,12+46*Math.min(1,k*2),-now/90,k<0.5?1:2*(1-k));}
-      if(age>G-250&&age<G+200){c.globalAlpha=1-(age-G+250)/450;c.fillStyle='#fff';c.beginPath();c.arc(nx,ny,14,0,TAU);c.fill();c.globalAlpha=1;}}
+      if(!art('fx-warp')&&age>G-250&&age<G+200){c.globalAlpha=1-(age-G+250)/450;c.fillStyle='#fff';c.beginPath();c.arc(nx,ny,14,0,TAU);c.fill();c.globalAlpha=1;}}
     else if(f.k==='nova'){if(age<100){c.globalAlpha=(1-age/100)*0.7;c.fillStyle='#fff';c.beginPath();c.arc(f.x,f.y,30,0,TAU);c.fill();c.globalAlpha=1;}
-      wave(C.SKILL.BIG.SPLASH,'#ff8a3d',500,5);burst(12,C.SKILL.BIG.SPLASH*0.8,'#ffd23f',450,3);}
+      if(!spr('fx-nova',40,C.SKILL.BIG.SPLASH*2.2,520)){wave(C.SKILL.BIG.SPLASH,'#ff8a3d',500,5);burst(12,C.SKILL.BIG.SPLASH*0.8,'#ffd23f',450,3);}}
     else if(f.k==='skill'){   // an orb broken: a burst, a spark flying to the student's turret, and who got what at the top
       const I=SKILL[f.w]||SKILL.spread,T=who?.turret(f.by),name=who?.name(f.by);
-      wave(90,I.col,700,5);burst(14,70,I.col,700,3);
+      if(!spr('fx-ring',30,200,700,{col:I.col}))wave(90,I.col,700,5);burst(14,70,I.col,700,3);
       if(T&&age<450){const k=age/450,x=f.x+(T.x-f.x)*k,y=f.y+(T.y-f.y)*k;c.fillStyle=I.col;c.beginPath();c.arc(x,y,8,0,TAU);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(x,y,4,0,TAU);c.fill();}
       if(name&&age<2400)text(c,`${name} 拿到「${I.name}」！`,600,118,{size:26,color:I.col,alpha:Math.min(1,(2400-age)/500)});}
     return shake;

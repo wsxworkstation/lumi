@@ -28,8 +28,8 @@
   const gameNow=()=>!S?0:S.ph==='play'&&off!=null?now()+off:S.ct;
 
   /* ── Screens outside the game (room list, name, lobby, end) ── */
-  // (2026-11-29: the ring-and-star mark was ugly; a title like a game logo until Codex's emblem (logo.png) comes)
-  const brand=sub=>`<div class="brand"><h1 class="logo">星环防线</h1><p class="logo-en">${sub}</p></div>`;
+  // (2026-11-29: the ring-and-star mark was ugly: Codex's emblem (logo.png, no words) over a title like a game logo)
+  const brand=sub=>`<div class="brand"><img class="logo-img" src="./img/logo.png" alt="" onerror="this.remove()"><h1 class="logo">星环防线</h1><p class="logo-en">${sub}</p></div>`;
   function screen(html,key=''){
     if(key&&ui.dataset.key===key)return false;ui.dataset.key=key;
     ui.innerHTML=`<div class="screen"><div class="box">${html}</div></div>`;ui.classList.remove('hidden');setPlaying(false);return true;
@@ -360,7 +360,7 @@
     if(sk!==badgeSk){
       if(badgeSk&&!sk&&S?.ph==='play')note(ammo()>0?'技能结束了':'技能结束了，答题装弹吧');
       badgeSk=sk;el.classList.toggle('hidden',!sk);
-      if(sk){const I=SK[sk];el.style.setProperty('--sk',I.col);el.innerHTML=`<b>⚡ ${I.name}</b><span>按住一直射<br>不用子弹</span><i><em></em></i>`;}}
+      if(sk){const I=SK[sk];el.style.setProperty('--sk',I.col);el.innerHTML=`<b><img src="./img/sk-${sk}.png" alt="" onerror="this.remove()">${I.name}</b><span>按住一直射<br>不用子弹</span><i><em></em></i>`;}}
     if(sk)el.querySelector('em').style.width=R.clamp((mine.sk.t1-gameNow())/C.SKILL.T,0,1)*100+'%';
   }
 
