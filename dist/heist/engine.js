@@ -43,7 +43,7 @@
       [600,240,3],[535,515,2],[665,160,2],[1070,290,1],[130,385,1],[380,60,1],[820,615,1],[820,60,1],[380,615,1],[600,435,3],[300,337,2],[900,337,2],[600,40,1],
       [505,337,3],[695,337,3],[300,215,2],[900,215,2],[300,460,2],[900,460,2],[600,630,1],[180,205,1],[1020,205,1],[180,470,1],[1020,470,1],[480,60,1]],
     SKILL:{GET:3,LIST:['shield','invis','boots','banana','slime','police'],SHIELD:8000,INVIS:5000,BOOTS:{T:5000,K:1.6},
-      BANANA:{R:22,STUN:1500,LIFE:45000},SLIME:{R:60,T:5000,K:0.4},POLICE:{WARN:1000,SPEED:1100,HALF:32,STUN:5000}},
+      BANANA:{R:22,STUN:1500,LIFE:45000},SLIME:{R:60,T:5000,K:0.4},POLICE:{WARN:1000,SPEED:1100,HALF:32,BODY:12,LEN:50,STUN:5000,CLAIM:140}},
     DROP:{LIFE:30000,MAX:110,R:10},         // gems on the ground: 30 s, at most 110, picked up by walking over them
     GLOW:6,                                 // carrying this many: you glow (everyone sees a target)
     FINAL:{T:60000,X:2},                    // the last 60 s: one safe house open, no door protection, every vault gives ×2
@@ -85,6 +85,15 @@
   }
   // where a police car is at t (null before it starts driving)
   const carAt=(c,t)=>{if(t<c.t0)return null;const k=clamp((t-c.t0)/Math.max(1,c.t1-c.t0),0,1);return {x:c.x0+(c.x1-c.x0)*k,y:c.y0+(c.y1-c.y0)*k,k};};
+  /* Does a police car hit a thief standing at (x,y) at time t? Exactly the red band drawn on the screens (HALF each side
+     of the line), measured to the middle of the thief's body (BODY px above where they stand), and the car must be
+     there (along the line within its half length). (2026-11-30: the first check reached 18 px past the band and measured
+     at the feet — students outside the band were hit.) */
+  function carHits(c,t,x,y){
+    const P=carAt(c,t);if(!P||P.k>=1)return false;
+    const L=Math.hypot(c.x1-c.x0,c.y1-c.y0)||1,ux=(c.x1-c.x0)/L,uy=(c.y1-c.y0)/L,rx=x-P.x,ry=y-C.SKILL.POLICE.BODY-P.y;
+    return Math.abs(rx*ux+ry*uy)<C.SKILL.POLICE.LEN&&Math.abs(rx*uy-ry*ux)<C.SKILL.POLICE.HALF;
+  }
   const inSafe=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<C.SAFE_R**2);
   // which safe house a place is in (-1: none)
   const safeAt=(x,y)=>C.SAFE.findIndex(([sx,sy])=>(x-sx)**2+(y-sy)**2<C.SAFE_R**2);
@@ -166,6 +175,7 @@
         case 'ans':return answer(p,m)?p:null;
         case 'leave':return leave(p)?p:null;
         case 'use':return useSkill(p,m)?p:null;
+        case 'hit':return policeHit(p,m)?p:null;
       }
       return null;
     };
@@ -248,6 +258,15 @@
       while(g.drops.length>C.DROP.MAX)g.drops.shift();
       p.bag-=n;p.lost+=n;
     }
+    function busted(q,c,t){c.hit.push(q.id);const n=q.bag;if(n>0)drop(q,n);q.stun=t+(c.stun||C.SKILL.POLICE.STUN);q.dx=q.dy=0;q.dash=null;fx('busted',q.x,q.y,c.by,`${q.id}|${n}`);}
+    // a student's phone says a police car hit them: believed if this computer has them near that car's line
+    function policeHit(p,m){
+      const c=g.cars.find(c=>c.id===Number(m.c));
+      if(!live()||!c||p.bot||c.by===p.id||c.hit.includes(p.id)||p.in||guarded(p)||hidden(p))return false;
+      const at=m.x!=null?where(p,m):{x:p.x,y:p.y},L=Math.hypot(c.x1-c.x0,c.y1-c.y0)||1;
+      if(Math.abs((at.x-c.x0)*(c.y1-c.y0)-(at.y-c.y0)*(c.x1-c.x0))/L>C.SKILL.POLICE.HALF+C.SKILL.POLICE.CLAIM)return false;
+      p.x=at.x;p.y=at.y;busted(p,c,clamp(Number(m.t)||g.ct,c.t0,Math.max(c.t0,g.ct)));return true;
+    }
     function useSkill(p,m){
       if(!live()||!p.skill||p.in||stunned(p))return false;
       const k=p.skill,t=g.ct,S=C.SKILL;p.skill='';p.used++;g.tally.skills++;
@@ -270,14 +289,15 @@
         const q=list.find(q=>q.id!==b.by&&!q.in&&!guarded(q)&&(q.x-b.x)**2+(q.y-b.y)**2<(C.SKILL.BANANA.R+C.R*0.6)**2);
         if(q){g.traps.splice(g.traps.indexOf(b),1);q.stun=t+C.SKILL.BANANA.STUN;q.dx=q.dy=0;q.dash=null;if(q.bag>0)drop(q,1);fx('slip',q.x,q.y,b.by,q.id);}
       }
-      // police cars: everyone they touch (not the caller, not in a vault, not shielded or invisible) drops everything and stands still 5 s
+      // police cars: whoever they touch (not the caller, not in a vault, not shielded or invisible) drops everything and
+      // stands still. Students: their own phone says so (what they see is what counts — this computer sees their walk a
+      // moment late); robots: checked here.
       for(const c of [...g.cars]){
         const end=Math.min(t,c.t1);
-        while(c.ck<end){c.ck=Math.min(end,c.ck+15);const P=carAt(c,c.ck);if(!P)break;
-          for(const q of list){if(q.id===c.by||q.in||guarded(q)||hidden(q)||c.hit.includes(q.id))continue;
-            if((q.x-P.x)**2+(q.y-P.y)**2<(C.SKILL.POLICE.HALF+C.R)**2){c.hit.push(q.id);const n=q.bag;if(n>0)drop(q,n);q.stun=c.ck+(c.stun||C.SKILL.POLICE.STUN);q.dx=q.dy=0;q.dash=null;
-              fx('busted',q.x,q.y,c.by,`${q.id}|${n}`);}}}
-        if(t>=c.t1+300)g.cars.splice(g.cars.indexOf(c),1);
+        while(c.ck<end){c.ck=Math.min(end,c.ck+15);if(!carAt(c,c.ck))break;
+          for(const q of list){if(!q.bot||q.id===c.by||q.in||guarded(q)||hidden(q)||c.hit.includes(q.id))continue;
+            if(carHits(c,c.ck,q.x,q.y))busted(q,c,c.ck);}}
+        if(t>=c.t1+1500)g.cars.splice(g.cars.indexOf(c),1);   // (kept a little longer for a phone's late word)
       }
       // gems on the ground: picked up by walking over them (not while standing still after a hit)
       for(const d of [...g.drops]){
@@ -531,7 +551,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,clamp,rng,pickRoom,lenMs,look,safeAt,confine,walk,speed,pace,inSlime,policePath,carAt,dashPos,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,W,H,clamp,rng,pickRoom,lenMs,look,safeAt,confine,walk,speed,pace,inSlime,policePath,carAt,carHits,dashPos,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.HeistGame=api;

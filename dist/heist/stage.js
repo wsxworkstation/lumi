@@ -286,6 +286,9 @@
         c.fillStyle=on?'rgba(255,40,70,.30)':'rgba(255,40,70,.16)';c.fillRect(0,-C.SKILL.POLICE.HALF,Math.hypot(dx,dy),C.SKILL.POLICE.HALF*2);
         c.strokeStyle='rgba(255,90,110,.8)';c.lineWidth=2;c.setLineDash([12,10]);c.beginPath();c.moveTo(0,0);c.lineTo(Math.hypot(dx,dy),0);c.stroke();c.setLineDash([]);c.restore();continue;}
       const P=G.carAt(k,V.ct);if(!P||P.k>=1)continue;
+      // the way it still has to go stays marked (fainter)
+      {const L=Math.hypot(dx,dy),rest=L*(1-P.k);c.save();c.translate(P.x,P.y);c.rotate(a);c.fillStyle='rgba(255,40,70,.13)';c.fillRect(0,-C.SKILL.POLICE.HALF,rest,C.SKILL.POLICE.HALF*2);
+        c.strokeStyle='rgba(255,90,110,.45)';c.lineWidth=2;c.setLineDash([12,10]);c.beginPath();c.moveTo(0,0);c.lineTo(rest,0);c.stroke();c.setLineDash([]);c.restore();}
       c.save();c.translate(P.x,P.y);c.rotate(a);
       const pic=art('police');
       if(pic){c.drawImage(pic,-48,-26,96,52);const blink=Math.floor(now/120)%2;c.globalCompositeOperation='lighter';

@@ -231,7 +231,8 @@
   const joy={id:null,bx:0,by:0,dx:0,dy:0},keys=new Set(),joyEl=$('#joy'),knob=joyEl.firstElementChild;
   let guardUntil=0;   // right after the question card closes, a tap meant for it must not dash
   const asking=()=>!$('#ask').classList.contains('hidden');
-  const stunnedNow=()=>!!mine&&(mine.stun||0)>gameNow();
+  let localStun=0;   // (a police car hit me: stand still at once, before the teacher's computer has heard)
+  const stunnedNow=()=>!!mine&&((mine.stun||0)>gameNow()||now()<localStun);
   const canAct=()=>S&&S.ph==='play'&&mine&&!mine.in&&!asking()&&!stunnedNow();
   cv.addEventListener('pointerdown',e=>{
     if(!document.body.classList.contains('playing'))return;e.preventDefault();G.sfx.unlock();
@@ -376,7 +377,7 @@
     ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>'
     :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/></svg>';};
   $('#mute').onclick=()=>{if(!HA)return;HA.unlock();HA.mode=HA.mode==='off'?'on':'off';showMute();};showMute();
-  let lastBeat=0;
+  let lastBeat=0;const hitCars=new Set();
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   function drawHud(){
     const t=gameNow(),left=G.lenMs(S.len)-t,col=C.COLORS[mine?.col]||'#fff';
@@ -477,6 +478,10 @@
       d.x+=(tx-d.x)*k;d.y+=(ty-d.y)*k;return {...p,x:d.x,y:d.y};
     });
     if(local)lastDrawn=Object.fromEntries(ps.filter(p=>p.id!==myId()&&!p.in).map(p=>[p.id,[p.x,p.y]]));   // (for the test scripts)
+    // police cars: my own phone decides whether one hit me (exactly the red band I see)
+    if(play&&!mine.in&&!stunnedNow()&&!((mine.sh||0)>t)&&!((mine.inv||0)>t))
+      for(const c of S.cr||[]){if(c.by===myId()||hitCars.has(c.id)||!G.carHits(c,t,pos.x,pos.y))continue;
+        hitCars.add(c.id);localStun=now()+1500;myDash=null;send({k:'hit',c:c.id,t:Math.round(t),x:Math.round(pos.x),y:Math.round(pos.y)});buzz([200,80,200]);break;}
     const near=nearVault();
     window.HeistStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,vs:S.v,ps,fx:S.fx,ld:S.ld,tr:S.tr,dr:S.dr,cr:S.cr,ev:S.ev,fs:S.fs},tn,
       {padR:SIDE,me:myId(),near:near?.id,aim:aiming?{x:pos.x,y:pos.y,a:aiming.a}:null});

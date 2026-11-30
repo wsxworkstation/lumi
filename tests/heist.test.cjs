@@ -205,9 +205,11 @@ test('gem rain fills the ground; the super vault gives 10 to the first right ans
 
 test('police sweep: cars cross on their own and hit anyone (3 s still); blackout is in the snapshot', () => {
   const g=started(2);g.nextEv=1e12;g.startEvent('sweep');run(g,C.EVENT.WARN+100);
-  assert.ok(g.cars.length>=1);assert.equal(g.cars[0].by,'');
-  const c=g.cars[0],p=place(g,'s0',(c.x0+c.x1)/2,(c.y0+c.y1)/2);p.bag=4;
-  run(g,C.SKILL.POLICE.WARN+1400);assert.equal(p.bag,0);assert.ok(p.stun>g.ct&&p.stun<=g.ct+C.EVENT.SWEEP.STUN);
+  assert.ok(g.cars.length>=1);const c=g.cars[0];assert.equal(c.by,'');
+  const p=place(g,'s0',(c.x0+c.x1)/2,(c.y0+c.y1)/2+C.SKILL.POLICE.BODY);p.bag=4;
+  run(g,C.SKILL.POLICE.WARN+50);
+  assert.ok(g.input({k:'hit',id:'s0',c:c.id,t:g.ct,x:p.x,y:p.y}),'anyone, a nobody\'s car');
+  assert.equal(p.bag,0);assert.ok(p.stun>g.ct&&p.stun<=g.ct+C.EVENT.SWEEP.STUN);
   run(g,C.EVENT.SWEEP.T);g.startEvent('dark');run(g,C.EVENT.WARN+100);
   const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.ev.k,'dark');assert.ok(s.ct>=s.ev.t0&&s.ct<s.ev.t1);
 });
@@ -273,24 +275,35 @@ test('banana skin: the first enemy on it slips (1.5 s still) and drops a gem; sl
   run(g,C.SKILL.SLIME.T+50);assert.equal(g.traps.length,0,'gone after 5 s');
 });
 
-test('police car: a red line for 1 s, then a car across the square; whoever it hits drops everything and stands still 5 s', () => {
-  const g=started(4),me=place(g,'s0',200,337),hit=place(g,'s1',700,337),side=place(g,'s2',700,500),safe=place(g,'s3',900,337);
-  hit.bag=5;side.bag=3;safe.bag=2;g.giveSkill('s3','shield');g.input({k:'use',id:'s3'});
+test('police car: a red line for 1 s, then a car across; whoever it hits (exactly the red band) drops everything and stands still 5 s', () => {
+  const g=game();g.join('s0','Me');g.join('h1','Human');g.join('h2','Far');for(const id of ['b1','b2','b3'])g.join(id,id,{bot:true});
+  g.start();for(const p of g.players.values())if(p.bot){p.bt.next=1e12;p.bt.ans=1e12;p.bt.goal=null;}
+  run(g,C.COUNT+10);for(const p of g.players.values()){p.dx=p.dy=0;}
+  const H=C.SKILL.POLICE.HALF,B=C.SKILL.POLICE.BODY;
+  const me=place(g,'s0',200,337),onLine=place(g,'b1',700,337+B),justOut=place(g,'b2',860,337+B+H+4),shielded=place(g,'b3',930,337+B);
+  onLine.bag=5;justOut.bag=3;shielded.bag=2;g.giveSkill('b3','shield');g.useSkill('b3');
+  const human=place(g,'h1',1000,337+B),far=place(g,'h2',1000,600);human.bag=4;far.bag=2;
   g.giveSkill('s0','police');assert.ok(g.input({k:'use',id:'s0',a:0}));
   const c=g.cars[0];assert.ok(c.x0<0&&c.x1>C.W,'from edge to edge');assert.equal(c.y0,337);
-  run(g,C.SKILL.POLICE.WARN-100);assert.equal(hit.bag,5,'nothing during the warning');
+  assert.deepEqual(G.policePath(200,337,0),{x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1},'the phones draw the same line');
+  run(g,C.SKILL.POLICE.WARN-100);assert.equal(onLine.bag,5,'nothing during the warning');
   run(g,1500);
-  assert.equal(hit.bag,0);assert.equal(hit.lost,5);assert.ok(hit.stun>g.ct+3000,'5 s still');assert.equal(g.drops.length,5);
-  assert.equal(side.bag,3,'off the line');assert.equal(safe.bag,2,'the shield');assert.equal(me.stun||0,0,'not the caller');
-  assert.ok(g.fx.some(f=>f.k==='busted'&&f.w==='s1|5'));
-  // the gems on the ground: anyone walking over them picks them up
-  const d=g.drops[0];const n0=g.drops.length;place(g,'s2',d.x,d.y);run(g,50);assert.ok(side.picked>=1);assert.equal(side.bag,3+side.picked);assert.equal(g.drops.length,n0-side.picked);
+  // robots: checked on this computer, exactly the band
+  assert.equal(onLine.bag,0);assert.equal(onLine.lost,5);assert.ok(onLine.stun>g.ct+3000,'5 s still');
+  assert.equal(justOut.bag,3,'just outside the band: not hit');assert.equal(shielded.bag,2,'the shield');assert.equal(me.stun||0,0,'not the caller');
+  assert.ok(g.fx.some(f=>f.k==='busted'&&f.w==='b1|5'));
+  // students: their own phone says so (believed only near the line)
+  assert.equal(human.bag,4,'a student is not hit by this computer');
+  assert.ok(g.input({k:'hit',id:'h1',c:c.id,t:g.ct-200,x:1000,y:337+B}));assert.equal(human.bag,0);assert.ok(human.stun>g.ct);
+  assert.equal(g.input({k:'hit',id:'h1',c:c.id,t:g.ct,x:1000,y:337+B}),null,'once');
+  assert.equal(g.input({k:'hit',id:'h2',c:c.id,t:g.ct,x:1000,y:600}),null,'far from the line: not believed');assert.equal(far.bag,2);
+  assert.equal(g.input({k:'hit',id:'s0',c:c.id,t:g.ct,x:200,y:337}),null,'not the caller');
+  // the same check the phones use
+  const t=c.t0+(700-c.x0)/C.SKILL.POLICE.SPEED*1000;
+  assert.ok(G.carHits(c,t,700,337+B));assert.ok(!G.carHits(c,t,700,337+B+H+2),'just past the band');assert.ok(!G.carHits(c,t,1100,337+B),'the car is not there yet');
+  // gems on the ground: anyone walking over them picks them up
+  const d=g.drops[0],n0=g.drops.length;place(g,'h2',d.x,d.y);run(g,50);assert.ok(far.picked>=1);assert.equal(far.bag,2+far.picked);assert.equal(g.drops.length,n0-far.picked);
   run(g,C.DROP.LIFE);assert.equal(g.drops.length,0,'gone after 30 s');
-  // a thief inside a vault is safe
-  const g2=started(2),v=byTier(g2,2);place(g2,'s1',v.x,v.y+20);g2.input({k:'open',id:'s1',v:v.id});P(g2,'s1').bag=3;place(g2,'s0',100,v.y);
-  g2.giveSkill('s0','police');g2.input({k:'use',id:'s0',a:Math.atan2(0,1)});run(g2,2500);assert.equal(P(g2,'s1').bag,3);
-  // the phones draw the same line
-  assert.deepEqual(G.policePath(200,337,0),{x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1});
 });
 
 test('snapshots carry skills, boots, invisibility, stillness, traps, gems on the ground and police cars', () => {
