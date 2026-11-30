@@ -192,12 +192,13 @@ test('pages: version meta, every script with ?v=__V__, the deploy stamps them, t
 });
 
 /* ── Power orbs (2026-11-30): picked up into the item slot, used with the item button ── */
-test('power orbs: they turn up beside the crates, at most 4; walking in picks one up (one at a time); every kind about as likely', () => {
-  assert.equal(C.BLOCKS.length,9,'nine crates');
+test('power orbs: they turn up beside the crates, more with more students; walking in picks one up (one at a time); every kind about as likely', () => {
+  assert.equal(C.BLOCKS.length,9,'nine crates');assert.ok(!C.POWERS.includes('blast'),'the blast is everyone\'s button now, not an orb');
+  for(const [n,most] of [[4,4],[10,6],[20,8],[30,10],[45,10]]){const h=game(3);for(let i=0;i<n;i++)h.join('s'+i,'S'+i);assert.equal(h.orbMax(),most,`${n} students: ${most} orbs at most`);}
   const g=started(2);g.join('b0','B0',{bot:true});
   run(g,C.ORB.FIRST+100);assert.equal(g.orbs.length,2,'two to begin with');
   for(const o of g.orbs)assert.ok(P.ORB_SPOTS.some(s=>s.x===o.x&&s.y===o.y)&&!P.hits(o.x,o.y),'beside a crate, clear of it');
-  g.players.delete('b0');run(g,C.ORB.EVERY*4);assert.ok(g.orbs.length<=C.ORB.MAX);
+  g.players.delete('b0');run(g,C.ORB.EVERY*6);assert.ok(g.orbs.length<=C.ORB.MAX&&g.orbs.length>=3,`${g.orbs.length} orbs`);
   const p=g.players.get('s0');g.orbs.length=0;g.orbs.push({id:999,k:'bomb',x:p.x+12,y:p.y},{id:998,k:'speed',x:p.x-12,y:p.y});
   run(g,100);assert.equal(p.item,'bomb','in my hand, not used yet');assert.equal(p.powers,1);assert.ok(g.fx.some(f=>f.k==='pick'&&f.by==='s0'&&f.w==='bomb|999'));
   assert.equal(g.orbs.length,1,'hands full: the other orb stays');
@@ -206,8 +207,8 @@ test('power orbs: they turn up beside the crates, at most 4; walking in picks on
   run(g,C.POW.bomb.FLY-100);assert.ok(!g.fx.some(f=>f.k==='bomb'),'still in the air');run(g,200);assert.ok(g.fx.some(f=>f.k==='bomb'));
   for(let i=0;i<C.N;i++){const q=P.cellXY(i);if(!g.L.block[i]&&g.L.pad[i]<0&&Math.hypot(q.x-to.x,q.y-to.y)<C.POW.bomb.R-6)assert.equal(g.grid[i],p.team+1,'a big circle (radius 5 cells)');}
   assert.equal(p.paint,C.PAINT.FULL,'free');
-  const n={},h=game(9);h.start();for(let i=0;i<1400;i++){h.orbs.length=0;const o=h.spawnOrb();n[o.k]=(n[o.k]||0)+1;}
-  for(const k of C.POWERS)assert.ok(n[k]>140&&n[k]<260,`${k}: ${n[k]} of 1400`);
+  const n={},h=game(9);h.start();for(let i=0;i<1800;i++){h.orbs.length=0;const o=h.spawnOrb();n[o.k]=(n[o.k]||0)+1;}
+  for(const k of C.POWERS)assert.ok(n[k]>220&&n[k]<380,`${k}: ${n[k]} of 1800`);assert.ok(!n.blast);
 });
 
 test('powers when used: speed and roller last a while; supply fills the team; fireworks land; slime is a pool; blast pushes the other team', () => {
@@ -243,11 +244,29 @@ test('a phone\'s item button: its use waits for the pick-up the replay hasn\'t r
   g.take('s0','bomb');run(g,60);assert.ok(g.fx.some(f=>f.k==='throw'&&f.by==='s0'),'thrown as soon as the bomb is in hand');
   // a use nobody's item matches is dropped after a while
   g.input({k:'use',id:'s0',it:'speed',t:g.ct,x:p.x,y:p.y,a:0});run(g,3200);assert.equal(p.uses.length,0);
-  // the blast waits for the replay to reach the moment it was pressed
-  g.take('s0','blast');const at=g.ct+300;g.input({k:'use',id:'s0',it:'blast',t:at,x:p.x,y:p.y,a:0});
+  // the blast (no item needed) waits for the replay to reach the moment it was pressed
+  assert.equal(p.item,null);const at=g.ct+300;g.input({k:'use',id:'s0',it:'blast',t:at,x:p.x,y:p.y,a:0});
   run(g,200);assert.ok(!g.fx.some(f=>f.k==='blast'));run(g,C.DELAY+400);assert.ok(g.fx.some(f=>f.k==='blast'&&f.by==='s0'));
   // robots use what they pick up
   const h=game(5);for(let i=0;i<6;i++)h.join('b'+i,'B'+i,{bot:true});h.start();run(h,90000);
   assert.ok(h.fx.length>=0);let used=0;for(const q of h.players.values())used+=q.powers;assert.ok(used>=3,`robots picked up ${used}`);
   assert.ok([...h.players.values()].every(q=>!q.item||h.ct-q.itemAt<7000),'and use them');
+});
+
+test('everyone\'s blast: no item needed, ready again after 8 s; pushed sprayers are dizzy 1.5 s and lose no paint; robots use it too', () => {
+  assert.equal(C.KNOCK.COOL,8000);assert.equal(C.POW.blast.STUN,1500);
+  const g=started(2),a=g.players.get('s0');g.orbs.length=0;
+  g.join('r0','R0',{bot:true});const r=g.players.get('r0');r.team=1-a.team;r.item=null;r.x=r.vx=a.x+40;r.y=r.vy=a.y;r.paint=60;
+  const press=t=>g.input({k:'use',id:'s0',it:'blast',t,x:a.x,y:a.y,a:0});
+  const blasts=()=>g.fx.filter(f=>f.k==='blast'&&f.by==='s0').length;
+  g.fx.length=0;assert.ok(press(g.ct)!==false);run(g,C.DELAY+200);assert.equal(blasts(),1,'it goes off');
+  assert.ok(Math.abs(r.vx-(a.x+40))>=100,'the robot flies');assert.ok(Math.abs(r.vstun-r.simT-C.POW.blast.STUN)<1,'dizzy 1.5 s after landing');
+  {const b=g.players.get('s1');b.x=a.x+30;b.y=a.y;b.safe=0;b.paint=55;r.safe=0;r.x=a.x-30;r.y=a.y;r.paint=44;g.blast('s0');assert.equal(b.paint,55,'no paint lost');assert.equal(r.paint,44);g.fx.length=0;}
+  const t1=g.T;press(g.ct);run(g,C.DELAY+200);assert.equal(blasts(),0,'not again straight away');
+  run(g,C.KNOCK.COOL);press(g.ct);run(g,C.DELAY+200);assert.equal(blasts(),1,'ready again after 8 s');
+  assert.ok(t1>0);
+  // robots: they blast the other team when someone is close
+  const h=game(5);for(let i=0;i<8;i++)h.join('b'+i,'B'+i,{bot:true});h.start();run(h,90000);
+  let n=0;for(const q of h.players.values())n+=q.blasts||0;assert.ok(n>=5,`robots blasted ${n} times`);
+  for(const q of h.players.values())assert.ok((q.blasts||0)<=Math.ceil(90000/C.KNOCK.COOL)+1,'no more often than the cool-down');
 });

@@ -162,7 +162,7 @@
   }
   function phase(was,ph){
     if(ph==='play'&&was==='count'){P.sfx.go();buzz(60);}
-    if(ph==='count'){closeAsk();emptySaid=false;mineOrbs.clear();myItem=null;drawItem();boostTo=rollTo=stunTo=-1e9;fly=null;landings.length=0;localFx.length=0;}
+    if(ph==='count'){closeAsk();emptySaid=false;kbAt=-1e9;mineOrbs.clear();myItem=null;drawItem();boostTo=rollTo=stunTo=-1e9;fly=null;landings.length=0;localFx.length=0;}
     if(ph==='end'){closeAsk();PA?.spray(false);if(S.end&&S.end.o!=='stop'){const w=S.end.win;PA?.jingle(w>=0&&w===mine?.team?'win':'lose');}}
     if(ph==='lobby'){closeAsk();PA?.spray(false);}
     if(ph==='pause'||ph==='end'||ph==='lobby')setDir(0,0,true);
@@ -257,6 +257,28 @@
     $('#itemName').textContent=ZH[myItem];window.PaintStage.drawOrbIcon($('#itemIcon'),myItem);
   }
   $('#item').onclick=()=>{P.sfx.unlock();useItem();};
+  /* Everyone's blast (2026-11-30, the teacher's idea): a button that is ready again C.KNOCK.COOL after each use. It goes
+     off here at once (the ring); the teacher's computer pushes the others when its replay gets to that moment. */
+  let kbAt=-1e9,kbWasReady=true;
+  const kbReady=t=>t-kbAt>=C.KNOCK.COOL;
+  function useKnock(){
+    const t=gameNow();if(!S||S.ph!=='play'||fly||t<stunTo||!kbReady(t))return;kbAt=t;
+    send({k:'use',it:'blast',t:Math.round(t),x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,a:0});
+    P.sfx.blast();buzz(40);localFx.push({id:localId--,k:'blast',x:pos.x,y:pos.y,at:t,by:myId(),w:String(mine.team)});
+  }
+  $('#kb').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();P.sfx.unlock();useKnock();});
+  let kbArt=-1;
+  function drawKnock(t){
+    if(kbArt!==window.PaintStage.art){kbArt=window.PaintStage.art;window.PaintStage.drawOrbIcon($('#kbIcon'),'blast');}
+    const b=$('#kb'),k=Math.max(0,Math.min(1,(t-kbAt)/C.KNOCK.COOL)),ok=k>=1&&!fly&&t>=stunTo;
+    b.style.setProperty('--p',k.toFixed(3));b.classList.toggle('wait',!ok);
+    if(ok&&!kbWasReady){b.classList.remove('ready');void b.offsetWidth;b.classList.add('ready');}kbWasReady=ok;
+  }
+  // no paint: red round the screen and a red bar that stays; low (under 20 %): a small orange note
+  function paintWarn(t){
+    const on=S.ph==='play'&&!!mine,pct=paintLeft/C.PAINT.FULL,roll=t<rollTo,empty=on&&!roll&&paintLeft<1,low=on&&!roll&&!empty&&pct<0.2;
+    $('#emptyWarn').classList.toggle('hidden',!empty||!$('#ask').classList.contains('hidden'));$('#lowWarn').classList.toggle('hidden',!low);$('#reload').classList.toggle('red',empty);
+  }
   function cancelPower(id){
     const m=mineOrbs.get(id);mineOrbs.delete(id);if(!m)return;
     if(!m.used){if(myOrb===id){myItem=null;drawItem();}return;}
@@ -334,7 +356,8 @@
     if(l>max){x*=max/l;y*=max/l;}knob.style.transform=`translate(${x}px,${y}px)`;joy.l=l;joy.a=Math.atan2(y,x);});
   const endJoy=e=>{if(e.pointerId!==joy.id)return;joy.id=null;joy.l=0;joyEl.classList.add('hidden');};
   cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
-  addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if((e.key===' '||e.key.toLowerCase()==='e')&&document.body.classList.contains('playing')){e.preventDefault();useItem();return;}});
+  addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if((e.key===' '||e.key.toLowerCase()==='e')&&document.body.classList.contains('playing')){e.preventDefault();useItem();return;}
+    if(['q','k'].includes(e.key.toLowerCase())&&document.body.classList.contains('playing')){e.preventDefault();useKnock();}});
   addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);e.preventDefault();}});
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   addEventListener('blur',()=>keys.clear());
@@ -474,7 +497,7 @@
       <p class="me-name">${esc(me?.name||'')}</p></div>
       <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">${counts}</p>
       <div class="tips4"><div>${ICON.walk}<b>拖动走路</b><span>手指按住画面拖</span></div><div>${ICON.paint}<b>走过就涂色</b><span>别队的格子也能抢</span></div>
-        <div>${ICON.ask}<b>颜料用完就答题</b><span>答对，颜料装满</span></div><div>${ICON.orb}<b>捡道具球</b><span>按右边的按钮使用</span></div></div>
+        <div>${ICON.ask}<b>颜料用完就答题</b><span>答对，颜料装满</span></div><div>${ICON.orb}<b>击飞＋道具</b><span>右下角按钮推开别队</span></div></div>
       <p class="hint">占得越久分越多 · 游戏开始时手机横拿</p>`,'lobby:'+S.p.length+':'+(mine?.team??'')+':'+S.nt+':'+mates);
     if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinMe);}
   }
@@ -520,7 +543,7 @@
     painting=moved&&!fly&&(paintLeft>=1||t<rollTo);PA?.spray(painting||painted);
     if(moved&&!hinted){hinted=true;$('#joyHint').classList.add('hidden');}
     // the can ran dry: say so, and open the questions (once)
-    if(S.ph==='play'&&paintLeft<1&&t>=rollTo&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);note('颜料用完了！按「装颜料」答题','gold');}
+    if(S.ph==='play'&&paintLeft<1&&t>=rollTo&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);}
     // my thrown bomb or slime lands (the bomb's middle is painted here at once; the teacher's computer adds the rest)
     while(landings.length&&t>=landings[0].t){const l=landings.shift(),W=C.POW;
       if(l.k==='bomb'){if(P.spray(grid,L,mine.team,l.x,l.y,1e9,null,W.bomb.R))gver++;trail.push({t:l.t,x:l.x,y:l.y,f:1,r:W.bomb.R,orb:l.orb});
@@ -545,7 +568,7 @@
     const dpr=cv.width/GW();
     const fxs=S.fx.filter(f=>!(f.by===myId()&&(f.k==='throw'||f.k==='blast'||f.k==='bomb'||f.k==='goo'))).concat(localFx);
     window.PaintStage.render(ctx,GW(),GH(),dpr,{grid,ver:gver,nt:S.nt,players:ps,fx:fxs,ct:t,orbs:(S.orbs||[]).filter(o=>!mineOrbs.has(o.id)),slime:S.slime},tn,{padR:SIDE,top:TOP,me:myId(),scale:1.05});
-    powerBadge(t);
+    powerBadge(t);drawKnock(t);paintWarn(t);
   }
   requestAnimationFrame(frame);
   setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();}},250);
@@ -554,5 +577,5 @@
   const ver=P.freshen(()=>!!room);if(ver)$('#ver').textContent='版本 '+ver;
   // test mode only: a script can hold a direction, read where I am and how much paint is left
   if(local||qp.has('debug'))window.__phone={get snaps(){return snapTimes;},get dbg(){return {fly,stunTo,boostTo,rollTo,t:gameNow(),mine:[...mineOrbs.keys()],orbs:(S?.orbs||[]).map(o=>[o.id,o.k,o.x,o.y]),pos};},get S(){return S;},get mine(){return mine;},get pos(){return pos;},get paint(){return paintLeft;},get grid(){return grid;},id:myId,
-    hold(dx,dy){forced=dx||dy?P.snapDir(dx,dy):null;if(dx||dy)face={fx:P.unit(dx,dy)[0],fy:P.unit(dx,dy)[1]};},openAsk,closeAsk,useItem,get item(){return myItem;}};
+    useKnock,hold(dx,dy){forced=dx||dy?P.snapDir(dx,dy):null;if(dx||dy)face={fx:P.unit(dx,dy)[0],fy:P.unit(dx,dy)[1]};},openAsk,closeAsk,useItem,get item(){return myItem;}};
 })();

@@ -50,9 +50,14 @@
        spokes and drops), free · fireworks: a second later five blobs of your colour land around the yard · slime:
        thrown like the bomb, a big pool of goo for 6 s; other teams walk at half speed in it · roller: for 6 s your
        spray is twice as wide and costs nothing · supply: everybody in your team gets +50 % paint. */
-    ORB:{MAX:4,FIRST:4000,EVERY:12000,R:28},
-    POWERS:['speed','blast','bomb','fireworks','slime','roller','supply'],
-    POW:{speed:{T:5000,K:1.6},blast:{R:96,PUSH:150,FLY:420,STUN:1000,SAFE:2500},bomb:{R:120,SPOKES:7,THROW:110,FLY:600},fireworks:{N:5,R:48,WAIT:1000},
+    // 2026-11-30 (the teacher, after playing): orbs came too slowly — one more every 6 s now, and more of them with more
+    // students (MAX + 1 for every PER students, at most TOP); the blast is no longer an orb but everyone's own skill.
+    ORB:{MAX:4,PER:5,TOP:10,FIRST:4000,EVERY:6000,R:28},
+    POWERS:['speed','bomb','fireworks','slime','roller','supply'],
+    // The blast: everyone's own button, ready again COOL ms after use; pushed sprayers fly, then are dizzy for STUN ms
+    // (no paint lost), and can't be pushed again for SAFE ms after a push.
+    KNOCK:{COOL:8000},
+    POW:{speed:{T:5000,K:1.6},blast:{R:96,PUSH:150,FLY:420,STUN:1500,SAFE:3000},bomb:{R:120,SPOKES:7,THROW:110,FLY:600},fireworks:{N:5,R:48,WAIT:1000},
       slime:{R:84,LIFE:6000,K:0.5},roller:{T:6000,BRUSH:52},supply:{ADD:0.5}},
     POWER_ZH:{speed:'加速',blast:'击飞',bomb:'颜料炸弹',fireworks:'颜色烟花',slime:'粘液',roller:'大滚筒',supply:'全队补给'},
     SKINS:['#f6d2b4','#e8b48c','#c98d62','#a86b44','#7d4a2c','#f1c39b']
@@ -166,7 +171,7 @@
     }
     function ready(p,k){
       const at=spawnAt(g.nt,p.team,k);
-      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,vfast:0,vstun:0,pw:null,roll:0,item:null,itemAt:0,uses:[],useAt:0,safe:0,powers:0,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
+      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,vfast:0,vstun:0,pw:null,roll:0,item:null,itemAt:0,uses:[],useAt:0,kbT:-1e9,kbAt:-1e9,safe:0,powers:0,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
         queue:shuffle(g.qs.map((_,i)=>i)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},botNext:0,goal:null,goalAt:0,stuck:null});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -296,16 +301,20 @@
       g.orbs.push(o);fx('orb',o.x,o.y,'',o.k);return o;
     }
     g.spawnOrb=spawnOrb;
+    const orbMax=()=>{let n=0;for(const p of g.players.values())if(p.bot||!p.away)n++;return Math.min(C.ORB.TOP,C.ORB.MAX+Math.floor(n/C.ORB.PER));};
+    g.orbMax=orbMax;
     function powers(T){
-      if(g.ct>=g.nextOrb){if(g.orbs.length<C.ORB.MAX){spawnOrb();if(g.ct<C.ORB.FIRST+100)spawnOrb();}g.nextOrb=g.ct+C.ORB.EVERY;}
+      if(g.ct>=g.nextOrb){if(g.orbs.length<orbMax()){spawnOrb();if(g.ct<C.ORB.FIRST+100)spawnOrb();}g.nextOrb=g.ct+C.ORB.EVERY;}
       // whoever's replay walks into an orb takes it (everybody is followed on the same clock: the first one there gets it)
       for(const p of order()){if((p.away&&!p.bot)||p.item)continue;
         for(const o of [...g.orbs])if((o.x-p.x)**2+(o.y-p.y)**2<C.ORB.R**2){g.orbs.splice(g.orbs.indexOf(o),1);take(p,o,T);break;}}
       for(const p of g.players.values()){
         if(p.bot&&p.item&&g.ct>=p.useAt)botUse(p,T);
+        if(p.bot&&g.ct-p.kbAt>=C.KNOCK.COOL+rnd()*3000&&g.ct>=p.vstun&&[...g.players.values()].some(q=>q.team!==p.team&&!q.away&&Math.hypot(q.x-p.x,q.y-p.y)<C.POW.blast.R*0.75)){p.kbAt=g.ct;blast(p);}
         // a phone's use waits until its item is here (the replay may not have reached the pick-up yet); the blast goes off
         // when the replay reaches the moment it was pressed (everybody where they were then)
         while(p.uses.length){const u=p.uses[0];
+          if(u.skill){if(T<u.t)break;p.uses.shift();blast(p);continue;}
           if(g.ct-u.got>3000){p.uses.shift();continue;}
           if(p.item!==u.k)break;if(u.k==='blast'&&T<u.t)break;
           p.uses.shift();use(p,u,T);}}
@@ -323,8 +332,11 @@
     }
     // a phone pressed its item button: [k, t (its game time), x, y (where it was), a (the way it faced)]
     function queueUse(p,m){
-      if(g.ph!=='play'||!C.POWERS.includes(m.it)||p.uses.length>3)return false;
       const t=Number(m.t),x=Number(m.x),y=Number(m.y),a=Number(m.a);
+      // everyone's own blast (not an item): at most once every KNOCK.COOL on the phone's own clock
+      if(m.it==='blast'&&g.ph==='play'){const tt=Number.isFinite(t)?clamp(t,g.T-3000,g.ct+1500):g.T;if(tt-p.kbT<C.KNOCK.COOL-300||p.uses.length>3)return false;
+        p.kbT=tt;p.uses.push({k:'blast',skill:1,t:tt});return true;}
+      if(g.ph!=='play'||!C.POWERS.includes(m.it)||p.uses.length>3)return false;
       p.uses.push({k:m.it,t:Number.isFinite(t)?t:g.T,x:Number.isFinite(x)?clamp(x,OX,OX+C.AW):p.x,y:Number.isFinite(y)?clamp(y,OY,OY+C.AH):p.y,a:Number.isFinite(a)?a:0,got:g.ct});
       return true;
     }
@@ -347,14 +359,18 @@
         for(let n=0;n<60&&spots.length<W.fireworks.N;n++){const i=Math.floor(rnd()*N);if(g.L.block[i]||g.L.pad[i]>=0)continue;const c=cellXY(i);
           if(spots.some(([x,y])=>Math.hypot(x-c.x,y-c.y)<140))continue;spots.push([Math.round(c.x),Math.round(c.y)]);}
         g.fires.push({at:g.ct+W.fireworks.WAIT,team:p.team,by:p.id,spots});fx('rocket',p.x,p.y,p.id,p.team+'|'+spots.flat().join(','));}
-      else if(k==='blast'){fx('blast',p.x,p.y,p.id,String(p.team));
-        // the other teams' sprayers near (where the replay has them): pushed straight away (each phone moves its own)
-        for(const q of g.players.values()){if(q.team===p.team||g.ct<q.safe||(q.away&&!q.bot))continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d>W.blast.R)continue;
-          const a=d>1?Math.atan2(q.y-p.y,q.x-p.x):rnd()*Math.PI*2;q.safe=g.ct+W.blast.SAFE;
-          if(q.bot){botPoint(q,q.simT);const to=walk(q.vx,q.vy,Math.cos(a),Math.sin(a),W.blast.PUSH);q.vx=to.x;q.vy=to.y;botPoint(q,q.simT+W.blast.FLY,0);
-            q.simT+=W.blast.FLY;q.vstun=q.simT+W.blast.STUN;q.dx=q.dy=0;q.mv=0;}
-          fx('knock',q.x,q.y,q.id,Math.round(a*100)/100+'|'+p.id);}}
+      else if(k==='blast')blast(p);
     }
+    // the blast: the other teams' sprayers near (where the replay has them) are pushed straight away (each phone moves its own)
+    function blast(p){
+      const W=C.POW.blast;fx('blast',p.x,p.y,p.id,String(p.team));p.blasts=(p.blasts||0)+1;
+      for(const q of g.players.values()){if(q.team===p.team||g.ct<q.safe||(q.away&&!q.bot))continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d>W.R)continue;
+        const a=d>1?Math.atan2(q.y-p.y,q.x-p.x):rnd()*Math.PI*2;q.safe=g.ct+W.SAFE;
+        if(q.bot){botPoint(q,q.simT);const to=walk(q.vx,q.vy,Math.cos(a),Math.sin(a),W.PUSH);q.vx=to.x;q.vy=to.y;botPoint(q,q.simT+W.FLY,0);
+          q.simT+=W.FLY;q.vstun=q.simT+W.STUN;q.dx=q.dy=0;q.mv=0;}
+        fx('knock',q.x,q.y,q.id,Math.round(a*100)/100+'|'+p.id);}
+    }
+    g.blast=id=>{const p=g.players.get(id);if(p)blast(p);};   // (tests)
     // a thrown bomb or slime lands
     function land(b){
       const p=g.players.get(b.by)||{team:b.team,steals:0,cells:0},who={...p,team:b.team,steals:0,cells:0};
