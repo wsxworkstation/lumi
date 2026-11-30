@@ -174,13 +174,15 @@
 
   /* What happened that this student should hear about. */
   let lastFx=-1;
+  const EV=window.HeistStage.EVENTS,SN=window.HeistStage.SAFE_NAMES;
+  const shakeMe=()=>{const g=$('#game');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');};
   const nameOf=id=>S?.p.find(p=>p.id===id)?.name||'?';
   function events(s){
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
     for(const f of s.fx){if(f.id<=lastFx)continue;const mineFx=f.by===myId();
       if(f.k==='steal'){const [vid,n,bonus]=String(f.w).split('|');
         if(mineFx){G.sfx.steal();buzz(40);note(`抢到 ${n} 颗！${Number(bonus)?' 通缉奖励 +1':''} 快回安全屋`,'gold');}
-        else if(vid===myId()){G.sfx.stolen();buzz([120,60,120]);note(`被 ${nameOf(f.by)} 抢走 ${n} 颗！`,'bad');}}
+        else if(vid===myId()){G.sfx.stolen();buzz([120,60,120]);shakeMe();note(`被 ${nameOf(f.by)} 抢走 ${n} 颗！`,'bad');}}
       else if(f.k==='bank'&&mineFx){G.sfx.bank();buzz(30);note(`存进 ${f.w} 颗 → 一共 ${mine?.score??''} 颗`,'good');}
       else if(f.k==='open'&&mineFx)G.sfx.open();
       else if(f.k==='alarm'&&mineFx)G.sfx.alarm();
@@ -189,9 +191,12 @@
         else if(mineFx){G.sfx[f.w]?.();buzz(20);}}
       else if(f.k==='slip'){if(f.w===myId()){G.sfx.banana();buzz([60,40,60]);note(`踩到 ${nameOf(f.by)} 的香蕉皮！`,'bad');}else if(mineFx)note(`${nameOf(f.w)} 踩到你的香蕉皮`,'gold');}
       else if(f.k==='busted'){const [vid,n]=String(f.w).split('|');G.sfx.busted();
-        if(vid===myId()){buzz([200,80,200]);note(`被警车撞到！${Number(n)?`宝石掉了 ${n} 颗，`:''}停 5 秒`,'bad');}
+        if(vid===myId()){buzz([200,80,200]);shakeMe();note(`被警车撞到！${Number(n)?`宝石掉了 ${n} 颗，`:''}停 5 秒`,'bad');}
         else if(mineFx)note(`警车撞到 ${nameOf(vid)}！${Number(n)?'快去捡宝石':''}`,'gold');}
-      else if(f.k==='last'){G.sfx.last();buzz(200);note('最后 30 秒！快回安全屋存宝石','bad');}}
+      else if(f.k==='last'){G.sfx.last();buzz([200,80,200]);note(`最后 60 秒！只剩${SN[Number(f.w)]}安全屋开着，宝石 ×2`,'bad');}
+      else if(f.k==='event'){const E=EV[f.w];G.sfx.event();buzz(60);if(E)note(`3 秒后：${E.ico} ${E.name}！`,'gold');}
+      else if(f.k==='evgo'){const s={rain:'rain',super:'gold',sweep:'siren',dark:'dark'}[f.w];if(s)G.sfx[s]();}
+      else if(f.k==='super'&&mineFx){buzz([60,40,60]);note(`超级金库 +${f.w}！快回安全屋`,'gold');}}
     lastFx=Math.max(lastFx,top);
   }
   let noteTimer=0;
@@ -371,6 +376,7 @@
     ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>'
     :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/></svg>';};
   $('#mute').onclick=()=>{if(!HA)return;HA.unlock();HA.mode=HA.mode==='off'?'on':'off';showMute();};showMute();
+  let lastBeat=0;
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   function drawHud(){
     const t=gameNow(),left=G.lenMs(S.len)-t,col=C.COLORS[mine?.col]||'#fff';
@@ -392,6 +398,11 @@
       $('#skillIco').innerHTML=`<img src="./img/sk-${k}.png" alt="" onerror="this.replaceWith('${K.ico}')">`;
       setText($('#skillHint'),k==='police'?'按住拖动指方向':'按一下使用');}
     sb.classList.toggle('aiming',!!aiming);
+    const ev=S.ev,et=$('#evTag');let tag='';
+    if(ev&&S.ph==='play'){const E=EV[ev.k];tag=t<ev.t0?`${E.ico} ${Math.ceil((ev.t0-t)/1000)} 秒后：${E.name}`:`${E.ico} ${E.name} · ${Math.max(0,Math.ceil((ev.t1-t)/1000))}`;}
+    else if(S.fs>=0&&S.ph==='play')tag=`只剩${SN[S.fs]}安全屋开着 · 宝石 ×2`;
+    setText(et,tag);et.classList.toggle('hidden',!tag);et.classList.toggle('final',!ev&&S.fs>=0);
+    if(S.ph==='play'&&(mine?.bag||0)>=C.GLOW&&now()-lastBeat>(S.fs>=0?560:850)){lastBeat=now();G.sfx.beat();}
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
   }
 
@@ -467,7 +478,7 @@
     });
     if(local)lastDrawn=Object.fromEntries(ps.filter(p=>p.id!==myId()&&!p.in).map(p=>[p.id,[p.x,p.y]]));   // (for the test scripts)
     const near=nearVault();
-    window.HeistStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,vs:S.v,ps,fx:S.fx,ld:S.ld,tr:S.tr,dr:S.dr,cr:S.cr},tn,
+    window.HeistStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,vs:S.v,ps,fx:S.fx,ld:S.ld,tr:S.tr,dr:S.dr,cr:S.cr,ev:S.ev,fs:S.fs},tn,
       {padR:SIDE,me:myId(),near:near?.id,aim:aiming?{x:pos.x,y:pos.y,a:aiming.a}:null});
   }
   requestAnimationFrame(frame);

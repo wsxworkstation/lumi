@@ -125,9 +125,9 @@ test('the leader (most banked gems) is wanted: robbing them gives one more', () 
   P(g,'s2').score=10;run(g,50);assert.equal(g.leader,'','two level: nobody');
 });
 
-test('dashing needs a charge: none at the start, one for each right answer (at most 2), used up missed or not', () => {
+test('dashing needs a charge: one at the start, one for each right answer (at most 2), used up missed or not', () => {
   const g=started(2),p=place(g,'s0',600,75);
-  assert.equal(p.charges,0);assert.equal(g.input({k:'dash',id:'s0',dx:1,dy:0,t:g.ct}),null,'no charge');
+  assert.equal(p.charges,1,'one to start with');p.charges=0;assert.equal(g.input({k:'dash',id:'s0',dx:1,dy:0,t:g.ct}),null,'no charge');
   const v=g.vaults[0];
   for(let i=0;i<3;i++){place(g,'s0',v.x,v.y+20);run(g,REF);g.input({k:'open',id:'s0',v:v.id});right(g,'s0');}
   assert.equal(p.charges,C.DASH.MAX,'at most 2');
@@ -168,8 +168,48 @@ test('time up: the most banked gems wins; carried gems do not count; the same ge
   const tsv=G.resultTable(e).split('\n');assert.equal(tsv.length,4,'robots are left out');assert.match(tsv[0],/宝石/);
 });
 
-test('the last 30 seconds are announced', () => {
-  const g=started(1);g.len=3;run(g,G.lenMs(3)-C.LAST+100);assert.ok(g.fx.some(f=>f.k==='last'));
+test('the last 60 s: one safe house open, no door protection, every vault gives double', () => {
+  const g=started(3);g.len=3;g.nextEv=1e12;run(g,G.lenMs(3)-C.FINAL.T-200);assert.equal(g.final,-1);
+  run(g,400);assert.ok(g.final>=0&&g.final<4);assert.ok(g.fx.some(f=>f.k==='last'&&f.w===String(g.final)));
+  const open=g.final,closed=(open+1)%4,p=P(g,'s0');
+  // banking only in the open one
+  p.bag=5;place(g,'s0',...C.SAFE[closed]);run(g,50);assert.equal(p.bag,5,'a closed safe house banks nothing');
+  place(g,'s0',...C.SAFE[open]);run(g,50);assert.equal(p.bag,0);assert.equal(p.score,5);
+  // the doors lose their protection (only inside the open one is safe)
+  const b=P(g,'s1'),[sx,sy]=C.SAFE[open];b.bag=3;place(g,'s1',sx+C.SAFE_R+10,sy);assert.ok(g.stealable('s2','s1'),'at the door');
+  place(g,'s1',...C.SAFE[closed]);assert.ok(g.stealable('s2','s1'),'inside a closed one');
+  place(g,'s1',sx,sy);assert.ok(!g.stealable('s2','s1'),'inside the open one');
+  // double gems
+  const v=g.vaults.find(v=>v.tier===2&&v.st===0);place(g,'s2',v.x,v.y+20);g.input({k:'open',id:'s2',v:v.id});right(g,'s2');assert.equal(P(g,'s2').bag,4);
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.fs,open);
+});
+
+test('events: announced 3 s ahead, about every 50 s, none in the last 60 s', () => {
+  const g=started(2);g.len=5;
+  run(g,C.EVENT.FIRST-100);assert.equal(g.ev,null);run(g,200);
+  assert.ok(g.ev);assert.ok(g.fx.some(f=>f.k==='event'));assert.equal(g.ev.t0-g.ev.at,C.EVENT.WARN);
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.ev.k,g.ev.k);
+  let kinds=new Set([g.ev.k]),last=g.ev.k;
+  for(let t=0;t<G.lenMs(5)&&g.ph==='play';t+=500){g.tick(500);if(g.ev&&g.ev.k!==last){assert.notEqual(g.ev.k,last,'never the same twice in a row');last=g.ev.k;kinds.add(last);}
+    if(g.final>=0)assert.equal(g.ev,null,'none in the last 60 s');}
+  assert.ok(kinds.size>=3,`kinds ${[...kinds]}`);
+});
+
+test('gem rain fills the ground; the super vault gives 10 to the first right answer', () => {
+  const g=started(2);g.nextEv=1e12;g.startEvent('rain');run(g,C.EVENT.WARN+C.EVENT.RAIN.T+100);
+  assert.ok(g.drops.length>=25,`gems on the ground ${g.drops.length}`);assert.equal(g.ev,null,'over');
+  g.startEvent('super');run(g,C.EVENT.WARN+50);const v=g.vaults.find(v=>v.super);assert.ok(v&&v.tier===3);
+  place(g,'s0',v.x,v.y+20);run(g,REF);g.input({k:'open',id:'s0',v:v.id});right(g,'s0');
+  assert.ok(P(g,'s0').bag>=C.EVENT.SUPER.GEMS);assert.ok(!v.super);assert.ok(g.fx.some(f=>f.k==='super'));
+});
+
+test('police sweep: cars cross on their own and hit anyone (3 s still); blackout is in the snapshot', () => {
+  const g=started(2);g.nextEv=1e12;g.startEvent('sweep');run(g,C.EVENT.WARN+100);
+  assert.ok(g.cars.length>=1);assert.equal(g.cars[0].by,'');
+  const c=g.cars[0],p=place(g,'s0',(c.x0+c.x1)/2,(c.y0+c.y1)/2);p.bag=4;
+  run(g,C.SKILL.POLICE.WARN+1400);assert.equal(p.bag,0);assert.ok(p.stun>g.ct&&p.stun<=g.ct+C.EVENT.SWEEP.STUN);
+  run(g,C.EVENT.SWEEP.T);g.startEvent('dark');run(g,C.EVENT.WARN+100);
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.ev.k,'dark');assert.ok(s.ct>=s.ev.t0&&s.ct<s.ev.t1);
 });
 
 test('snapshots unpack to the same state', () => {

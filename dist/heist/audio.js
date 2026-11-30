@@ -1,12 +1,17 @@
-/* 午夜怪盗 — sound effects, all made by the program (Web Audio): nothing to download, no copyright questions.
-   window.HeistAudio: setup({key}) · unlock() (after a tap) · mode 'on' | 'off' · sfx(name).
-   (A rough first version: no music yet. Sound files can be added later the way 星环防线 does it.) */
+/* 午夜怪盗 — music and sound effects, all made by the program (Web Audio): nothing to download, no copyright questions.
+   window.HeistAudio: setup({key}) · unlock() (after a tap) · mode 'all' (music and effects) | 'sfx' | 'off' · sfx(name) ·
+   music('main' | 'fast' | null) · musicLevel.
+   The music (the teacher's computer only; 2026-11-30): a sneaky groove written while it plays — kick, snare, hats, a
+   plucked bass line and a sparse melody over a chord progression that changes every two bars; a new progression every
+   eight bars and a new melody every four, so it never loops the same way. 'fast' (the last 60 s) is quicker and busier. */
 (root=>{
   'use strict';
-  let ac=null,out=null,mode='on',key='lumi-heist-sound',noiseBuf=null;
+  let ac=null,out=null,mode='all',key='lumi-heist-sound',noiseBuf=null,musLevel=0.4;
   const A={};
-  A.setup=(o={})=>{key=o.key||key;try{const m=localStorage.getItem(key);if(m==='on'||m==='off')mode=m;}catch{}};
-  Object.defineProperty(A,'mode',{get:()=>mode,set:m=>{mode=m==='off'?'off':'on';try{localStorage.setItem(key,mode);}catch{}}});
+  const norm=m=>m==='off'?'off':m==='sfx'?'sfx':'all';   // (old settings said 'on')
+  A.setup=(o={})=>{key=o.key||key;if(o.music!=null)musLevel=o.music;try{const m=localStorage.getItem(key);if(m)mode=norm(m);}catch{}};
+  Object.defineProperty(A,'mode',{get:()=>mode,set:m=>{mode=norm(m);try{localStorage.setItem(key,mode);}catch{}if(mode!=='all')A.music(null);}});
+  Object.defineProperty(A,'musicLevel',{get:()=>musLevel,set:v=>{musLevel=v;if(mus)mus.gain.gain.setTargetAtTime(v,ac.currentTime,0.1);}});
   A.unlock=()=>{
     if(typeof AudioContext==='undefined'&&typeof webkitAudioContext==='undefined')return;
     if(!ac){ac=new (root.AudioContext||root.webkitAudioContext)();out=ac.createGain();out.gain.value=0.5;
@@ -43,6 +48,10 @@
     gold:()=>{[784,988,1175,1568,1976].forEach((f,i)=>tone('triangle',f,i*0.06,0.22,0.07));},
     last:()=>{for(let i=0;i<3;i++)tone('square',1046,i*0.22,0.12,0.06);},
     empty:()=>tone('triangle',[300,200],0,0.12,0.06),
+    event:()=>{[660,880,1175].forEach((f,i)=>{tone('square',f,i*0.16,0.12,0.06);tone('square',f,0.55+i*0.16,0.12,0.06);});},   // an event is coming
+    rain:()=>{for(let i=0;i<9;i++)tone('sine',1400+Math.random()*1600,i*0.05,0.15,0.06);},
+    dark:()=>{tone('sawtooth',[600,60],0,0.7,0.08);noise(0,0.5,0.15,2000,200,0.8);},
+    beat:()=>{tone('sine',[90,50],0,0.16,0.3);tone('sine',[80,45],0.2,0.18,0.22);},   // a heartbeat (carrying a lot)
     skill:()=>{[659,880,1175,1568].forEach((f,i)=>tone('triangle',f,i*0.05,0.16,0.07));},
     shield:()=>{tone('sine',[440,880],0,0.3,0.09);tone('sine',[660,1320],0.05,0.3,0.05);},
     invis:()=>{noise(0,0.35,0.18,3000,600,0.8);tone('sine',[900,300],0,0.35,0.05);},
@@ -55,6 +64,41 @@
     end:()=>{[784,659,523,392].forEach((f,i)=>tone('triangle',f,i*0.14,0.22,0.08));}
   };
   A.sfx=name=>{if(mode==='off'||!ac||ac.state!=='running'||!SFX[name])return;try{SFX[name]();}catch{}};
+
+  /* ── The music ── */
+  let mus=null;
+  const midi=n=>440*Math.pow(2,(n-69)/12);
+  const PROGS=[[0,-4,-2,-5],[0,5,3,-2],[0,-2,-4,-5],[0,3,-2,5],[0,-5,-4,-2]];   // chord roots (semitones from A) for each two bars
+  const PENTA=[0,3,5,7,10,12,15];
+  function hit(dest,type,f,t,len,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type;
+    if(Array.isArray(f)){o.frequency.setValueAtTime(f[0],t);o.frequency.exponentialRampToValueAtTime(f[1],t+len);}else o.frequency.setValueAtTime(f,t);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.006);g.gain.exponentialRampToValueAtTime(0.0001,t+len);o.connect(g);g.connect(dest);o.start(t);o.stop(t+len+0.02);}
+  function hiss(dest,t,len,vol,f,type='highpass'){const s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;fl.type=type;fl.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+len);s.connect(fl);fl.connect(g);g.connect(dest);s.start(t,Math.random()*0.5);s.stop(t+len+0.02);}
+  function newMelody(){const m=[];for(let i=0;i<32;i++)m.push(Math.random()<(i%4===0?0.5:0.22)?PENTA[Math.floor(Math.random()*PENTA.length)]:null);return m;}
+  function step(i,t){
+    const M=mus,s=i%16,fast=M.name==='fast',D=M.gain;
+    if(i%128===0)M.prog=PROGS[Math.floor(Math.random()*PROGS.length)];
+    if(i%64===0)M.mel=newMelody();
+    const root=45+M.prog[Math.floor(i/32)%4];
+    if(s===0||s===8||(fast&&(s===4||s===12))||(s===10&&Math.random()<0.35))hit(D,'sine',[130,42],t,0.2,0.55);          // kick
+    if(s===4||s===12)hiss(D,t,0.12,0.22,1700,'bandpass');                                                               // snare
+    if(fast||s%2===0)hiss(D,t,s%4===2?0.06:0.03,s%4===2?0.09:0.05,7000);                                                // hats
+    const bass={0:0,3:0,6:7,8:0,11:3,14:5}[s];if(bass!=null)hit(D,'triangle',midi(root+bass),t,0.17,0.32);               // plucked bass
+    const n=M.mel[i%32];if(n!=null&&(fast||s%2===0)){hit(D,'square',midi(root+24+n),t,0.09,0.035);hit(D,'triangle',midi(root+24+n),t+0.18,0.08,0.015);}   // the melody (and a soft echo)
+    if(fast&&s===0&&Math.floor(i/16)%2===0)hit(D,'sawtooth',[midi(root+36),midi(root+31)],t,0.35,0.03);              // a siren-like stab
+  }
+  function schedule(){if(!mus)return;while(mus.next<ac.currentTime+0.25){step(mus.i,mus.next);mus.next+=60/mus.bpm/4;mus.i++;}}
+  A.music=name=>{
+    if(!ac||ac.state!=='running'||mode!=='all')name=null;
+    if((mus?.name||null)===(name||null))return;
+    if(mus){clearInterval(mus.timer);const g=mus.gain;g.gain.setTargetAtTime(0.0001,ac.currentTime,0.3);setTimeout(()=>g.disconnect(),2000);mus=null;}
+    if(!name)return;
+    const gain=ac.createGain();gain.gain.value=musLevel;gain.connect(out);
+    mus={name,gain,i:0,next:ac.currentTime+0.12,bpm:name==='fast'?134:104,prog:PROGS[0],mel:newMelody(),timer:0};
+    mus.timer=setInterval(schedule,40);schedule();
+  };
+  Object.defineProperty(A,'playing',{get:()=>!!mus});
   A.names=Object.keys(SFX);
   root.HeistAudio=A;
 })(globalThis);

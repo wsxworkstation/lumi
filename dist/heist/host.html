@@ -34,8 +34,9 @@
         <h2>设定</h2>
         <p class="msgs">一局几分钟</p>
         <div class="seg" id="len"><button data-l="3">3<small>分钟</small></button><button data-l="4">4<small>分钟</small></button><button data-l="5" class="on">5<small>分钟</small></button><button data-l="6">6<small>分钟</small></button><button data-l="7">7<small>分钟</small></button></div>
-        <p class="msgs">音效（这台电脑）</p>
-        <div class="seg" id="sound"><button data-m="on" class="on">开</button><button data-m="off">静音</button></div>
+        <p class="msgs">声音（这台电脑）</p>
+        <div class="seg" id="sound"><button data-m="all" class="on">音乐＋音效</button><button data-m="sfx">只有音效</button><button data-m="off">静音</button></div>
+        <div class="row" style="margin-top:10px"><span class="msgs" style="margin:0">音乐大小</span><input id="musicVol" type="range" min="0" max="100" value="40" style="flex:1"></div>
       </section>
       <section class="panel how">
         <h2>怎么玩</h2>
@@ -46,6 +47,8 @@
           <li>按「冲刺」撞到别人，<b>抢走他身上一半的宝石</b>。冲刺要靠答题：<b>每答对 1 题得 1 次</b>，最多存 2 次，没撞到人也算用掉。第一名头上有「通缉」，抢他多拿 1 颗。</li>
           <li>公平：安全屋外面一圈是<b>保护区</b>，站在里面不会被抢（守在门口没用）；被抢的人有 3 秒保护罩，同一个人 10 秒内不能被同一人再抢。</li>
           <li>每次存进 <b>3 颗以上</b>，安全屋送你一个<b>技能</b>（一次一个）：保护罩、隐身、加速鞋、香蕉皮、粘液、<b>警车</b>（按住拖动指一条线，先红 1 秒，开过去撞到的人宝石全掉在地上、停 5 秒）。地上的宝石谁都可以捡。</li>
+          <li>大约每 50 秒一个<b>突发事件</b>（先倒数 3 秒）：💎 宝石雨、🏦 超级金库 +10、🚨 全城警报（警车满街跑）、🌑 停电（手机只看得到身边）。</li>
+          <li>背 <b>6 颗以上会发光</b>，大家都看得到。<b>最后 60 秒只剩一个安全屋开着</b>，门口不再保护，所有箱子宝石 ×2。</li>
           <li>时间到，<b>存进安全屋最多的人赢</b>（还背在身上的不算）。</li>
         </ol>
       </section>
@@ -69,6 +72,8 @@
       <div class="ctrl"><span class="rate" id="rate"></span><button class="btn" id="hsound" data-quiet></button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
     </div>
     <div id="banner" class="banner hidden"></div>
+    <div id="eventBig" class="event-big hidden"></div>
+    <div id="feed" class="feed"></div>
     <div id="count3" class="count-big hidden"></div>
     <div class="end-panel hidden" id="end"></div>
   </div>

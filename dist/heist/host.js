@@ -10,7 +10,9 @@
   const HID=(()=>{let h='';try{h=sessionStorage.getItem('lumi-heist-hid')||'';}catch{}if(!/^[a-z0-9]{8}$/.test(h)){h=(Math.random().toString(36)+'00000000').slice(2,10);try{sessionStorage.setItem('lumi-heist-hid',h);}catch{}}return h;})();
   const VER=document.querySelector('meta[name="heist-version"]')?.content||'';
   G.pressFeedback();
-  const HA=window.HeistAudio;HA?.setup({key:'lumi-heist-host-sound'});
+  const HA=window.HeistAudio;let musicVol=0.4;
+  try{const v=localStorage.getItem('lumi-heist-music-vol');if(v!==null&&Number(v)>=0&&Number(v)<=1)musicVol=Number(v);}catch{}
+  HA?.setup({key:'lumi-heist-host-sound',music:musicVol});
   const game=G.createGame({check:(q,v)=>window.LumiQuiz.check(q,v)});
   try{const m=Number(localStorage.getItem('lumi-heist-len'));if(m>=C.MINUTES[0]&&m<=C.MINUTES[1])game.len=m;}catch{}
   // Opened from the computer's folder (file://…): students still need the website address.
@@ -107,9 +109,12 @@
   const showLen=()=>$('#len').querySelectorAll('button').forEach(b=>b.classList.toggle('on',Number(b.dataset.l)===Number(game.len)));
   $('#len').onclick=e=>{const b=e.target.closest('[data-l]');if(!b||game.ph!=='lobby')return;game.len=Number(b.dataset.l);try{localStorage.setItem('lumi-heist-len',String(game.len));}catch{}showLen();};
   showLen();
-  const showSound=()=>{const m=HA?.mode||'on';$('#sound').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));$('#hsound').textContent=m==='off'?'静音':'音效 开';};
+  const SOUND_TXT={all:'音乐＋音效',sfx:'只有音效',off:'静音'};
+  const showSound=()=>{const m=HA?.mode||'all';$('#sound').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));$('#hsound').textContent=SOUND_TXT[m];};
   $('#sound').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||!HA)return;HA.unlock();HA.mode=b.dataset.m;showSound();};
-  $('#hsound').onclick=()=>{if(!HA)return;HA.unlock();HA.mode=HA.mode==='off'?'on':'off';showSound();};
+  $('#hsound').onclick=()=>{if(!HA)return;HA.unlock();HA.mode={all:'sfx',sfx:'off',off:'all'}[HA.mode];showSound();};
+  $('#musicVol').value=Math.round(musicVol*100);
+  $('#musicVol').oninput=e=>{musicVol=Number(e.target.value)/100;if(HA)HA.musicLevel=musicVol;try{localStorage.setItem('lumi-heist-music-vol',String(musicVol));}catch{}};
   showSound();
 
   /* ── The thieves ── */
@@ -218,16 +223,32 @@
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
   let lastFx=0,lastCount=-1,bannerAt=-1e9,bannerTxt='';
-  const SND={steal:'steal',bank:'bank',open:'open',alarm:'alarm',last:'last',slip:'banana',busted:'busted',skill:'skill'};
+  const SND={steal:'steal',bank:'bank',open:'open',alarm:'alarm',last:'last',slip:'banana',busted:'busted',skill:'skill',event:'event',super:'gold'};
+  const EVS=window.HeistStage.EVENTS,SN=window.HeistStage.SAFE_NAMES,GO={rain:'rain',super:'gold',sweep:'siren',dark:'dark'};
+  // who robbed whom (the last few, at the side of the big screen), and a shake of the picture
+  const feed=[];const addFeed=html=>{feed.push({html,at:performance.now()});if(feed.length>4)feed.shift();};
+  const who=id=>{const p=game.players.get(id);return p?`<b style="color:${colorOf(p)}">${esc(p.name)}</b>`:'?';};
+  const shake=()=>{cv.classList.remove('shake');void cv.offsetWidth;cv.classList.add('shake');};
   function frame(){
     requestAnimationFrame(frame);
     if($('#stage').classList.contains('hidden'))return;
     step();   // (the game moves on every frame the screen draws, not only 30 times a second: walking looked jerky)
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph;
-    window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],fx:g.fx,ld:g.leader,tr:g.traps,dr:g.drops,cr:g.cars},now,{top:64,host:true});
+    window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],fx:g.fx,ld:g.leader,tr:g.traps,dr:g.drops,cr:g.cars,ev:g.ev,fs:g.final},now,{top:64,host:true});
+    HA?.music(ph==='play'||ph==='count'?(g.final>=0?'fast':'main'):null);
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(SND[f.k])G.sfx[SND[f.k]]();
       if(f.k==='use'){if(f.w==='police'){G.sfx.siren();const p=g.players.get(f.by);bannerTxt=`<b><img class="b-ico" src="./img/sk-police.png" alt="">警车</b> ${esc(p?.name||'')} 叫了警车！看到红线快闪开`;bannerAt=now;}else G.sfx[f.w]?.();}
-      if(f.k==='last'){bannerTxt='<b>最后 30 秒！</b> 背着的宝石要存进安全屋才算分';bannerAt=now;}}
+      if(f.k==='last'){bannerTxt=`<b>最后 60 秒！</b> 只剩${SN[Number(f.w)]}安全屋开着，宝石 ×2，门口不再保护`;bannerAt=now;}
+      if(f.k==='evgo'&&GO[f.w])G.sfx[GO[f.w]]();
+      if(f.k==='steal'){const [vid,n,b]=String(f.w).split('|');addFeed(`${who(f.by)} 抢走 ${who(vid)} ${Number(n)+Number(b||0)} 颗`);shake();}
+      if(f.k==='busted'){const [vid,n]=String(f.w).split('|');addFeed(`🚓 ${who(vid)} 被警车撞到${Number(n)?`，掉了 ${n} 颗`:''}`);shake();}
+      if(f.k==='slip')addFeed(`🍌 ${who(f.w)} 踩到香蕉皮`);
+      if(f.k==='super')addFeed(`🏦 ${who(f.by)} 打开超级金库 +${f.w}`);}
+    setHtml($('#feed'),feed.filter(x=>now-x.at<7000).map(x=>`<p style="opacity:${Math.min(1,(7000-(now-x.at))/1000)}">${x.html}</p>`).join(''));
+    // an event: big words and a countdown for 3 s, then a line while it runs
+    const ev=g.ev,eb=$('#eventBig');let big='';
+    if(ev&&ph==='play'&&g.ct<ev.t0){const E=EVS[ev.k];big=`<i>${E.ico}</i><b>${E.name}</b><em>${Math.ceil((ev.t0-g.ct)/1000)}</em><small>${E.tip}</small>`;}
+    if(eb.dataset.h!==big){eb.dataset.h=big;eb.innerHTML=big;eb.classList.toggle('hidden',!big);}
     // the top bar: time left, the five richest thieves
     const left=G.lenMs(g.len)-g.ct;
     setHtml($('#clock'),mmss(ph==='count'?G.lenMs(g.len):left));
@@ -236,8 +257,10 @@
     const rich=[...g.players.values()].sort((a,b)=>(b.score||0)-(a.score||0)||a.seq-b.seq).slice(0,5);
     setHtml($('#board'),rich.map((p,i)=>`<span class="rk ${p.id===g.leader?'wanted':''}" style="--c:${colorOf(p)}"><em>${i+1}</em><b>${esc(p.name)}</b><i class="gem"></i>${p.score||0}</span>`).join(''));
     $('#pause').textContent=g.ph==='pause'?'继续':'暂停';
-    const show=ph==='play'&&now-bannerAt<4500?bannerTxt:'';
-    setHtml($('#banner'),show);$('#banner').classList.toggle('hidden',!show);$('#banner').classList.toggle('hot',show.includes('30'));
+    let show=ph==='play'&&now-bannerAt<4500?bannerTxt:'';
+    if(!show&&ph==='play'&&ev&&g.ct>=ev.t0){const E=EVS[ev.k];show=`<b>${E.ico} ${E.name}</b> ${E.tip} · ${Math.max(0,Math.ceil((ev.t1-g.ct)/1000))}`;}
+    if(!show&&ph==='play'&&g.final>=0)show=`<b>只剩${SN[g.final]}安全屋开着</b> 宝石 ×2 · 门口不再保护`;
+    setHtml($('#banner'),show);$('#banner').classList.toggle('hidden',!show);$('#banner').classList.toggle('hot',ph==='play'&&g.final>=0);
     const c3=$('#count3');
     if(g.ph==='count'){const n=Math.max(1,Math.ceil(g.cd/1000));c3.classList.remove('hidden');
       if(n!==lastCount){lastCount=n;c3.textContent=n;c3.classList.remove('bump');void c3.offsetWidth;c3.classList.add('bump');G.sfx.count();}}

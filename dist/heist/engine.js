@@ -15,6 +15,11 @@
    are slow), the police car (point a line: it turns red for 1 s with a siren, then a car drives along it right across
    the square; whoever it hits drops everything they carry and stands still 5 s). Dropped gems lie on the ground for
    anyone to pick up (30 s).
+   More thrill (2026-11-30, "还是没那么刺激"): every ~50 s an event, announced 3 s ahead — gem rain (gems all over the
+   ground), a super vault in the middle (+10 to the first right answer), a police sweep (cars cross the square on their
+   own), a blackout (phones only see round their own thief). The last 60 s: only one safe house stays open, the doors
+   lose their protection and every vault gives double. Thieves carrying 6 gems or more glow (a target for everyone);
+   robbing the same person again waits only 5 s; everyone starts with one dash.
    The teacher's computer is the referee: it runs createGame, checks every answer (phones never get the answers), moves
    everyone else between messages and decides every steal and hit. A phone walks its own thief and is trusted with where
    it is; it tells the computer when it starts, stops or turns; everyone else is drawn from the snapshots. */
@@ -25,9 +30,9 @@
     R:18,                                   // a thief's size
     SPEED:220,                              // px a second
     SLOW:{PER:0.03,MIN:0.55},               // each gem carried: 3 % slower (at most 45 % slower) — greed has a price
-    DASH:{T:220,SPEED:700,COOL:1000,REACH:22,MAX:2,START:0},   // a dash: 0.22 s, about 150 px; touching someone (plus REACH) robs them;
+    DASH:{T:220,SPEED:700,COOL:1000,REACH:22,MAX:2,START:1},   // a dash: 0.22 s, about 150 px; touching someone (plus REACH) robs them;
                                             // each dash uses a charge (one a right answer, at most 2), missed or not
-    STEAL:{PART:0.5,SHIELD:3000,PAIR:10000,BOUNTY:1},
+    STEAL:{PART:0.5,SHIELD:3000,PAIR:5000,BOUNTY:1},
     OUT:1500,                               // just out of a vault with gems: 1.5 s nobody can rob you
     GEMS:{TIER:[0,1,2,4],STREAK:3,BONUS:1}, // a vault's gems by its ring (bronze, silver, gold); every third right answer in a row: 1 more
     VAULT:{R:20,REACH:64,REFILL:[0,[5000,7000],[6000,9000],[9000,12000]],LOCK:6000,COOL:2500},   // (2026-11-30: more vaults, filled again sooner — 「盒子不够」)   // a wrong answer: that vault is locked for you 6 s, and no vault for 2.5 s
@@ -39,9 +44,14 @@
       [505,337,3],[695,337,3],[300,215,2],[900,215,2],[300,460,2],[900,460,2],[600,630,1],[180,205,1],[1020,205,1],[180,470,1],[1020,470,1],[480,60,1]],
     SKILL:{GET:3,LIST:['shield','invis','boots','banana','slime','police'],SHIELD:8000,INVIS:5000,BOOTS:{T:5000,K:1.6},
       BANANA:{R:22,STUN:1500,LIFE:45000},SLIME:{R:60,T:5000,K:0.4},POLICE:{WARN:1000,SPEED:1100,HALF:32,STUN:5000}},
-    DROP:{LIFE:30000,MAX:80,R:10},          // gems on the ground: 30 s, at most 80, picked up by walking over them
+    DROP:{LIFE:30000,MAX:110,R:10},         // gems on the ground: 30 s, at most 110, picked up by walking over them
+    GLOW:6,                                 // carrying this many: you glow (everyone sees a target)
+    FINAL:{T:60000,X:2},                    // the last 60 s: one safe house open, no door protection, every vault gives ×2
+    // events: the first at 45 s, then every 45–55 s (none in the last 60 s), each announced WARN ms ahead
+    EVENT:{FIRST:45000,EVERY:[45000,55000],WARN:3000,LIST:['rain','super','sweep','dark'],
+      RAIN:{T:8000,EVERY:240},SUPER:{GEMS:10,T:25000},SWEEP:{T:10000,EVERY:1300,STUN:3000},DARK:{T:10000,R:170}},
     LOOKS:6,                                // six thief looks (Codex's pictures), the student picks one
-    COUNT:3000,AWAY:10000,MAX_PLAYERS:40,MINUTES:[3,7],LAST:30000,MOVE_OK:260,   // MOVE_OK: a phone's place is taken unless it is this far off
+    COUNT:3000,AWAY:10000,MAX_PLAYERS:40,MINUTES:[3,7],LAST:60000,MOVE_OK:260,   // MOVE_OK: a phone's place is taken unless it is this far off
     COLORS:['#ff5c7a','#3dd6ff','#ffd23f','#7dff6b','#ff9a3d','#c08bff','#ff6bd6','#3dffc8','#6b9bff','#ffffff','#ffb3a1','#b8ff3d'],
     BOT:[4000,9000]                         // a robot answers in 4–13 s
   };
@@ -76,6 +86,8 @@
   // where a police car is at t (null before it starts driving)
   const carAt=(c,t)=>{if(t<c.t0)return null;const k=clamp((t-c.t0)/Math.max(1,c.t1-c.t0),0,1);return {x:c.x0+(c.x1-c.x0)*k,y:c.y0+(c.y1-c.y0)*k,k};};
   const inSafe=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<C.SAFE_R**2);
+  // which safe house a place is in (-1: none)
+  const safeAt=(x,y)=>C.SAFE.findIndex(([sx,sy])=>(x-sx)**2+(y-sy)**2<C.SAFE_R**2);
   const inGuard=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<(C.SAFE_R+C.GUARD)**2);
   const nearestSafe=(x,y)=>C.SAFE.reduce((a,s)=>Math.hypot(s[0]-x,s[1]-y)<Math.hypot(a[0]-x,a[1]-y)?s:a);
   const vaultCount=n=>clamp(Math.round(10+n*0.8),16,C.SPOTS.length);
@@ -106,7 +118,8 @@
   function createGame(opt={}){
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
     const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,qs:[],players:new Map(),kicked:[],seq:0,vaults:[],fx:[],id:1,leader:'',lastCall:false,
-      traps:[],drops:[],cars:[],qStat:[],end:null,tally:{right:0,steals:0,banked:0,opened:0,skills:0}};
+      traps:[],drops:[],cars:[],qStat:[],end:null,tally:{right:0,steals:0,banked:0,opened:0,skills:0},
+      final:-1,ev:null,nextEv:1e12,lastEv:'',evTick:0};
     const here=p=>p.bot||!p.away;
     const live=()=>g.ph==='play';
     const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
@@ -201,7 +214,9 @@
       else if(ok&&p.st.first.get(i)===false)p.st.fixed.add(i);
       p.gain=0;p.in=0;
       if(ok){p.st.right++;g.tally.right++;p.streak++;
-        p.gain=C.GEMS.TIER[v?.tier||1]+(p.streak%C.GEMS.STREAK===0?C.GEMS.BONUS:0);p.bag+=p.gain;p.opened++;g.tally.opened++;
+        // the super vault (an event): 10; the last 60 s: double
+        p.gain=(v?.super?C.EVENT.SUPER.GEMS:C.GEMS.TIER[v?.tier||1])*(g.final>=0?C.FINAL.X:1)+(p.streak%C.GEMS.STREAK===0?C.GEMS.BONUS:0);p.bag+=p.gain;p.opened++;g.tally.opened++;
+        if(v?.super){v.super=false;fx('super',v.x,v.y,p.id,p.gain);}
         p.charges=Math.min(C.DASH.MAX,(p.charges||0)+1);
         p.sh=Math.max(p.sh,g.ct+C.OUT);p.queue.push(i);
         if(v){const R=C.VAULT.REFILL[v.tier||1];v.st=2;v.by='';v.next=g.ct+R[0]+rnd()*(R[1]-R[0]);fx('open',v.x,v.y,p.id,p.gain);}}
@@ -213,7 +228,9 @@
     g.answer=(id,q,v)=>{const p=g.players.get(id);return !!p&&answer(p,{q,v});};
 
     /* Robbing: who can be robbed, and the robbery itself (half the bag, rounded up; one more from the wanted leader). */
-    const stealable=(p,q)=>q!==p&&!q.in&&q.bag>0&&!guarded(q)&&!hidden(q)&&!inGuard(q.x,q.y)&&g.ct-(p.pairs.get(q.id)??-1e9)>=C.STEAL.PAIR;
+    // (the last 60 s: the doors lose their protection — only being inside the open safe house keeps you safe)
+    const doorSafe=q=>g.final>=0?safeAt(q.x,q.y)===g.final:inGuard(q.x,q.y);
+    const stealable=(p,q)=>q!==p&&!q.in&&q.bag>0&&!guarded(q)&&!hidden(q)&&!doorSafe(q)&&g.ct-(p.pairs.get(q.id)??-1e9)>=C.STEAL.PAIR;
     g.stealable=(a,b)=>{const p=g.players.get(a),q=g.players.get(b);return !!p&&!!q&&stealable(p,q);};
     function steal(p,q){
       const n=Math.max(1,Math.ceil(q.bag*C.STEAL.PART)),bonus=q.id===g.leader?C.STEAL.BOUNTY:0;
@@ -227,7 +244,7 @@
     // gems knocked out of someone lie on the ground round them (anyone can pick them up)
     function drop(p,n){
       for(let i=0;i<n;i++){const a=rnd()*Math.PI*2,r=28+rnd()*36,q=confine(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r);
-        g.drops.push({id:g.id++,x:Math.round(q.x),y:Math.round(q.y),t1:g.ct+C.DROP.LIFE});}
+        g.drops.push({id:g.id++,x:Math.round(q.x),y:Math.round(q.y),t0:g.ct,t1:g.ct+C.DROP.LIFE});}
       while(g.drops.length>C.DROP.MAX)g.drops.shift();
       p.bag-=n;p.lost+=n;
     }
@@ -258,7 +275,7 @@
         const end=Math.min(t,c.t1);
         while(c.ck<end){c.ck=Math.min(end,c.ck+15);const P=carAt(c,c.ck);if(!P)break;
           for(const q of list){if(q.id===c.by||q.in||guarded(q)||hidden(q)||c.hit.includes(q.id))continue;
-            if((q.x-P.x)**2+(q.y-P.y)**2<(C.SKILL.POLICE.HALF+C.R)**2){c.hit.push(q.id);const n=q.bag;if(n>0)drop(q,n);q.stun=c.ck+C.SKILL.POLICE.STUN;q.dx=q.dy=0;q.dash=null;
+            if((q.x-P.x)**2+(q.y-P.y)**2<(C.SKILL.POLICE.HALF+C.R)**2){c.hit.push(q.id);const n=q.bag;if(n>0)drop(q,n);q.stun=c.ck+(c.stun||C.SKILL.POLICE.STUN);q.dx=q.dy=0;q.dash=null;
               fx('busted',q.x,q.y,c.by,`${q.id}|${n}`);}}}
         if(t>=c.t1+300)g.cars.splice(g.cars.indexOf(c),1);
       }
@@ -270,11 +287,38 @@
       }
     }
 
+    /* ── Events: announced WARN ms ahead (fx 'event'), then they run from t0 to t1 ── */
+    function startEvent(k){
+      const t=g.ct,E=C.EVENT;
+      if(!k){const opts=E.LIST.filter(x=>x!==g.lastEv);k=opts[Math.floor(rnd()*opts.length)];}
+      const dur={rain:E.RAIN.T,super:E.SUPER.T,sweep:E.SWEEP.T,dark:E.DARK.T}[k];
+      g.lastEv=k;g.ev={k,at:t,t0:t+E.WARN,t1:t+E.WARN+dur,on:false};g.evTick=0;fx('event',W/2,H/2,'',k);return k;
+    }
+    g.startEvent=startEvent;
+    function events(t){
+      const E=C.EVENT,L=lenMs(g.len);
+      if(!g.ev){if(t>=g.nextEv&&t<L-C.FINAL.T-E.WARN-8000)startEvent();return;}
+      const ev=g.ev;
+      if(t<ev.t0)return;
+      if(!ev.on){ev.on=true;fx('evgo',W/2,H/2,'',ev.k);
+        if(ev.k==='super'){const v=g.vaults.find(v=>v.tier===3)||g.vaults[0];if(v){v.super=true;if(v.st===2){v.st=0;v.next=0;}ev.v=v.id;}}}
+      if(t>=ev.t1){if(ev.k==='super'){const v=g.vault(ev.v);if(v)v.super=false;}g.ev=null;g.nextEv=t+E.EVERY[0]+rnd()*(E.EVERY[1]-E.EVERY[0]);return;}
+      if(ev.k==='rain'&&t>=g.evTick){g.evTick=t+E.RAIN.EVERY;   // gems fall all over the square
+        for(let k=0;k<6;k++){const q=confine(60+rnd()*(W-120),50+rnd()*(H-100));if(inGuard(q.x,q.y))continue;
+          g.drops.push({id:g.id++,x:Math.round(q.x),y:Math.round(q.y),t0:t,t1:t+C.DROP.LIFE});break;}
+        while(g.drops.length>C.DROP.MAX)g.drops.shift();}
+      if(ev.k==='sweep'&&t>=g.evTick){g.evTick=t+E.SWEEP.EVERY;   // police cars cross on their own (from the edge, straight across)
+        const across=rnd()<0.5,a=across?(rnd()<0.5?0:Math.PI):(rnd()<0.5?Math.PI/2:-Math.PI/2),x=across?W/2:120+rnd()*(W-240),y=across?90+rnd()*(H-180):H/2;
+        const P=policePath(x,y,a),len=Math.hypot(P.x1-P.x0,P.y1-P.y0),t0=t+C.SKILL.POLICE.WARN;
+        g.cars.push({id:g.id++,by:'',...P,at:t,t0,t1:Math.round(t0+len/C.SKILL.POLICE.SPEED*1000),ck:t0,hit:[],stun:E.SWEEP.STUN});}
+    }
+
     /* ── Phases ── */
     g.start=()=>{
       if(!g.qs.length)return false;
       for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);
       Object.assign(g,{ct:0,fx:[],leader:'',lastCall:false,end:null,traps:[],drops:[],cars:[],tally:{right:0,steals:0,banked:0,opened:0,skills:0},
+        final:-1,ev:null,nextEv:C.EVENT.FIRST,lastEv:'',evTick:0,
         qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       g.vaults=C.SPOTS.slice(0,vaultCount(g.players.size)).map(([x,y,tier],i)=>({id:i+1,x,y,tier,st:0,by:'',next:0,lock:{}}));
       order().forEach((p,i)=>ready(p,i));
@@ -293,11 +337,11 @@
       g.end={outcome,players:pool,hard,thief:award('stole'),opener:award('opened'),tally:{...g.tally},len:g.ct};
       for(const p of g.players.values()){p.in=0;p.dash=null;p.dx=p.dy=0;}
       for(const v of g.vaults){if(v.st===1){v.st=0;v.by='';}}
-      g.cars=[];g.ph='end';
+      g.cars=[];g.ev=null;g.ph='end';
     }
     g.finish=finish;
     g.stop=()=>{if(g.ph==='pause')g.ph=g.paused;if(g.ph==='lobby'||g.ph==='end')return;finish('stop');};
-    g.toLobby=()=>{g.ph='lobby';g.vaults=[];g.fx=[];g.traps=[];g.drops=[];g.cars=[];g.end=null;for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);};
+    g.toLobby=()=>{g.ph='lobby';g.vaults=[];g.fx=[];g.traps=[];g.drops=[];g.cars=[];g.ev=null;g.final=-1;g.end=null;for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);};
     g.pause=()=>{if(g.ph==='play'||g.ph==='count'){g.paused=g.ph;g.ph='pause';}};
     g.resume=()=>{if(g.ph==='pause')g.ph=g.paused;};
 
@@ -315,16 +359,19 @@
           const P=dashPos(d,t);p.x=P.x;p.y=P.y;if(t>=d.t0+C.DASH.T)p.dash=null;}
         else if(p.dx||p.dy){const q=walk(p.x,p.y,p.dx,p.dy,pace(p,t,g.traps)*dt/1000);p.x=q.x;p.y=q.y;}
         // into a safe house: everything carried is banked (3 or more: a skill, if you have none)
-        if(p.bag>0&&inSafe(p.x,p.y)){const n=p.bag;p.score+=n;p.banked+=n;g.tally.banked+=n;p.bag=0;fx('bank',p.x,p.y,p.id,n);
+        if(p.bag>0&&(g.final>=0?safeAt(p.x,p.y)===g.final:inSafe(p.x,p.y))){const n=p.bag;p.score+=n;p.banked+=n;g.tally.banked+=n;p.bag=0;fx('bank',p.x,p.y,p.id,n);
           if(n>=C.SKILL.GET&&!p.skill)giveSkill(p);}
       }
       skills(list,t);
+      events(t);
       // the wanted one: the most banked gems (nobody when two are level)
       let best=null,tie=false;for(const p of list){if(!(p.score>0))continue;if(!best||p.score>best.score){best=p;tie=false;}else if(p.score===best.score)tie=true;}
       g.leader=best&&!tie?best.id:'';
       for(const v of g.vaults)if(v.st===2&&t>=v.next){v.st=0;v.next=0;}
       const L=lenMs(g.len);
-      if(!g.lastCall&&t>=L-C.LAST){g.lastCall=true;fx('last',W/2,H/2);}
+      // the last 60 s: only one safe house stays open
+      if(!g.lastCall&&t>=L-C.FINAL.T){g.lastCall=true;g.final=Math.floor(rnd()*4);if(g.ev?.k==='super'){const v=g.vault(g.ev.v);if(v)v.super=false;}g.ev=null;
+        const [sx,sy]=C.SAFE[g.final];fx('last',sx,sy,'',g.final);}
       while(g.fx.length&&g.fx[0].at<t-4000)g.fx.shift();
       if(t>=L)finish('time');
     };
@@ -347,14 +394,14 @@
       if(p.skill&&t-B.got>1500)botSkill(p);
       if(t>=B.next){B.next=t+350+rnd()*250;const was=B.mode==='hunt'?B.prey:'';B.goal=null;B.mode='';
         const left=lenMs(g.len)-t;
-        if(p.bag>0&&(p.bag>=B.greed||left<25000)){const s=nearestSafe(p.x,p.y);B.goal={x:s[0],y:s[1]};B.mode='bank';}
+        if(p.bag>0&&(p.bag>=B.greed||left<25000)){const s=g.final>=0?C.SAFE[g.final]:nearestSafe(p.x,p.y);B.goal={x:s[0],y:s[1]};B.mode='bank';}
         else{
           let gem=null,gd=180;for(const d of g.drops){const dd=Math.hypot(d.x-p.x,d.y-p.y);if(dd<gd){gd=dd;gem=d;}}
           let prey=null,pd=200;if(t>=p.dcd&&p.charges>0)for(const q of g.players.values())if(stealable(p,q)&&q.bag>=3){const d=dist(p,q);if(d<pd){pd=d;prey=q;}}
           if(gem){B.goal={x:gem.x,y:gem.y};B.mode='pick';}
           // (each robot has its own temper: some rob a lot, some hardly ever)
           else if(prey&&(was===prey.id||rnd()<B.mean*0.5)){B.goal={x:prey.x,y:prey.y};B.mode='hunt';B.prey=prey.id;}
-          else{let best=null,bd=1e9;for(const v of g.vaults){if(v.st!==0||(v.lock[p.id]||0)>t)continue;const d=dist(p,v)-(v.tier-1)*120;if(d<bd){bd=d;best=v;}}
+          else{let best=null,bd=1e9;for(const v of g.vaults){if(v.st!==0||(v.lock[p.id]||0)>t)continue;const d=dist(p,v)-(v.tier-1)*120-(v.super?500:0);if(d<bd){bd=d;best=v;}}
             if(best){B.goal={x:best.x,y:best.y};B.mode='vault';B.v=best.id;}}}
         B.way=B.goal?route(p.x,p.y,B.goal.x,B.goal.y):null;}
       if(!B.goal){p.dx=p.dy=0;return;}
@@ -369,13 +416,14 @@
     const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,ms=v=>Math.round(v||0);
     g.snapshot=()=>{
       const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),len:g.len,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',ld:g.leader,
-        v:g.vaults.map(v=>[v.id,v.x,v.y,v.st,v.by,Math.round(v.next),v.tier||1,Object.entries(v.lock).filter(([,u])=>u>g.ct).map(([id,u])=>[id,Math.round(u)])]),
+        fs:g.final,ev:g.ev?[g.ev.k,Math.round(g.ev.at),Math.round(g.ev.t0),Math.round(g.ev.t1)]:0,
+        v:g.vaults.map(v=>[v.id,v.x,v.y,v.st,v.by,Math.round(v.next),v.tier||1,Object.entries(v.lock).filter(([,u])=>u>g.ct).map(([id,u])=>[id,Math.round(u)]),v.super?1:0]),
         p:order().map(p=>[p.id,p.name,p.col,p.seq,r1(p.x||0),r1(p.y||0),r2(p.dx||0),r2(p.dy||0),p.bag||0,p.score||0,p.in||0,ms(p.sh),
           p.dash?[r1(p.dash.x),r1(p.dash.y),r2(p.dash.dx),r2(p.dash.dy),Math.round(p.dash.t0)]:0,ms(p.dcd),p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),p.gain||0,
           p.away?1:0,p.bot?1:0,p.dev||'',p.stole||0,p.lost||0,p.opened||0,p.streak||0,r2(p.fx??1),r2(p.fy??0),p.mseq||0,p.charges||0,p.av||0,
           p.skill||'',ms(p.boost),ms(p.inv),ms(p.stun)]),
         tr:g.traps.map(b=>[b.id,b.k,b.x,b.y,b.by,Math.round(b.t1)]),
-        dr:g.drops.map(d=>[d.id,d.x,d.y,Math.round(d.t1)]),
+        dr:g.drops.map(d=>[d.id,d.x,d.y,Math.round(d.t1),Math.round(d.t0||0)]),
         cr:g.cars.map(c=>[c.id,c.by,c.x0,c.y0,c.x1,c.y1,Math.round(c.at),Math.round(c.t0),Math.round(c.t1)]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
       if(g.end){const e=g.end;s.end={o:e.outcome,th:e.thief,op:e.opener,ta:e.tally,
@@ -387,13 +435,14 @@
   /* Unpack a snapshot into objects (phones). */
   function unpack(s){
     return {...s,
-      v:(s.v||[]).map(a=>({id:a[0],x:a[1],y:a[2],st:a[3],by:a[4],next:a[5],tier:a[6]||1,gold:a[6]===3,lock:Object.fromEntries(a[7]||[])})),
+      v:(s.v||[]).map(a=>({id:a[0],x:a[1],y:a[2],st:a[3],by:a[4],next:a[5],tier:a[6]||1,gold:a[6]===3,lock:Object.fromEntries(a[7]||[]),super:!!a[8]})),
+      ev:Array.isArray(s.ev)?{k:s.ev[0],at:s.ev[1],t0:s.ev[2],t1:s.ev[3]}:null,fs:s.fs??-1,
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],bag:a[8],score:a[9],in:a[10],sh:a[11],
         dash:Array.isArray(a[12])?{x:a[12][0],y:a[12][1],dx:a[12][2],dy:a[12][3],t0:a[12][4]}:null,dcd:a[13],q:a[14],rs:a[15],rk:a[16],cd:a[17],gain:a[18],
         away:!!a[19],bot:!!a[20],dev:a[21],stole:a[22],lost:a[23],opened:a[24],streak:a[25],fx:a[26],fy:a[27],mseq:a[28],charges:a[29]||0,av:a[30]||0,
         skill:a[31]||'',boost:a[32]||0,inv:a[33]||0,stun:a[34]||0})),
       tr:(s.tr||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],by:a[4],t1:a[5]})),
-      dr:(s.dr||[]).map(a=>({id:a[0],x:a[1],y:a[2],t1:a[3]})),
+      dr:(s.dr||[]).map(a=>({id:a[0],x:a[1],y:a[2],t1:a[3],t0:a[4]||0})),
       cr:(s.cr||[]).map(a=>({id:a[0],by:a[1],x0:a[2],y0:a[3],x1:a[4],y1:a[5],at:a[6],t0:a[7],t1:a[8]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],stole:a[3],lost:a[4],opened:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],bag:a[10],name:a[11],col:a[12],bot:!!a[13],av:a[14]||0}))}:null};
@@ -482,7 +531,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,clamp,rng,pickRoom,lenMs,look,confine,walk,speed,pace,inSlime,policePath,carAt,dashPos,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,W,H,clamp,rng,pickRoom,lenMs,look,safeAt,confine,walk,speed,pace,inSlime,policePath,carAt,dashPos,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.HeistGame=api;
