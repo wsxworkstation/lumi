@@ -233,7 +233,7 @@
     if(P.dashing){c.strokeStyle=col;c.lineCap='round';c.lineWidth=3;const dx=P.ddx||face,dy=P.ddy||0;
       for(let i=-1;i<=1;i++){const px=-dy*i*10,py=dx*i*10;c.globalAlpha=0.65;c.beginPath();c.moveTo(-dx*22+px,-dy*22+py-10);c.lineTo(-dx*(48-Math.abs(i)*8)+px,-dy*(48-Math.abs(i)*8)+py-10);c.stroke();}
       c.globalAlpha=P.away?0.4:1;c.lineCap='butt';}
-    if(P.bag>=C.GLOW&&!P.ghost){const k=0.5+0.5*Math.sin(now/170),R=30+k*6;const g=c.createRadialGradient(0,-8,6,0,-8,R+14);
+    if(P.bag>=C.GLOW&&!P.ghost&&!o.noGlow){const k=0.5+0.5*Math.sin(now/170),R=30+k*6;const g=c.createRadialGradient(0,-8,6,0,-8,R+14);
       g.addColorStop(0,`rgba(255,220,80,${0.45+k*0.2})`);g.addColorStop(1,'rgba(255,200,60,0)');c.fillStyle=g;c.beginPath();c.arc(0,-8,R+14,0,TAU);c.fill();
       c.strokeStyle=`rgba(255,226,110,${0.6+k*0.3})`;c.lineWidth=2.5;c.beginPath();c.ellipse(0,17,R*0.85,R*0.32,0,0,TAU);c.stroke();}
     const bob=walking?-Math.abs(Math.sin(now/90))*3:Math.sin(now/500+P.x)*0.6;
@@ -400,9 +400,11 @@
     const dpr=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
     if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
     const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
-    const k=Math.min(w,h)/52;c.setTransform(dpr*k,0,0,dpr*k,dpr*w/2,dpr*h*0.6);
+    // the whole thief fits, from the top of the head (about 50 above where they stand) to the shadow (about 22 below);
+    // a small sack and no glow (2026-11-30: on the podium the head was cut off and a gold ring sat under the feet)
+    const k=Math.min(w/90,h*0.9/72);c.setTransform(dpr*k,0,0,dpr*k,dpr*w/2,dpr*(h*0.04+50*k));
     const i=Math.max(0,C.COLORS.indexOf(col));
-    thief(c,{x:0,y:0,col:i,av:look,name:'',bag,fx:Math.sin(now/1300)>0?1:-1,mv:true},now,{noTags:true});
+    thief(c,{x:0,y:0,col:i,av:look,name:'',bag:Math.min(bag,5),fx:Math.sin(now/1300)>0?1:-1,mv:true},now,{noTags:true,noGlow:true});
   }
   root.HeistStage={render,viewport,preview,thief,gem,ART_FILES,SKILLS,EVENTS,SAFE_NAMES};
 })(globalThis);
