@@ -156,7 +156,7 @@
     const first=!mine&&!!m;mine=m||null;
     if(m){if(first||lastRs==null)lastRs=m.rs;if(m.rs!==lastRs){lastRs=m.rs;result(m);}
       // where I stand: the computer's word at the start, after (re)joining, and while the game isn't running
-      if(first||!pos||s.ph==='count'||s.ph==='lobby'){pos={x:m.lx,y:m.ly};trail.length=0;outbox.length=0;dir=[0,0];segPaint=false;}}
+      if(first||!pos||s.ph==='count'||s.ph==='lobby'){pos={x:m.lx,y:m.ly};trail.length=0;outbox.length=0;usesOut.length=0;lastPt=null;dir=[0,0];segPaint=false;}}
     if(s.ph!==lastPh){phase(was,s.ph);lastPh=s.ph;}
     rebuild();events(s);screens();
   }
@@ -184,7 +184,7 @@
       else if(f.k==='supply'){if(Number(f.w)===mine?.team){P.sfx.supply();buzz(30);if(f.by!==myId()){const w=S.p.find(q=>q.id===f.by);note(`${w?w.name:'队友'} 给全队补了颜料！+50%`,'good');}}}}
     lastFx=Math.max(lastFx,top);
     // a power picked up here that the computer never confirmed (the orb went to someone else first)
-    for(const [id,m] of mineOrbs)if(now()-m.at>3500){cancelPower(id);}
+    for(const [id,m] of mineOrbs)if(now()-m.at>2700+AGO()){cancelPower(id);}
   }
   let noteTimer=0;
   function note(text,kind=''){const n=$('#note');n.textContent=text;n.className='show '+kind;clearTimeout(noteTimer);noteTimer=setTimeout(()=>{n.className='';},2400);}
@@ -241,7 +241,7 @@
   function useItem(){
     if(!myItem||!S||S.ph!=='play'||fly)return;
     const k=myItem,t=gameNow(),W=C.POW,a=faceAngle();myItem=null;const m=mineOrbs.get(myOrb);if(m)m.used=true;
-    send({k:'use',it:k,t:Math.round(t),x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,a:Math.round(a*100)/100});
+    sendUse({it:k,t:Math.round(t),x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,a:Math.round(a*100)/100});
     note(USE_NOTE[k]||'','gold');buzz(30);drawItem();
     if(k==='speed'){boostTo=t+W.speed.T;P.sfx.speed();}
     else if(k==='roller'){rollTo=t+W.roller.T;P.sfx.roller();}
@@ -263,7 +263,7 @@
   const kbReady=t=>t-kbAt>=C.KNOCK.COOL;
   function useKnock(){
     const t=gameNow();if(!S||S.ph!=='play'||fly||t<stunTo||!kbReady(t))return;kbAt=t;
-    send({k:'use',it:'blast',t:Math.round(t),x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,a:0});
+    sendUse({it:'blast',t:Math.round(t),x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,a:0});
     P.sfx.blast();buzz(40);localFx.push({id:localId--,k:'blast',x:pos.x,y:pos.y,at:t,by:myId(),w:String(mine.team)});
   }
   $('#kb').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();P.sfx.unlock();useKnock();});
@@ -294,7 +294,7 @@
   // The others are drawn AGO ms in the past, along the points of their real way (no guessing ahead, so nobody jumps
   // back when they turn), and their paint is laid along the same way. (2026-11-29: guessing ahead made other sprayers
   // jump about with several students playing.)
-  const AGO=C.DELAY;
+  const AGO=()=>S?.dl||C.DELAY;   // (2026-12-01: longer with more phones — the cloud's budget, see P.netPlan)
   const others=new Map();     // id → {pts:[{t,x,y,f}], x,y (shown), pt (painted up to this time), spent, fx,fy}
   function merge(o,list){for(const q of list){let i=o.pts.length;while(i>0&&o.pts[i-1].t>q.t)i--;if(i>0&&o.pts[i-1].t===q.t)continue;o.pts.splice(i,0,q);}}
   // where along the points at time t (before the first: the first; after the last: the last). i: the next point
@@ -320,7 +320,7 @@
       if(q.r)P.spray(grid,Lay(),mine.team,q.x,q.y,1e9,null,q.r);else spent+=P.spray(grid,Lay(),mine.team,q.x,q.y,budget-spent);}
     paintLeft=Math.max(0,(mine?.paint||0)-spent);
     // the others: their newest points; the computer's floor has their paint up to rt, the rest is laid along their way
-    const td=gameNow()-AGO;
+    const td=gameNow()-AGO();
     for(const p of S.p){if(p.id===myId())continue;const o=others.get(p.id)||{pts:[],x:p.x,y:p.y,fx:p.team%2?-1:1,fy:0.3,walkUntil:0};
       if(S.ph!=='play'){o.pts=[];o.x=p.x;o.y=p.y;}
       merge(o,[{t:p.rt,x:p.x,y:p.y,f:0}].concat(p.tr));while(o.pts.length>2&&o.pts[1].t<p.rt-1500)o.pts.shift();
@@ -335,14 +335,24 @@
     if(used)gver++;return used;
   }
   // A point of my way (now, where I am, and whether I was painting on the way here); `moving`: will I walk on from here
+  // (walking straight, a point every S.pg ms is enough — the computer draws straight lines between them; where the
+  //  way bends (sliding along a crate, flying) or the can runs dry, one at once)
+  let lastPt=null,lastHad=null;
+  const bent=()=>{if(!lastPt||!(dir[0]||dir[1]))return true;const dx=pos.x-lastPt.x,dy=pos.y-lastPt.y,l=Math.hypot(dx,dy);return l>6&&(dx*dir[0]+dy*dir[1])/(l*Math.hypot(dir[0],dir[1]))<0.985;};
   function addPoint(t,force,moving){
-    if(!force&&t-lastPtT<80)return;
-    outbox.push([Math.round(t),Math.round(pos.x*10)/10,Math.round(pos.y*10)/10,segPaint?1:0]);lastPtT=t;segPaint=moving&&(paintLeft>=1||t<rollTo);
+    const had=paintLeft>=1||t<rollTo;
+    if(!force&&(t-lastPtT<80||(t-lastPtT<(S?.pg||80)&&had===lastHad&&!fly&&!bent())))return;
+    outbox.push([Math.round(t),Math.round(pos.x*10)/10,Math.round(pos.y*10)/10,segPaint?1:0]);lastPtT=t;lastPt={x:pos.x,y:pos.y};lastHad=had;segPaint=moving&&had;
   }
+  // the points go out every S.ug ms (the cloud's budget); the blast and items ride along (they are only needed by the
+  // time the replay gets there). With few phones, starting, stopping and using go out at once.
+  const quick=()=>(S?.ug||350)<=400;
+  const usesOut=[];
   function flush(){
-    const mv=dir[0]||dir[1]?1:0;if(!outbox.length&&mv===sentMv)return;lastFlush=now();sentMv=mv;
-    send({k:'pt',p:outbox.splice(0),dx:Math.round(dir[0]*100)/100,dy:Math.round(dir[1]*100)/100,mv});
+    const mv=dir[0]||dir[1]?1:0;if(!outbox.length&&!usesOut.length&&mv===sentMv)return;lastFlush=now();sentMv=mv;
+    const m={k:'pt',p:outbox.splice(0),dx:Math.round(dir[0]*100)/100,dy:Math.round(dir[1]*100)/100,mv};if(usesOut.length)m.u=usesOut.splice(0);send(m);
   }
+  function sendUse(u){usesOut.push(u);if(quick())flush();}
 
   /* ── Walking: drag anywhere on the yard (a joystick appears under the finger), or the arrow keys / WASD ── */
   const joy={id:null,bx:0,by:0,a:0,l:0},keys=new Set(),joyEl=$('#joy'),knob=joyEl.firstElementChild;
@@ -376,7 +386,7 @@
     const moving=!!(dx||dy),was=!!(dir[0]||dir[1]);
     if(pos&&S&&S.ph==='play')addPoint(gameNow(),true,moving);
     dir=[dx,dy];if(moving)face={fx:dx,fy:dy};
-    if(!quiet&&S?.ph==='play'&&moving!==was)flush();
+    if(!quiet&&S?.ph==='play'&&moving!==was&&quick())flush();
   }
 
   /* ── The question card (filling the can) ── Opens by itself when the can runs dry, or with 装颜料. No time limit.
@@ -530,7 +540,7 @@
     const goo=S.ph==='play'&&P.inSlime(S.slime,mine.team,pos.x,pos.y,t);if(goo&&!inGoo){note('踩到粘液，变慢了！','bad');P.sfx.slime();buzz(40);}inGoo=goo;
     if(fly){const B=C.POW.blast,k=Math.min(1,(t-fly.t0)/B.FLY),d=B.PUSH*(1-(1-k)*(1-k)),q=P.walk(pos.x,pos.y,Math.cos(fly.a),Math.sin(fly.a),Math.max(0,d-fly.done));
       fly.done=d;if(q.x!==pos.x||q.y!==pos.y){pos=q;moved=true;trail.push({t,x:pos.x,y:pos.y,f:0});addPoint(t,false,false);}
-      if(k>=1){addPoint(t,true,false);flush();fly=null;}}
+      if(k>=1){addPoint(t,true,false);if(quick())flush();fly=null;}}
     else if(S.ph==='play'&&(dir[0]||dir[1])){
       const want=P.speedK(grid,mine.team,pos.x,pos.y,dir[0],dir[1])*(t<boostTo?C.POW.speed.K:1)*(goo?C.POW.slime.K:1);speedNow+=(want-speedNow)*Math.min(1,dt*8);
       let left=C.SPEED*speedNow*dt;const roll=t<rollTo,R=roll?C.POW.roller.BRUSH:undefined;
@@ -539,7 +549,7 @@
         trail.push({t,x:pos.x,y:pos.y,f:f?1:0,r:roll?C.POW.roller.BRUSH:0,p:had?1:0});}
       if(moved)addPoint(t,false,true);}
     if(S.ph==='play'&&moved)touchOrbs(t);
-    if(S.ph==='play'&&tn-lastFlush>=350&&(outbox.length||!!(dir[0]||dir[1])!==!!sentMv))flush();
+    if(S.ph==='play'&&tn-lastFlush>=(S.ug||350)&&(outbox.length||usesOut.length||!!(dir[0]||dir[1])!==!!sentMv))flush();
     painting=moved&&!fly&&(paintLeft>=1||t<rollTo);PA?.spray(painting||painted);
     if(moved&&!hinted){hinted=true;$('#joyHint').classList.add('hidden');}
     // the can ran dry: say so, and open the questions (once)
@@ -557,7 +567,7 @@
         pw:t<boostTo?'speed':t<rollTo?'roller':'',fly:!!fly,stun:!fly&&t<stunTo,goo,item:myItem});continue;}
       // (AGO ms ago, on their real way)
       const o=others.get(p.id);if(!o)continue;
-      const td=t-AGO,at=pathAt(o.pts,td)||{x:p.x,y:p.y};
+      const td=t-AGO(),at=pathAt(o.pts,td)||{x:p.x,y:p.y};
       if(S.ph==='play'&&td>o.pt){paintAlong(p,o,o.pt,td);o.pt=td;}
       const dx=at.x-o.x,dy=at.y-o.y,d=Math.hypot(dx,dy);o.x=at.x;o.y=at.y;
       if(d>0.3&&d<150){o.fx=dx/d;o.fy=dy/d;o.walkUntil=tn+160;}

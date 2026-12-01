@@ -243,7 +243,7 @@ test('a phone\'s item button: its use waits for the pick-up the replay hasn\'t r
   g.input({k:'use',id:'s0',it:'bomb',t:g.ct,x:p.x,y:p.y,a:0});run(g,100);assert.ok(!g.fx.some(f=>f.k==='throw'),'not without the bomb');
   g.take('s0','bomb');run(g,60);assert.ok(g.fx.some(f=>f.k==='throw'&&f.by==='s0'),'thrown as soon as the bomb is in hand');
   // a use nobody's item matches is dropped after a while
-  g.input({k:'use',id:'s0',it:'speed',t:g.ct,x:p.x,y:p.y,a:0});run(g,3200);assert.equal(p.uses.length,0);
+  g.input({k:'use',id:'s0',it:'speed',t:g.ct,x:p.x,y:p.y,a:0});run(g,3200+g.plan.dl);assert.equal(p.uses.length,0);
   // the blast (no item needed) waits for the replay to reach the moment it was pressed
   assert.equal(p.item,null);const at=g.ct+300;g.input({k:'use',id:'s0',it:'blast',t:at,x:p.x,y:p.y,a:0});
   run(g,200);assert.ok(!g.fx.some(f=>f.k==='blast'));run(g,C.DELAY+400);assert.ok(g.fx.some(f=>f.k==='blast'&&f.by==='s0'));
@@ -269,4 +269,41 @@ test('everyone\'s blast: no item needed, ready again after 8 s; pushed sprayers 
   const h=game(5);for(let i=0;i<8;i++)h.join('b'+i,'B'+i,{bot:true});h.start();run(h,90000);
   let n=0;for(const q of h.players.values())n+=q.blasts||0;assert.ok(n>=5,`robots blasted ${n} times`);
   for(const q of h.players.values())assert.ok((q.blasts||0)<=Math.ceil(90000/C.KNOCK.COOL)+1,'no more often than the cool-down');
+});
+
+test('the cloud\'s budget (about 100 messages a second, sent + received): every room size stays within it; more phones, a longer delay', () => {
+  let last=0;
+  for(let n=1;n<=40;n++){const q=P.netPlan(n),cost=2*n*1000/q.ug+(n+1)*1000/q.sg+1+0.2*n;
+    assert.ok(cost<=C.NET.B+0.5,`${n} phones: ${cost.toFixed(1)} a second`);
+    assert.equal(q.dl,Math.max(C.DELAY,q.ug+q.sg+C.NET.MARGIN));assert.ok(q.dl>=last,'never less delay for more phones');last=q.dl;
+    assert.ok(q.ug>=C.NET.MIN_U&&q.sg>=C.NET.MIN_S&&q.pg>=80&&q.pg<=200);}
+  for(const n of [1,4,8])assert.deepEqual(P.netPlan(n),{ug:350,sg:300,dl:800,pg:80},'a small room as before');
+  assert.ok(P.netPlan(30).dl<2600&&P.netPlan(40).dl<3500);
+  // the snapshot tells the phones
+  const g=started(2);g.setPlan(P.netPlan(30));const s=P.unpack(JSON.parse(JSON.stringify(g.snapshot())));
+  assert.equal(s.ug,P.netPlan(30).ug);assert.equal(s.pg,P.netPlan(30).pg);assert.equal(s.dl,Math.round(g.ct-g.T));
+});
+
+test('a new delay is eased in: the replay never runs backwards, and catches up when the delay gets shorter', () => {
+  const g=started(2);run(g,1500);assert.equal(Math.round(g.ct-g.T),C.DELAY);
+  let prev=g.T;const step=()=>{g.tick(50);assert.ok(g.T>=prev-1e-9,'never backwards');prev=g.T;};
+  const big=P.netPlan(30);g.setPlan(big);for(let i=0;i<40;i++)step();assert.ok(g.ct-g.T<big.dl,'eased in, not at once');
+  for(let i=0;i<120;i++)step();assert.ok(Math.abs(g.ct-g.T-big.dl)<1,`then ${Math.round(g.ct-g.T)} ms behind`);
+  g.setPlan(P.netPlan(2));for(let i=0;i<160;i++)step();assert.ok(Math.abs(g.ct-g.T-C.DELAY)<1,'caught up');
+});
+
+test('the blast and items ride along with the points; a blast counts who was in reach on the presser\'s phone', () => {
+  const g=started(2),a=g.players.get('s0'),b=g.players.get('s1');assert.notEqual(a.team,b.team);g.orbs.length=0;run(g,1200);
+  // b was right next to a, then walked far off; a pressed when b was already far — but on a's phone (drawn
+  // g.ct − g.T in the past) b was still next to a
+  const t0=g.ct,ago=g.ct-g.T;
+  g.input({k:'pt',id:'s1',p:[[t0+100,a.x+40,a.y,0],[t0+700,a.x+45,a.y,0],[t0+1100,a.x+300,a.y,0]],dx:1,dy:0,mv:0});
+  const tp=t0+1300;g.input({k:'pt',id:'s0',p:[],dx:0,dy:0,mv:0,u:[{it:'blast',t:tp,x:a.x,y:a.y,a:0}]});
+  run(g,1300+ago+150);
+  assert.ok(g.fx.some(f=>f.k==='blast'&&f.by==='s0'),'it went off (riding along with the points)');
+  assert.ok(Math.hypot(b.x-a.x,b.y-a.y)>C.POW.blast.R,'b really was far off');
+  assert.ok(g.fx.some(f=>f.k==='knock'&&f.by==='s1'),'but on the presser\'s phone b was in reach: pushed');
+  // somebody far off on the phone too is not pushed
+  g.fx.length=0;b.safe=0;run(g,C.KNOCK.COOL);const t1=g.ct;g.input({k:'pt',id:'s0',p:[],dx:0,dy:0,mv:0,u:[{it:'blast',t:t1+100,x:a.x,y:a.y,a:0}]});
+  run(g,100+ago+150);assert.ok(g.fx.some(f=>f.k==='blast'&&f.by==='s0'));assert.ok(!g.fx.some(f=>f.k==='knock'),'nobody in reach');
 });

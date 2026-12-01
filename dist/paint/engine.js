@@ -24,7 +24,13 @@
     PAINT:{FULL:80},          // a full can colours 80 cells (about 5 seconds of walking on new ground)
     COOL:3000,                // a wrong answer: the next question after 3 s
     COUNT:3000,AWAY:10000,MAX_PLAYERS:40,
-    DELAY:800,                // the computer follows phones' ways this far behind (so their points are already here: phone, cloud, computer)
+    DELAY:800,                // the computer follows phones' ways at least this far behind (so their points are already here: phone, cloud, computer)
+    // The cloud's budget (Supabase free plan). Measured 2026-12-01 over 75 s: every message counts once when sent and once
+    // more for each phone or computer that receives it, about 100 a second on average over a minute; above that some are
+    // refused (429) or quietly lost (62 sent + 62 received a second: 14 % lost; 4 a second to 30 phones: 18 % lost).
+    // B: what a room plans to use (room for answers and bursts); netPlan() spreads it between the phones' ways and the
+    // snapshots. (A paid plan allows 500 a second: B could then be about 400.)
+    NET:{B:85,MIN_U:350,MIN_S:300,MARGIN:150},
     STALE:3000,               // a walking phone that has said nothing for this long is shown standing
     MINUTES:[3,7],
     RATE:10,                  // points a second = cells ÷ 10
@@ -177,6 +183,8 @@
     }
     function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
     g.setQuestions=list=>{g.qs=list.slice();};
+    g.plan=netPlan(1);
+    g.setPlan=pl=>{if(pl&&pl.dl>0)g.plan=pl;};
     g.join=(id,name,o={})=>{
       id=String(id||'');if(!id)return null;let p=g.players.get(id);
       if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
@@ -197,7 +205,7 @@
         case 'hi':return p;
         case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);else{p.mv=0;p.path=[];}return p;
         case 'ans':return answer(p,m)?p:null;
-        case 'pt':return queuePath(p,m)?p:null;
+        case 'pt':{const ok=queuePath(p,m);if(Array.isArray(m.u))for(const u of m.u.slice(0,4))if(u)queueUse(p,u);return ok?p:null;}
         case 'use':return queueUse(p,m)?p:null;
       }
       return null;
@@ -237,7 +245,7 @@
       return true;
     }
     // The newest points of everyone's way (they go to the phones, which draw the others along them)
-    function addRecent(p,q){const r=p.recent;let i=r.length;while(i>0&&r[i-1].t>q.t)i--;if(i>0&&r[i-1].t===q.t)return;r.splice(i,0,q);if(r.length>30)r.shift();}
+    function addRecent(p,q){const r=p.recent;let i=r.length;while(i>0&&r[i-1].t>q.t)i--;if(i>0&&r[i-1].t===q.t)return;r.splice(i,0,q);if(r.length>60)r.shift();}
     // Paint where p stands (if the can isn't empty).
     const counted=p=>(i,before)=>{if(before){g.counts[before-1]--;p.steals++;g.tally.steals++;}g.counts[p.team]++;p.cells++;g.tally.cells++;};
     function paintAt(p){
@@ -315,7 +323,7 @@
         // when the replay reaches the moment it was pressed (everybody where they were then)
         while(p.uses.length){const u=p.uses[0];
           if(u.skill){if(T<u.t)break;p.uses.shift();blast(p);continue;}
-          if(g.ct-u.got>3000){p.uses.shift();continue;}
+          if(g.ct-u.got>3000+g.plan.dl){p.uses.shift();continue;}
           if(p.item!==u.k)break;if(u.k==='blast'&&T<u.t)break;
           p.uses.shift();use(p,u,T);}}
       for(const b of [...g.flying])if(g.ct>=b.at){g.flying.splice(g.flying.indexOf(b),1);land(b);}
@@ -362,9 +370,15 @@
       else if(k==='blast')blast(p);
     }
     // the blast: the other teams' sprayers near (where the replay has them) are pushed straight away (each phone moves its own)
+    // where q was at time t (along the newest points of its way; for the blast: what a phone showed of q)
+    function seenAt(q,t){const r=q.recent||[];if(!r.length||t>=q.cur.t)return null;if(t<=r[0].t)return r[0];
+      for(let i=1;i<r.length;i++)if(r[i].t>=t){const a=r[i-1],b=r[i],k=(t-a.t)/Math.max(1,b.t-a.t);return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k};}return null;}
     function blast(p){
-      const W=C.POW.blast;fx('blast',p.x,p.y,p.id,String(p.team));p.blasts=(p.blasts||0)+1;
-      for(const q of g.players.values()){if(q.team===p.team||g.ct<q.safe||(q.away&&!q.bot))continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d>W.R)continue;
+      const W=C.POW.blast,ago=g.ct-g.T;fx('blast',p.x,p.y,p.id,String(p.team));p.blasts=(p.blasts||0)+1;
+      for(const q of g.players.values()){if(q.team===p.team||g.ct<q.safe||(q.away&&!q.bot))continue;let d=Math.hypot(q.x-p.x,q.y-p.y);
+        // (a student pressed it seeing the others `ago` ms in the past: in reach on that phone counts too)
+        if(d>W.R&&!p.bot){const s=seenAt(q,g.T-ago);if(s&&Math.hypot(s.x-p.x,s.y-p.y)<=W.R)d=W.R;}
+        if(d>W.R)continue;
         const a=d>1?Math.atan2(q.y-p.y,q.x-p.x):rnd()*Math.PI*2;q.safe=g.ct+W.SAFE;
         if(q.bot){botPoint(q,q.simT);const to=walk(q.vx,q.vy,Math.cos(a),Math.sin(a),W.PUSH);q.vx=to.x;q.vy=to.y;botPoint(q,q.simT+W.FLY,0);
           q.simT+=W.FLY;q.vstun=q.simT+W.STUN;q.dx=q.dy=0;q.mv=0;}
@@ -418,7 +432,12 @@
     g.tick=dt=>{
       if(g.ph==='count'){g.cd-=dt;if(g.cd<=0){g.cd=0;g.ph='play';}return;}
       if(g.ph!=='play')return;
-      g.ct+=dt;const T=Math.max(0,g.ct-C.DELAY);g.T=T;
+      g.ct+=dt;
+      // the replay runs g.plan.dl behind; a longer delay (more phones joined) is eased in at half speed, a shorter one
+      // caught up at 1.25×, so the replay never runs backwards
+      const want=Math.max(0,g.ct-g.plan.dl);
+      if(want>=g.T+dt*0.5)g.T=Math.min(want,g.T+dt*1.25);else if(g.T>0||want>0)g.T+=dt*0.5;
+      const T=g.T;
       for(const p of g.players.values()){
         p.walked=false;
         if(p.bot){bot(p,g.ct);botWalk(p,g.ct);p.heard=g.ct;}
@@ -438,14 +457,14 @@
 
     /* ── Snapshot for the phones (compact arrays) ── */
     g.snapshot=()=>{
-      const s={ph:g.ph,ct:Math.round(g.ct),T:Math.round(g.T),cd:Math.round(g.cd),len:g.len,nt:g.nt,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',
+      const s={ph:g.ph,ct:Math.round(g.ct),T:Math.round(g.T),dl:Math.round(g.ct-g.T),ug:g.plan.ug,pg:g.plan.pg,cd:Math.round(g.cd),len:g.len,nt:g.nt,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',
         sc:g.score.slice(0,g.nt).map(v=>Math.floor(v)),cn:g.counts.slice(0,g.nt),free:g.L.free,g:gridStr(g.grid),
         // (also how far the computer has followed each one (rt), their newest point (lt, lx, ly) and their newest points
         //  with times (tr: [t − ct, x, y, painting]), so phones draw the others along their real way)
         p:order().map(p=>{const r1=v=>Math.round(v*10)/10,rt=p.done||0;return [p.id,p.name,p.team,p.seq,r1(p.x),r1(p.y),Math.round((p.dx||0)*100)/100,Math.round((p.dy||0)*100)/100,
           Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.away?1:0,p.bot?1:0,p.dev||'',p.cells||0,p.steals||0,
           p.mv||0,Math.round(rt),Math.round(p.lt||0),r1(p.lx??p.x),r1(p.ly??p.y),
-          (p.recent||[]).filter(q=>q.t>rt-150).slice(-16).flatMap(q=>[Math.round(q.t-g.ct),Math.round(q.x),Math.round(q.y),q.f]),
+          (p.recent||[]).filter(q=>q.t>rt-150).slice(0,48).flatMap(q=>[Math.round(q.t-g.ct),Math.round(q.x),Math.round(q.y),q.f]),
           p.pw&&p.pw.until>g.T?[p.pw.k,Math.round(p.pw.until-g.ct)]:0,p.powers||0,p.item||0];}),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12),
         o:g.orbs.map(o=>[o.id,o.k,o.x,o.y]),sl:g.slime.map(s=>[s.x,s.y,s.team,Math.round(s.end-g.ct),s.r||0])};
@@ -468,7 +487,19 @@
   }
   /* Snapshots: Supabase's free plan allows 100 messages a second, and every phone that receives one counts.
      The regular gap for this many phones, given how many messages a second the phones are sending up (up). */
-  function snapGap(phones,up=0){const room=Math.max(25,88-up);return Math.max(phones<=8?300:250,Math.round((phones+1)*1000/room));}
+  function snapGap(phones,up=0){const room=Math.max(20,C.NET.B-1-2*up);return Math.max(C.NET.MIN_S,Math.round((phones+1)*1000/room));}
+  /* For n phones: how often each phone sends the points of its way (ug ms), how often the snapshot goes out (sg), how far
+     apart its points may be when walking straight (pg), and how far behind the computer replays everyone — and so how
+     far in the past phones draw the others (dl: a point must reach the computer (ug) and come back in a snapshot (sg)
+     before it is drawn). Costs a second: each phone's message 2 (sent, received by the computer), each snapshot n + 1,
+     answers and the rest about 1 + n/5. For the least delay ug/sg = √(2n/(n+1)). */
+  function netPlan(n){
+    n=Math.max(1,Math.round(n)||1);const N=C.NET,room=N.B-1-0.2*n,r=Math.sqrt(2*n/(n+1));
+    let sg=Math.max(N.MIN_S,(2*n/r+n+1)/room*1000),ug=r*sg;
+    if(sg<=N.MIN_S)ug=2*n*1000/(room-(n+1)*1000/sg);
+    ug=Math.max(N.MIN_U,Math.ceil(ug/10)*10);sg=Math.ceil(sg/10)*10;
+    return {ug,sg,dl:Math.max(C.DELAY,ug+sg+N.MARGIN),pg:Math.min(200,Math.max(80,Math.round(ug/60)*10))};
+  }
 
   /* Results as a table (tab separated, pastes straight into Excel). Robots are left out. */
   function resultTable(end){
@@ -550,7 +581,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,inSlime,throwTo,ORB_SPOTS,botValue,createGame,unpack,snapGap,resultTable,
+  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,inSlime,throwTo,ORB_SPOTS,botValue,createGame,unpack,snapGap,netPlan,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.PaintGame=api;

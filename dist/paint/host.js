@@ -210,18 +210,23 @@
   }
 
   /* ── The referee keeps ticking even if this tab is behind another window (a worker drives it). ── */
-  let last=performance.now(),lastSweep=0;
+  let last=performance.now(),lastSweep=0,planN=1;
   function step(){
     const now=performance.now();let dt=Math.min(1000,now-last);last=now;
     while(dt>0){const s=Math.min(dt,50);game.tick(s);dt-=s;}
     if(game.ph!==lastPh){const was=lastPh;lastPh=game.ph;phaseChanged(was,game.ph);dirty=true;}
-    // the gap between snapshots: as short as the free plan allows for this many phones (what the phones send counts too)
-    const live=game.ph==='play'||game.ph==='count',gap=P.snapGap(phones(),upRate);
-    if((dirty&&now-lastSnap>=Math.max(180,gap*0.6))||now-lastSnap>=(live?gap:1000))snapNow();
+    // the cloud's budget for this many phones (P.netPlan): how often phones send, snapshots go, how far behind the replay
+    // runs. In a game it only grows (somebody joining late), so it doesn't swing when a phone drops out for a moment.
+    const n=phones();planN=game.ph==='play'||game.ph==='pause'?Math.max(planN,n):n;
+    const plan=P.netPlan(planN);if(plan.ug!==game.plan.ug||plan.dl!==game.plan.dl)game.setPlan(plan);
+    // the gap between snapshots: the plan's, longer if the phones are sending more than planned (what they send counts too)
+    const live=game.ph==='play'||game.ph==='count',gap=Math.max(plan.sg,P.snapGap(n,upRate));
+    if((dirty&&n<=6&&now-lastSnap>=Math.max(180,gap*0.6))||now-lastSnap>=(live?gap:1000))snapNow();
     if(code&&now-lastAnnounce>2000){lastAnnounce=now;net.push('paint-lobby','room',{room:code,n:phones(),ph:game.ph,hid:HID,v:VER});}
     if(now-lastSweep>1000){lastSweep=now;if(game.sweep()){dirty=true;if(game.ph==='lobby')drawPlayers();}}
-    if(now-rateAt>=2000){const secs=(now-rateAt)/1000,rate=Math.round((sent+recv)/secs),el=$('#rate');upRate=upN/secs;
-      el.textContent=`≈ ${rate} 条/秒`;el.style.color=rate>85?'#ff8a9c':'';sent=recv=upN=0;rateAt=now;}
+    // (the cloud counts a phone's message twice: sent, and received by this computer)
+    if(now-rateAt>=2000){const secs=(now-rateAt)/1000,rate=Math.round((sent+2*recv)/secs),el=$('#rate');upRate=upN/secs;
+      el.textContent=`≈ ${rate} 条/秒`;el.title='云端免费版上限约每秒 100 条';el.style.color=rate>92?'#ff8a9c':'';sent=recv=upN=0;rateAt=now;}
   }
   try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=step;}
   catch{setInterval(step,33);}
