@@ -8,7 +8,7 @@
 (()=>{
   'use strict';
   const P=window.PaintGame,C=P.C,qp=new URLSearchParams(location.search),local=qp.has('local');
-  const net=local?P.createLocalNet(Number(qp.get('lag'))||0):P.createNet(window.STUDYLOG_CLOUD||{});
+  const net=local?P.createLocalNet(Number(qp.get('lag'))||0,Number(qp.get('loss'))||0):P.createNet(window.STUDYLOG_CLOUD||{});
   const cfg=window.STUDYLOG_CLOUD||{};
   const $=s=>document.querySelector(s),ui=$('#ui'),cv=$('#cv'),ctx=cv.getContext('2d');
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -156,7 +156,7 @@
     const first=!mine&&!!m;mine=m||null;
     if(m){if(first||lastRs==null)lastRs=m.rs;if(m.rs!==lastRs){lastRs=m.rs;result(m);}
       // where I stand: the computer's word at the start, after (re)joining, and while the game isn't running
-      if(first||!pos||s.ph==='count'||s.ph==='lobby'){pos={x:m.lx,y:m.ly};trail.length=0;outbox.length=0;usesOut.length=0;lastPt=null;dir=[0,0];segPaint=false;}}
+      if(first||!pos||s.ph==='count'||s.ph==='lobby'){pos={x:m.lx,y:m.ly};trail.length=0;outbox.length=0;sentPts.length=0;usesOut.length=0;if(s.ph!=='play')useN=0;lastPt=null;dir=[0,0];segPaint=false;}}
     if(s.ph!==lastPh){phase(was,s.ph);lastPh=s.ph;}
     rebuild();events(s);screens();
   }
@@ -183,8 +183,9 @@
       else if(f.k==='firework'){P.sfx.firework();}
       else if(f.k==='supply'){if(Number(f.w)===mine?.team){P.sfx.supply();buzz(30);if(f.by!==myId()){const w=S.p.find(q=>q.id===f.by);note(`${w?w.name:'队友'} 给全队补了颜料！+50%`,'good');}}}}
     lastFx=Math.max(lastFx,top);
-    // a power picked up here that the computer never confirmed (the orb went to someone else first)
-    for(const [id,m] of mineOrbs)if(now()-m.at>2700+AGO()){cancelPower(id);}
+    // a power picked up here that the computer didn't take: it has followed my way well past that moment (my points of then
+    // are there, its replay is beyond) and said nothing — or 15 s have gone by
+    for(const [id,m] of mineOrbs)if((s.ph==='play'&&mine&&mine.lt>=m.t&&s.T>=m.t+300)||now()-m.at>15000)cancelPower(id);
   }
   let noteTimer=0;
   function note(text,kind=''){const n=$('#note');n.textContent=text;n.className='show '+kind;clearTimeout(noteTimer);noteTimer=setTimeout(()=>{n.className='';},2400);}
@@ -234,7 +235,7 @@
     slime:'丢出粘液！别队走进去会变慢',roller:'大滚筒！6 秒刷子变宽、不花颜料',supply:'全队补给！全队颜料 +50%'};
   function touchOrbs(t){
     if(myItem)return;   // (hands full: walk through)
-    for(const o of S.orbs||[]){if(mineOrbs.has(o.id)||(o.x-pos.x)**2+(o.y-pos.y)**2>=C.ORB.R**2)continue;
+    for(const o of S.orbs||[]){if(mineOrbs.has(o.id)||(o.x-pos.x)**2+(o.y-pos.y)**2>=(C.ORB.R-3)**2)continue;
       mineOrbs.set(o.id,{k:o.k,at:now(),t,used:false});myItem=o.k;myOrb=o.id;P.sfx.pick();buzz(40);note(`拿到「${ZH[o.k]}」！按右边的按钮使用`,'gold');drawItem();return;}
   }
   const faceAngle=()=>Math.atan2(face.fy,face.fx);
@@ -347,12 +348,22 @@
   // the points go out every S.ug ms (the cloud's budget); the blast and items ride along (they are only needed by the
   // time the replay gets there). With few phones, starting, stopping and using go out at once.
   const quick=()=>(S?.ug||350)<=400;
-  const usesOut=[];
-  function flush(){
-    const mv=dir[0]||dir[1]?1:0;if(!outbox.length&&!usesOut.length&&mv===sentMv)return;lastFlush=now();sentMv=mv;
-    const m={k:'pt',p:outbox.splice(0),dx:Math.round(dir[0]*100)/100,dy:Math.round(dir[1]*100)/100,mv};if(usesOut.length)m.u=usesOut.splice(0);send(m);
+  // (a message can be lost on a weak network: points and uses go again with the next message until the computer has
+  //  them — its newest point of mine (lt) and the number of my last use (un) come back in the snapshot)
+  const usesOut=[],sentPts=[];let useN=0;
+  function unacked(){
+    const lt=mine?.lt||0,old=gameNow()-AGO()-2500;while(sentPts.length&&(sentPts[0][0]<=lt||sentPts[0][0]<old))sentPts.shift();
+    const un=mine?.un||0;while(usesOut.length&&usesOut[0].n<=un)usesOut.shift();
   }
-  function sendUse(u){usesOut.push(u);if(quick())flush();}
+  function flush(){
+    unacked();const mv=dir[0]||dir[1]?1:0;if(!outbox.length&&!usesOut.length&&mv===sentMv&&!stale())return;lastFlush=now();sentMv=mv;
+    const fresh=outbox.splice(0),m={k:'pt',p:sentPts.concat(fresh).slice(-50),dx:Math.round(dir[0]*100)/100,dy:Math.round(dir[1]*100)/100,mv};
+    sentPts.push(...fresh);if(sentPts.length>50)sentPts.splice(0,sentPts.length-50);
+    if(usesOut.length)m.u=usesOut.slice(0,4);send(m);
+  }
+  // points that should have been acknowledged by now (sent, followed by a snapshot or two) but weren't
+  const stale=()=>sentPts.length>0&&sentPts[0][0]<gameNow()-AGO()-450;
+  function sendUse(u){u.n=++useN;usesOut.push(u);if(quick())flush();}
 
   /* ── Walking: drag anywhere on the yard (a joystick appears under the finger), or the arrow keys / WASD ── */
   const joy={id:null,bx:0,by:0,a:0,l:0},keys=new Set(),joyEl=$('#joy'),knob=joyEl.firstElementChild;
@@ -549,7 +560,7 @@
         trail.push({t,x:pos.x,y:pos.y,f:f?1:0,r:roll?C.POW.roller.BRUSH:0,p:had?1:0});}
       if(moved)addPoint(t,false,true);}
     if(S.ph==='play'&&moved)touchOrbs(t);
-    if(S.ph==='play'&&tn-lastFlush>=(S.ug||350)&&(outbox.length||usesOut.length||!!(dir[0]||dir[1])!==!!sentMv))flush();
+    if(S.ph==='play'&&tn-lastFlush>=(S.ug||350)){unacked();if(outbox.length||usesOut.length||!!(dir[0]||dir[1])!==!!sentMv||stale())flush();}
     painting=moved&&!fly&&(paintLeft>=1||t<rollTo);PA?.spray(painting||painted);
     if(moved&&!hinted){hinted=true;$('#joyHint').classList.add('hidden');}
     // the can ran dry: say so, and open the questions (once)

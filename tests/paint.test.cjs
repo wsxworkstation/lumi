@@ -307,3 +307,25 @@ test('the blast and items ride along with the points; a blast counts who was in 
   g.fx.length=0;b.safe=0;run(g,C.KNOCK.COOL);const t1=g.ct;g.input({k:'pt',id:'s0',p:[],dx:0,dy:0,mv:0,u:[{it:'blast',t:t1+100,x:a.x,y:a.y,a:0}]});
   run(g,100+ago+150);assert.ok(g.fx.some(f=>f.k==='blast'&&f.by==='s0'));assert.ok(!g.fx.some(f=>f.k==='knock'),'nobody in reach');
 });
+
+test('an orb passed in a late batch of points is still picked up (checked all along the way, not only where the replay stops)', () => {
+  const g=started(2),a=g.players.get('s0');g.orbs.length=0;g.nextOrb=1e12;run(g,1500);
+  // a phone's points of 1.2 s of walking arrive all at once, after the replay is already past them
+  const t0=g.ct,x0=a.x,y0=a.y,pts=[];for(let i=1;i<=15;i++)pts.push([t0+i*80,x0+i*12,y0,0]);
+  g.orbs.push({id:777,k:'speed',x:x0+90,y:y0+20});   // touched on the way (20 px off the line), not where it stops
+  run(g,1200+C.DELAY+200);g.fx.length=0;
+  g.input({k:'pt',id:'s0',p:pts,dx:1,dy:0,mv:0});g.tick(30);
+  assert.equal(a.item,'speed','picked up on the way');assert.ok(g.fx.some(f=>f.k==='pick'&&f.by==='s0'&&f.w==='speed|777'));
+  assert.ok(Math.abs(a.x-(x0+180))<1,'and walked on to the end');
+});
+
+test('a use carries a number: sent again (a lost message), it is used once; the snapshot says which number arrived', () => {
+  const g=started(2),a=g.players.get('s0');g.orbs.length=0;g.take('s0','supply');a.paint=10;
+  const u={it:'supply',t:g.ct,x:a.x,y:a.y,a:0,n:1};
+  g.input({k:'pt',id:'s0',p:[],dx:0,dy:0,mv:0,u:[u]});g.input({k:'pt',id:'s0',p:[],dx:0,dy:0,mv:0,u:[u]});run(g,100);
+  assert.equal(a.item,null);assert.equal(g.fx.filter(f=>f.k==='supply'&&f.by==='s0').length,1,'once');
+  const me=P.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(p=>p.id==='s0');assert.equal(me.un,1);
+  // points sent again with new ones: each point once
+  const t=g.ct;g.input({k:'pt',id:'s0',p:[[t+80,a.x+10,a.y,0]],dx:1,dy:0,mv:1});g.input({k:'pt',id:'s0',p:[[t+80,a.x+10,a.y,0],[t+160,a.x+20,a.y,0]],dx:1,dy:0,mv:1});
+  assert.equal(a.path.filter(q=>q.t>t).length,2);
+});

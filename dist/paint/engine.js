@@ -177,7 +177,7 @@
     }
     function ready(p,k){
       const at=spawnAt(g.nt,p.team,k);
-      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,vfast:0,vstun:0,pw:null,roll:0,item:null,itemAt:0,uses:[],useAt:0,kbT:-1e9,kbAt:-1e9,safe:0,powers:0,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
+      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,vfast:0,vstun:0,pw:null,roll:0,item:null,itemAt:0,uses:[],useAt:0,un:0,kbT:-1e9,kbAt:-1e9,safe:0,powers:0,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
         queue:shuffle(g.qs.map((_,i)=>i)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},botNext:0,goal:null,goalAt:0,stuck:null});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -259,8 +259,14 @@
     function lineTo(p,x,y,f){
       const d=Math.hypot(x-p.x,y-p.y);if(d<1e-6)return;
       p.walked=true;p.fx=(x-p.x)/d;p.fy=(y-p.y)/d;
-      if(d>120){p.x=x;p.y=y;if(f)paintAt(p);return;}
-      const n=Math.ceil(d/C.STEP),x0=p.x,y0=p.y;for(let i=1;i<=n;i++){p.x=x0+(x-x0)*i/n;p.y=y0+(y-y0)*i/n;if(f)paintAt(p);}
+      if(d>120){p.x=x;p.y=y;if(f)paintAt(p);grab(p);return;}
+      const n=Math.ceil(d/C.STEP),x0=p.x,y0=p.y;for(let i=1;i<=n;i++){p.x=x0+(x-x0)*i/n;p.y=y0+(y-y0)*i/n;if(f)paintAt(p);grab(p);}
+    }
+    // walking into an orb (checked at every step of the way, not only where the replay stops this tick: points that come
+    // late are walked in one go, and an orb passed on the way was missed — the phone, which had it, then gave it back)
+    function grab(p){
+      if(p.item||(p.away&&!p.bot)||!g.orbs.length||g.ph!=='play')return;
+      for(const o of g.orbs)if((o.x-p.x)**2+(o.y-p.y)**2<C.ORB.R**2){g.orbs.splice(g.orbs.indexOf(o),1);take(p,o,g.T);return;}
     }
     // A student: along the phone's own points up to T (and part of the way to the next one).
     function follow(p,T){
@@ -340,7 +346,8 @@
     }
     // a phone pressed its item button: [k, t (its game time), x, y (where it was), a (the way it faced)]
     function queueUse(p,m){
-      const t=Number(m.t),x=Number(m.x),y=Number(m.y),a=Number(m.a);
+      const t=Number(m.t),x=Number(m.x),y=Number(m.y),a=Number(m.a),n=Number(m.n);
+      if(Number.isFinite(n)){if(n<=(p.un||0))return false;p.un=n;}   // (sent again until acknowledged: once only)
       // everyone's own blast (not an item): at most once every KNOCK.COOL on the phone's own clock
       if(m.it==='blast'&&g.ph==='play'){const tt=Number.isFinite(t)?clamp(t,g.T-3000,g.ct+1500):g.T;if(tt-p.kbT<C.KNOCK.COOL-300||p.uses.length>3)return false;
         p.kbT=tt;p.uses.push({k:'blast',skill:1,t:tt});return true;}
@@ -465,7 +472,7 @@
           Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.away?1:0,p.bot?1:0,p.dev||'',p.cells||0,p.steals||0,
           p.mv||0,Math.round(rt),Math.round(p.lt||0),r1(p.lx??p.x),r1(p.ly??p.y),
           (p.recent||[]).filter(q=>q.t>rt-150).slice(0,48).flatMap(q=>[Math.round(q.t-g.ct),Math.round(q.x),Math.round(q.y),q.f]),
-          p.pw&&p.pw.until>g.T?[p.pw.k,Math.round(p.pw.until-g.ct)]:0,p.powers||0,p.item||0];}),
+          p.pw&&p.pw.until>g.T?[p.pw.k,Math.round(p.pw.until-g.ct)]:0,p.powers||0,p.item||0,p.un||0];}),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12),
         o:g.orbs.map(o=>[o.id,o.k,o.x,o.y]),sl:g.slime.map(s=>[s.x,s.y,s.team,Math.round(s.end-g.ct),s.r||0])};
       if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,
@@ -480,7 +487,7 @@
     return {...s,grid:gridFrom(s.g||''),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],team:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],paint:a[8],q:a[9],rs:a[10],rk:a[11],cd:a[12],away:!!a[13],bot:!!a[14],dev:a[15],
         cells:a[16]||0,steals:a[17]||0,mv:a[18]||0,rt:a[19]||0,lt:a[20]||0,lx:a[21]??a[4],ly:a[22]??a[5],tr:points(a[23],s.ct),
-        pw:Array.isArray(a[24])?{k:a[24][0],until:s.ct+a[24][1]}:null,powers:a[25]||0,item:a[26]||null})),
+        pw:Array.isArray(a[24])?{k:a[24][0],until:s.ct+a[24][1]}:null,powers:a[25]||0,item:a[26]||null,un:a[27]||0})),
       orbs:(s.o||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),slime:(s.sl||[]).map(a=>({x:a[0],y:a[1],team:a[2],end:s.ct+a[3],r:a[4]||C.POW.slime.R})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7],powers:a[8]||0}]))}:null};
@@ -536,9 +543,9 @@
   }
   /* Same interface inside one browser (?local): tabs talk through BroadcastChannel, for testing without the cloud. */
   // (lag: test only — every message arrives this many ms late, give or take 30 %, like a phone on a slow network)
-  function createLocalNet(lag=0){
+  function createLocalNet(lag=0,loss=0){
     const chans=new Map(),now=(topic,event,payload)=>{const c=new BroadcastChannel('paint:'+topic);c.postMessage({event,payload});c.close();};
-    const send=(topic,event,payload)=>{if(lag>0){const copy=JSON.parse(JSON.stringify(payload));setTimeout(()=>now(topic,event,copy),lag*(0.7+Math.random()*0.6));}else now(topic,event,payload);return true;};
+    const send=(topic,event,payload)=>{if(loss>0&&Math.random()<loss)return true;if(lag>0){const copy=JSON.parse(JSON.stringify(payload));setTimeout(()=>now(topic,event,copy),lag*(0.7+Math.random()*0.6));}else now(topic,event,payload);return true;};
     return {
       join(topic,fn){const c=new BroadcastChannel('paint:'+topic);c.onmessage=e=>fn(e.data.event,e.data.payload);chans.set(topic,c);},
       leave(topic){chans.get(topic)?.close();chans.delete(topic);},
