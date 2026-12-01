@@ -203,7 +203,9 @@
     if(document.body.classList.contains('playing')===on)return;
     document.body.classList.toggle('playing',on);$('#game').classList.toggle('hidden',!on);if(on){ui.classList.add('hidden');ui.dataset.key='';}applyTurn();
   }
-  function resize(){const dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
+  // (2026-12-01: a class of 30 found it laggy — phones draw at most 1.5x sharp and lighter when a frame takes too long)
+  const GOV=window.RescueStage.governor(1.5);
+  function resize(){const dpr=GOV.dpr();cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
   addEventListener('resize',()=>applyTurn());
 
   /* ── Shooting ── Drag to aim (a dashed line), let go to shoot. My bullets are drawn at once and checked against the
@@ -230,6 +232,11 @@
   // (with a skill the shots already came while the finger was down: letting go just stops)
   const release=e=>{if(!aim||aim.id!==e.pointerId)return;const a=aim.a;aim=null;if(e.type==='pointerup'&&!mySkill())shoot(a);};
   cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',release);
+  // Shots go to the teacher's computer together, every BUNDLE ms (longer in a big class): a class of 30 sending every shot on its
+  // own went over the cloud's limit and everything lagged (2026-12-01). The phone still shows each shot at once.
+  let outShots=[],outAt=0;
+  function queueShot(s){outShots.push(s);if(!outAt)outAt=now()+R.bundleMs(S?S.p.length:1);}
+  setInterval(()=>{if(outShots.length&&now()>=outAt){send({k:'fire',s:outShots});outShots=[];outAt=0;}},40);
   let lastPew=0;
   function shoot(a){
     const sk=mySkill();
@@ -237,7 +244,7 @@
     const T=myTurret();if(!T)return;lastShotAt=now();
     const t=gameNow();if(!sk)shotN++;   // (skill shots use no bullet: they keep the number, so the count of bullets stays right)
     for(const b of R.makeShots(sk,T,a,t,S.m))myShots.push({id:'L'+(++myN),by:myId(),te:0,ck:t,...b});
-    send({k:'fire',a:Math.round(a*1000)/1000,t:Math.round(t),n:shotN});
+    queueShot([Math.round(a*1000)/1000,Math.round(t),shotN]);
     if(sk==='laser'){if(now()-lastPew>380){lastPew=now();R.sfx.beam();}}else if(sk==='big')R.sfx.cannon();else if(!sk||now()-lastPew>100){lastPew=now();R.sfx.laser();}
     buzz(sk?4:6);
     if(!sk&&ammo()<=0)autoOpen();
@@ -395,7 +402,7 @@
     king:'<svg viewBox="0 0 32 32"><path d="M4 24l2-14 6 6 4-9 4 9 6-6 2 14z" fill="#ff8a3d" stroke="#ffd23f" stroke-width="1.6" stroke-linejoin="round"/><rect x="4" y="25" width="24" height="3" rx="1.5" fill="#ffd23f"/></svg>'};
   const rgba=(hex,a)=>{const n=parseInt(String(hex).slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;};
   let spinning=false;
-  function spinTurret(){const cv=$('#myTurret');if(!cv){spinning=false;return;}window.RescueStage.preview(cv,cv.dataset.col,performance.now());requestAnimationFrame(spinTurret);}
+  function spinTurret(){const cv=$('#myTurret');if(!cv||!cv.getClientRects().length){spinning=false;return;}window.RescueStage.preview(cv,cv.dataset.col,performance.now());requestAnimationFrame(spinTurret);}
   function lobby(){
     const n=S.p.length,col=C.COLORS[mine?.col]||'#2ef2ff';
     const drew=screen(`${head()}<div class="me-card" style="--c:${col};--cg:${rgba(col,.35)};--cb:${rgba(col,.16)}"><canvas class="my-turret" id="myTurret" data-col="${col}"></canvas>
@@ -432,9 +439,10 @@
     const t=gameNow();if(S.ph==='play')flyMine(t);
     if(aim&&mySkill())shoot(aim.a);   // a skill: keeps firing while the finger is down
     skillBadge();
-    const dpr=cv.width/GW();
-    window.RescueStage.render(ctx,GW(),GH(),dpr,{ct:t,hull:S.hull,st:S.st,ms:S.m,bs:S.b.filter(b=>b.by!==myId()),ps:order(),fx:S.fx.concat(sparks)},now(),
-      {padR:SIDE,me:myId(),aim:aim?aim.a:null,mine:myShots,lk:S.lk});
+    const dpr=cv.width/GW(),t0=now();
+    window.RescueStage.render(ctx,GW(),GH(),dpr,{ct:t,hull:S.hull,st:S.st,ms:S.m,bs:S.b.filter(b=>b.by!==myId()),ps:order(),fx:S.fx.concat(sparks)},t0,
+      {padR:SIDE,me:myId(),aim:aim?aim.a:null,mine:myShots,lk:S.lk,lite:GOV.lite(S.p.length)});
+    if(GOV.track(now()-t0,t0))resize();
   }
   requestAnimationFrame(frame);
   setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();waveBar();}},250);

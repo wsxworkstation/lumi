@@ -33,7 +33,7 @@
     $('#code').textContent=c;drawPlayers();
   }
   function onUp(ev,m){
-    if(ev!=='u'||!m||!m.id)return;recv++;
+    if(ev!=='u'||!m||!m.id)return;recv++;upN++;
     if(m.to&&m.to!==HID)return;   // a phone talking to another teacher page with the same room number
     if(m.k==='need'){const i=Number(m.q),at=needAt.get(i)||0;if(pack[i]&&performance.now()-at>800){needAt.set(i,performance.now());push('q',{items:[[i,pack[i]]],hid:HID});}return;}
     const before=game.players.size,p=game.input(m);
@@ -214,17 +214,18 @@
   }
 
   /* ── The referee keeps ticking even if this tab is behind another window (a worker drives it). ── */
-  let last=performance.now(),lastSweep=0;
+  let last=performance.now(),lastSweep=0,upRate=0,upN=0,upAt=performance.now();
   function step(){
     const now=performance.now();let dt=Math.min(1000,now-last);last=now;
     while(dt>0){const s=Math.min(dt,50);game.tick(s);dt-=s;}
     if(game.ph!==lastPh){const was=lastPh;lastPh=game.ph;phaseChanged(was,game.ph);dirty=true;}
     if(game.id!==lastGid){lastGid=game.id;dirty=true;}   // a new meteor, bullet or effect: tell the phones soon
-    const [minGap,every]=R.snapGaps(phones()),live=game.ph!=='lobby'&&game.ph!=='end';
+    if(now-upAt>=1000){upRate=upRate*0.5+upN/((now-upAt)/1000)*0.5;upN=0;upAt=now;}   // what the phones send a second (smoothed; the cloud counts each twice: sent, and received here)
+    const [minGap,every]=R.snapGaps(phones(),upRate*2),live=game.ph!=='lobby'&&game.ph!=='end';
     if((dirty&&now-lastSnap>=minGap)||now-lastSnap>=(live?every:1000))snapNow();
     if(code&&now-lastAnnounce>2000){lastAnnounce=now;net.push('rescue-lobby','room',{room:code,n:phones(),ph:game.ph,hid:HID,v:VER});}
     if(now-lastSweep>1000){lastSweep=now;if(game.sweep()){dirty=true;if(game.ph==='lobby')drawPlayers();}}
-    if(now-rateAt>=2000){const rate=Math.round((sent+recv)/((now-rateAt)/1000)),el=$('#rate');
+    if(now-rateAt>=2000){const rate=Math.round((sent+recv*2)/((now-rateAt)/1000)),el=$('#rate');
       el.textContent=`≈ ${rate} 条/秒`;el.style.color=rate>85?'#ff8a9c':'';sent=recv=0;rateAt=now;}
   }
   try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=step;}
@@ -232,7 +233,9 @@
 
   /* ── The big screen ── */
   const cv=$('#cv'),ctx=cv.getContext('2d');
-  function resize(){const dpr=Math.min(2,devicePixelRatio||1);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;}
+  // (2026-12-01: a class of 30 found it laggy — the big screen keeps its drawing short so the referee isn't held up)
+  const GOV=window.RescueStage.governor(2);let skipNext=false;
+  function resize(){const dpr=GOV.dpr();cv.width=Math.round(innerWidth*dpr);cv.height=Math.round(innerHeight*dpr);}
   addEventListener('resize',resize);resize();
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
@@ -256,9 +259,11 @@
   function frame(){
     requestAnimationFrame(frame);
     if($('#stage').classList.contains('hidden'))return;
+    if(skipNext){skipNext=false;return;}   // behind: every other frame, so the referee and the messages get their time
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph;
     window.RescueStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,
-      {ct:g.ct,hull:g.hull,st:g.stage,ms:g.ms,bs:g.bs,ps:[...g.players.values()].sort((a,b)=>a.seq-b.seq),fx:g.fx},now,{top:64});
+      {ct:g.ct,hull:g.hull,st:g.stage,ms:g.ms,bs:g.bs,ps:[...g.players.values()].sort((a,b)=>a.seq-b.seq),fx:g.fx},now,{top:64,lite:GOV.lite(g.players.size)});
+    const took=performance.now()-now;skipNext=took>16;if(GOV.track(took,now))resize();
     // sounds: bursts and the ring being hit; lasers (at most a few a second, the class shoots a lot)
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;if(f.k==='fleet')fleetAt=now;
       if(SND[f.k])R.sfx[SND[f.k]]();else if(f.k==='boom')R.sfx[f.w==='b'||f.w==='l'?'big':'boom']();else if(f.k==='hit'&&Math.random()<0.5)R.sfx.hit();}

@@ -183,6 +183,22 @@ test('black hole meteor: 4 hits; at half it warps once, closer to the base, and 
   assert.ok(k.ms.some(x=>x.k==='h'),'the King threw a black hole meteor');
 });
 
+test('a class of 30: phones bundle their shots, updates fit the cloud budget with what the phones send', () => {
+  // bundled shots: several in one message, each from its own phone time, numbered
+  const g=started(2,6);calm(g);const p=g.players.get('s0');p.ammo=5;const t=g.ct;
+  const out=g.input({k:'fire',id:'s0',s:[[-1.4,t-500,1],[-1.6,t-250,2],[-1.8,t,3]]});
+  assert.ok(out);assert.equal(p.ammo,2);assert.equal(p.ln,3);assert.equal(g.bs.filter(b=>b.by==='s0').length,3);
+  assert.ok(g.bs.some(b=>b.t0===t-500),'a shot keeps its own (earlier) time');
+  assert.equal(g.input({k:'fire',id:'s0',s:[[-1.5,g.ct,4],[-1.5,g.ct+10,5]]}),null,'too close together: refused');
+  // the old single-shot message still works (a phone with the page from before)
+  p.lastT=-1e9;assert.ok(g.input({k:'fire',id:'s0',a:-1.5,t:g.ct,n:6}));
+  // more players: longer bundles; the updates leave room for what the phones send (the cloud counts ~100 a second)
+  assert.ok(R.bundleMs(30)>R.bundleMs(5)&&R.bundleMs(30)<=C.NET.BUNDLE[1]);
+  for(const [n,up] of [[10,10],[20,30],[30,40],[30,70]]){const [mn]=R.snapGaps(n,up),total=(n+1)*1000/mn+up;
+    assert.ok(total<=C.NET.BUDGET+1||mn>=Math.round((n+1)*1000/20),`${n} phones, ${up}/s from phones: ${Math.round(total)}/s`);}
+  assert.ok(R.snapGaps(30,60)[0]>R.snapGaps(30,10)[0],'busier phones, fewer updates');
+});
+
 test('the teacher picks 3–7 minutes', () => {
   assert.equal(R.lenMs(3),180000);assert.equal(R.lenMs('7'),420000);assert.equal(R.lenMs('std'),C.LEN.std);
   const B=R.waveBounds(4);assert.equal(B[2][1],240000);assert.equal(B[1][0],240000*C.WAVES[1]);

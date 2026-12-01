@@ -19,7 +19,12 @@
   const C={W,H,RING,
     // 3 bullets a right answer (+1 more on every third right in a row), at most 9. (5 a question was too easy.)
     AMMO:{START:3,ANSWER:3,MAX:9,STREAK:3,BONUS:1,GOLD:2},
-    SHOT:{SPEED:950,R:5,LIFE:1500,COOL:250},
+    // BACK: how far back a shot may start (the phone's own time): phones bundle their shots (NET), so a shot can arrive late
+    SHOT:{SPEED:950,R:5,LIFE:1500,COOL:250,BACK:900},
+    // The cloud (Supabase free plan) allows 100 messages a second for everything, and every phone receiving an update counts.
+    // A class of 30 went over it (2026-12-01: 「很卡」): phones bundle their shots (BUNDLE ms, more with more players) and the
+    // referee spaces its updates so updates + what the phones send stay under BUDGET.
+    NET:{BUDGET:75,BUNDLE:[60,450]},
     COOL:4000,COUNT:3000,AWAY:10000,MAX_PLAYERS:40,
     WARM:15000,                                       // the first 15 s: a few slow small meteors to learn aiming
     LEN:{short:180000,std:300000,long:420000},        // then the Meteor King (old names; the teacher now picks 3–7 minutes: MINUTES)
@@ -221,7 +226,10 @@
         case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);return p;
         case 'ans':return answer(p,m)?p:null;
         // n: the phone numbers its shots, so it knows which ones this computer has seen (its bullet count stays right)
-        case 'fire':p.ln=Math.max(p.ln||0,Number(m.n)||0);return fire(p,Number(m.a),Number(m.t))?p:null;
+        // one shot, or several bundled: s=[[angle, phone time, shot number], …]
+        case 'fire':{const list=Array.isArray(m.s)?m.s.slice(0,24):[[m.a,m.t,m.n]];let ok=false;
+          for(const [a,t,n] of list){p.ln=Math.max(p.ln||0,Number(n)||0);if(fire(p,Number(a),Number(t)))ok=true;}
+          return ok?p:null;}
       }
       return null;
     };
@@ -250,7 +258,7 @@
     g.skillOf=skillOf;
     function fire(p,a,t){
       if(!active()||!Number.isFinite(a))return false;
-      const sk=skillOf(p,300),cool=sk?C.SKILL.RATE[sk]:C.SHOT.COOL,t0=Number.isFinite(t)?clamp(t,g.ct-400,g.ct):g.ct;
+      const sk=skillOf(p,300),cool=sk?C.SKILL.RATE[sk]:C.SHOT.COOL,t0=Number.isFinite(t)?clamp(t,g.ct-C.SHOT.BACK,g.ct):g.ct;
       if((!sk&&p.ammo<=0)||t0-p.lastT<cool-60)return false;
       a=aimLimit(a);
       for(const s of makeShots(sk,g.turret(p.id),a,t0,g.ms)){const b={id:g.id++,by:p.id,te:0,ck:t0,...s};g.bs.push(b);
@@ -517,7 +525,11 @@
   }
   /* Snapshots: Supabase's free plan allows 100 messages a second, and every phone that receives one counts.
      Returns [the shortest gap after something happened, the regular gap] in ms for this many phones. */
-  function snapGaps(phones){const min=Math.max(180,Math.round((phones+1)*1000/60));return [min,Math.max(min,phones<=8?300:Math.round((phones+1)*1000/45))];}
+  // up: messages a second the phones are sending now; the updates get what's left of the budget (at least 20 a second)
+  function snapGaps(phones,up=0){const budget=Math.max(20,C.NET.BUDGET-up),min=Math.max(180,Math.round((phones+1)*1000/budget));
+    return [min,Math.max(min,phones<=8?300:Math.round(min*1.3))];}
+  // how long a phone collects its shots before sending them together: longer with more players
+  const bundleMs=players=>clamp(players*15,C.NET.BUNDLE[0],C.NET.BUNDLE[1]);
 
   /* Results as a table (tab separated, pastes straight into Excel). Robots are left out. */
   function resultTable(end){
@@ -597,7 +609,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,mPos,uState,aPos,ePos,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,mPos,uState,aPos,ePos,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,bundleMs,resultTable,
     makeShots,homeCurve,touch,beam,lenMs,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

@@ -36,11 +36,35 @@
     const top=o.top||0,l=o.padL||0,r=o.padR||0,aw=cw-l-r,ah=ch-top,k=Math.min(aw/W,ah/H);
     return {k,ox:l+(aw-W*k)/2,oy:top+(ah-H*k)/2};
   }
-  const glow=(c,draw,col,w)=>{c.strokeStyle=col;c.globalAlpha=0.22;c.lineWidth=w*3.2;draw();c.globalAlpha=0.45;c.lineWidth=w*1.8;draw();c.globalAlpha=1;c.lineWidth=w;draw();};
+  // LITE: a busy screen (a full class, or a slow computer / phone) draws simpler: two glow strokes instead of three, plain trails, no blur
+  let LITE=false,RES=1;   // RES: device pixels per world unit, for sharp cached pictures (set by render / preview)
+  const glow=(c,draw,col,w)=>{c.strokeStyle=col;if(!LITE){c.globalAlpha=0.22;c.lineWidth=w*3.2;draw();}c.globalAlpha=0.45;c.lineWidth=w*1.8;draw();c.globalAlpha=1;c.lineWidth=w;draw();};
+  /* Parts that never change are drawn once into a small picture and reused. With 30 students the turrets, their names and
+     the ring were most of the big screen's drawing time (2026-12-01: a class of 30 found it laggy). */
+  const cache=new Map();
+  function cached(key,w,h,ox,oy,res,paint){
+    let p=cache.get(key);if(p)return p;
+    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil(w*res));cv.height=Math.max(1,Math.ceil(h*res));
+    const c=cv.getContext('2d');c.scale(res,res);c.translate(ox,oy);paint(c);
+    p={cv,w,h,ox,oy};cache.set(key,p);if(cache.size>500)cache.delete(cache.keys().next().value);return p;
+  }
+  const put=(c,p)=>c.drawImage(p.cv,-p.ox,-p.oy,p.w,p.h);
+  const qr=r=>Math.max(0.25,Math.round(r*8)/8);   // resolution in steps, so a slightly resized window reuses the pictures
+  // names are drawn with the web fonts: forget the cached ones when the fonts arrive
+  if(typeof document!=='undefined'&&document.fonts)document.fonts.addEventListener?.('loadingdone',()=>{for(const k of [...cache.keys()])if(k.startsWith('lb|'))cache.delete(k);});
+  /* Keeps frames short: when drawing takes too long, the picture gets a little less sharp (and LITE), and back when it's easy. */
+  function governor(cap){
+    const g={q:1,cap,sum:0,n:0,at:0,
+      track(ms,now){g.sum+=ms;g.n++;if(now-g.at<2000)return false;const avg=g.sum/g.n;g.sum=g.n=0;g.at=now;
+        const old=g.q;if(avg>13)g.q=Math.max(0.5,g.q*0.8);else if(avg<5&&g.q<1)g.q=Math.min(1,g.q*1.12);return g.q!==old;},
+      dpr(){const d=Math.min(g.cap,root.devicePixelRatio||1);return Math.max(Math.min(1,d),d*g.q);},
+      lite(players){return players>=16||g.q<0.95;}};
+    return g;
+  }
   // (a soft glow only on the few big words; the many small names stay plain so phones keep up)
   function text(c,s,x,y,{size=16,color='#fff',weight=700,align='center',base='middle',alpha=1,glowing=size>=20}={}){
     c.font=`${weight} ${size}px ${FONT}`;c.textAlign=align;c.textBaseline=base;c.globalAlpha=alpha;
-    if(glowing){c.shadowColor=color;c.shadowBlur=size*0.5;}c.fillStyle=color;c.fillText(s,x,y);c.shadowBlur=0;c.globalAlpha=1;
+    if(glowing&&!LITE){c.shadowColor=color;c.shadowBlur=size*0.5;}c.fillStyle=color;c.fillText(s,x,y);c.shadowBlur=0;c.globalAlpha=1;
   }
 
   /* ── The still picture: space and the station's body under the ring ── */
@@ -72,15 +96,15 @@
   const shapes=new Map();
   const shapeOf=m=>{let s=shapes.get(m.id);if(!s){s=R.shape(m);shapes.set(m.id,s);if(shapes.size>400)shapes.delete(shapes.keys().next().value);}return s;};
   function ring(c,hull,flash,now){
-    const col=hull>60?'#2ef2ff':hull>30?'#ffb03d':'#ff3d5a',flick=hull<=30?0.7+0.3*Math.sin(now/60):1;
-    const arc=()=>{c.beginPath();c.ellipse(RING.x,RING.y,RING.rx,RING.ry,0,Math.PI,TAU);c.stroke();};
-    c.save();c.globalCompositeOperation='lighter';c.globalAlpha=flick;
-    glow(c,arc,flash?'#ffffff':col,3);
-    // segment marks along the ring
-    c.strokeStyle=col;c.globalAlpha=0.55*flick;c.lineWidth=2;
-    for(let i=1;i<40;i++){const a=Math.PI+i*Math.PI/40,x=RING.x+Math.cos(a)*RING.rx,y=RING.y+Math.sin(a)*RING.ry,x2=RING.x+Math.cos(a)*(RING.rx-14),y2=RING.y+Math.sin(a)*(RING.ry-10);
-      c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke();}
-    c.restore();
+    const col=hull>60?'#2ef2ff':hull>30?'#ffb03d':'#ff3d5a',flick=hull<=30?0.7+0.3*Math.sin(now/60):1,res=qr(RES);
+    // the glowing line and its segment marks, drawn once per colour (covers world x -60…1260, y 570…690)
+    const p=cached('ring|'+col+'|'+flash+'|'+res,1320,120,60,-570,res,cc=>{
+      const arc=()=>{cc.beginPath();cc.ellipse(RING.x,RING.y,RING.rx,RING.ry,0,Math.PI,TAU);cc.stroke();};
+      cc.globalCompositeOperation='lighter';const was=LITE;LITE=false;glow(cc,arc,flash?'#ffffff':col,3);LITE=was;
+      cc.strokeStyle=col;cc.globalAlpha=0.55;cc.lineWidth=2;
+      for(let i=1;i<40;i++){const a=Math.PI+i*Math.PI/40,x=RING.x+Math.cos(a)*RING.rx,y=RING.y+Math.sin(a)*RING.ry,x2=RING.x+Math.cos(a)*(RING.rx-14),y2=RING.y+Math.sin(a)*(RING.ry-10);
+        cc.beginPath();cc.moveTo(x,y);cc.lineTo(x2,y2);cc.stroke();}});
+    c.save();c.globalCompositeOperation='lighter';c.globalAlpha=flick;put(c,p);c.restore();
   }
   /* A turret (2026-11-29 redrawn twice: the teacher found the old outline dome ugly, and a round head with an eye is too cute
      for this game): an armoured platform on the ring with a neon edge in the student's colour; on it a turning gun — an
@@ -90,40 +114,42 @@
   function rrect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.arcTo(x+w,y,x+w,y+r,r);c.lineTo(x+w,y+h-r);c.arcTo(x+w,y+h,x+w-r,y+h,r);c.lineTo(x+r,y+h);c.arcTo(x,y+h,x,y+h-r,r);c.lineTo(x,y+r);c.arcTo(x,y,x+r,y,r);c.closePath();}
   const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16),f=v=>Math.round(k<1?v*k:v+(255-v)*(k-1));return `rgb(${f(n>>16&255)},${f(n>>8&255)},${f(n&255)})`;};   // k<1 darker, k>1 lighter
   const HULL=[[-12,-8],[-6,-11],[6,-11],[13,-6],[13,6],[6,11],[-6,11],[-12,8]];
-  function turret(c,T,col,a,me,away,now,fired=0,s=1){
-    s*=me?1.15:1;const A=away?0.4:1;
-    c.save();c.translate(T.x,T.y);c.scale(s,s);
-    // glow under it, and my pulsing ring
-    c.globalCompositeOperation='lighter';
-    const gl=c.createRadialGradient(0,6,0,0,6,36);gl.addColorStop(0,col);gl.addColorStop(1,'rgba(0,0,0,0)');c.globalAlpha=away?0.06:0.3;c.fillStyle=gl;c.beginPath();c.arc(0,6,36,0,TAU);c.fill();
-    if(me){const p=0.5+0.5*Math.sin(now/250);c.strokeStyle=col;c.globalAlpha=0.4+p*0.45;c.lineWidth=2.2;c.beginPath();c.ellipse(0,12,28+p*3,8+p,0,0,TAU);c.stroke();}
-    c.globalCompositeOperation='source-over';c.globalAlpha=A;
-    // the platform
+  function turretGlow(col,res){return cached('tg|'+col+'|'+res,72,72,36,30,res,c=>{
+    const gl=c.createRadialGradient(0,6,0,0,6,36);gl.addColorStop(0,col);gl.addColorStop(1,'rgba(0,0,0,0)');c.globalAlpha=0.3;c.fillStyle=gl;c.beginPath();c.arc(0,6,36,0,TAU);c.fill();});}
+  function turretBase(col,res){return cached('tb|'+col+'|'+res,56,24,28,4,res,c=>{
     const plat=()=>{c.beginPath();c.moveTo(-23,16);c.lineTo(-18,6);c.lineTo(-9,2);c.lineTo(9,2);c.lineTo(18,6);c.lineTo(23,16);c.closePath();};
     plat();const pg=c.createLinearGradient(0,2,0,16);pg.addColorStop(0,'#9aa6e6');pg.addColorStop(0.35,'#4a56a6');pg.addColorStop(1,'#1a2058');c.fillStyle=pg;c.fill();
     c.strokeStyle='rgba(10,14,50,.8)';c.lineWidth=1;c.stroke();
     c.fillStyle='rgba(10,14,50,.55)';for(const x of [-14,-7,7,14]){rrect(c,x-2,10,4,4,1);c.fill();}   // vents
     // its neon edge in the student's colour
     c.globalCompositeOperation='lighter';const edge=()=>{c.beginPath();c.moveTo(-18,6);c.lineTo(-9,2);c.lineTo(9,2);c.lineTo(18,6);c.stroke();};
-    c.lineCap='round';c.lineJoin='round';glow(c,edge,col,1.6);c.globalAlpha=A;c.globalCompositeOperation='source-over';
-    // the gun, turned to aim
-    c.save();c.rotate(a);
+    c.lineCap='round';c.lineJoin='round';const was=LITE;LITE=false;glow(c,edge,col,1.6);LITE=was;});}
+  function turretGun(col,res){return cached('tu|'+col+'|'+res,52,24,15,12,res,c=>{   // pointing right (angle 0)
     const bar=c.createLinearGradient(0,-4,0,4);bar.addColorStop(0,'#ffffff');bar.addColorStop(0.4,'#b8bfe8');bar.addColorStop(1,'#3f488a');
     c.fillStyle=bar;rrect(c,6,-4,23,8,2);c.fill();c.strokeStyle='rgba(10,14,50,.75)';c.lineWidth=0.9;c.stroke();
     const mz=c.createLinearGradient(0,-5.5,0,5.5);mz.addColorStop(0,shade(col,1.55));mz.addColorStop(0.5,col);mz.addColorStop(1,shade(col,0.45));   // the muzzle, in the student's colour
     c.fillStyle=mz;rrect(c,24,-5.5,9,11,2.2);c.fill();c.strokeStyle='rgba(10,14,50,.75)';c.lineWidth=0.9;c.stroke();c.fillStyle='#10143c';c.fillRect(31.2,-2.6,1.8,5.2);
-    c.globalCompositeOperation='lighter';c.fillStyle=col;c.globalAlpha=A*0.9;c.fillRect(13,-4.2,2,8.4);c.fillRect(18,-4.2,2,8.4);c.globalCompositeOperation='source-over';c.globalAlpha=A;
+    c.globalCompositeOperation='lighter';c.fillStyle=col;c.globalAlpha=0.9;c.fillRect(13,-4.2,2,8.4);c.fillRect(18,-4.2,2,8.4);c.globalCompositeOperation='source-over';c.globalAlpha=1;
     const hull=()=>{c.beginPath();HULL.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();};
     hull();const hg=c.createLinearGradient(-8,-11,5,11);hg.addColorStop(0,shade(col,1.7));hg.addColorStop(0.35,col);hg.addColorStop(1,shade(col,0.32));c.fillStyle=hg;c.fill();
     c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=1.1;c.stroke();
     c.save();c.scale(0.72,0.72);hull();c.restore();c.strokeStyle='rgba(255,255,255,.3)';c.lineWidth=0.9;c.stroke();   // bevel
     c.strokeStyle='rgba(10,14,50,.55)';c.lineWidth=1;c.beginPath();c.moveTo(-6,-11);c.lineTo(-9,0);c.lineTo(-6,11);c.stroke();   // a panel line
     // the energy core
-    c.globalCompositeOperation='lighter';const core=()=>{c.beginPath();for(let i=0;i<6;i++){const q=i*TAU/6,x=2+Math.cos(q)*4.6,y=Math.sin(q)*4.6;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();};
-    const pulse=0.75+0.25*Math.sin(now/180);c.globalAlpha=A*0.5*pulse;c.fillStyle=col;c.beginPath();c.arc(2,0,8,0,TAU);c.fill();
-    c.globalCompositeOperation='source-over';c.globalAlpha=A;core();c.fillStyle='#141a4a';c.fill();c.globalCompositeOperation='lighter';c.globalAlpha=A*pulse;c.fillStyle=col;c.beginPath();c.arc(2,0,3.4,0,TAU);c.fill();
-    c.fillStyle='#fff';c.globalAlpha=A*0.9;c.beginPath();c.arc(2,0,1.7,0,TAU);c.fill();
-    if(fired>0){c.globalAlpha=fired;c.fillStyle=col;c.beginPath();c.arc(35,0,8,0,TAU);c.fill();c.fillStyle='#fff';
+    c.globalCompositeOperation='lighter';c.globalAlpha=0.45;c.fillStyle=col;c.beginPath();c.arc(2,0,8,0,TAU);c.fill();
+    c.globalCompositeOperation='source-over';c.globalAlpha=1;c.beginPath();for(let i=0;i<6;i++){const q=i*TAU/6,x=2+Math.cos(q)*4.6,y=Math.sin(q)*4.6;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.fillStyle='#141a4a';c.fill();
+    c.globalCompositeOperation='lighter';c.globalAlpha=0.95;c.fillStyle=col;c.beginPath();c.arc(2,0,3.4,0,TAU);c.fill();
+    c.fillStyle='#fff';c.globalAlpha=0.9;c.beginPath();c.arc(2,0,1.7,0,TAU);c.fill();});}
+  function turret(c,T,col,a,me,away,now,fired=0,s=1){
+    s*=me?1.15:1;const A=away?0.4:1,res=qr(RES*s);
+    c.save();c.translate(T.x,T.y);c.scale(s,s);
+    // glow under it, and my pulsing ring
+    c.globalCompositeOperation='lighter';c.globalAlpha=away?0.2:1;put(c,turretGlow(col,res));
+    if(me){const p=0.5+0.5*Math.sin(now/250);c.strokeStyle=col;c.globalAlpha=0.4+p*0.45;c.lineWidth=2.2;c.beginPath();c.ellipse(0,12,28+p*3,8+p,0,0,TAU);c.stroke();}
+    c.globalCompositeOperation='source-over';c.globalAlpha=A;put(c,turretBase(col,res));
+    // the gun, turned to aim, and the flash at the muzzle when it fires
+    c.save();c.rotate(a);put(c,turretGun(col,res));
+    if(fired>0){c.globalCompositeOperation='lighter';c.globalAlpha=fired;c.fillStyle=col;c.beginPath();c.arc(35,0,8,0,TAU);c.fill();c.fillStyle='#fff';
       c.beginPath();c.moveTo(46,0);c.lineTo(36.5,2.4);c.lineTo(35,8);c.lineTo(33.5,2.4);c.lineTo(27,0);c.lineTo(33.5,-2.4);c.lineTo(35,-8);c.lineTo(36.5,-2.4);c.closePath();c.fill();}
     c.restore();
     // mine: a marker above
@@ -131,11 +157,16 @@
     c.restore();
   }
   // A name under a turret, cut to fit (the Chinese name if there is one, else the first word).
+  let mctx=null;
   function label(c,name,x,y,col,room,me){
-    c.font=`700 ${me?13:11}px ${FONT}`;let n=String(name||'').trim();
-    if(c.measureText(n).width>room){const parts=n.split(/\s+/);n=parts.find(s=>/[㐀-鿿]/.test(s))||parts[0];
-      if(c.measureText(n).width>room){while(n.length>1&&c.measureText(n+'…').width>room)n=n.slice(0,-1);n+='…';}}
-    text(c,n,x,y,{size:me?13:11,color:col,weight:700});
+    const size=me?13:11,res=qr(RES),key='lb|'+name+'|'+col+'|'+size+'|'+Math.round(room)+'|'+res;
+    let p=cache.get(key);
+    if(!p){mctx=mctx||document.createElement('canvas').getContext('2d');mctx.font=`700 ${size}px ${FONT}`;let n=String(name||'').trim();
+      if(mctx.measureText(n).width>room){const parts=n.split(/\s+/);n=parts.find(s=>/[㐀-鿿]/.test(s))||parts[0];
+        if(mctx.measureText(n).width>room){while(n.length>1&&mctx.measureText(n+'…').width>room)n=n.slice(0,-1);n+='…';}}
+      const w=Math.ceil(mctx.measureText(n).width)+6,h=size+8;
+      p=cached(key,w,h,w/2,h/2,res,cc=>text(cc,n,0,0,{size,color:col,weight:700}));}
+    c.save();c.translate(x,y);put(c,p);c.restore();
   }
   // hits still needed: small marks in an arc above (UFOs, aliens, rocks with more than one hit)
   function pips(c,P,r,m,col){
@@ -224,8 +255,8 @@
       c.globalAlpha=0.5;c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(P.x,P.y-12);c.lineTo(P.x,P.y-34);c.stroke();c.restore();return P;}
     // trail (a rage meteor's is long and bright)
     const Q=R.mPos(m,ct-(raging?120:220));c.save();c.globalCompositeOperation='lighter';
-    const tr=c.createLinearGradient(Q.x,Q.y,P.x,P.y);tr.addColorStop(0,'rgba(0,0,0,0)');tr.addColorStop(1,col);
-    c.strokeStyle=tr;c.globalAlpha=raging?0.85:0.5;c.lineWidth=r*(raging?1.3:0.9);c.lineCap='round';c.beginPath();c.moveTo(Q.x+(Q.x-P.x)*(raging?3:1.5),Q.y+(Q.y-P.y)*(raging?3:1.5));c.lineTo(P.x,P.y);c.stroke();c.restore();
+    let tr=col;if(!LITE){tr=c.createLinearGradient(Q.x,Q.y,P.x,P.y);tr.addColorStop(0,'rgba(0,0,0,0)');tr.addColorStop(1,col);}
+    c.strokeStyle=tr;c.globalAlpha=(raging?0.85:0.5)*(LITE?0.55:1);c.lineWidth=r*(raging?1.3:0.9);c.lineCap='round';c.beginPath();c.moveTo(Q.x+(Q.x-P.x)*(raging?3:1.5),Q.y+(Q.y-P.y)*(raging?3:1.5));c.lineTo(P.x,P.y);c.stroke();c.restore();
     const path=()=>{c.beginPath();sh.forEach(([a,d],i)=>{const x=P.x+Math.cos(a+rot)*r*d,y=P.y+Math.sin(a+rot)*r*d;i?c.lineTo(x,y):c.moveTo(x,y);});c.closePath();};
     if(pic){   // Codex's picture: turning; a raging one still glows red
       if(raging){const g=c.createRadialGradient(P.x,P.y,0,P.x,P.y,r*1.7);g.addColorStop(0,`rgba(255,60,60,${0.5+0.3*Math.sin(now/60)})`);g.addColorStop(1,'rgba(255,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(P.x,P.y,r*1.7,0,TAU);c.fill();}
@@ -349,7 +380,7 @@
      opts: {top, padL, padR, me (my id), aim (my aim angle while aiming), mine (my bullets not yet confirmed),
             lk (who took the last skill orb: on that student's phone the next orb is drawn dim)} */
   function render(ctx,cw,ch,dpr,V,now,o={}){
-    const {k,ox,oy}=viewport(cw,ch,o),scale=k*dpr;
+    const {k,ox,oy}=viewport(cw,ch,o),scale=k*dpr;RES=scale;LITE=!!o.lite;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#17205c';ctx.fillRect(0,0,cw,ch);
     if(!bg||Math.abs(bgScale-scale)>0.01||bgRev!==artRev){bg=scenery(scale);bgScale=scale;bgRev=artRev;}
     // the base being hit, big meteors breaking and bomb blasts shake the picture for a moment
@@ -394,7 +425,7 @@
     const dpr=Math.min(2,root.devicePixelRatio||1),w=cv.clientWidth||180,h=cv.clientHeight||130;
     if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
     const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
-    const s=Math.min(w/70,h/56),a=-Math.PI/2+Math.sin(now/900)*0.55,ph=now%1400,fired=ph<90?1-ph/90:0;
+    const s=Math.min(w/70,h/56),a=-Math.PI/2+Math.sin(now/900)*0.55,ph=now%1400,fired=ph<90?1-ph/90:0;RES=s*dpr;LITE=false;
     c.save();c.translate(w/2,h*0.66);c.scale(s,s);
     c.globalCompositeOperation='lighter';c.lineCap='round';glow(c,()=>{c.beginPath();c.ellipse(0,150,150,134,0,Math.PI*1.38,Math.PI*1.62);c.stroke();},'#2ee6ff',2);
     if(ph<380){const k=ph/380,M=R.muzzle({x:0,y:0},a),d=34+k*60;c.strokeStyle=col;c.globalAlpha=1-k;c.lineWidth=2.4;c.beginPath();c.moveTo(M.x+Math.cos(a)*(d-14),M.y+Math.sin(a)*(d-14));c.lineTo(M.x+Math.cos(a)*d,M.y+Math.sin(a)*d);c.stroke();}
@@ -402,5 +433,5 @@
     turret(c,{x:0,y:0},col,a,false,false,now,fired,1);
     c.restore();
   }
-  root.RescueStage={render,viewport,preview,COL,SKILL};
+  root.RescueStage={render,viewport,preview,governor,COL,SKILL};
 })(globalThis);
