@@ -42,8 +42,10 @@
     // black hole meteor (h, from wave 2; the teacher's idea): 4 hits; after half of them it warps once — gone for GAP ms, then it
     // comes out somewhere lower in the sky (closer to the base: Y) and rushes at the ring in T ms
     WARP:{GAP:500,T:[5500,7000],Y:[330,470]},   // (robot games: 10 damage and 4.5 s after the warp made wave 3 too hard)                   // in hits (a split one counts its three pieces); level 3: its own hits
-    // the Meteor King's hits: (0.95 × the class's hits in the last minute + 2 a student) × difficulty. It throws meteors every 5 s.
-    BOSS:{WARN:4000,T:80000,SPIT:5000,DMG:60,RATE:0.95,PER:2,FLEETS:[25000,50000]},   // two alien fleets come to help the King (s after it appears)
+    // the Meteor King's hits: (0.95 × the class's hits in the last minute + 2 a student) × its own difficulty (DIFF). It throws meteors every 5 s.
+    // (2026-12-01: a class of 30 on hard got a King of 515 — too long; the teacher wanted about 400. It used the general difficulty
+    //  1 / 1.4 / 1.8 on top of the harder waves; now its own, smaller: that class would get about 250 / 330 / 400.)
+    BOSS:{WARN:4000,T:80000,SPIT:5000,DMG:60,RATE:0.95,PER:2,FLEETS:[25000,50000],DIFF:{easy:0.85,std:1.1,hard:1.35}},   // two alien fleets come to help the King (s after it appears)
     // D: hits' worth of meteors per student per minute, checked every 5 s against the last 20 s: the base lost over HURT % → ×EASE,
     // over OK % → ×LESS; otherwise the class holds over 45 % of the bullet limit each → ×MORE; the base wasn't touched → ×CALM; over 28 % → ×LITTLE.
     // So every class gets close calls: it settles where the base takes a small hit now and then (about 1–3 % every 20 s).
@@ -327,7 +329,7 @@
       if(k==='d')x1=clamp(x0,60,1140);
       let T=k==='d'?Math.max(800,(ringY(x1)-y0)/C.FLEET.BOMB*1000):K.T[0]+rnd()*(K.T[1]-K.T[0]);if(g.ct<C.WARM&&k==='s')T*=1.3;
       // the Meteor King: about what this class hit in the last minute (answering pace and aim both count), plus a few each
-      const hp=k==='l'?bigHp():k==='b'?clamp(Math.round((hitsLastMinute()*C.BOSS.RATE+crew()*C.BOSS.PER)*hard()),12,600):K.hp;
+      const hp=k==='l'?bigHp():k==='b'?clamp(Math.round((hitsLastMinute()*C.BOSS.RATE+crew()*C.BOSS.PER)*(C.BOSS.DIFF[g.diff]||C.BOSS.DIFF.std)),12,600):K.hp;
       const m={id:g.id++,k,x0,y0,x1,y1:ringY(x1),t0:g.ct,t1:g.ct+T,s,hp,max:hp};
       g.ms.push(m);if(k!=='f'&&k!=='d')g.last=g.ct;if(k==='g')g.lastGold=g.ct;return m;
     }
