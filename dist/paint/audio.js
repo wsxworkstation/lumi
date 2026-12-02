@@ -66,6 +66,8 @@
     speed(){noise(0.45,{f:600,f2:4200,q:0.8,v:0.12});tone(300,0.35,{type:'sawtooth',v:0.04,f2:1200,lp:2400});},
     // the knock: a wooden mallet's 咚 and a cartoon boing · nobody hit: a swish · knocked: the 咚 on my head, then birds
     bonk(){tone(150,0.2,{v:0.4,f2:65});noise(0.07,{f:900,q:1.2,v:0.25});tone(330,0.4,{type:'triangle',v:0.07,f2:820,at:0.07,send:0.25});tone(820,0.25,{type:'triangle',v:0.04,f2:500,at:0.3});},
+    // a surprise is coming: a rising three-note alarm
+    event(){[0,4,7,12].forEach((d,i)=>tone(midi(67+d),0.16,{type:'square',v:0.05,at:i*0.1,lp:3000,send:0.3}));noise(0.4,{f:600,f2:3000,q:1,v:0.06,at:0.3});},
     whiff(){noise(0.24,{f:1600,f2:350,q:1.4,v:0.12});},
     knocked(){tone(130,0.22,{v:0.38,f2:58});noise(0.08,{f:800,q:1,v:0.22});
       for(let i=0;i<5;i++){tone(2300,0.07,{v:0.035,f2:3000,at:0.32+i*0.17,send:0.3});tone(2700,0.06,{v:0.03,f2:2100,at:0.4+i*0.17});}},

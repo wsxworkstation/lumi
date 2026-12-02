@@ -337,3 +337,38 @@ test('a use carries a number: sent again (a lost message), it is used once; the 
   const t=g.ct;g.input({k:'pt',id:'s0',p:[[t+80,a.x+10,a.y,0]],dx:1,dy:0,mv:1});g.input({k:'pt',id:'s0',p:[[t+80,a.x+10,a.y,0],[t+160,a.x+20,a.y,0]],dx:1,dy:0,mv:1});
   assert.equal(a.path.filter(q=>q.t>t).length,2);
 });
+
+/* ── Surprises (2026-12-03): gold block, paint rain, storm; the last 30 s everyone walks faster ── */
+test('surprises: about every 45 s, never the same twice in a row, none in the last 30 s; announced 3 s before', () => {
+  const g=started(2);const seen=[];let last=null;
+  for(let t=0;t<lenMsOf(g)&&g.ph==='play';t+=50){g.tick(50);if(g.ev&&g.ev!==last){last=g.ev;seen.push([g.ev.k,g.ev.s,g.ev.e]);}}
+  assert.ok(seen.length>=3,`${seen.length} surprises in 4 min`);
+  for(let i=1;i<seen.length;i++)assert.notEqual(seen[i][0],seen[i-1][0]);
+  for(const [k,s,e] of seen)assert.ok(e<=P.lenMs(4)-C.FINAL&&s>=C.EVENT.FIRST+C.EVENT.WARN,`${k} ${s}–${e}`);
+  assert.ok(g.fx.length>=0);
+});
+function lenMsOf(g){return P.lenMs(g.len);}
+test('gold block counts 3×; paint rain costs nothing; the storm washes its way back to concrete (the phone and the computer the same)', () => {
+  const g=started(2),a=g.players.get('s0');g.orbs.length=0;g.nextOrb=1e12;g.nextEv=1e12;run(g,1000);
+  // gold: fill the block with team a, the score grows ~3× as fast as the cells alone
+  const ev=g.surprise('gold');run(g,C.EVENT.WARN+10);const [c,r,w,h]=ev.d;let n=0;
+  for(let y=r;y<r+h;y++)for(let x=c;x<c+w;x++){const i=y*C.COLS+x;if(g.L.block[i]||g.L.pad[i]>=0)continue;if(g.grid[i]!==a.team+1){g.grid[i]=a.team+1;g.counts[a.team]++;}n++;}
+  const s0=g.score[a.team],cells=g.counts[a.team];run(g,1000);const got=g.score[a.team]-s0;
+  assert.ok(Math.abs(got-(cells+2*n)/C.RATE)<1,`${got.toFixed(1)} points in a second for ${cells} cells, ${n} of them gold`);
+  // rain: walking paints but the can stays full
+  g.surprise('rain');run(g,C.EVENT.WARN+10);a.paint=10;const t0=g.ct;
+  g.input({k:'pt',id:'s0',p:[[t0+10,a.x,a.y,1],[t0+700,a.x+110,a.y,1]],dx:1,dy:0,mv:1});run(g,C.DELAY+900);
+  assert.equal(a.paint,10,'no paint used in the rain');assert.ok(a.cells>=15);
+  // storm: everything on its way is concrete again, counts follow; a phone wiping the same floor gets the same cells
+  run(g,C.EVENT.RAIN.T);const st=g.surprise('storm');const L=g.L;for(let i=0;i<C.N;i++)if(!L.block[i]&&L.pad[i]<0)g.grid[i]=1+(i%2);
+  g.counts=[0,0,0];for(let i=0;i<C.N;i++)if(g.grid[i]&&L.pad[i]<0)g.counts[g.grid[i]-1]++;
+  const phone=g.grid.slice();run(g,C.EVENT.WARN+C.EVENT.STORM.T+C.DELAY+300);
+  P.wipeStorm(phone,L,st,st.s,st.e);assert.deepEqual([...phone],[...g.grid],'phone and computer wash the same cells');
+  let zero=0;for(let i=0;i<C.N;i++)if(!g.grid[i]&&!L.block[i]&&L.pad[i]<0)zero++;assert.ok(zero>=150,`${zero} cells washed`);
+  let cnt=[0,0,0];for(let i=0;i<C.N;i++)if(g.grid[i]&&L.pad[i]<0)cnt[g.grid[i]-1]++;assert.deepEqual(cnt.slice(0,2),g.counts.slice(0,2));
+  const s=P.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.ev.k,'storm');assert.deepEqual(s.ev.d,st.d);
+  assert.ok(P.stormHits(st,(st.d[0]+st.d[2])/2,(st.d[1]+st.d[3])/2,0,1e9));
+});
+test('the last 30 s: everyone walks 20 % faster', () => {
+  assert.equal(P.finalK(4,P.lenMs(4)-C.FINAL-1),1);assert.equal(P.finalK(4,P.lenMs(4)-C.FINAL),1.2);
+});

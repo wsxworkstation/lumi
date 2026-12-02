@@ -250,10 +250,11 @@
       const stun=moving&&P.dazed(p.kt,p.dz,g.T);
       return {id:p.id,name:p.name,team:p.team,seq:p.seq,x:p.x,y:p.y,fx:p.fx??(p.team%2?-1:1),fy:p.fy??0.3,mv,paint:roll?C.PAINT.FULL:p.paint,painting:mv&&(roll||p.paint>=1),away:p.away&&!p.bot,pw,stun,
         goo:moving&&P.inSlime(g.slime,p.team,p.x,p.y,g.ct)};});
-    window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct,orbs:g.orbs,slime:g.slime},now,{top:64,scale:1,shake:true});
+    window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct,orbs:g.orbs,slime:g.slime,ev:g.ev,evT:g.T},now,{top:64,scale:1,shake:true});
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;
       if(f.k==='lead'){const T=teamOf(Number(f.w));banner(`<b style="color:${T.color}">${T.zh}</b> 领先了！`);P.sfx.lead();}
-      else if(f.k==='final'){banner('<b>最后 30 秒！</b> 快去抢地盘',3500);P.sfx.final();}
+      else if(f.k==='final'){banner('<b>最后 30 秒！</b> 大家走得更快了',3500);P.sfx.final();}
+      else if(f.k==='ev'){banner({gold:'🎯 <b>金色地盘</b> 3 秒后出现：那里的格子 ×3 分',rain:'🌧️ <b>颜料雨</b> 3 秒后：10 秒颜料用不完',storm:'⛈️ <b>暴风雨</b> 3 秒后：走过的地方会被洗掉'}[f.w]||'',3500);P.sfx.event();}
       else if(f.k==='pick'){const k=String(f.w).split('|')[0],p=g.players.get(f.by);P.sfx.pick();
         if(p)banner(`<b style="color:${teamOf(p.team).color}">${esc(p.name)}</b> 拿到「${C.POWER_ZH[k]||k}」`,2000);
 }

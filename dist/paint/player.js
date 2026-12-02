@@ -173,7 +173,8 @@
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
     for(const f of s.fx){if(f.id<=lastFx)continue;
       if(f.k==='lead'){const T=teamOf(Number(f.w));note(Number(f.w)===mine?.team?`你们${T.zh}领先了！`:`${T.zh}领先了！快去抢回来`,Number(f.w)===mine?.team?'good':'bad');P.sfx.lead();}
-      else if(f.k==='final'){note('最后 30 秒！快去抢地盘','gold');P.sfx.final();buzz(120);}
+      else if(f.k==='final'){note('最后 30 秒！大家走得更快了','gold');P.sfx.final();buzz(120);}
+      else if(f.k==='ev'){note(EV_NOTE[f.w]||'','gold');P.sfx.event();buzz(80);}
       else if(f.k==='pick'){const [k,oid]=String(f.w).split('|'),id=Number(oid);
         if(mineOrbs.has(id)){if(f.by===myId())mineOrbs.delete(id);else{cancelPower(id);note('道具被别人先拿到了','bad');}}}
       else if(f.k==='bonk'){const [who,,n,tp]=String(f.w).split('|');
@@ -189,6 +190,7 @@
     // are there, its replay is beyond) and said nothing — or 15 s have gone by
     for(const [id,m] of mineOrbs)if((s.ph==='play'&&mine&&mine.lt>=m.t&&s.T>=m.t+300)||now()-m.at>15000)cancelPower(id);
   }
+  const EV_NOTE={gold:'🎯 金色地盘要出现了！那里的格子 ×3 分',rain:'🌧️ 颜料雨要来了！10 秒颜料用不完',storm:'⛈️ 暴风雨要来了！走过的地方会被洗掉'};
   let noteTimer=0;
   function note(text,kind=''){const n=$('#note');n.textContent=text;n.className='show '+kind;clearTimeout(noteTimer);noteTimer=setTimeout(()=>{n.className='';},2400);}
 
@@ -306,7 +308,7 @@
   }
   // no paint: red round the screen and a red bar that stays; low (under 20 %): a small orange note
   function paintWarn(t){
-    const on=S.ph==='play'&&!!mine,pct=paintLeft/C.PAINT.FULL,roll=t<rollTo,empty=on&&!roll&&paintLeft<1,low=on&&!roll&&!empty&&pct<0.2;
+    const on=S.ph==='play'&&!!mine,pct=paintLeft/C.PAINT.FULL,roll=t<rollTo||P.inRain(S.ev,t),empty=on&&!roll&&paintLeft<1,low=on&&!roll&&!empty&&pct<0.2;
     $('#emptyWarn').classList.toggle('hidden',!empty||!$('#ask').classList.contains('hidden'));$('#lowWarn').classList.toggle('hidden',!low);$('#reload').classList.toggle('red',empty);
   }
   function cancelPower(id){
@@ -337,11 +339,14 @@
       x=end.x;y=end.y;if(q.t>=t1)break;}
   }
   const Lay=()=>P.layout(S?.nt||2);
+  let wipedTo=0;
   function rebuild(){
     grid.set(S.grid);gver++;
+    // (the storm: the computer's floor is washed up to its replay; on here up to now — and my own steps it passed over since)
+    const tw=gameNow();P.wipeStorm(grid,Lay(),S.ev,S.T,tw);wipedTo=tw;
     const rt=mine?mine.rt:S.T;while(trail.length&&trail[0].t<rt-1000)trail.shift();
     let spent=0;const budget=mine?Math.floor(mine.paint):0;
-    if(mine&&S.ph==='play')for(const q of trail){if(q.t<=rt||!q.f||q.t>gameNow())continue;
+    if(mine&&S.ph==='play')for(const q of trail){if(q.t<=rt||!q.f||q.t>tw||P.stormHits(S.ev,q.x,q.y,q.t,tw))continue;
       if(q.r)P.spray(grid,Lay(),mine.team,q.x,q.y,1e9,null,q.r);else spent+=P.spray(grid,Lay(),mine.team,q.x,q.y,budget-spent);}
     paintLeft=Math.max(0,(mine?.paint||0)-spent);
     // the others: their newest points; the computer's floor has their paint up to rt, the rest is laid along their way
@@ -365,7 +370,7 @@
   let lastPt=null,lastHad=null;
   const bent=()=>{if(!lastPt||!(dir[0]||dir[1]))return true;const dx=pos.x-lastPt.x,dy=pos.y-lastPt.y,l=Math.hypot(dx,dy);return l>6&&(dx*dir[0]+dy*dir[1])/(l*Math.hypot(dir[0],dir[1]))<0.985;};
   function addPoint(t,force,moving){
-    const had=paintLeft>=1||t<rollTo;
+    const had=paintLeft>=1||t<rollTo||P.inRain(S?.ev,t);
     if(!force&&(t-lastPtT<80||(t-lastPtT<(S?.pg||80)&&had===lastHad&&!bent())))return;
     outbox.push([Math.round(t),Math.round(pos.x*10)/10,Math.round(pos.y*10)/10,segPaint?1:0]);lastPtT=t;lastPt={x:pos.x,y:pos.y};lastHad=had;segPaint=moving&&had;
   }
@@ -576,15 +581,16 @@
     let painted=false,moved=false;
     const goo=S.ph==='play'&&P.inSlime(S.slime,mine.team,pos.x,pos.y,t);if(goo&&!inGoo){note('踩到粘液，变慢了！','bad');P.sfx.slime();buzz(40);}inGoo=goo;
     if(S.ph==='play'&&(dir[0]||dir[1])){
-      const want=P.speedK(grid,mine.team,pos.x,pos.y,dir[0],dir[1])*(t<boostTo?C.POW.speed.K:1)*(goo?C.POW.slime.K:1);speedNow+=(want-speedNow)*Math.min(1,dt*8);
-      let left=C.SPEED*speedNow*dt;const roll=t<rollTo,R=roll?C.POW.roller.BRUSH:undefined;
+      const want=P.finalK(S.len,t)*P.speedK(grid,mine.team,pos.x,pos.y,dir[0],dir[1])*(t<boostTo?C.POW.speed.K:1)*(goo?C.POW.slime.K:1);speedNow+=(want-speedNow)*Math.min(1,dt*8);
+      let left=C.SPEED*speedNow*dt;const roll=t<rollTo,free=roll||P.inRain(S.ev,t),R=roll?C.POW.roller.BRUSH:undefined;
       while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=P.walk(pos.x,pos.y,dir[0],dir[1],s);if(q.x===pos.x&&q.y===pos.y)break;pos=q;moved=true;
-        const had=paintLeft>=1,f=roll||had;if(f){const n=P.spray(grid,L,mine.team,pos.x,pos.y,roll?1e9:Math.floor(paintLeft),null,R);if(n){if(!roll)paintLeft-=n;gver++;painted=true;}}
-        trail.push({t,x:pos.x,y:pos.y,f:f?1:0,r:roll?C.POW.roller.BRUSH:0,p:had?1:0});}
+        const had=paintLeft>=1,f=free||had;if(f){const n=P.spray(grid,L,mine.team,pos.x,pos.y,free?1e9:Math.floor(paintLeft),null,R);if(n){if(!free)paintLeft-=n;gver++;painted=true;}}
+        trail.push({t,x:pos.x,y:pos.y,f:f?1:0,r:roll?C.POW.roller.BRUSH:free?C.BRUSH:0,p:had?1:0});}
       if(moved)addPoint(t,false,true);}
     if(S.ph==='play'&&moved)touchOrbs(t);
+    if(S.ev&&S.ev.k==='storm'&&t>wipedTo){if(P.wipeStorm(grid,L,S.ev,wipedTo,t))gver++;wipedTo=t;}
     if(S.ph==='play'&&tn-lastFlush>=(S.ug||350)){unacked();if(outbox.length||usesOut.length||!!(dir[0]||dir[1])!==!!sentMv||stale())flush();}
-    painting=moved&&(paintLeft>=1||t<rollTo);PA?.spray(painting||painted);
+    painting=moved&&(paintLeft>=1||t<rollTo||P.inRain(S.ev,t));PA?.spray(painting||painted);
     if(moved&&!hinted){hinted=true;$('#joyHint').classList.add('hidden');}
     // the can ran dry: say so, and open the questions (once)
     if(S.ph==='play'&&paintLeft<1&&t>=rollTo&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);}
@@ -613,7 +619,7 @@
     const fxs=S.fx.filter(f=>!(f.by===myId()&&(f.k==='throw'||f.k==='bonk'||f.k==='bomb'||f.k==='goo'))).concat(localFx);
     // (the red ring: who the knock would hit, while it is ready)
     const aim=S.ph==='play'&&kbReady(t)&&t>=stunTo?aimAt(t):null;
-    window.PaintStage.render(ctx,GW(),GH(),dpr,{grid,ver:gver,nt:S.nt,players:ps,fx:fxs,ct:t,orbs:(S.orbs||[]).filter(o=>!mineOrbs.has(o.id)),slime:S.slime},tn,{padR:SIDE,top:TOP,me:myId(),scale:1.05,aim:aim?.id});
+    window.PaintStage.render(ctx,GW(),GH(),dpr,{grid,ver:gver,nt:S.nt,players:ps,fx:fxs,ct:t,orbs:(S.orbs||[]).filter(o=>!mineOrbs.has(o.id)),slime:S.slime,ev:S.ev,evT:t},tn,{padR:SIDE,top:TOP,me:myId(),scale:1.05,aim:aim?.id});
     powerBadge(t);drawKnock(t,aim);paintWarn(t);
   }
   requestAnimationFrame(frame);

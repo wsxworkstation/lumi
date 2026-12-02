@@ -424,6 +424,36 @@
     g.setTransform(1,0,0,1,0,0);
   }
 
+  /* ── Surprises: the gold block (under everyone), the storm's way and cloud, the rain, the countdown ── */
+  const EV_NAME={gold:'🎯 金色地盘',rain:'🌧️ 颜料雨',storm:'⛈️ 暴风雨'};
+  function evUnder(g,ev,ct,t){
+    if(!ev||ct>=ev.e)return;
+    if(ev.k==='gold'){const [c,r,w,h]=ev.d,x=OX+c*C.CELL,y=OY+r*C.CELL,ww=w*C.CELL,hh=h*C.CELL,on=ct>=ev.s;
+      g.save();if(on){g.fillStyle=`rgba(255,205,30,${0.2+0.1*Math.sin(t/200)})`;g.fillRect(x,y,ww,hh);}
+      g.strokeStyle='#ffd21a';g.lineWidth=on?5:3;g.setLineDash(on?[]:[12,8]);g.lineDashOffset=-t/30;g.globalAlpha=on?1:0.5+0.5*Math.sin(t/120);g.strokeRect(x,y,ww,hh);
+      g.globalAlpha=1;g.setLineDash([]);g.font='900 30px "Rubik","Noto Sans SC",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#1b1830';g.fillStyle='#ffd21a';
+      g.strokeText('×3',x+ww/2,y+hh/2);g.fillText('×3',x+ww/2,y+hh/2);g.restore();}
+    if(ev.k==='storm'&&ct<ev.s){const [x0,y0,x1,y1]=ev.d;g.save();g.beginPath();g.rect(OX,OY,C.AW,C.AH);g.clip();g.globalAlpha=0.22+0.12*Math.sin(t/120);g.strokeStyle='#2a3a66';g.lineCap='round';g.lineWidth=C.EVENT.STORM.R*2;
+      g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.globalAlpha=0.9;g.strokeStyle='#fff';g.lineWidth=3;g.setLineDash([14,10]);g.lineDashOffset=-t/20;g.stroke();g.restore();}
+  }
+  function evOver(g,ev,ct,evT,t){
+    if(!ev)return;
+    if(ev.k==='rain'&&ct>=ev.s&&ct<ev.e){g.save();g.strokeStyle='rgba(120,200,255,.75)';g.lineWidth=2;g.beginPath();
+      for(let i=0;i<70;i++){const sx=(hash(i*7+1)%1000)/1000,sy=((hash(i*13+5)%1000)/1000+t/700)%1;const x=OX+sx*C.AW,y=OY+sy*C.AH;g.moveTo(x,y);g.lineTo(x-5,y+14);}
+      g.stroke();g.restore();}
+    if(ev.k==='storm'&&evT>=ev.s&&evT<ev.e){const q=window.PaintGame.stormAt(ev,evT),R=C.EVENT.STORM.R;g.save();
+      g.fillStyle='rgba(20,24,50,.28)';g.beginPath();g.ellipse(q.x,q.y+10,R,R*0.6,0,0,TAU);g.fill();
+      g.strokeStyle='rgba(150,210,255,.8)';g.lineWidth=2;g.beginPath();for(let i=0;i<16;i++){const a=hash(i*3+9)%100/100*TAU,d=(hash(i*5+2)%100)/100*R*0.8,y=((t/300+i/16)%1)*R;g.moveTo(q.x+Math.cos(a)*d,q.y-R*0.5+y);g.lineTo(q.x+Math.cos(a)*d-4,q.y-R*0.5+y+12);}g.stroke();
+      g.fillStyle='#4a5275';g.strokeStyle='#1b1830';g.lineWidth=3;g.beginPath();for(const [dx,dy,r] of [[-38,-60,30],[0,-72,38],[38,-60,30],[-18,-48,28],[20,-46,28]])g.moveTo(q.x+dx+r,q.y+dy),g.arc(q.x+dx,q.y+dy,r,0,TAU);g.fill();g.stroke();
+      g.fillStyle='#4a5275';for(const [dx,dy,r] of [[-38,-60,27],[0,-72,35],[38,-60,27],[-18,-48,25],[20,-46,25]]){g.beginPath();g.arc(q.x+dx,q.y+dy,r,0,TAU);g.fill();}
+      if(Math.floor(t/90)%23===0){g.strokeStyle='#ffe14d';g.lineWidth=4;g.beginPath();g.moveTo(q.x+6,q.y-40);g.lineTo(q.x-8,q.y-10);g.lineTo(q.x+6,q.y-8);g.lineTo(q.x-6,q.y+20);g.stroke();}
+      g.restore();}
+    // the countdown (and what is coming) in the middle of the yard
+    if(ct<ev.s){const n=Math.ceil((ev.s-ct)/1000),x=OX+C.AW/2,y=OY+C.AH/2;g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+      g.font='900 44px "ZCOOL QingKe HuangYou","Noto Sans SC",system-ui,sans-serif';g.lineWidth=8;g.strokeStyle='#1b1830';g.fillStyle='#fff';g.strokeText(EV_NAME[ev.k],x,y-50);g.fillText(EV_NAME[ev.k],x,y-50);
+      g.font='900 90px "Rubik","Noto Sans SC",system-ui,sans-serif';g.fillStyle='#ffd21a';g.lineWidth=10;g.strokeText(String(n),x,y+30);g.fillText(String(n),x,y+30);g.restore();}
+  }
+
   /* ── One frame. st: {grid, ver, nt, players:[{id,name,team,seq,x,y,fx,fy,mv,paint,painting,away}], fx, ct}
      opt: {top, padR, me (my id), scale (labels)} ── */
   function render(ctx,w,h,dpr,st,now,opt={}){
@@ -442,6 +472,7 @@
     for(const [x,y,w,h] of overRects(st.nt===3?3:2))ctx.drawImage(ov,x*sk,y*sk,w*sk,h*sk,v.ox+x*k,v.oy+y*k,w*k,h*k);
     ctx.setTransform(dpr*k,0,0,dpr*k,dpr*v.ox,dpr*v.oy);
     const t=now;
+    evUnder(ctx,st.ev,st.ct,now);
     drawSlime(ctx,st.slime,st.ct);
     drawOrbs(ctx,st.orbs,t);
     if(t-lastMist>50){lastMist=t;for(const p of st.players)if(p.painting&&(p.id===opt.me||Math.random()<0.6))puff(p,t);}
@@ -455,6 +486,7 @@
     for(const p of list)sprayer(ctx,p,t);
     effects(ctx,st.fx||[],st.ct);
     for(const f of st.fx||[]){const age=st.ct-f.at;if(age>=0&&age<1200)powerFx(ctx,f,age,list);}
+    evOver(ctx,st.ev,st.ct,st.evT??st.ct,now);
     for(const p of list)label(ctx,p,k,p.id===opt.me,opt.scale||1,dpr);
     // (and a red arrow over the head of the one my knock would hit)
     if(opt.aim){const q=list.find(p=>p.id===opt.aim);if(q){const z=big(),b=Math.sin(t/120)*3,y=q.y-(IMG['p-pink-d0']?58:50)-z*4+b;ctx.fillStyle='#ff2e4d';ctx.strokeStyle='#fff';ctx.lineWidth=2.2;

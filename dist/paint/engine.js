@@ -35,6 +35,12 @@
     MINUTES:[3,7],
     RATE:10,                  // points a second = cells ÷ 10
     FINAL:30000,              // "the last 30 seconds"
+    FINAL_K:1.2,              // everyone walks 20 % faster then (2026-12-03, the teacher)
+    /* Surprises (2026-12-03, the teacher found the game samey): about every EVERY ms one of these, announced WARN ms
+       before (a countdown on every screen), never two the same in a row, none in the last 30 s. gold: a block of the
+       yard glows, its cells count K× for T ms · rain: T ms of paint that costs nothing · storm: a cloud drifts across
+       the yard in T ms and washes the floor R px round its way back to concrete (everyone grabs it again). */
+    EVENT:{FIRST:40000,EVERY:45000,WARN:3000,KINDS:['gold','rain','storm'],GOLD:{T:15000,W:9,H:7,K:3},RAIN:{T:10000},STORM:{T:4500,R:72}},
     // street-spray colours: neon pink, electric blue, lime
     TEAMS:[{zh:'粉队',en:'PINK',color:'#ff2e88',dark:'#a8004f',light:'#ffa3cf'},
       {zh:'蓝队',en:'BLUE',color:'#1e9bff',dark:'#00509e',light:'#a3d6ff'},
@@ -130,6 +136,26 @@
       const before=grid[i];grid[i]=v;n++;if(on)on(i,before);if(n>=budget)return n;
     }
     return n;
+  }
+  /* Surprises: ev {k, s (starts), e (ends), d (gold: [c,r,w,h]; storm: [x0,y0,x1,y1])}, game times */
+  const evOn=(ev,k,t)=>!!ev&&ev.k===k&&t>=ev.s&&t<ev.e;
+  const inRain=(ev,t)=>evOn(ev,'rain',t);
+  const finalK=(len,t)=>t>=lenMs(len)-C.FINAL?C.FINAL_K:1;
+  function stormAt(ev,t){const [x0,y0,x1,y1]=ev.d,k=Math.max(0,Math.min(1,(t-ev.s)/(ev.e-ev.s)));return {x:x0+(x1-x0)*k,y:y0+(y1-y0)*k};}
+  // the storm washes the cells round its way between t0 and t1 back to concrete; on(i, before) for each
+  function wipeStorm(grid,L,ev,t0,t1,on){
+    if(!ev||ev.k!=='storm')return 0;const a=Math.max(t0,ev.s),b=Math.min(t1,ev.e);if(b<=a)return 0;const R=C.EVENT.STORM.R;let n=0;
+    for(let t=a;;t=Math.min(b,t+40)){const q=stormAt(ev,t);
+      const c0=Math.max(0,Math.floor((q.x-R-OX)/CELL)),c1=Math.min(COLS-1,Math.floor((q.x+R-OX)/CELL)),r0=Math.max(0,Math.floor((q.y-R-OY)/CELL)),r1=Math.min(ROWS-1,Math.floor((q.y+R-OY)/CELL));
+      for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const i=r*COLS+c;if(!grid[i]||L.block[i]||L.pad[i]>=0)continue;
+        if((OX+(c+0.5)*CELL-q.x)**2+(OY+(r+0.5)*CELL-q.y)**2>R*R)continue;const before=grid[i];grid[i]=0;n++;if(on)on(i,before);}
+      if(t>=b)break;}
+    return n;
+  }
+  // did the storm pass over (x, y) between t0 and t1? (a phone's own paint laid before it came is gone)
+  function stormHits(ev,x,y,t0,t1){
+    if(!ev||ev.k!=='storm')return false;const a=Math.max(t0,ev.s),b=Math.min(t1,ev.e);if(b<=a)return false;const R=C.EVENT.STORM.R+C.CELL*0.7;
+    for(let t=a;;t=Math.min(b,t+40)){const q=stormAt(ev,t);if((q.x-x)**2+(q.y-y)**2<=R*R)return true;if(t>=b)return false;}
   }
   /* Where team t's k-th sprayer starts: just off its home pad, towards the middle, in rows of four. */
   function spawnAt(nt,t,k){
@@ -253,9 +279,9 @@
     // Paint where p stands (if the can isn't empty).
     const counted=p=>(i,before)=>{if(before){g.counts[before-1]--;p.steals++;g.tally.steals++;}g.counts[p.team]++;p.cells++;g.tally.cells++;};
     function paintAt(p){
-      const roll=p.roll>g.T;if(!roll&&p.paint<1)return;
-      const n=spray(g.grid,g.L,p.team,p.x,p.y,roll?1e9:Math.floor(p.paint),counted(p),roll?C.POW.roller.BRUSH:C.BRUSH);
-      if(n){if(!roll)p.paint-=n;g.ver++;}
+      const roll=p.roll>g.T,free=roll||inRain(g.ev,g.T);if(!free&&p.paint<1)return;
+      const n=spray(g.grid,g.L,p.team,p.x,p.y,free?1e9:Math.floor(p.paint),counted(p),roll?C.POW.roller.BRUSH:C.BRUSH);
+      if(n){if(!free)p.paint-=n;g.ver++;}
     }
     // free paint (a bomb, a firework): a circle of p's colour
     function splash(p,x,y,R){if(spray(g.grid,g.L,p.team,x,y,1e9,counted(p),R))g.ver++;}
@@ -286,7 +312,7 @@
     function botPoint(p,t,f=1){const q={t,x:p.vx,y:p.vy,f};p.path.push(q);addRecent(p,q);p.vLast=t;p.lt=t;p.lx=q.x;p.ly=q.y;}
     function botWalk(p,to){
       while(p.simT<to){const dt=Math.min(to-p.simT,50);p.simT+=dt;if(!p.dx&&!p.dy)continue;
-        let left=C.SPEED*speedK(g.grid,p.team,p.vx,p.vy,p.dx,p.dy)*(p.simT<p.vfast?C.POW.speed.K:1)*(inSlime(g.slime,p.team,p.vx,p.vy,p.simT)?C.POW.slime.K:1)*dt/1000;
+        let left=C.SPEED*finalK(g.len,p.simT)*speedK(g.grid,p.team,p.vx,p.vy,p.dx,p.dy)*(p.simT<p.vfast?C.POW.speed.K:1)*(inSlime(g.slime,p.team,p.vx,p.vy,p.simT)?C.POW.slime.K:1)*dt/1000;
         while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=walk(p.vx,p.vy,p.dx,p.dy,s);if(q.x===p.vx&&q.y===p.vy)break;p.vx=q.x;p.vy=q.y;}
         if(p.simT-p.vLast>=80)botPoint(p,p.simT);}
     }
@@ -417,13 +443,28 @@
       else{g.slime.push({x:Math.round(b.x),y:Math.round(b.y),r:C.POW.slime.R,team:b.team,end:g.ct+C.POW.slime.LIFE});fx('goo',b.x,b.y,b.by,String(b.team));}
     }
 
+    /* ── Surprises ── */
+    function surprises(T){
+      const E=C.EVENT,L=lenMs(g.len);
+      if(g.ev&&g.ct>g.ev.e+1500)g.ev=null;
+      if(!g.ev&&g.ct>=g.nextEv){g.nextEv=g.ct+E.EVERY;
+        const ks=E.KINDS.filter(k=>k!==g.lastEv),k=ks[Math.floor(rnd()*ks.length)],s=g.ct+E.WARN,T2=k==='gold'?E.GOLD.T:k==='rain'?E.RAIN.T:E.STORM.T;
+        if(s+T2<=L-C.FINAL){let d=[];
+          if(k==='gold'){const G=E.GOLD;d=[3+Math.floor(rnd()*(COLS-6-G.W)),1+Math.floor(rnd()*(ROWS-2-G.H)),G.W,G.H];}
+          else if(k==='storm'){const R=E.STORM.R,yy=()=>OY+90+rnd()*(C.AH-180);d=rnd()<0.5?[OX-R,yy(),OX+C.AW+R,yy()]:[OX+C.AW+R,yy(),OX-R,yy()];d=d.map(Math.round);}
+          g.ev={k,s,e:s+T2,d,wiped:s};g.lastEv=k;fx('ev',600,300,'',k);}}
+      // the storm washes the floor where the replay has it (the same clock the phones paint on)
+      if(g.ev&&g.ev.k==='storm'&&T>g.ev.wiped){wipeStorm(g.grid,g.L,g.ev,g.ev.wiped,T,(i,b)=>{g.counts[b-1]--;g.ver++;});g.ev.wiped=T;}
+    }
+    g.surprise=(k,at=g.ct)=>{g.lastEv='';g.ev=null;g.nextEv=at;const ks=C.EVENT.KINDS;C.EVENT.KINDS=[k];surprises(g.T);C.EVENT.KINDS=ks;return g.ev;};   // (tests)
+
     /* ── Phases ── */
     g.start=()=>{
       if(!g.qs.length)return false;
       for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);
       balance();
       Object.assign(g,{ct:0,T:0,grid:newGrid(g.nt),L:layout(g.nt),counts:[0,0,0],score:[0,0,0],fx:[],end:null,lead:-1,leadAt:0,finalSaid:false,
-        orbs:[],nextOrb:C.ORB.FIRST,slime:[],fires:[],flying:[],
+        orbs:[],nextOrb:C.ORB.FIRST,slime:[],fires:[],flying:[],ev:null,nextEv:C.EVENT.FIRST,lastEv:'',
         tally:{right:0,cells:0,steals:0},qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       g.ver++;
       const k=[0,0,0];for(const p of order())ready(p,k[p.team]++);
@@ -464,8 +505,11 @@
         follow(p,T);
         if(p.mv&&g.ct-p.heard>C.STALE)p.mv=0;
       }
-      powers(T);
+      powers(T);surprises(T);
       for(let t=0;t<g.nt;t++)g.score[t]+=g.counts[t]*dt/1000/C.RATE;
+      // the gold block: its cells count K× while it glows
+      if(evOn(g.ev,'gold',g.ct)){const [c,r,w,h]=g.ev.d,n=[0,0,0];for(let y=r;y<r+h;y++)for(let x=c;x<c+w;x++){const v=g.grid[y*COLS+x];if(v&&g.L.pad[y*COLS+x]<0)n[v-1]++;}
+        for(let t=0;t<g.nt;t++)g.score[t]+=n[t]*(C.EVENT.GOLD.K-1)*dt/1000/C.RATE;}
       // who leads (said when it changes, at most every 4 s)
       if(g.ct-g.leadAt>=1000){g.leadAt=g.ct;const s=g.score.slice(0,g.nt),top=Math.max(...s),lead=s.indexOf(top);
         if(top>=1&&s.filter(v=>top-v<1).length===1&&lead!==g.lead){if(g.lead>=0||g.ct>8000)fx('lead',600,300,'',String(lead));g.lead=lead;}}
@@ -488,7 +532,7 @@
           p.pw&&p.pw.until>g.T?[p.pw.k,Math.round(p.pw.until-g.ct)]:0,p.powers||0,p.item||0,p.un||0,
           p.kt&&g.ct-p.kt<15000?[Math.round(p.kt-g.ct),p.dz?Math.round(p.dz-g.ct):0,p.kby||'']:0,Math.max(0,Math.round((p.safe||0)-g.ct))];}),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12),
-        o:g.orbs.map(o=>[o.id,o.k,o.x,o.y]),sl:g.slime.map(s=>[s.x,s.y,s.team,Math.round(s.end-g.ct),s.r||0])};
+        o:g.orbs.map(o=>[o.id,o.k,o.x,o.y]),sl:g.slime.map(s=>[s.x,s.y,s.team,Math.round(s.end-g.ct),s.r||0]),ev:g.ev?[g.ev.k,Math.round(g.ev.s),Math.round(g.ev.e),g.ev.d]:0};
       if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,
         me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.cells,p.steals,p.fixed,p.team,p.powers||0])};}
       return s;
@@ -503,7 +547,7 @@
         cells:a[16]||0,steals:a[17]||0,mv:a[18]||0,rt:a[19]||0,lt:a[20]||0,lx:a[21]??a[4],ly:a[22]??a[5],tr:points(a[23],s.ct),
         pw:Array.isArray(a[24])?{k:a[24][0],until:s.ct+a[24][1]}:null,powers:a[25]||0,item:a[26]||null,un:a[27]||0,
         kt:Array.isArray(a[28])?s.ct+a[28][0]:0,dz:Array.isArray(a[28])&&a[28][1]?s.ct+a[28][1]:0,kby:Array.isArray(a[28])?a[28][2]:'',safe:a[29]?s.ct+a[29]:0})),
-      orbs:(s.o||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),slime:(s.sl||[]).map(a=>({x:a[0],y:a[1],team:a[2],end:s.ct+a[3],r:a[4]||C.POW.slime.R})),
+      orbs:(s.o||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),slime:(s.sl||[]).map(a=>({x:a[0],y:a[1],team:a[2],end:s.ct+a[3],r:a[4]||C.POW.slime.R})),ev:Array.isArray(s.ev)?{k:s.ev[0],s:s.ev[1],e:s.ev[2],d:s.ev[3]}:null,
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7],powers:a[8]||0}]))}:null};
   }
@@ -606,7 +650,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,inSlime,throwTo,ORB_SPOTS,botValue,createGame,unpack,snapGap,netPlan,dazed,resultTable,
+  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,inSlime,throwTo,ORB_SPOTS,botValue,createGame,unpack,snapGap,netPlan,dazed,inRain,finalK,stormAt,wipeStorm,stormHits,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.PaintGame=api;
