@@ -24,9 +24,10 @@
     '#tgZoom{pointer-events:none;display:flex;align-items:center;justify-content:center;background:rgba(10,14,40,.55)}'+
     '#tgZoom div{background:#fff;color:#1b1f3b;border-radius:.8em;padding:.7em 1em;box-shadow:0 .3em 1.2em rgba(0,0,0,.35);font-weight:700}'+
     '#tgZoom small{display:block;font-weight:500;color:#555;margin-top:.2em}'+
-    '#tgDesk{left:0;right:0;top:0;background:#ffe14d;color:#231a00;padding:.6em .8em;box-shadow:0 .2em .8em rgba(0,0,0,.3)}'+
-    '#tgDesk b{display:block;font-size:1.08em}#tgDesk small{display:block;margin-top:.25em}'+
-    '#tgDesk button{margin-top:.45em;font:inherit;font-weight:700;border:0;border-radius:.5em;padding:.35em 1.1em;background:#231a00;color:#ffe14d}'+
+    // (it never blocks a tap: taps on it reach the room list under it; only 知道了 is a button. It goes by itself after 12 s.)
+    '#tgDesk{left:0;right:0;top:0;background:rgba(255,225,77,.96);color:#231a00;padding:.5em .8em;box-shadow:0 .2em .8em rgba(0,0,0,.3);pointer-events:none;transition:opacity .4s}'+
+    '#tgDesk b{display:block;font-size:1.05em}#tgDesk small{display:block;margin-top:.2em}'+
+    '#tgDesk button{pointer-events:auto;margin-top:.4em;font:inherit;font-weight:700;border:0;border-radius:.5em;padding:.3em 1.1em;background:#231a00;color:#ffe14d}'+
     'body.playing #tgDesk{display:none}';
   var st=d.createElement('style');st.textContent=css;(d.head||de).appendChild(st);
 
@@ -81,6 +82,7 @@
     el.style.fontSize=(15/Math.max(0.25,base()))+'px';
     el.querySelector('button').onclick=function(){el.remove();try{sessionStorage.setItem('tg-desk','1');}catch(e){}};
     d.body.appendChild(el);
+    setTimeout(function(){el.style.opacity='0';setTimeout(function(){el.remove();},450);},12000);
   }
   if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',function(){tell();watch();});else{tell();watch();}
 
