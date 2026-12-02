@@ -191,6 +191,8 @@
         else if(vid===myId()){G.sfx.stolen();buzz([120,60,120]);shakeMe();note(`被 ${nameOf(f.by)} 抢走 ${n} 颗！${Number(bonus)?'你的宝石袋爆开了！':''}`,'bad');}
         else if(big){G.sfx.bigheist?.();note(`大劫案！${nameOf(f.by)} 抢走 ${nameOf(vid)} ${tot} 颗`,'gold');}}
       else if(f.k==='lvl'&&mineFx){G.sfx.lvl();buzz([30,30,60]);bigWord(`升级 Lv${f.w}！`);note(LV_TXT[f.w]||'','gold');}
+      else if(f.k==='cuff'&&f.w===myId()){G.sfx.cuff?.();buzz([200,80,200]);shakeMe();myDash=null;note('被警卫抓到！答对题目才能走','bad');}
+      else if(f.k==='spot'&&f.w===myId()){G.sfx.whistle?.();buzz([60,40,60]);note('警卫发现你了！快跑！','bad');}
       else if(f.k==='lvldn'&&mineFx)note(`掉到 Lv${f.w}`,'bad');
       else if(f.k==='bank'&&mineFx){G.sfx.bank();buzz(30);note(`存进 ${f.w} 颗 → 一共 ${mine?.score??''} 颗`,'good');}
       else if(f.k==='open'&&mineFx)G.sfx.open();
@@ -236,13 +238,14 @@
   /* ── Controls ── The left thumb anywhere on the map: a joystick where it lands (8 directions). Tapping the vault next to
      you also opens it. Buttons: 开锁 (only next to a vault) and 冲刺. Keyboard for testing: WASD / arrows, space, E. */
   const SIDE=124;
-  const view=()=>window.HeistStage.viewport(GW(),GH(),{padR:SIDE});
+  const cam={x:600,y:337};
+  const view=()=>window.HeistStage.viewport(GW(),GH(),{padR:SIDE,cam});
   const joy={id:null,bx:0,by:0,dx:0,dy:0},keys=new Set(),joyEl=$('#joy'),knob=joyEl.firstElementChild;
   let guardUntil=0;   // right after the question card closes, a tap meant for it must not dash
   const asking=()=>!$('#ask').classList.contains('hidden');
   let localStun=0;   // (a police car hit me: stand still at once, before the teacher's computer has heard)
   const stunnedNow=()=>!!mine&&((mine.stun||0)>gameNow()||now()<localStun);
-  const canAct=()=>S&&S.ph==='play'&&mine&&!mine.in&&!asking()&&!stunnedNow();
+  const canAct=()=>S&&S.ph==='play'&&mine&&!mine.in&&!mine.cuff&&!asking()&&!stunnedNow();
   cv.addEventListener('pointerdown',e=>{
     if(!document.body.classList.contains('playing'))return;e.preventDefault();G.sfx.unlock();
     const P=pt(e),v=view(),wx=(P.x-v.ox)/v.k,wy=(P.y-v.oy)/v.k,near=nearVault();
@@ -321,7 +324,7 @@
     const v=S.v.find(x=>x.id===pending.v),taken=v&&v.st!==0&&v.by!==myId();
     if(taken||now()-pending.at>2500){pending=null;heldAns=null;if(!mine.in){closeAsk();note(taken?'被别人抢先了，换一个保险箱':'开不了，再试一次','bad');}}
   }
-  const sendAns=(q,v)=>{if(mine?.in)send({k:'ans',q,v});else heldAns={q,v};};
+  const sendAns=(q,v)=>{if(mine?.in||mine?.cuff)send({k:'ans',q,v});else heldAns={q,v};};
 
   /* ── The question card (cracking the vault). No time limit. Opens when the teacher's computer says I am inside. A right
      answer shows "+2" for a moment, then the card goes and I am out with my gems (1.5 s nobody can rob me); a wrong one
@@ -332,8 +335,9 @@
   function closeAsk(){if(asking())guardUntil=now()+450;$('#ask').classList.add('hidden');qKey='';}
   function askState(){
     if(flash&&now()<flash.until)return 'flash:'+flash.n;
-    if(!mine||!(mine.in||pending))return 'none';
+    if(!mine||!(mine.in||pending||mine.cuff))return 'none';
     if(mine.q<0)return 'none';
+    if(mine.cuff&&(mine.cwait||0)>gameNow())return 'cwait:'+mine.rs;
     if(!qs[mine.q])return 'load:'+mine.q;
     return `q:${mine.q}:${mine.rs}`;
   }
@@ -345,6 +349,13 @@
     if(key===qKey)return;
     qKey=key;busyAns=false;
     const vid=mine?.in||pending?.v,v=vid&&S.v.find(x=>x.id===vid),gain=(v?.super?C.EVENT.SUPER.GEMS:C.GEMS.TIER[v?.tier||1])*(S.fs>=0?C.FINAL.X:1)+((mine?.streak||0)%C.GEMS.STREAK===C.GEMS.STREAK-1?C.GEMS.BONUS:0)+((mine?.lvl||1)>=4?C.LVL.GEM:0);
+    if(mine?.cuff||flash?.cuff){const top2=`<div class="card-top"><b>被警卫抓到了！ CAUGHT</b><span class="reward">答对才能走</span></div>`;
+      if(key.startsWith('flash'))box.innerHTML=flash.ok?`<div class="card">${top2}<div class="state ok"><div class="mark">✓</div><h2>解开了！</h2><p>快跑！2 秒内警卫抓不到你</p></div></div>`
+        :`<div class="card">${top2}<div class="state bad"><div class="mark">!</div><h2>答错了</h2><p>3 秒后再来一题</p></div></div>`;
+      else if(key.startsWith('cwait'))box.innerHTML=`<div class="card">${top2}<div class="state bad"><div class="mark">…</div><h2>等一下</h2><p>马上再来一题</p></div></div>`;
+      else if(key.startsWith('load'))box.innerHTML=`<div class="card">${top2}<div class="state"><p class="dots">题目加载中 Loading</p></div></div>`;
+      else{const q=qs[mine.q];box.innerHTML=`<div class="card">${top2}${questionHtml(q)}</div>`;wireQuestion(q,mine.q);}
+      return;}
     const top=`<div class="card-top"><b>开锁中 UNLOCKING</b><span class="reward ${v?.gold?'gold':''}"><i class="gem"></i>答对 +${gain}</span>${key.startsWith('flash')?'':'<button class="back" id="askLeave">离开 ✕</button>'}</div>`;
     if(key.startsWith('flash'))box.innerHTML=flash.ok
       ?`<div class="card">${top}<div class="state ok"><div class="mark">✓</div><h2>开锁成功！+${flash.gain} 颗</h2><p>快把宝石带回安全屋！</p></div></div>`
@@ -376,8 +387,10 @@
     busyAns=false;qKey='';
     if(m.rk===1){buzz(30);flash={n:m.rs,ok:true,gain:m.gain,until:now()+900};}
     else if(m.rk===0){buzz([90,50,90]);flash={n:m.rs,ok:false,until:now()+1100};}
+    else if(m.rk===11){buzz(30);G.sfx.open();flash={n:m.rs,ok:true,cuff:1,until:now()+800};}
+    else if(m.rk===10){buzz([90,50,90]);G.sfx.alarm();flash={n:m.rs,ok:false,cuff:1,until:now()+1100};}
     if(flash&&!asking())openAsk();   // (the answer came after the card was closed: show it anyway)
-    setTimeout(()=>{if(!mine?.in&&!pending)closeAsk();else{qKey='';drawAsk();}},flash?flash.until-now()+20:0);
+    setTimeout(()=>{if(!mine?.in&&!pending&&!mine?.cuff)closeAsk();else{qKey='';drawAsk();}},flash?flash.until-now()+20:0);
     drawAsk();
   }
 
@@ -396,7 +409,7 @@
     setText($('#hRank'),`Lv${mine?.lvl||1} · 第 ${rank} 名 / ${list.length}${lead&&lead.id!==myId()?` · 悬赏 ${S.bo||5}：${lead.name}`:lead?' · 你被悬赏了！':''}`);
     setText($('#bagN'),String(mine?.bag||0));setText($('#scoreN'),String(mine?.score||0));
     $('#side').classList.toggle('heavy',(mine?.bag||0)>=6);
-    const v=nearVault(),ob=$('#openBtn');ob.classList.toggle('hidden',!v);
+    const v=mine?.cuff?null:nearVault(),ob=$('#openBtn');ob.classList.toggle('hidden',!v);
     if(v){const lock=(v.lock[myId()]||0)-t,cool=(mine.cd||0)-t;ob.disabled=lock>0||cool>0||now()<openWait;
       setText(ob.firstElementChild,lock>0?`锁住 ${Math.ceil(lock/1000)}`:cool>0?`等 ${Math.ceil(cool/1000)}`:now()<openWait?'…':v.gold?'开金箱':'开锁');ob.classList.toggle('gold',v.gold);}
     const dk=G.clamp((Math.max(dashReady,(mine?.dcd||0))-t)/C.DASH.COOL,0,1),ch=charges();$('#dashCd').style.height=dk*100+'%';
@@ -424,7 +437,7 @@
     if(!mine){screen(`${head()}<p class="sub dots">正在加入 Joining</p>`,'joining');return;}
     setPlaying(true);
     const c=$('#count');if(S.ph==='count'){c.classList.remove('hidden');setText(c,String(Math.max(1,Math.ceil(S.cd/1000))));}else c.classList.add('hidden');
-    if(mine.in&&!asking()&&now()-leaveAt>1500)openAsk();
+    if((mine.in&&now()-leaveAt>1500||mine.cuff)&&!asking())openAsk();
     if(pending)confirmOpen(mine);
     drawHud();drawAsk();
   }
@@ -467,7 +480,7 @@
     const tn=now(),dt=Math.min(0.1,(tn-last)/1000);last=tn;
     if(!S||!mine||$('#game').classList.contains('hidden'))return;
     const t=gameNow(),play=S.ph==='play';
-    let [qx,qy]=play&&!mine.in&&!asking()&&!stunnedNow()?stick():[0,0];
+    let [qx,qy]=play&&!mine.in&&!mine.cuff&&!asking()&&!stunnedNow()?stick():[0,0];
     if(myDash){const P=G.dashPos(myDash,t);pos.x=P.x;pos.y=P.y;qx=qy=0;if(t>=myDash.t0+G.dashT(myDash)){myDash=null;moveKey='';}}
     else if(play&&!mine.in&&(qx||qy)){const v=G.pace({...mine,x:pos.x,y:pos.y},t,S.tr),P=G.walk(pos.x,pos.y,qx,qy,v*dt);pos.x=P.x;pos.y=P.y;pos.fx=qx;pos.fy=qy;}
     walking=!!(qx||qy);
@@ -491,9 +504,14 @@
     if(play&&!mine.in&&!stunnedNow()&&!((mine.sh||0)>t)&&!((mine.inv||0)>t))
       for(const c of S.cr||[]){if(c.by===myId()||hitCars.has(c.id)||!G.carHits(c,t,pos.x,pos.y))continue;
         hitCars.add(c.id);localStun=now()+1500;myDash=null;send({k:'hit',c:c.id,t:Math.round(t),x:Math.round(pos.x),y:Math.round(pos.y)});buzz([200,80,200]);break;}
+    // guards: walked on from the snapshot, smoothed
+    const cps=(S.cp||[]).map(c=>{let tx=c.x,ty=c.y;if(play&&(c.stun||0)<=t&&(c.dx||c.dy)){const P=G.walk(c.x,c.y,c.dx,c.dy,G.copSpeed(c,S.fs>=0)*since);tx=P.x;ty=P.y;}
+      const key='cop'+c.id;let d=disp.get(key);if(!d||Math.hypot(d.x-tx,d.y-ty)>200){d={x:tx,y:ty};disp.set(key,d);}d.x+=(tx-d.x)*k;d.y+=(ty-d.y)*k;return {...c,x:d.x,y:d.y};});
+    // the camera follows me (gently)
+    const ck=Math.min(1,dt*8);cam.x+=(pos.x-cam.x)*ck;cam.y+=(pos.y-cam.y)*ck;if(Math.hypot(pos.x-cam.x,pos.y-cam.y)>400){cam.x=pos.x;cam.y=pos.y;}
     const near=nearVault();
-    window.HeistStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,vs:S.v,ps,fx:S.fx,ld:S.ld,bo:S.bo,tr:S.tr,dr:S.dr,cr:S.cr,ev:S.ev,fs:S.fs},tn,
-      {padR:SIDE,me:myId(),near:near?.id,aim:aiming?{x:pos.x,y:pos.y,a:aiming.a}:null});
+    window.HeistStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,vs:S.v,ps,cp:cps,fx:S.fx,ld:S.ld,bo:S.bo,tr:S.tr,dr:S.dr,cr:S.cr,ev:S.ev,fs:S.fs},tn,
+      {padR:SIDE,me:myId(),near:near?.id,cam,aim:aiming?{x:pos.x,y:pos.y,a:aiming.a}:null});
   }
   requestAnimationFrame(frame);
   setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();}},200);

@@ -253,7 +253,7 @@
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
   let lastFx=0,lastCount=-1,bannerAt=-1e9,bannerTxt='';
-  const SND={steal:'steal',bank:'bank',open:'open',alarm:'alarm',last:'last',slip:'banana',busted:'busted',skill:'skill',event:'event',super:'gold'};
+  const SND={cuff:'cuff',spot:'whistle',steal:'steal',bank:'bank',open:'open',alarm:'alarm',last:'last',slip:'banana',busted:'busted',skill:'skill',event:'event',super:'gold'};
   const EVS=window.HeistStage.EVENTS,SN=window.HeistStage.SAFE_NAMES,GO={rain:'rain',super:'gold',sweep:'siren',dark:'dark'};
   // who robbed whom (the last few, at the side of the big screen), and a shake of the picture
   const feed=[];const addFeed=html=>{feed.push({html,at:performance.now()});if(feed.length>4)feed.shift();};
@@ -266,7 +266,7 @@
     if($('#stage').classList.contains('hidden'))return;
     step();   // (the game moves on every frame the screen draws, not only 30 times a second: walking looked jerky)
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph;
-    window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],fx:g.fx,ld:g.leader,bo:g.bounty,tr:g.traps,dr:g.drops,cr:g.cars,ev:g.ev,fs:g.final},now,{top:64,host:true});
+    window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],cp:g.cops,fx:g.fx,ld:g.leader,bo:g.bounty,tr:g.traps,dr:g.drops,cr:g.cars,ev:g.ev,fs:g.final},now,{top:64,host:true});
     HA?.music(ph==='play'||ph==='count'?(g.final>=0?'fast':'main'):null);
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(SND[f.k])G.sfx[SND[f.k]]();
       if(f.k==='use'){if(f.w==='police'){G.sfx.siren();const p=g.players.get(f.by);bannerTxt=`<b><img class="b-ico" src="./img/sk-police.png" alt="">警车</b> ${esc(p?.name||'')} 叫了警车！看到红线快闪开`;bannerAt=now;}else G.sfx[f.w]?.();}
@@ -278,6 +278,7 @@
         if(tot>=C.BIG||Number(b)){G.sfx.bigheist();bigHeist(`${Number(b)?'赏金到手！':'大劫案！'}<small>${who(f.by)} 抢走 ${who(vid)} ${tot} 颗</small>`);}else shake();}
       if(f.k==='lvl'&&Number(f.w)===4)addFeed(`🔥 ${who(f.by)} 升到 Lv4`);
       if(f.k==='busted'){const [vid,n]=String(f.w).split('|');addFeed(`🚓 ${who(vid)} 被警车撞到${Number(n)?`，掉了 ${n} 颗`:''}`);shake();}
+      if(f.k==='cuff')addFeed(`🚔 ${who(f.w)} 被警卫抓到`);
       if(f.k==='slip')addFeed(`🍌 ${who(f.w)} 踩到香蕉皮`);
       if(f.k==='super')addFeed(`🏦 ${who(f.by)} 打开超级金库 +${f.w}`);}
     setHtml($('#feed'),feed.filter(x=>now-x.at<7000).map(x=>`<p style="opacity:${Math.min(1,(7000-(now-x.at))/1000)}">${x.html}</p>`).join(''));

@@ -50,6 +50,14 @@
     // in a row of luck give a level (Lv2 a little faster, Lv3 a longer dash, Lv4 +1 gem a vault and fire on the head),
     // being robbed or hit by a police car loses one; BIG gems in one robbery is a 大劫案
     BOUNTY:{BASE:5,UP:1,MAX:12},LVL:{XP:2,MAX:4,SPEED:1.1,DASH:340,GEM:1},BIG:5,
+    // (2026-12-03) patrolling guards: a torch in front; a thief carrying gems in the light is chased, and caught when the
+    // guard touches them: handcuffed on the spot until they answer a question right (nobody can touch them meanwhile)
+    COP:{R:16,SPEED:105,CHASE:190,SEE:{LEN:170,HALF:0.5},CATCH:30,LOSE:280,MAXCHASE:7000,IGNORE:10000,FREE:2000,WRONG:3000,SLIP:3000,CAR:5000,FINAL:1.2,
+      LOOPS:[[[300,140],[600,115],[900,140],[965,337],[900,540],[600,565],[300,540],[235,337]],
+        [[600,250],[700,337],[600,425],[500,337]],
+        [[900,540],[600,565],[300,540],[235,337],[300,140],[600,115],[900,140],[965,337]],
+        [[250,337],[600,285],[950,337],[600,392]],
+        [[600,115],[965,337],[600,565],[235,337]]]},
     GLOW:6,                                 // carrying this many: you glow (everyone sees a target)
     FINAL:{T:60000,X:2},                    // the last 60 s: one safe house open, no door protection, every vault gives ×2
     // events: the first at 45 s, then every 45–55 s (none in the last 60 s), each announced WARN ms ahead
@@ -101,6 +109,7 @@
     const L=Math.hypot(c.x1-c.x0,c.y1-c.y0)||1,ux=(c.x1-c.x0)/L,uy=(c.y1-c.y0)/L,rx=x-P.x,ry=y-C.SKILL.POLICE.BODY-P.y;
     return Math.abs(rx*ux+ry*uy)<C.SKILL.POLICE.LEN&&Math.abs(rx*uy-ry*ux)<C.SKILL.POLICE.HALF;
   }
+  const copSpeed=(c,final)=>(c.st===1?C.COP.CHASE:C.COP.SPEED)*(final?C.COP.FINAL:1);
   const inSafe=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<C.SAFE_R**2);
   // which safe house a place is in (-1: none)
   const safeAt=(x,y)=>C.SAFE.findIndex(([sx,sy])=>(x-sx)**2+(y-sy)**2<C.SAFE_R**2);
@@ -135,7 +144,7 @@
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
     const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,qs:[],players:new Map(),kicked:[],seq:0,vaults:[],fx:[],id:1,leader:'',lastCall:false,
       traps:[],drops:[],cars:[],qStat:[],end:null,tally:{right:0,steals:0,banked:0,opened:0,skills:0},
-      final:-1,ev:null,nextEv:1e12,lastEv:'',evTick:0,bounty:C.BOUNTY.BASE,hist:[],histAt:0,hl:{}};
+      final:-1,ev:null,nextEv:1e12,lastEv:'',evTick:0,bounty:C.BOUNTY.BASE,hist:[],histAt:0,hl:{},cops:[]};
     const here=p=>p.bot||!p.away;
     const live=()=>g.ph==='play';
     const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
@@ -152,7 +161,7 @@
     /* Each thief gets the questions in their own shuffled order; a wrong one comes back after three others. */
     function ready(p,i){
       Object.assign(p,{bag:0,score:0,stole:0,steals:0,lost:0,opened:0,banked:0,in:0,sh:0,dash:null,dcd:0,cd:0,charges:C.DASH.START,dashes:0,dx:0,dy:0,fx:1,fy:0,mseq:0,rs:0,rk:-1,gain:0,streak:0,
-        skill:'',lastSkill:'',boost:0,inv:0,stun:0,used:0,picked:0,lvl:1,xp:0,
+        skill:'',lastSkill:'',boost:0,inv:0,stun:0,used:0,picked:0,lvl:1,xp:0,cuff:0,cwait:0,caught:0,
         pairs:new Map(),queue:shuffle(g.qs.map((_,k)=>k)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},bt:{next:0,ans:0,greed:3+Math.floor(rnd()*6),mean:0.15+rnd()*0.5,mode:'',goal:null,got:0}});
       p.q=p.queue.length?p.queue.shift():-1;home(p,i);
     }
@@ -199,14 +208,14 @@
        of it is walked on. Standing still after a police car or a banana: the place is not taken. */
     function where(p,m){const x=Number(m.x),y=Number(m.y);if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(x-p.x,y-p.y)>C.MOVE_OK)return {x:p.x,y:p.y};return confine(x,y);}
     function move(p,m){
-      const s=Number(m.s)||0;if(s<=p.mseq)return false;p.mseq=s;
+      const s=Number(m.s)||0;if(s<=p.mseq)return false;p.mseq=s;if(p.cuff){p.dx=p.dy=0;return true;}
       const [dx,dy]=unit(m.dx,m.dy);p.dx=dx;p.dy=dy;if(dx||dy){p.fx=dx;p.fy=dy;}
       if(!live()||p.in||p.dash||stunned(p))return true;
       const at=where(p,m),lag=clamp(g.ct-(Number(m.t)||g.ct),0,600)/2,q=walk(at.x,at.y,dx,dy,pace({...p,...at},g.ct,g.traps)*lag/1000);p.x=q.x;p.y=q.y;return true;
     }
     /* A dash, from where the phone was when it started (t, by the phone's game clock). It needs a charge; it ends invisibility. */
     function dash(p,m){
-      if(!live()||p.in||p.dash||stunned(p)||!(p.charges>0))return false;
+      if(!live()||p.in||p.cuff||p.dash||stunned(p)||!(p.charges>0))return false;
       const t=Number(m.t),t0=Number.isFinite(t)?clamp(t,g.ct-300,g.ct):g.ct;if(t0<p.dcd-80)return false;
       let [dx,dy]=unit(m.dx,m.dy);if(!dx&&!dy){dx=p.fx;dy=p.fy;}
       const at=m.x!=null?where(p,m):{x:p.x,y:p.y};
@@ -217,7 +226,7 @@
     /* Cracking a vault: stand next to a ready one (not locked for you after a wrong answer). Inside, nobody can touch you. */
     function open(p,id){
       const v=g.vault(id);
-      if(!live()||!v||p.in||p.dash||stunned(p)||p.q<0||v.st!==0||g.ct<p.cd||(v.lock[p.id]||0)>g.ct)return false;
+      if(!live()||!v||p.in||p.cuff||p.dash||stunned(p)||p.q<0||v.st!==0||g.ct<p.cd||(v.lock[p.id]||0)>g.ct)return false;
       if(dist(p,v)>C.VAULT.REACH+40)return false;   // (a little more than the phone allows: this computer sees the walk a moment late)
       v.st=1;v.by=p.id;p.in=v.id;p.x=v.x;p.y=v.y;p.dx=p.dy=0;p.bt.ans=0;
       return true;
@@ -225,6 +234,7 @@
     g.open=(id,v)=>{const p=g.players.get(id);return !!p&&open(p,v);};
     function leave(p){const v=g.vault(p.in);if(!p.in)return false;if(v&&v.by===p.id){v.st=0;v.by='';}p.in=0;return true;}
     function answer(p,m){
+      if(p.cuff)return freeing(p,m);
       if(!live()||!p.in||p.q<0||Number(m.q)!==p.q)return false;
       const v=g.vault(p.in),i=p.q,ok=!!check(g.qs[i],m.v),S=g.qStat[i];S.tries++;if(!ok)S.wrong++;
       if(!p.st.first.has(i)){p.st.first.set(i,ok);S.first++;if(!ok)S.firstWrong++;}
@@ -242,12 +252,24 @@
       p.q=p.queue.length?p.queue.shift():-1;p.rs++;p.rk=ok?1:0;
       return true;
     }
+    /* Handcuffed by a guard: a right answer frees you (2 s nobody can catch or rob you); a wrong one waits 3 s. */
+    function freeing(p,m){
+      if(!live()||p.q<0||Number(m.q)!==p.q||g.ct<(p.cwait||0))return false;
+      const i=p.q,ok=!!check(g.qs[i],m.v),S=g.qStat[i];S.tries++;if(!ok)S.wrong++;
+      if(!p.st.first.has(i)){p.st.first.set(i,ok);S.first++;if(!ok)S.firstWrong++;}else if(ok&&p.st.first.get(i)===false)p.st.fixed.add(i);
+      p.gain=0;
+      if(ok){p.st.right++;g.tally.right++;p.cuff=0;p.cwait=0;p.sh=Math.max(p.sh||0,g.ct+C.COP.FREE);p.charges=Math.min(C.DASH.MAX,(p.charges||0)+1);p.queue.push(i);fx('free',p.x,p.y,p.id);}
+      else{p.st.wrong++;p.cwait=g.ct+C.COP.WRONG;p.queue.splice(Math.min(3,p.queue.length),0,i);}
+      p.q=p.queue.length?p.queue.shift():-1;p.rs++;p.rk=ok?11:10;
+      if(p.q<0){p.cuff=0;}   // (no question left: let them go)
+      return true;
+    }
     g.answer=(id,q,v)=>{const p=g.players.get(id);return !!p&&answer(p,{q,v});};
 
     /* Robbing: who can be robbed, and the robbery itself (half the bag, rounded up; one more from the wanted leader). */
     // (the last 60 s: the doors lose their protection — only being inside the open safe house keeps you safe)
     const doorSafe=q=>g.final>=0?safeAt(q.x,q.y)===g.final:inGuard(q.x,q.y);
-    const stealable=(p,q)=>q!==p&&!q.in&&q.bag>0&&!guarded(q)&&!hidden(q)&&!doorSafe(q)&&g.ct-(p.pairs.get(q.id)??-1e9)>=C.STEAL.PAIR;
+    const stealable=(p,q)=>q!==p&&!q.in&&!q.cuff&&q.bag>0&&!guarded(q)&&!hidden(q)&&!doorSafe(q)&&g.ct-(p.pairs.get(q.id)??-1e9)>=C.STEAL.PAIR;
     g.stealable=(a,b)=>{const p=g.players.get(a),q=g.players.get(b);return !!p&&!!q&&stealable(p,q);};
     function steal(p,q){
       const n=Math.max(1,Math.ceil(q.bag*C.STEAL.PART)),bounty=q.id===g.leader,bonus=bounty?g.bounty:0;
@@ -283,13 +305,13 @@
     // a student's phone says a police car hit them: believed if this computer has them near that car's line
     function policeHit(p,m){
       const c=g.cars.find(c=>c.id===Number(m.c));
-      if(!live()||!c||p.bot||c.by===p.id||c.hit.includes(p.id)||p.in||guarded(p)||hidden(p))return false;
+      if(!live()||!c||p.bot||c.by===p.id||c.hit.includes(p.id)||p.in||p.cuff||guarded(p)||hidden(p))return false;
       const at=m.x!=null?where(p,m):{x:p.x,y:p.y},L=Math.hypot(c.x1-c.x0,c.y1-c.y0)||1;
       if(Math.abs((at.x-c.x0)*(c.y1-c.y0)-(at.y-c.y0)*(c.x1-c.x0))/L>C.SKILL.POLICE.HALF+C.SKILL.POLICE.CLAIM)return false;
       p.x=at.x;p.y=at.y;busted(p,c,clamp(Number(m.t)||g.ct,c.t0,Math.max(c.t0,g.ct)));return true;
     }
     function useSkill(p,m){
-      if(!live()||!p.skill||p.in||stunned(p))return false;
+      if(!live()||!p.skill||p.in||p.cuff||stunned(p))return false;
       const k=p.skill,t=g.ct,S=C.SKILL;p.skill='';p.used++;g.tally.skills++;
       if(k==='shield')p.sh=Math.max(p.sh||0,t+S.SHIELD);
       else if(k==='invis')p.inv=t+S.INVIS;
@@ -307,7 +329,7 @@
       for(const b of [...g.traps]){
         if(t>=b.t1){g.traps.splice(g.traps.indexOf(b),1);continue;}
         if(b.k!=='b')continue;
-        const q=list.find(q=>q.id!==b.by&&!q.in&&!guarded(q)&&(q.x-b.x)**2+(q.y-b.y)**2<(C.SKILL.BANANA.R+C.R*0.6)**2);
+        const q=list.find(q=>q.id!==b.by&&!q.in&&!q.cuff&&!guarded(q)&&(q.x-b.x)**2+(q.y-b.y)**2<(C.SKILL.BANANA.R+C.R*0.6)**2);
         if(q){g.traps.splice(g.traps.indexOf(b),1);q.stun=t+C.SKILL.BANANA.STUN;q.dx=q.dy=0;q.dash=null;if(q.bag>0)drop(q,1);fx('slip',q.x,q.y,b.by,q.id);}
       }
       // police cars: whoever they touch (not the caller, not in a vault, not shielded or invisible) drops everything and
@@ -316,16 +338,51 @@
       for(const c of [...g.cars]){
         const end=Math.min(t,c.t1);
         while(c.ck<end){c.ck=Math.min(end,c.ck+15);if(!carAt(c,c.ck))break;
-          for(const q of list){if(!q.bot||q.id===c.by||q.in||guarded(q)||hidden(q)||c.hit.includes(q.id))continue;
+          for(const q of list){if(!q.bot||q.id===c.by||q.in||q.cuff||guarded(q)||hidden(q)||c.hit.includes(q.id))continue;
             if(carHits(c,c.ck,q.x,q.y))busted(q,c,c.ck);}}
         if(t>=c.t1+1500)g.cars.splice(g.cars.indexOf(c),1);   // (kept a little longer for a phone's late word)
       }
       // gems on the ground: picked up by walking over them (not while standing still after a hit)
       for(const d of [...g.drops]){
         if(t>=d.t1){g.drops.splice(g.drops.indexOf(d),1);continue;}
-        const q=list.find(q=>!q.in&&!stunned(q)&&(q.x-d.x)**2+(q.y-d.y)**2<(C.R+C.DROP.R)**2);
+        const q=list.find(q=>!q.in&&!q.cuff&&!stunned(q)&&(q.x-d.x)**2+(q.y-d.y)**2<(C.R+C.DROP.R)**2);
         if(q){g.drops.splice(g.drops.indexOf(d),1);q.bag++;q.picked++;}
       }
+    }
+
+    /* ── Guards: walk their loop with a torch in front; a thief carrying gems in the light is chased (faster), and caught
+       when touched. They give up when the thief gets away, reaches a safe house's ring, banks or drops everything. ── */
+    function addCop(i){const L=C.COP.LOOPS[i%C.COP.LOOPS.length],[x,y]=L[0];g.cops.push({id:i+1,li:i%C.COP.LOOPS.length,wi:1,x,y,dx:0,dy:0,fx:1,fy:0,st:0,tg:'',t0:0,stun:0,ign:{},way:null,wayAt:0});}
+    g.addCop=addCop;
+    const prey=(c,q,t)=>!!q&&!q.in&&!q.cuff&&q.bag>0&&!guarded(q)&&!hidden(q)&&!inGuard(q.x,q.y)&&!((c.ign[q.id]||0)>t);
+    function cops(list,t,dt){
+      const K=g.final>=0?C.COP.FINAL:1,P=C.COP;
+      for(const c of g.cops){
+        if(c.stun>t){c.dx=c.dy=0;continue;}
+        // a banana skin trips a guard too
+        const b=g.traps.find(b=>b.k==='b'&&(c.x-b.x)**2+(c.y-b.y)**2<(C.SKILL.BANANA.R+P.R*0.6)**2);
+        if(b){g.traps.splice(g.traps.indexOf(b),1);c.stun=t+P.SLIP;c.st=0;c.tg='';fx('copslip',c.x,c.y,b.by);continue;}
+        let goal;
+        if(c.st===1){const q=g.players.get(c.tg);
+          if(!prey(c,q,t)||Math.hypot(q.x-c.x,q.y-c.y)>P.LOSE||t-c.t0>P.MAXCHASE){if(q)c.ign[q.id]=t+3000;c.st=0;c.tg='';c.way=null;}
+          else if(Math.hypot(q.x-c.x,q.y-c.y)<P.CATCH){   // caught: handcuffed until a right answer
+            q.cuff=1;q.cwait=0;q.caught=(q.caught||0)+1;q.dx=q.dy=0;q.dash=null;c.ign[q.id]=t+P.IGNORE;c.st=0;c.tg='';c.way=null;fx('cuff',q.x,q.y,'',q.id);continue;}
+          else goal={x:q.x,y:q.y};}
+        if(c.st===0){
+          // look ahead: the nearest thief with gems in the torchlight
+          let best=null,bd=P.SEE.LEN;
+          for(const q of list){if(!prey(c,q,t))continue;const dx=q.x-c.x,dy=q.y-c.y,d=Math.hypot(dx,dy);if(d>=bd)continue;
+            if(d>P.CATCH*1.5&&Math.acos(clamp((dx*c.fx+dy*c.fy)/(d||1),-1,1))>P.SEE.HALF)continue;best=q;bd=d;}
+          if(best){c.st=1;c.tg=best.id;c.t0=t;c.way=null;fx('spot',c.x,c.y,'',best.id);goal={x:best.x,y:best.y};}
+          else{const L=P.LOOPS[c.li],w=L[c.wi%L.length];if(Math.hypot(w[0]-c.x,w[1]-c.y)<14)c.wi=(c.wi+1)%L.length;const w2=L[c.wi%L.length];goal={x:w2[0],y:w2[1]};}}
+        if(!c.way||t>=c.wayAt){c.way=route(c.x,c.y,goal.x,goal.y);c.wayAt=t+(c.st===1?150:400);}
+        const [dx,dy]=unit(c.way.x-c.x,c.way.y-c.y);c.dx=dx;c.dy=dy;if(dx||dy){c.fx=dx;c.fy=dy;}
+        let v=(c.st===1?P.CHASE:P.SPEED)*K;if(g.traps.some(s=>s.k==='s'&&t<s.t1&&(c.x-s.x)**2+(c.y-s.y)**2<C.SKILL.SLIME.R**2))v*=C.SKILL.SLIME.K;
+        const q=walk(c.x,c.y,dx,dy,v*dt/1000);c.x=q.x;c.y=q.y;
+        if(Math.hypot(c.way.x-c.x,c.way.y-c.y)<8)c.wayAt=0;
+      }
+      // police cars knock guards out too
+      for(const car of g.cars)for(const c of g.cops)if(c.stun<=t&&carHits(car,t,c.x,c.y+C.SKILL.POLICE.BODY)){c.stun=t+P.CAR;c.st=0;c.tg='';fx('copslip',c.x,c.y,car.by);}
     }
 
     /* ── Events: announced WARN ms ahead (fx 'event'), then they run from t0 to t1 ── */
@@ -358,11 +415,12 @@
     g.start=()=>{
       if(!g.qs.length)return false;
       for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);
-      Object.assign(g,{bounty:C.BOUNTY.BASE,hist:[],histAt:0,hl:{},ct:0,fx:[],leader:'',lastCall:false,end:null,traps:[],drops:[],cars:[],tally:{right:0,steals:0,banked:0,opened:0,skills:0},
+      Object.assign(g,{cops:[],bounty:C.BOUNTY.BASE,hist:[],histAt:0,hl:{},ct:0,fx:[],leader:'',lastCall:false,end:null,traps:[],drops:[],cars:[],tally:{right:0,steals:0,banked:0,opened:0,skills:0},
         final:-1,ev:null,nextEv:C.EVENT.FIRST,lastEv:'',evTick:0,
         qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       g.vaults=C.SPOTS.slice(0,vaultCount(g.players.size)).map(([x,y,tier],i)=>({id:i+1,x,y,tier,st:0,by:'',next:0,lock:{}}));
       order().forEach((p,i)=>ready(p,i));
+      const n=g.players.size;for(let i=0;i<(n<=8?2:n<=20?3:4);i++)addCop(i);
       g.ph='count';g.cd=C.COUNT;return true;
     };
     function finish(outcome){
@@ -378,11 +436,11 @@
       g.end={outcome,hl:['steal','escape','late'].map(k=>g.hl[k]).filter(Boolean),players:pool,hard,thief:award('stole'),opener:award('opened'),tally:{...g.tally},len:g.ct};
       for(const p of g.players.values()){p.in=0;p.dash=null;p.dx=p.dy=0;}
       for(const v of g.vaults){if(v.st===1){v.st=0;v.by='';}}
-      g.cars=[];g.ev=null;g.ph='end';
+      g.cars=[];g.cops=[];g.ev=null;g.ph='end';for(const p of g.players.values())p.cuff=0;
     }
     g.finish=finish;
     g.stop=()=>{if(g.ph==='pause')g.ph=g.paused;if(g.ph==='lobby'||g.ph==='end')return;finish('stop');};
-    g.toLobby=()=>{g.ph='lobby';g.vaults=[];g.fx=[];g.traps=[];g.drops=[];g.cars=[];g.ev=null;g.final=-1;g.end=null;for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);};
+    g.toLobby=()=>{g.cops=[];g.ph='lobby';g.vaults=[];g.fx=[];g.traps=[];g.drops=[];g.cars=[];g.ev=null;g.final=-1;g.end=null;for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);};
     g.pause=()=>{if(g.ph==='play'||g.ph==='count'){g.paused=g.ph;g.ph='pause';}};
     g.resume=()=>{if(g.ph==='pause')g.ph=g.paused;};
 
@@ -392,7 +450,7 @@
       g.ct+=dt;const t=g.ct,list=order();
       for(const p of list){
         if(p.bot)bot(p);
-        if(p.in||stunned(p))continue;
+        if(p.in||p.cuff||stunned(p))continue;
         if(p.dash){const d=p.dash,end=Math.min(t,d.t0+dashT(d));
           // along the dash in small steps: the first thief it touches who can be robbed is robbed
           while(!d.hit&&d.ck<end){d.ck=Math.min(end,d.ck+20);const P=dashPos(d,d.ck);
@@ -407,6 +465,7 @@
           if(n>=C.SKILL.GET&&!p.skill)giveSkill(p);}
       }
       skills(list,t);
+      cops(list,t,dt);
       events(t);
       record(t);
       // the wanted one: the most banked gems (nobody when two are level)
@@ -416,7 +475,7 @@
       const L=lenMs(g.len);
       // the last 60 s: only one safe house stays open
       if(!g.lastCall&&t>=L-C.FINAL.T){g.lastCall=true;g.final=Math.floor(rnd()*4);if(g.ev?.k==='super'){const v=g.vault(g.ev.v);if(v)v.super=false;}g.ev=null;
-        const [sx,sy]=C.SAFE[g.final];fx('last',sx,sy,'',g.final);}
+        const [sx,sy]=C.SAFE[g.final];fx('last',sx,sy,'',g.final);addCop(g.cops.length);}
       while(g.fx.length&&g.fx[0].at<t-4000)g.fx.shift();
       if(t>=L)finish('time');
     };
@@ -434,6 +493,7 @@
     function bot(p){
       const t=g.ct,B=p.bt;
       if(stunned(p)){p.dx=p.dy=0;return;}
+      if(p.cuff){if(!B.ans)B.ans=t+2000+rnd()*4000;if(t>=B.ans&&t>=(p.cwait||0)){B.ans=0;freeing(p,{q:p.q,v:botValue(g.qs[p.q],rnd()<0.72)});}p.dx=p.dy=0;return;}
       if(p.in){if(!B.ans)B.ans=t+C.BOT[0]+rnd()*C.BOT[1];if(t>=B.ans){B.ans=0;answer(p,{q:p.q,v:botValue(g.qs[p.q],rnd()<0.72)});B.next=0;}return;}
       if(p.dash)return;
       if(p.skill&&t-B.got>1500)botSkill(p);
@@ -466,7 +526,8 @@
         p:order().map(p=>[p.id,p.name,p.col,p.seq,r1(p.x||0),r1(p.y||0),r2(p.dx||0),r2(p.dy||0),p.bag||0,p.score||0,p.in||0,ms(p.sh),
           p.dash?[r1(p.dash.x),r1(p.dash.y),r2(p.dash.dx),r2(p.dash.dy),Math.round(p.dash.t0),p.dash.T]:0,ms(p.dcd),p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),p.gain||0,
           p.away?1:0,p.bot?1:0,p.dev||'',p.stole||0,p.lost||0,p.opened||0,p.streak||0,r2(p.fx??1),r2(p.fy??0),p.mseq||0,p.charges||0,p.av||0,
-          p.skill||'',ms(p.boost),ms(p.inv),ms(p.stun),p.lvl||1,p.xp||0]),
+          p.skill||'',ms(p.boost),ms(p.inv),ms(p.stun),p.lvl||1,p.xp||0,p.cuff?1:0,ms(p.cwait)]),
+        cp:g.cops.map(c=>[c.id,r1(c.x),r1(c.y),r2(c.dx),r2(c.dy),c.st,c.tg,ms(c.stun),r2(c.fx),r2(c.fy)]),
         tr:g.traps.map(b=>[b.id,b.k,b.x,b.y,b.by,Math.round(b.t1)]),
         dr:g.drops.map(d=>[d.id,d.x,d.y,Math.round(d.t1),Math.round(d.t0||0)]),
         cr:g.cars.map(c=>[c.id,c.by,c.x0,c.y0,c.x1,c.y1,Math.round(c.at),Math.round(c.t0),Math.round(c.t1)]),
@@ -485,7 +546,8 @@
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],bag:a[8],score:a[9],in:a[10],sh:a[11],
         dash:Array.isArray(a[12])?{x:a[12][0],y:a[12][1],dx:a[12][2],dy:a[12][3],t0:a[12][4],T:a[12][5]||C.DASH.T}:null,dcd:a[13],q:a[14],rs:a[15],rk:a[16],cd:a[17],gain:a[18],
         away:!!a[19],bot:!!a[20],dev:a[21],stole:a[22],lost:a[23],opened:a[24],streak:a[25],fx:a[26],fy:a[27],mseq:a[28],charges:a[29]||0,av:a[30]||0,
-        skill:a[31]||'',boost:a[32]||0,inv:a[33]||0,stun:a[34]||0,lvl:a[35]||1,xp:a[36]||0})),
+        skill:a[31]||'',boost:a[32]||0,inv:a[33]||0,stun:a[34]||0,lvl:a[35]||1,xp:a[36]||0,cuff:a[37]||0,cwait:a[38]||0})),
+      cp:(s.cp||[]).map(a=>({id:a[0],x:a[1],y:a[2],dx:a[3],dy:a[4],st:a[5],tg:a[6],stun:a[7],fx:a[8],fy:a[9]})),
       tr:(s.tr||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],by:a[4],t1:a[5]})),
       dr:(s.dr||[]).map(a=>({id:a[0],x:a[1],y:a[2],t1:a[3],t0:a[4]||0})),
       cr:(s.cr||[]).map(a=>({id:a[0],by:a[1],x0:a[2],y0:a[3],x1:a[4],y1:a[5],at:a[6],t0:a[7],t1:a[8]})),
@@ -576,7 +638,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,clamp,rng,pickRoom,lenMs,look,safeAt,confine,walk,speed,pace,inSlime,policePath,carAt,carHits,dashPos,dashT,dashLen,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,W,H,clamp,rng,pickRoom,lenMs,look,safeAt,confine,walk,speed,pace,inSlime,copSpeed,policePath,carAt,carHits,dashPos,dashT,dashLen,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.HeistGame=api;

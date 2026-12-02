@@ -50,9 +50,15 @@
   }
 
   function viewport(cw,ch,o={}){
-    const top=o.top||0,l=o.padL||0,r=o.padR||0,aw=cw-l-r,ah=ch-top,k=Math.min(aw/W,ah/H);
+    const top=o.top||0,l=o.padL||0,r=o.padR||0,aw=cw-l-r,ah=ch-top;
+    if(o.cam){   // a phone: the camera follows my thief, about 520 px of the square across (2026-12-03)
+      const k=Math.max(Math.min(aw/W,ah/H),Math.min(aw/CAM_W,ah/CAM_H));
+      const fit=(c,a,len,off)=>len*k<=a?off+(a-len*k)/2:G.clamp(off+a/2-c*k,off+a-len*k,off);
+      return {k,ox:fit(o.cam.x,aw,W,l),oy:fit(o.cam.y,ah,H,top)};}
+    const k=Math.min(aw/W,ah/H);
     return {k,ox:l+(aw-W*k)/2,oy:top+(ah-H*k)/2};
   }
+  const CAM_W=520,CAM_H=300;
   const rr=(c,x,y,w,h,r)=>{c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h);};
   function shade(hex,k){const n=parseInt(String(hex).slice(1),16);let r=n>>16&255,g=n>>8&255,b=n&255;
     const f=v=>Math.round(k<0?v*(1+k):v+(255-v)*k);return `rgb(${f(r)},${f(g)},${f(b)})`;}
@@ -244,6 +250,9 @@
     const sack=art('sack');
     if(P.bag>0&&sack){const d=18+Math.min(26,Math.sqrt(P.bag)*6.5);c.drawImage(sack,-face*(12+d*0.2)-d/2,-14-d/2+bob*0.6,d,d);}
     c.save();c.translate(0,17+bob);if(P.dashing)c.rotate(face*0.14);if(P.stunned)c.rotate(Math.sin(now/90)*0.12);c.scale(face,1);c.drawImage(pic,-32,-58.5,64,64);c.restore();
+    if(P.cuffed){const k=0.5+0.5*Math.sin(now/200);c.strokeStyle='#e8ecff';c.lineWidth=3;
+      for(const sx of [-7,7]){c.beginPath();c.arc(sx,-8,6,0,TAU);c.stroke();}c.beginPath();c.moveTo(-1,-8);c.lineTo(1,-8);c.stroke();
+      c.strokeStyle=`rgba(94,231,255,${0.4+k*0.5})`;c.lineWidth=2.5;c.beginPath();c.ellipse(0,17,26,9,0,0,TAU);c.stroke();}
     if(P.stunned){for(let i=0;i<3;i++){const a=now/250+i*TAU/3;label(c,'★',Math.cos(a)*16,-52+Math.sin(a)*5,{size:13,color:'#ffe066',stroke:'rgba(60,30,0,.8)',sw:2.5});}}
     c.restore();
     if(P.shield){const sh=art('shield'),k=0.75+0.25*Math.sin(now/120);
@@ -285,6 +294,7 @@
   }
   // the name (with the level), the gems carried, the bounty
   function tags(c,P,now,o,col,top){
+    if(P.cuffed){label(c,'铐住了 · 答题解锁',P.x,top-(P.bag>0?22:0)-2,{size:12,color:'#bff4ff',weight:900,stroke:'rgba(10,30,70,.9)'});}
     const lv=P.lvl||1,nm=P.name.length>10?P.name.slice(0,9)+'…':P.name;
     label(c,nm,P.x,P.y+29,{size:12,color:o.me?'#fff':shade(col,0.35)});
     if(lv>1){c.font=`800 12px ${FONT}`;const w=c.measureText(nm).width;const bx=P.x+w/2+4;
@@ -294,6 +304,58 @@
     if(o.leader){const p=Math.sin(now/180)>0,t='悬赏 +'+(o.bounty||C.BOUNTY.BASE),w=70;c.fillStyle=p?'#ff3d5a':'#d4143a';rr(c,P.x-w/2,top-11,w,22,6);c.fill();c.strokeStyle='#ffe066';c.lineWidth=2;c.stroke();
       label(c,t,P.x+6,top+0.5,{size:13,color:'#fff',weight:900,stroke:null});gem(c,P.x-w/2+11,top,5);}
     if(o.me&&!P.bag&&!o.leader){const b=Math.sin(now/220)*3;c.fillStyle='#fff';c.beginPath();c.moveTo(P.x-7,top-8+b);c.lineTo(P.x+7,top-8+b);c.lineTo(P.x,top+2+b);c.closePath();c.fill();}
+  }
+
+  /* ── A guard: a torch cone in front (red while chasing), a navy uniform and cap, "!" while chasing, stars when knocked out ── */
+  function torch(c,P,V,now){
+    if((P.stun||0)>V.ct)return;const a=Math.atan2(P.fy||0,P.fx||1),L=C.COP.SEE.LEN,h=C.COP.SEE.HALF,chase=P.st===1;
+    c.save();c.translate(P.x,P.y-8);c.rotate(a);
+    const g=c.createRadialGradient(0,0,10,0,0,L);g.addColorStop(0,chase?'rgba(255,90,100,.42)':'rgba(255,240,160,.38)');g.addColorStop(1,chase?'rgba(255,90,100,0)':'rgba(255,240,160,0)');
+    c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.arc(0,0,L,-h,h);c.closePath();c.fill();c.restore();
+  }
+  function cop(c,P,V,now,o){
+    const st=(P.stun||0)>V.ct,mv=!st&&(P.dx||P.dy),face=(P.fx??1)<0?-1:1,bob=mv?-Math.abs(Math.sin(now/(P.st===1?70:110)))*2.5:0;
+    c.save();c.translate(P.x,P.y);
+    c.fillStyle='rgba(10,12,45,.5)';c.beginPath();c.ellipse(0,17,16,5,0,0,TAU);c.fill();
+    const lg=mv?Math.sin(now/(P.st===1?70:110))*4:0;c.fillStyle='#141838';rr(c,-8,8+lg*0.3,7,10-lg*0.4,3);c.fill();rr(c,1,8-lg*0.3,7,10+lg*0.4,3);c.fill();
+    c.translate(0,bob);if(st)c.rotate(Math.sin(now/90)*0.15);
+    rr(c,-13,-8,26,20,9);c.fillStyle='#2b3a8c';c.fill();c.strokeStyle='#10143a';c.lineWidth=2.5;c.stroke();
+    c.fillStyle='#ffd23f';c.beginPath();c.arc(-face*5,-1,3,0,TAU);c.fill();   // the badge
+    c.fillStyle='#f0c9a0';c.beginPath();c.arc(face*1.5,-17,10,0,TAU);c.fill();c.strokeStyle='#10143a';c.lineWidth=2.2;c.stroke();
+    c.fillStyle='#1d2a6e';c.beginPath();c.ellipse(face*1.5,-25,12,5.5,0,Math.PI,0);c.fill();rr(c,-11+face*1.5,-27,22,6,3);c.fill();
+    c.fillStyle='#2b3a8c';rr(c,face*4,-24,face*11,3.5,2);c.fill();c.fillStyle='#ffd23f';c.beginPath();c.arc(face*1.5,-27,2.4,0,TAU);c.fill();
+    c.fillStyle='#14173a';c.beginPath();c.arc(face*1.5+face*3-3,-16,1.8,0,TAU);c.arc(face*1.5+face*3+3,-16,1.8,0,TAU);c.fill();
+    // the torch in hand
+    c.fillStyle='#ffe066';c.beginPath();c.arc(face*15,-4,4,0,TAU);c.fill();
+    c.restore();
+    if(st){for(let i=0;i<3;i++){const a=now/250+i*TAU/3;label(c,'★',P.x+Math.cos(a)*16,P.y-46+Math.sin(a)*5,{size:13,color:'#ffe066',stroke:'rgba(60,30,0,.8)',sw:2.5});}}
+    else if(P.st===1){const b=Math.sin(now/90)*2;label(c,'!',P.x,P.y-52+b,{size:24,color:'#ff3d5a',weight:900,stroke:'#fff',sw:4});}
+    label(c,'警卫',P.x,P.y+29,{size:11,color:'#c9d4ff'});
+  }
+  /* ── A phone's edge arrows: the nearest ready vaults off the screen (in their ring's colour, gold bigger), and the way
+     home while carrying gems ── */
+  function edgeArrows(c,V,now,o,cw,ch,k,ox,oy){
+    const me=V.ps.find(p=>p.id===o.me);if(!me)return;
+    const x0=(0-ox)/k,x1=(cw-(o.padR||0)-ox)/k,y0=(0-oy)/k,y1=(ch-oy)/k,M=26/k;
+    const off=(x,y)=>x<x0+10||x>x1-10||y<y0+10||y>y1-10;
+    const items=[];
+    const ready=V.vs.filter(v=>v.st===0&&!((v.lock?.[o.me]||0)>V.ct)&&off(v.x,v.y)).map(v=>({x:v.x,y:v.y,d:Math.hypot(v.x-me.x,v.y-me.y),v}));
+    ready.sort((a,b)=>a.d-b.d);
+    const gold=ready.find(r=>r.v.tier===3||r.v.super);
+    for(const r of ready.slice(0,3))items.push(r);if(gold&&!items.includes(gold))items.push(gold);
+    if(me.bag>0&&V.fs<0){const s=C.SAFE.map(([x,y])=>({x,y,d:Math.hypot(x-me.x,y-me.y),home:1})).sort((a,b)=>a.d-b.d)[0];if(off(s.x,s.y))items.push(s);}
+    const cx=(x0+x1)/2,cy=(y0+y1)/2;
+    for(const it of items){
+      const dx=it.x-cx,dy=it.y-cy,a=Math.atan2(dy,dx);
+      const tx=dx?((dx>0?x1-M:x0+M)-cx)/dx:1e9,ty=dy?((dy>0?y1-M:y0+M)-cy)/dy:1e9,t=Math.min(Math.abs(tx),Math.abs(ty));
+      const x=cx+dx*t,y=cy+dy*t,col=it.home?'#33e0c0':it.v.super?'#ff8a3d':['','#e0915a','#d9def5','#ffd23f'][it.v.tier||1],big=it.home||it.v.tier===3||it.v.super;
+      const sc=(big?1.25:1)/k*(1+0.08*Math.sin(now/200));
+      c.save();c.translate(x,y);c.scale(sc,sc);
+      c.fillStyle='rgba(16,18,52,.72)';c.beginPath();c.arc(0,0,17,0,TAU);c.fill();c.strokeStyle=col;c.lineWidth=2.5;c.stroke();
+      c.save();c.rotate(a);c.fillStyle=col;c.beginPath();c.moveTo(24,0);c.lineTo(15,-8);c.lineTo(15,8);c.closePath();c.fill();c.restore();
+      if(it.home)label(c,'家',0,0.5,{size:13,color:col,weight:900,stroke:null});
+      else{gem(c,-5,0,4.5);label(c,'+'+(it.v.super?C.EVENT.SUPER.GEMS:C.GEMS.TIER[it.v.tier||1]),5,0.5,{size:11,color:col,weight:900,stroke:null});}
+      c.restore();}
   }
 
   /* ── On the ground: slime puddles, banana skins, dropped gems ── */
@@ -401,6 +463,8 @@
       else if(f.k==='lvl'){if(a<1500){const y=f.y-70-a/40;label(c,'LEVEL UP Lv'+f.w,f.x,y,{size:17,color:'#7dffe3',weight:900,font:DISP,stroke:'rgba(10,40,60,.9)',sw:4,alpha:1-a/1500});
           if(a<500){c.strokeStyle=`rgba(125,255,227,${1-a/500})`;c.lineWidth=3;c.beginPath();c.ellipse(f.x,f.y+17,20+a/10,8+a/25,0,0,TAU);c.stroke();}}}
       else if(f.k==='lvldn'){if(a<1200)label(c,'Lv'+f.w+' ↓',f.x+20,f.y-50-a/40,{size:14,color:'#ffb3c2',weight:900,alpha:1-a/1200});}
+      else if(f.k==='cuff'){if(a<1600)label(c,'抓到了！',f.x,f.y-60-a/40,{size:20,color:'#fff',weight:900,stroke:'#2b3a8c',sw:5,alpha:1-a/1600});}
+      else if(f.k==='free'){if(a<1200)label(c,'解开了！',f.x,f.y-60-a/40,{size:18,color:'#7dffe3',weight:900,alpha:1-a/1200});}
       else if(f.k==='slip'){if(a<1300)label(c,'滑倒！',f.x,f.y-50-a/40,{size:18,color:'#ffe066',weight:900,stroke:'rgba(60,30,0,.9)',sw:4,alpha:1-a/1300});}
       else if(f.k==='busted'){const n=Number(String(f.w).split('|')[1])||0;
         if(a<1600)label(c,n?`被警车撞到！-${n}`:'被警车撞到！',f.x,f.y-52-a/40,{size:18,color:'#fff',weight:900,stroke:'#d4143a',sw:5,alpha:1-a/1600});}
@@ -418,7 +482,7 @@
   function render(ctx,cw,ch,dpr,V,now,o={}){
     const {k,ox,oy}=viewport(cw,ch,o),s=k*dpr;
     ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#1f2763';ctx.fillRect(0,0,cw*dpr,ch*dpr);
-    if(!bg||Math.abs(bgScale-s)>0.01||bgRev!==artRev){bg=town(s);bgScale=s;bgRev=artRev;}
+    const bs=Math.min(s,2.2);if(!bg||Math.abs(bgScale-bs)>0.01||bgRev!==artRev){bg=town(bs);bgScale=bs;bgRev=artRev;}
     ctx.drawImage(bg,ox*dpr,oy*dpr,W*s,H*s);
     ctx.setTransform(s,0,0,s,ox*dpr,oy*dpr);
     // the safe houses breathe a little
@@ -427,15 +491,19 @@
     ground(ctx,V,now);
     for(const v of V.vs)vault(ctx,v,V,now,o);
     // invisible thieves: a ghost on the big screen and on their own phone, nothing on the other phones
+    for(const c of V.cp||[])torch(ctx,c,V,now);
     const list=V.ps.filter(p=>!p.in&&!((p.inv||0)>V.ct&&!o.host&&p.id!==o.me))
-      .map(p=>({...p,mv:!!(p.dash||p.dx||p.dy),dashing:!!p.dash,ddx:p.dash?.dx,ddy:p.dash?.dy,shield:(p.sh||0)>V.ct,ghost:(p.inv||0)>V.ct,stunned:(p.stun||0)>V.ct,boosting:(p.boost||0)>V.ct}))
+      .map(p=>({...p,mv:!!(p.dash||p.dx||p.dy),dashing:!!p.dash,ddx:p.dash?.dx,ddy:p.dash?.dy,shield:(p.sh||0)>V.ct,ghost:(p.inv||0)>V.ct,cuffed:!!p.cuff,stunned:(p.stun||0)>V.ct,boosting:(p.boost||0)>V.ct}))
       .sort((a,b)=>a.y-b.y);
     const ld=list.find(p=>p.id===V.ld);if(ld&&!ld.ghost)spotlight(ctx,ld,now);
-    for(const p of list)thief(ctx,p,now,{me:p.id===o.me,leader:p.id===V.ld,bounty:V.bo});
+    // thieves and guards together, the lower one in front
+    const all=[...list.map(p=>[p.y,p,0]),...(V.cp||[]).map(c=>[c.y,c,1])].sort((a,b)=>a[0]-b[0]);
+    for(const [,p,isCop] of all){if(isCop)cop(ctx,p,V,now,o);else thief(ctx,p,now,{me:p.id===o.me,leader:p.id===V.ld,bounty:V.bo});}
     police(ctx,V,now,o);
     if(V.fs>=0)finale(ctx,V,now,o,list);
     const ev=V.ev;if(ev&&ev.k==='dark'&&V.ct>=ev.t0&&V.ct<ev.t1)blackout(ctx,V,now,o,list);
     effects(ctx,V,now);
+    if(o.cam)edgeArrows(ctx,V,now,o,cw,ch,k,ox,oy);
     lastT=now;
   }
   /* A thief alone (the waiting screen, the results): walking on the spot, looking left and right. */

@@ -10,7 +10,8 @@ const qs=Array.from({length:8},(_,i)=>({no:i+1,text:`Q${i+1}`,type:'mc',options:
 let clock=0;
 function game(seed=7){const g=G.createGame({rng:G.rng(seed),check:Q.check,now:()=>clock});g.setQuestions(qs);return g;}
 function run(g,ms,step=50){for(let t=0;t<ms&&g.ph!=='end';t+=step)g.tick(step);}
-function started(n=2,seed){const g=game(seed);for(let i=0;i<n;i++)g.join('s'+i,'S'+i);g.start();run(g,C.COUNT+10);assert.equal(g.ph,'play');return g;}
+// guards are switched off unless a test asks for them (they would cuff the thieves other tests set up)
+function started(n=2,seed,cops){const g=game(seed);for(let i=0;i<n;i++)g.join('s'+i,'S'+i);g.start();if(!cops)g.cops.length=0;run(g,C.COUNT+10);assert.equal(g.ph,'play');return g;}
 const P=(g,id)=>g.players.get(id);
 const place=(g,id,x,y)=>{const p=P(g,id);p.x=x;p.y=y;p.dx=p.dy=0;return p;};
 const right=(g,id)=>{const p=P(g,id);return g.input({k:'ans',id,q:p.q,v:qs[p.q].answer});};
@@ -279,7 +280,7 @@ test('banana skin: the first enemy on it slips (1.5 s still) and drops a gem; sl
 
 test('police car: a red line for 1 s, then a car across; whoever it hits (exactly the red band) drops everything and stands still 5 s', () => {
   const g=game();g.join('s0','Me');g.join('h1','Human');g.join('h2','Far');for(const id of ['b1','b2','b3'])g.join(id,id,{bot:true});
-  g.start();for(const p of g.players.values())if(p.bot){p.bt.next=1e12;p.bt.ans=1e12;p.bt.goal=null;}
+  g.start();g.cops.length=0;for(const p of g.players.values())if(p.bot){p.bt.next=1e12;p.bt.ans=1e12;p.bt.goal=null;}
   run(g,C.COUNT+10);for(const p of g.players.values()){p.dx=p.dy=0;}
   const H=C.SKILL.POLICE.HALF,B=C.SKILL.POLICE.BODY;
   const me=place(g,'s0',200,337),onLine=place(g,'b1',700,337+B),justOut=place(g,'b2',860,337+B+H+4),shielded=place(g,'b3',930,337+B);
@@ -359,4 +360,20 @@ test('levels: two right answers or robberies a level (faster, longer dash, +1 ge
   const v=g.vaults.find(v=>v.tier===1);place(g,'s0',v.x,v.y+20);a.streak=0;g.input({k:'open',id:'s0',v:v.id});g.answer('s0',a.q,qs[a.q].answer);assert.equal(a.gain,1+C.LVL.GEM,'Lv4: +1 a vault');
   const b=place(g,'s1',600,337);b.lvl=3;b.bag=3;const c=place(g,'s0',520,337);c.charges=1;run(g,3000);
   g.input({k:'dash',id:'s0',x:520,y:337,dx:1,dy:0,t:g.ct});run(g,400);assert.equal(b.lvl,2,'robbed: one level down');
+});
+
+test('patrol guards: chase a thief with gems, cuff on touch; cuffed = untouchable until a right answer', () => {
+  const g=started(2,3,true);const C=G.C;
+  assert.ok(g.cops.length>=2);
+  const c=g.cops[0];c.x=600;c.y=300;c.fx=1;c.fy=0;c.way=null;c.wayAt=0;
+  const a=place(g,'s0',680,300);a.bag=3;const b=place(g,'s1',300,600);b.bag=0;
+  for(let i=0;i<60&&!a.cuff;i++)g.tick(50);
+  assert.equal(a.cuff,1,'caught when the guard touches');assert.equal(a.bag,3,'gems stay');
+  b.x=a.x-20;b.y=a.y;b.charges=1;g.input({k:'dash',id:'s1',a:Math.PI});g.input({k:'dash',id:'s1',a:0});run(g,400);
+  assert.equal(a.bag,3,'nobody can rob a cuffed thief');
+  g.input({k:'move',id:'s0',dx:1,dy:0,x:a.x,y:a.y});const x0=a.x;run(g,300);assert.equal(a.x,x0,'cannot move while cuffed');
+  wrong(g,'s0');assert.equal(a.cuff,1);assert.ok(a.cwait>g.ct);
+  run(g,C.COP.WRONG+50);right(g,'s0');assert.equal(a.cuff,0,'a right answer frees');assert.ok(a.sh>g.ct);
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.ok(s.cp.length===g.cops.length&&s.cp[0].x!==undefined);
+  assert.equal(s.p.find(x=>x.id==='s0').cuff,0);
 });

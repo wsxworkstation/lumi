@@ -47,6 +47,8 @@
     bank:()=>{tone('sine',1760,0,0.25,0.1);tone('sine',2637,0.05,0.3,0.08);coins(0.12,5,1319);},
     bigheist:()=>{tone('sawtooth',[220,880],0,0.35,0.07);[523,659,784,1046,1319].forEach((f,i)=>tone('square',f,0.3+i*0.07,0.18,0.06));coins(0.5,8,1568);},   // 大劫案
     lvl:()=>{[523,784,1046,1568].forEach((f,i)=>tone('triangle',f,i*0.07,0.2,0.08));tone('sine',[1568,2093],0.3,0.3,0.06);},   // a level up
+    whistle:()=>{tone('sine',[2400,2600],0,0.12,0.06);tone('sine',[2400,2700],0.16,0.28,0.06);},   // a guard has seen you
+    cuff:()=>{noise(0,0.05,0.3,3500,2500,4);tone('square',[700,500],0.05,0.12,0.05);noise(0.14,0.05,0.3,3200,2200,4);},   // click-clack
     gold:()=>{[784,988,1175,1568,1976].forEach((f,i)=>tone('triangle',f,i*0.06,0.22,0.07));},
     last:()=>{for(let i=0;i<3;i++)tone('square',1046,i*0.22,0.12,0.06);},
     empty:()=>tone('triangle',[300,200],0,0.12,0.06),
