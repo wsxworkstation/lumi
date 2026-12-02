@@ -20,11 +20,11 @@
     // 3 bullets a right answer (+1 more on every third right in a row), at most 9. (5 a question was too easy.)
     AMMO:{START:3,ANSWER:3,MAX:9,STREAK:3,BONUS:1,GOLD:2},
     // BACK: how far back a shot may start (the phone's own time): phones bundle their shots (NET), so a shot can arrive late
-    SHOT:{SPEED:950,R:5,LIFE:1500,COOL:250,BACK:1200},
+    SHOT:{SPEED:950,R:5,LIFE:1500,COOL:250,BACK:1700},
     // The cloud (Supabase free plan) allows 100 messages a second for everything, and every phone receiving an update counts.
     // A class of 30 went over it (2026-12-01: 「很卡」): phones bundle their shots (BUNDLE ms, more with more players) and the
     // referee spaces its updates so updates + what the phones send stay under BUDGET.
-    NET:{BUDGET:75,BUNDLE:[60,650]},
+    NET:{BUDGET:85,BUNDLE:[60,1000]},
     COOL:4000,COUNT:3000,AWAY:10000,MAX_PLAYERS:40,
     WARM:15000,                                       // the first 15 s: a few slow small meteors to learn aiming
     LEN:{short:180000,std:300000,long:420000},        // then the Meteor King (old names; the teacher now picks 3–7 minutes: MINUTES)
@@ -625,7 +625,7 @@
   function snapGaps(phones,up=0){const budget=Math.max(20,C.NET.BUDGET-up),min=Math.max(180,Math.round((phones+1)*1000/budget));
     return [min,Math.max(min,phones<=8?300:Math.round(min*1.3))];}
   // how long a phone collects its shots before sending them together: longer with more players
-  const bundleMs=players=>clamp(players*21,C.NET.BUNDLE[0],C.NET.BUNDLE[1]);
+  const bundleMs=players=>clamp(players*32,C.NET.BUNDLE[0],C.NET.BUNDLE[1]);
 
   /* Results as a table (tab separated, pastes straight into Excel). Robots are left out. */
   function resultTable(end){
