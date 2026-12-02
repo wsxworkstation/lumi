@@ -242,7 +242,7 @@ body.host{height:auto;min-height:100vh}
 @media (max-width:1400px){.rk:nth-child(n+5){display:none}}
 @media (max-width:1100px){.rk:nth-child(n+4){display:none}}
 .rk.wanted{background:rgba(255,61,90,.28);border-color:#ff3d5a;box-shadow:0 0 12px rgba(255,61,90,.5)}
-.rk.wanted::after{content:'通缉';margin-left:2px;padding:1px 6px;border-radius:6px;background:#ff3d5a;font-size:11px}
+.rk.wanted::after{content:'悬赏';margin-left:2px;padding:1px 6px;border-radius:6px;background:#ff3d5a;font-size:11px}
 .ctrl{flex:none;display:flex;gap:8px;align-items:center;white-space:nowrap}
 .ctrl .btn{padding:8px 12px;white-space:nowrap}
 .rate{font-size:12px;color:#c6ccf5;margin-right:4px;white-space:nowrap}
@@ -332,3 +332,22 @@ body.host{height:auto;min-height:100vh}
 .pd b{flex:1;min-width:0;font:900 16px var(--read);color:color-mix(in srgb,var(--c) 55%,#fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pd span{font:400 16px var(--disp);color:var(--gold)}
 .res-class{margin:4px 0 12px;font:700 13.5px var(--read);color:#c6ccf5}.res-class b{color:#fff}
+
+/* big words (2026-12-03): a robbery or a level on my phone; 大劫案 / 赏金 on the big screen */
+#bigWord,#bigHeist{position:absolute;left:50%;top:42%;z-index:45;pointer-events:none;opacity:0;transform:translate(-50%,-50%) scale(.4);
+  font:900 34px var(--disp,"Bungee"),"Noto Sans SC",sans-serif;color:#ffe066;white-space:nowrap;
+  text-shadow:0 0 18px rgba(255,190,40,.9),0 3px 0 #7a3a00,0 -2px 0 #7a3a00,3px 0 0 #7a3a00,-3px 0 0 #7a3a00}
+#bigHeist{position:fixed;font-size:min(9vw,96px);top:46%;text-align:center;line-height:1.15}
+#bigHeist small{display:block;font:900 min(3vw,30px) "Noto Sans SC",sans-serif;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+.pop{animation:pop 1.6s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}22%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+/* slow motion on the big screen: a short zoom and colour punch */
+.slowmo{animation:slowmo .9s ease-out}
+@keyframes slowmo{0%{transform:scale(1);filter:none}15%{transform:scale(1.045);filter:saturate(1.6) brightness(1.15)}100%{transform:scale(1);filter:none}}
+/* 今晚最精彩 (the replay before the results) */
+#replay{position:fixed;inset:0;z-index:60;background:#141a4d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+#replay canvas{width:min(94vw,calc(80vh*1.78));aspect-ratio:1200/675;border-radius:18px;box-shadow:0 0 0 4px #ffd23f,0 20px 60px rgba(0,0,0,.5)}
+#replay .rp-head{font:900 min(4vw,40px) "Noto Sans SC",sans-serif;color:#ffe066;text-shadow:0 3px 0 #7a3a00}
+#replay .rp-head small{font-size:.55em;color:#c9d0ff;margin-left:12px}
+#replay .rp-cap{font:800 min(2.6vw,26px) "Noto Sans SC",sans-serif;color:#fff}
+#replay .rp-skip{position:absolute;right:18px;top:16px}

@@ -237,6 +237,7 @@
       g.addColorStop(0,`rgba(255,220,80,${0.45+k*0.2})`);g.addColorStop(1,'rgba(255,200,60,0)');c.fillStyle=g;c.beginPath();c.arc(0,-8,R+14,0,TAU);c.fill();
       c.strokeStyle=`rgba(255,226,110,${0.6+k*0.3})`;c.lineWidth=2.5;c.beginPath();c.ellipse(0,17,R*0.85,R*0.32,0,0,TAU);c.stroke();}
     const bob=walking?-Math.abs(Math.sin(now/90))*3:Math.sin(now/500+P.x)*0.6;
+    if((P.lvl||1)>=4&&!P.ghost)flame(c,0,-44+bob,now,P.x);
     const sack=art('sack');
     if(P.bag>0&&sack){const d=18+Math.min(26,Math.sqrt(P.bag)*6.5);c.drawImage(sack,-face*(12+d*0.2)-d/2,-14-d/2+bob*0.6,d,d);}
     c.save();c.translate(0,17+bob);if(P.dashing)c.rotate(face*0.14);if(P.stunned)c.rotate(Math.sin(now/90)*0.12);c.scale(face,1);c.drawImage(pic,-32,-58.5,64,64);c.restore();
@@ -248,13 +249,33 @@
     if(o.noTags)return;
     tags(c,P,now,o,col,P.y-46);
   }
-  // the name, the gems carried, "wanted"
+  // Lv4: fire on the head (flickering tongues, drawn in code)
+  function flame(c,x,y,now,seed){
+    c.save();c.globalCompositeOperation='lighter';
+    for(let i=0;i<5;i++){const ph=now/90+i*1.7+seed,h=16+Math.sin(ph)*5+i%2*6,ox=(i-2)*5+Math.sin(ph*1.3)*2;
+      const g=c.createLinearGradient(0,y,0,y-h);g.addColorStop(0,'rgba(255,90,20,.85)');g.addColorStop(0.6,'rgba(255,190,40,.7)');g.addColorStop(1,'rgba(255,240,150,0)');
+      c.fillStyle=g;c.beginPath();c.moveTo(x+ox-6,y);c.quadraticCurveTo(x+ox-5,y-h*0.5,x+ox+Math.sin(ph)*3,y-h);c.quadraticCurveTo(x+ox+5,y-h*0.5,x+ox+6,y);c.closePath();c.fill();}
+    c.restore();
+  }
+  // the bounty: a spotlight from the top of the square follows the leader
+  function spotlight(c,P,now){
+    const k=0.85+0.15*Math.sin(now/300),x=P.x,y=P.y;
+    c.save();c.globalCompositeOperation='lighter';
+    const g=c.createLinearGradient(x,0,x,y);g.addColorStop(0,'rgba(255,240,180,0)');g.addColorStop(1,`rgba(255,240,180,${0.16*k})`);
+    c.fillStyle=g;c.beginPath();c.moveTo(x-18,-10);c.lineTo(x+18,-10);c.lineTo(x+46,y+14);c.lineTo(x-46,y+14);c.closePath();c.fill();
+    const r=c.createRadialGradient(x,y+10,4,x,y+10,58);r.addColorStop(0,`rgba(255,240,170,${0.32*k})`);r.addColorStop(1,'rgba(255,240,170,0)');
+    c.fillStyle=r;c.beginPath();c.ellipse(x,y+10,58,26,0,0,TAU);c.fill();c.restore();
+  }
+  // the name (with the level), the gems carried, the bounty
   function tags(c,P,now,o,col,top){
-    label(c,P.name.length>10?P.name.slice(0,9)+'…':P.name,P.x,P.y+29,{size:12,color:o.me?'#fff':shade(col,0.35)});
+    const lv=P.lvl||1,nm=P.name.length>10?P.name.slice(0,9)+'…':P.name;
+    label(c,nm,P.x,P.y+29,{size:12,color:o.me?'#fff':shade(col,0.35)});
+    if(lv>1){c.font=`800 12px ${FONT}`;const w=c.measureText(nm).width;const bx=P.x+w/2+4;
+      c.fillStyle=['','','#5ee7ff','#c08bff','#ff7a2d'][lv];rr(c,bx,P.y+22,26,14,7);c.fill();label(c,'Lv'+lv,bx+13,P.y+29.5,{size:10,color:'#14173a',weight:900,stroke:null});}
     if(P.bag>0){const t=String(P.bag),w=22+t.length*8;c.fillStyle='#ffd23f';rr(c,P.x-w/2,top-10,w,20,10);c.fill();c.strokeStyle='#7a4a00';c.lineWidth=2;c.stroke();
       gem(c,P.x-w/2+10,top,5);label(c,t,P.x+5,top+0.5,{size:13,color:'#4a2a00',weight:900,stroke:null});top-=22;}
-    if(o.leader){const p=Math.sin(now/180)>0;c.fillStyle=p?'#ff3d5a':'#d4143a';rr(c,P.x-24,top-10,48,20,6);c.fill();c.strokeStyle='#fff';c.lineWidth=1.8;c.stroke();
-      label(c,'通缉',P.x,top+0.5,{size:13,color:'#fff',weight:900,stroke:null});}
+    if(o.leader){const p=Math.sin(now/180)>0,t='悬赏 +'+(o.bounty||C.BOUNTY.BASE),w=70;c.fillStyle=p?'#ff3d5a':'#d4143a';rr(c,P.x-w/2,top-11,w,22,6);c.fill();c.strokeStyle='#ffe066';c.lineWidth=2;c.stroke();
+      label(c,t,P.x+6,top+0.5,{size:13,color:'#fff',weight:900,stroke:null});gem(c,P.x-w/2+11,top,5);}
     if(o.me&&!P.bag&&!o.leader){const b=Math.sin(now/220)*3;c.fillStyle='#fff';c.beginPath();c.moveTo(P.x-7,top-8+b);c.lineTo(P.x+7,top-8+b);c.lineTo(P.x,top+2+b);c.closePath();c.fill();}
   }
 
@@ -339,12 +360,15 @@
     const pos=id=>V.ps.find(p=>p.id===id);
     for(const f of V.fx){const a=V.ct-f.at;if(a<0||a>2000)continue;
       if(f.k==='steal'){const [vid,n,bonus]=String(f.w).split('|'),N=Number(n)||1,B=Number(bonus)||0,th=pos(f.by),tx=th?th.x:f.x,ty=th?th.y:f.y;
+        const big=N+B>=C.BIG;
+        if(big&&a<1100){const k=a/1100;c.save();c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(255,220,90,${1-k})`;c.lineWidth=6;c.beginPath();c.arc(f.x,f.y-10,30+k*120,0,TAU);c.stroke();c.restore();
+          for(let i=0;i<14;i++){const ang=i*TAU/14+f.id,d=k*110;gem(c,f.x+Math.cos(ang)*d,f.y-10+Math.sin(ang)*d+k*k*60,6);}}
         if(a<650){const k=a/650;for(let i=0;i<Math.min(N+B,8);i++){const kk=G.clamp(k*1.2-i*0.05,0,1),mx=(f.x+tx)/2,my=Math.min(f.y,ty)-60;
           const x=(1-kk)*(1-kk)*f.x+2*(1-kk)*kk*mx+kk*kk*tx,y=(1-kk)*(1-kk)*f.y+2*(1-kk)*kk*my+kk*kk*ty;gem(c,x+(i%3-1)*5,y-10,6);}}
         if(a<420){const burst=art('fx-steal');
           if(burst){const d=44+a/6;c.globalAlpha=1-a/420*0.6;c.drawImage(burst,f.x-d/2,f.y-12-d/2,d,d);c.globalAlpha=1;}
           else{c.save();c.translate(f.x,f.y-6);c.rotate(a/200);c.fillStyle='rgba(255,236,120,.9)';c.beginPath();for(let i=0;i<10;i++){const r=i%2?12:26+a/20;c.lineTo(Math.cos(i*TAU/10)*r,Math.sin(i*TAU/10)*r);}c.closePath();c.fill();c.restore();}
-          label(c,'抢！',f.x,f.y-12,{size:18,color:'#d4143a',weight:900,stroke:'#fff',sw:4});}
+          label(c,B?'赏金！':big?'大劫案！':'抢！',f.x,f.y-12,{size:big?24:18,color:'#d4143a',weight:900,stroke:'#fff',sw:4});}
         if(a<1400)label(c,'-'+N,f.x+16,f.y-30-a/40,{size:20,color:'#ff5c7a',weight:900,alpha:1-a/1400});
         if(a>450&&a<1800)label(c,'+'+(N+B),tx,ty-46-(a-450)/40,{size:22,color:'#ffd23f',weight:900,alpha:1-(a-450)/1350});}
       else if(f.k==='bank'){const sp=art('fx-bank');
@@ -357,6 +381,9 @@
           if(sir){const d=70+(a%400)/12;c.globalAlpha=on?1:0.45;c.drawImage(sir,f.x-d/2,f.y-2-d/2,d,d);c.globalAlpha=1;}
           else{c.strokeStyle=on?'rgba(255,61,90,.9)':'rgba(255,61,90,.35)';c.lineWidth=4;for(const r of [30,44]){c.beginPath();c.arc(f.x,f.y,r+(a%400)/20,0,TAU);c.stroke();}}
           label(c,'警报！',f.x,f.y-46,{size:17,color:'#fff',weight:900,stroke:'#d4143a',sw:5,alpha:1-a/1600});}}
+      else if(f.k==='lvl'){if(a<1500){const y=f.y-70-a/40;label(c,'LEVEL UP Lv'+f.w,f.x,y,{size:17,color:'#7dffe3',weight:900,font:DISP,stroke:'rgba(10,40,60,.9)',sw:4,alpha:1-a/1500});
+          if(a<500){c.strokeStyle=`rgba(125,255,227,${1-a/500})`;c.lineWidth=3;c.beginPath();c.ellipse(f.x,f.y+17,20+a/10,8+a/25,0,0,TAU);c.stroke();}}}
+      else if(f.k==='lvldn'){if(a<1200)label(c,'Lv'+f.w+' ↓',f.x+20,f.y-50-a/40,{size:14,color:'#ffb3c2',weight:900,alpha:1-a/1200});}
       else if(f.k==='slip'){if(a<1300)label(c,'滑倒！',f.x,f.y-50-a/40,{size:18,color:'#ffe066',weight:900,stroke:'rgba(60,30,0,.9)',sw:4,alpha:1-a/1300});}
       else if(f.k==='busted'){const n=Number(String(f.w).split('|')[1])||0;
         if(a<1600)label(c,n?`被警车撞到！-${n}`:'被警车撞到！',f.x,f.y-52-a/40,{size:18,color:'#fff',weight:900,stroke:'#d4143a',sw:5,alpha:1-a/1600});}
@@ -386,7 +413,8 @@
     const list=V.ps.filter(p=>!p.in&&!((p.inv||0)>V.ct&&!o.host&&p.id!==o.me))
       .map(p=>({...p,mv:!!(p.dash||p.dx||p.dy),dashing:!!p.dash,ddx:p.dash?.dx,ddy:p.dash?.dy,shield:(p.sh||0)>V.ct,ghost:(p.inv||0)>V.ct,stunned:(p.stun||0)>V.ct,boosting:(p.boost||0)>V.ct}))
       .sort((a,b)=>a.y-b.y);
-    for(const p of list)thief(ctx,p,now,{me:p.id===o.me,leader:p.id===V.ld});
+    const ld=list.find(p=>p.id===V.ld);if(ld&&!ld.ghost)spotlight(ctx,ld,now);
+    for(const p of list)thief(ctx,p,now,{me:p.id===o.me,leader:p.id===V.ld,bounty:V.bo});
     police(ctx,V,now,o);
     if(V.fs>=0)finale(ctx,V,now,o,list);
     const ev=V.ev;if(ev&&ev.k==='dark'&&V.ct>=ev.t0&&V.ct<ev.t1)blackout(ctx,V,now,o,list);
@@ -406,5 +434,5 @@
     const i=Math.max(0,C.COLORS.indexOf(col));
     thief(c,{x:0,y:0,col:i,av:look,name:'',bag:Math.min(bag,5),fx:Math.sin(now/1300)>0?1:-1,mv:true},now,{noTags:true,noGlow:true});
   }
-  root.HeistStage={render,viewport,preview,thief,gem,ART_FILES,SKILLS,EVENTS,SAFE_NAMES};
+  root.HeistStage={render,viewport,preview,thief,gem,town:s2=>town(s2),ART_FILES,SKILLS,EVENTS,SAFE_NAMES};
 })(globalThis);

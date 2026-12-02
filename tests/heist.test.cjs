@@ -117,12 +117,14 @@ test('nobody can be robbed inside a vault, inside a safe house, with a shield, o
   place(g,'s0',v.x-60,v.y);g.input({k:'dash',id:'s0',x:v.x-60,y:v.y,dx:1,dy:0,t:g.ct});run(g,300);assert.equal(b.bag,4);
 });
 
-test('the leader (most banked gems) is wanted: robbing them gives one more', () => {
+test('the leader carries a bounty: robbing them gives 5 more and their sack bursts; banking raises it', () => {
   const g=started(3),a=place(g,'s0',300,337),b=place(g,'s1',400,337);
-  b.score=10;P(g,'s2').score=4;b.bag=4;a.charges=1;run(g,50);assert.equal(g.leader,'s1');
+  b.score=10;P(g,'s2').score=4;b.bag=4;a.charges=1;run(g,50);assert.equal(g.leader,'s1');assert.equal(g.bounty,C.BOUNTY.BASE);
   g.input({k:'dash',id:'s0',x:300,y:337,dx:1,dy:0,t:g.ct});run(g,300);
-  assert.equal(a.bag,3,'2 + 1 bounty');assert.equal(b.bag,2);
-  P(g,'s2').score=10;run(g,50);assert.equal(g.leader,'','two level: nobody');
+  assert.equal(a.stole,2+C.BOUNTY.BASE,'2 + the bounty');assert.equal(b.bag,0,'the rest bursts onto the ground');assert.ok(g.drops.length>=1);
+  assert.equal(b.lost,4);assert.ok(g.hl.steal&&g.hl.steal.frames.length>=1,'kept for the replay');
+  place(g,'s1',C.SAFE[0][0]+200,C.SAFE[0][1]);b.bag=2;run(g,10);place(g,'s1',C.SAFE[0][0],C.SAFE[0][1]);run(g,50);assert.equal(g.bounty,C.BOUNTY.BASE+C.BOUNTY.UP,'banking raises it');
+  P(g,'s2').score=b.score;run(g,50);assert.equal(g.leader,'','two level: nobody');
 });
 
 test('dashing needs a charge: one at the start, one for each right answer (at most 2), used up missed or not', () => {
@@ -344,4 +346,17 @@ test('pictures: every file the game asks for is in dist/heist/img, and every fil
   const extra=['cover.webp','logo.png'];   // (used by the pages' CSS and HTML)
   assert.deepEqual(fs.readdirSync(dir).sort(),[...new Set([...Object.values(files),...extra])].sort());
   for(let i=0;i<C.LOOKS;i++)assert.ok(files['thief-'+i]&&files[`thief-${i}-tint`],`look ${i}`);
+});
+
+test('levels: two right answers or robberies a level (faster, longer dash, +1 gem), robbed or hit loses one', () => {
+  const g=started(2),a=P(g,'s0');assert.equal(a.lvl,1);
+  g.levelUp('s0');assert.equal(a.lvl,1);g.levelUp('s0');assert.equal(a.lvl,2);assert.ok(g.fx.some(f=>f.k==='lvl'&&f.w==='2'));
+  assert.ok(G.speed(0,2)>G.speed(0,1));
+  g.levelUp('s0');g.levelUp('s0');assert.equal(a.lvl,3);assert.equal(G.dashLen(3),C.LVL.DASH);
+  a.charges=1;g.input({k:'dash',id:'s0',x:a.x,y:a.y,dx:1,dy:0,t:g.ct});assert.equal(a.dash.T,C.LVL.DASH);
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.p.find(x=>x.id==='s0').lvl,3);assert.equal(s.p.find(x=>x.id==='s0').dash.T,C.LVL.DASH);
+  run(g,600);g.levelUp('s0');g.levelUp('s0');assert.equal(a.lvl,4);g.levelUp('s0');g.levelUp('s0');assert.equal(a.lvl,4,'at most 4');
+  const v=g.vaults.find(v=>v.tier===1);place(g,'s0',v.x,v.y+20);a.streak=0;g.input({k:'open',id:'s0',v:v.id});g.answer('s0',a.q,qs[a.q].answer);assert.equal(a.gain,1+C.LVL.GEM,'Lv4: +1 a vault');
+  const b=place(g,'s1',600,337);b.lvl=3;b.bag=3;const c=place(g,'s0',520,337);c.charges=1;run(g,3000);
+  g.input({k:'dash',id:'s0',x:520,y:337,dx:1,dy:0,t:g.ct});run(g,400);assert.equal(b.lvl,2,'robbed: one level down');
 });

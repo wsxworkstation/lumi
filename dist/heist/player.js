@@ -175,14 +175,23 @@
   /* What happened that this student should hear about. */
   let lastFx=-1;
   const EV=window.HeistStage.EVENTS,SN=window.HeistStage.SAFE_NAMES;
+  const LV_TXT={2:'Lv2：走路快一点',3:'Lv3：冲刺更远',4:'Lv4：着火了！每个保险箱多 1 颗'};
+  // big words in the middle of the phone (a robbery, a level)
+  function bigWord(t){let el=$('#bigWord');if(!el){el=document.createElement('div');el.id='bigWord';$('#game').appendChild(el);}
+    el.textContent=t;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');}
   const shakeMe=()=>{const g=$('#game');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');};
   const nameOf=id=>S?.p.find(p=>p.id===id)?.name||'?';
   function events(s){
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
     for(const f of s.fx){if(f.id<=lastFx)continue;const mineFx=f.by===myId();
       if(f.k==='steal'){const [vid,n,bonus]=String(f.w).split('|');
-        if(mineFx){G.sfx.steal();buzz(40);note(`抢到 ${n} 颗！${Number(bonus)?' 通缉奖励 +1':''} 快回安全屋`,'gold');}
-        else if(vid===myId()){G.sfx.stolen();buzz([120,60,120]);shakeMe();note(`被 ${nameOf(f.by)} 抢走 ${n} 颗！`,'bad');}}
+        const tot=Number(n)+Number(bonus||0),big=tot>=C.BIG;
+        if(mineFx){G.sfx.steal();if(big)G.sfx.bigheist?.();buzz(big?[80,40,80,40,200]:[60,30,120]);shakeMe();
+          bigWord(Number(bonus)?`赏金到手！+${tot}`:big?`大劫案！+${tot}`:`抢到 +${tot}`);note(`抢到 ${n} 颗${Number(bonus)?`＋赏金 ${bonus} 颗`:''}！快回安全屋`,'gold');}
+        else if(vid===myId()){G.sfx.stolen();buzz([120,60,120]);shakeMe();note(`被 ${nameOf(f.by)} 抢走 ${n} 颗！${Number(bonus)?'你的宝石袋爆开了！':''}`,'bad');}
+        else if(big){G.sfx.bigheist?.();note(`大劫案！${nameOf(f.by)} 抢走 ${nameOf(vid)} ${tot} 颗`,'gold');}}
+      else if(f.k==='lvl'&&mineFx){G.sfx.lvl();buzz([30,30,60]);bigWord(`升级 Lv${f.w}！`);note(LV_TXT[f.w]||'','gold');}
+      else if(f.k==='lvldn'&&mineFx)note(`掉到 Lv${f.w}`,'bad');
       else if(f.k==='bank'&&mineFx){G.sfx.bank();buzz(30);note(`存进 ${f.w} 颗 → 一共 ${mine?.score??''} 颗`,'good');}
       else if(f.k==='open'&&mineFx)G.sfx.open();
       else if(f.k==='alarm'&&mineFx)G.sfx.alarm();
@@ -287,7 +296,7 @@
     const t=gameNow();if(t<Math.max(dashReady,(mine.dcd||0)-100)){G.sfx.empty();return;}
     if(charges()<=0){G.sfx.empty();buzz(40);note('答对题目才有冲刺 Answer to get a dash','bad');return;}
     let [dx,dy]=stick();if(!dx&&!dy){dx=pos.fx;dy=pos.fy;}[dx,dy]=G.unit(dx,dy);
-    myDash={x:pos.x,y:pos.y,dx,dy,t0:t};dashReady=t+C.DASH.COOL;pos.fx=dx;pos.fy=dy;lastDashT0=t;lastDashAt=now();
+    myDash={x:pos.x,y:pos.y,dx,dy,t0:t,T:G.dashLen(mine.lvl)};dashReady=t+C.DASH.COOL;pos.fx=dx;pos.fy=dy;lastDashT0=t;lastDashAt=now();
     send({k:'dash',x:Math.round(pos.x),y:Math.round(pos.y),dx:+dx.toFixed(2),dy:+dy.toFixed(2),t:Math.round(t)});
     G.sfx.dash();buzz(15);
   }
@@ -335,7 +344,7 @@
     if(key.startsWith('load')&&now()-needAt>1500){needAt=now();send({k:'need',q:mine.q});}
     if(key===qKey)return;
     qKey=key;busyAns=false;
-    const vid=mine?.in||pending?.v,v=vid&&S.v.find(x=>x.id===vid),gain=(v?.gold?C.GEMS.GOLD:C.GEMS.N)+((mine?.streak||0)%C.GEMS.STREAK===C.GEMS.STREAK-1?C.GEMS.BONUS:0);
+    const vid=mine?.in||pending?.v,v=vid&&S.v.find(x=>x.id===vid),gain=(v?.super?C.EVENT.SUPER.GEMS:C.GEMS.TIER[v?.tier||1])*(S.fs>=0?C.FINAL.X:1)+((mine?.streak||0)%C.GEMS.STREAK===C.GEMS.STREAK-1?C.GEMS.BONUS:0)+((mine?.lvl||1)>=4?C.LVL.GEM:0);
     const top=`<div class="card-top"><b>开锁中 UNLOCKING</b><span class="reward ${v?.gold?'gold':''}"><i class="gem"></i>答对 +${gain}</span>${key.startsWith('flash')?'':'<button class="back" id="askLeave">离开 ✕</button>'}</div>`;
     if(key.startsWith('flash'))box.innerHTML=flash.ok
       ?`<div class="card">${top}<div class="state ok"><div class="mark">✓</div><h2>开锁成功！+${flash.gain} 颗</h2><p>快把宝石带回安全屋！</p></div></div>`
@@ -384,7 +393,7 @@
     $('#game').style.setProperty('--me',col);
     setText($('#hClock'),mmss(S.ph==='count'?G.lenMs(S.len):left));$('#hClock').classList.toggle('hot',S.ph==='play'&&left<=C.LAST);
     const list=S.p.slice().sort((a,b)=>b.score-a.score),rank=list.findIndex(p=>p.id===myId())+1,lead=S.p.find(p=>p.id===S.ld);
-    setText($('#hRank'),`第 ${rank} 名 / ${list.length}${lead&&lead.id!==myId()?' · 通缉：'+lead.name:lead?' · 你被通缉了！':''}`);
+    setText($('#hRank'),`Lv${mine?.lvl||1} · 第 ${rank} 名 / ${list.length}${lead&&lead.id!==myId()?` · 悬赏 ${S.bo||5}：${lead.name}`:lead?' · 你被悬赏了！':''}`);
     setText($('#bagN'),String(mine?.bag||0));setText($('#scoreN'),String(mine?.score||0));
     $('#side').classList.toggle('heavy',(mine?.bag||0)>=6);
     const v=nearVault(),ob=$('#openBtn');ob.classList.toggle('hidden',!v);
@@ -459,7 +468,7 @@
     if(!S||!mine||$('#game').classList.contains('hidden'))return;
     const t=gameNow(),play=S.ph==='play';
     let [qx,qy]=play&&!mine.in&&!asking()&&!stunnedNow()?stick():[0,0];
-    if(myDash){const P=G.dashPos(myDash,t);pos.x=P.x;pos.y=P.y;qx=qy=0;if(t>=myDash.t0+C.DASH.T){myDash=null;moveKey='';}}
+    if(myDash){const P=G.dashPos(myDash,t);pos.x=P.x;pos.y=P.y;qx=qy=0;if(t>=myDash.t0+G.dashT(myDash)){myDash=null;moveKey='';}}
     else if(play&&!mine.in&&(qx||qy)){const v=G.pace({...mine,x:pos.x,y:pos.y},t,S.tr),P=G.walk(pos.x,pos.y,qx,qy,v*dt);pos.x=P.x;pos.y=P.y;pos.fx=qx;pos.fy=qy;}
     walking=!!(qx||qy);
     // Tell the teacher's computer when I start, stop or turn (and every 1.5 s while walking), to save messages.
@@ -483,7 +492,7 @@
       for(const c of S.cr||[]){if(c.by===myId()||hitCars.has(c.id)||!G.carHits(c,t,pos.x,pos.y))continue;
         hitCars.add(c.id);localStun=now()+1500;myDash=null;send({k:'hit',c:c.id,t:Math.round(t),x:Math.round(pos.x),y:Math.round(pos.y)});buzz([200,80,200]);break;}
     const near=nearVault();
-    window.HeistStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,vs:S.v,ps,fx:S.fx,ld:S.ld,tr:S.tr,dr:S.dr,cr:S.cr,ev:S.ev,fs:S.fs},tn,
+    window.HeistStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,vs:S.v,ps,fx:S.fx,ld:S.ld,bo:S.bo,tr:S.tr,dr:S.dr,cr:S.cr,ev:S.ev,fs:S.fs},tn,
       {padR:SIDE,me:myId(),near:near?.id,aim:aiming?{x:pos.x,y:pos.y,a:aiming.a}:null});
   }
   requestAnimationFrame(frame);

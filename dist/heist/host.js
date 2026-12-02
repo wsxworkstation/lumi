@@ -145,7 +145,7 @@
     if(!inGame){drawPlayers();showLast();}
   }
   function phaseChanged(was,ph){
-    if(ph==='end'){showEnd(false);save();}
+    if(ph==='end'){save();const hl=game.end?.outcome==='time'?game.end.hl:[];if(hl.length)replay(hl,()=>showEnd(false));else showEnd(false);}
     else if(ph==='play'&&was==='count')G.sfx.go();
     if(ph==='lobby'||was==='lobby')view();
   }
@@ -181,11 +181,41 @@
     const spin=()=>{if($('#end').classList.contains('hidden'))return;const now=performance.now();
       $('#end').querySelectorAll('.pod-thief').forEach(cv=>window.HeistStage.preview(cv,cv.dataset.col,now,Number(cv.dataset.bag),Number(cv.dataset.look)));requestAnimationFrame(spin);};
     $('#end').classList.remove('hidden');requestAnimationFrame(spin);
-    $('#again').onclick=()=>startGame();$('#lobby').onclick=()=>{game.toLobby();snapNow();view();};
+    $('#again').onclick=()=>{replaying?.end();startGame();};$('#lobby').onclick=()=>{game.toLobby();snapNow();view();};
     $('#mine').onclick=()=>$('#who').classList.toggle('hidden');
     $('#copy').onclick=async()=>{const tsv=G.resultTable(e);try{await navigator.clipboard.writeText(tsv);$('#copied').textContent='已复制';}
       catch{const ta=document.createElement('textarea');ta.value=tsv;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');$('#copied').textContent='已复制';}catch{}ta.remove();}};
     if(!quiet&&e.outcome!=='stop')G.sfx.win();
+  }
+  /* ── 今晚最精彩: before the results, the big screen replays the best robbery, the best escape and the last-second bank
+     (slowed down), from the positions the game kept (engine.js highlight). ── */
+  let replaying=null;
+  function replay(list,done){
+    const box=document.createElement('div');box.id='replay';
+    box.innerHTML=`<div class="rp-head">今晚最精彩 <small id="rpN"></small></div><canvas id="rpCv"></canvas><div class="rp-cap" id="rpCap"></div><button class="btn rp-skip" id="rpSkip">跳过 ›</button>`;
+    document.body.appendChild(box);
+    const rc=box.querySelector('canvas'),c2=rc.getContext('2d'),SLOW=0.6,TAIL=1800;let i=-1,t0=0,stop=false;
+    const end=()=>{if(stop)return;stop=true;box.remove();replaying=null;done();};
+    box.querySelector('#rpSkip').onclick=end;
+    const nm=id=>{const p=game.players.get(id)||game.end.players.find(p=>p.id===id);return p?p.name:'?';};
+    const cap=h=>h.k==='steal'?`<b>最大一抢</b>：${who(h.by)} 抢走 ${who(h.vid)} ${h.n+h.bonus} 颗${h.bonus?'（含赏金）':''}`
+      :h.k==='escape'?`<b>最惊险的逃脱</b>：${who(h.by)} 背着 ${h.n} 颗冲回安全屋`
+      :`<b>最后一刻</b>：${who(h.by)} 在最后 ${Math.max(1,Math.ceil((G.lenMs(game.len)-h.at)/1000))} 秒存进 ${h.n} 颗`;
+    const next=()=>{i++;if(i>=list.length){end();return;}const h=list[i];t0=performance.now();
+      box.querySelector('#rpN').textContent=`${i+1} / ${list.length}`;box.querySelector('#rpCap').innerHTML=cap(h);};
+    const draw=()=>{if(stop)return;requestAnimationFrame(draw);
+      const h=list[i],F=h.frames;if(!F.length){next();return;}
+      const dpr=Math.min(2,devicePixelRatio||1),w=rc.clientWidth,hh=rc.clientHeight;if(rc.width!==Math.round(w*dpr)){rc.width=Math.round(w*dpr);rc.height=Math.round(hh*dpr);}
+      const span=h.at-F[0][0],el=(performance.now()-t0)*SLOW,ct=Math.min(h.at,F[0][0]+el)+Math.max(0,el-span);
+      if(el>span+TAIL){next();return;}
+      // the positions at ct, between two kept frames
+      let a=F[0],b=F[0];for(const f of F){if(f[0]<=ct)a=f;if(f[0]>=ct){b=f;break;}}if(b[0]<ct)b=a;
+      const k=b[0]>a[0]?(ct-a[0])/(b[0]-a[0]):0,bm=new Map(b[1].map(x=>[x[0],x]));
+      const ps=a[1].map(x=>{const y=bm.get(x[0])||x,p=game.players.get(x[0])||{};const m=Math.hypot(y[1]-x[1],y[2]-x[2])>0.5;
+        return {id:x[0],name:nm(x[0]),col:p.col||0,av:p.av||0,seq:p.seq||0,x:x[1]+(y[1]-x[1])*k,y:x[2]+(y[2]-x[2])*k,bag:x[3],fx:y[4],dx:m?1:0,lvl:1};});
+      const fx=h.k==='steal'?[{id:1,k:'steal',x:h.x,y:h.y,at:h.at,by:h.by,w:`${h.vid}|${h.n}|${h.bonus}`}]:[{id:1,k:'bank',x:h.x,y:h.y,at:h.at,by:h.by,w:String(h.n)}];
+      window.HeistStage.render(c2,w,hh,dpr,{ct,vs:game.vaults,ps,fx,ld:'',tr:[],dr:[],cr:[],ev:null,fs:-1},performance.now(),{me:h.by});};
+    replaying={end};next();requestAnimationFrame(draw);
   }
   function save(){
     const e=game.end;if(!e||e.outcome==='stop'&&!e.tally.right)return;
@@ -229,18 +259,24 @@
   const feed=[];const addFeed=html=>{feed.push({html,at:performance.now()});if(feed.length>4)feed.shift();};
   const who=id=>{const p=game.players.get(id);return p?`<b style="color:${colorOf(p)}">${esc(p.name)}</b>`:'?';};
   const shake=()=>{cv.classList.remove('shake');void cv.offsetWidth;cv.classList.add('shake');};
+  function bigHeist(html){let el=$('#bigHeist');if(!el){el=document.createElement('div');el.id='bigHeist';document.body.appendChild(el);}
+    el.innerHTML=html;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');}
   function frame(){
     requestAnimationFrame(frame);
     if($('#stage').classList.contains('hidden'))return;
     step();   // (the game moves on every frame the screen draws, not only 30 times a second: walking looked jerky)
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph;
-    window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],fx:g.fx,ld:g.leader,tr:g.traps,dr:g.drops,cr:g.cars,ev:g.ev,fs:g.final},now,{top:64,host:true});
+    window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],fx:g.fx,ld:g.leader,bo:g.bounty,tr:g.traps,dr:g.drops,cr:g.cars,ev:g.ev,fs:g.final},now,{top:64,host:true});
     HA?.music(ph==='play'||ph==='count'?(g.final>=0?'fast':'main'):null);
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(SND[f.k])G.sfx[SND[f.k]]();
       if(f.k==='use'){if(f.w==='police'){G.sfx.siren();const p=g.players.get(f.by);bannerTxt=`<b><img class="b-ico" src="./img/sk-police.png" alt="">警车</b> ${esc(p?.name||'')} 叫了警车！看到红线快闪开`;bannerAt=now;}else G.sfx[f.w]?.();}
       if(f.k==='last'){bannerTxt=`<b>最后 60 秒！</b> 只剩${SN[Number(f.w)]}安全屋开着，宝石 ×2，门口不再保护`;bannerAt=now;}
       if(f.k==='evgo'&&GO[f.w])G.sfx[GO[f.w]]();
-      if(f.k==='steal'){const [vid,n,b]=String(f.w).split('|');addFeed(`${who(f.by)} 抢走 ${who(vid)} ${Number(n)+Number(b||0)} 颗`);shake();}
+      if(f.k==='steal'){const [vid,n,b]=String(f.w).split('|'),tot=Number(n)+Number(b||0);addFeed(`${who(f.by)} 抢走 ${who(vid)} ${tot} 颗${Number(b)?'（赏金！）':''}`);
+        // every robbery: a short slow-motion punch; a big one (or the bounty): big words and the 大劫案 sound
+        cv.classList.remove('slowmo');void cv.offsetWidth;cv.classList.add('slowmo');
+        if(tot>=C.BIG||Number(b)){G.sfx.bigheist();bigHeist(`${Number(b)?'赏金到手！':'大劫案！'}<small>${who(f.by)} 抢走 ${who(vid)} ${tot} 颗</small>`);}else shake();}
+      if(f.k==='lvl'&&Number(f.w)===4)addFeed(`🔥 ${who(f.by)} 升到 Lv4`);
       if(f.k==='busted'){const [vid,n]=String(f.w).split('|');addFeed(`🚓 ${who(vid)} 被警车撞到${Number(n)?`，掉了 ${n} 颗`:''}`);shake();}
       if(f.k==='slip')addFeed(`🍌 ${who(f.w)} 踩到香蕉皮`);
       if(f.k==='super')addFeed(`🏦 ${who(f.by)} 打开超级金库 +${f.w}`);}
