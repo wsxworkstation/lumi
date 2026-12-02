@@ -450,12 +450,29 @@
   }
   function evOver(g,ev,ct,evT,t){
     if(!ev)return;
-    if(ev.k==='storm'&&evT>=ev.s&&evT<ev.e){const q=window.PaintGame.stormAt(ev,evT),R=C.EVENT.STORM.R;g.save();
-      g.fillStyle='rgba(20,24,50,.28)';g.beginPath();g.ellipse(q.x,q.y+10,R,R*0.6,0,0,TAU);g.fill();
-      g.strokeStyle='rgba(150,210,255,.8)';g.lineWidth=2;g.beginPath();for(let i=0;i<16;i++){const a=hash(i*3+9)%100/100*TAU,d=(hash(i*5+2)%100)/100*R*0.8,y=((t/300+i/16)%1)*R;g.moveTo(q.x+Math.cos(a)*d,q.y-R*0.5+y);g.lineTo(q.x+Math.cos(a)*d-4,q.y-R*0.5+y+12);}g.stroke();
-      g.fillStyle='#4a5275';g.strokeStyle='#1b1830';g.lineWidth=3;g.beginPath();for(const [dx,dy,r] of [[-38,-60,30],[0,-72,38],[38,-60,30],[-18,-48,28],[20,-46,28]])g.moveTo(q.x+dx+r,q.y+dy),g.arc(q.x+dx,q.y+dy,r,0,TAU);g.fill();g.stroke();
-      g.fillStyle='#4a5275';for(const [dx,dy,r] of [[-38,-60,27],[0,-72,35],[38,-60,27],[-18,-48,25],[20,-46,25]]){g.beginPath();g.arc(q.x+dx,q.y+dy,r,0,TAU);g.fill();}
-      if(Math.floor(t/90)%23===0){g.strokeStyle='#ffe14d';g.lineWidth=4;g.beginPath();g.moveTo(q.x+6,q.y-40);g.lineTo(q.x-8,q.y-10);g.lineTo(q.x+6,q.y-8);g.lineTo(q.x-6,q.y+20);g.stroke();}
+    if(ev.k==='storm'&&evT>=ev.s&&evT<ev.e){const q=window.PaintGame.stormAt(ev,evT),R=C.EVENT.STORM.R,x=q.x,y=q.y,cy=y-70;g.save();
+      // where it washes: a dark wet patch with a soft edge
+      const wet=g.createRadialGradient(x,y,R*0.2,x,y,R*1.1);wet.addColorStop(0,'rgba(20,30,70,.38)');wet.addColorStop(1,'rgba(20,30,70,0)');g.fillStyle=wet;g.beginPath();g.ellipse(x,y,R*1.15,R*0.8,0,0,TAU);g.fill();
+      // slanted rain from the cloud to the ground, splashes where it lands
+      g.strokeStyle='rgba(170,215,255,.85)';g.lineWidth=2;g.lineCap='round';g.beginPath();
+      for(let i=0;i<26;i++){const ox=((hash(i*7+3)%1000)/1000-0.5)*R*1.7,k=((t/260)+(hash(i*11+1)%1000)/1000)%1,yy=cy+20+k*(y+R*0.5-cy-20);g.moveTo(x+ox-k*10,yy);g.lineTo(x+ox-k*10-5,yy+16);}
+      g.stroke();g.strokeStyle='rgba(200,230,255,.7)';g.lineWidth=1.5;
+      for(let i=0;i<8;i++){const a=(hash(i*5+9)%1000)/1000*TAU,d=(hash(i*3+4)%1000)/1000*R*0.8,s=((t/300)+i/8)%1;g.globalAlpha=1-s;g.beginPath();g.ellipse(x+Math.cos(a)*d,y+Math.sin(a)*d*0.6,3+s*8,1.5+s*3,0,0,TAU);g.stroke();}
+      g.globalAlpha=1;
+      // lightning: a few times a second-ish, a jagged bolt to the ground and a flash in the cloud
+      const cyc=Math.floor(t/700),ph=t%700,bolt=hash(cyc+ev.s)%3!==0&&ph<160;
+      if(bolt){const bx=x+((hash(cyc*13)%100)/100-0.5)*R,pts=[[bx,cy+10]];let px=bx;for(let k=1;k<=6;k++){px+=((hash(cyc*31+k)%100)/100-0.5)*30;pts.push([px,cy+10+k*(y-cy-10)/6]);}
+        g.globalAlpha=1-ph/160;g.lineJoin='round';for(const [w,c] of [[10,'rgba(255,240,140,.35)'],[5,'#ffe14d'],[2,'#fff']]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();pts.forEach(([a,b],k)=>k?g.lineTo(a,b):g.moveTo(a,b));g.stroke();}
+        g.fillStyle='rgba(255,250,200,.55)';g.beginPath();g.ellipse(pts[6][0],pts[6][1],22,9,0,0,TAU);g.fill();g.globalAlpha=1;}
+      // the cloud: dark puffs with a lighter top, a soft shadow under it
+      const puffs=[[-48,8,30],[-22,-12,36],[12,-20,42],[44,-4,32],[60,12,24],[-62,16,22],[0,10,34],[28,14,30]],bob=Math.sin(t/400)*3;
+      g.fillStyle='rgba(10,12,30,.35)';for(const [dx,dy,r] of puffs){g.beginPath();g.arc(x+dx+4,cy+dy+bob+8,r,0,TAU);g.fill();}
+      g.strokeStyle='#1b1830';g.lineWidth=4;for(const [dx,dy,r] of puffs){g.beginPath();g.arc(x+dx,cy+dy+bob,r,0,TAU);g.stroke();}
+      for(const [dx,dy,r] of puffs){const cg=g.createRadialGradient(x+dx-r*0.3,cy+dy+bob-r*0.4,r*0.1,x+dx,cy+dy+bob,r);
+        cg.addColorStop(0,bolt?'#fff7c8':'#8f97c2');cg.addColorStop(0.55,bolt?'#9aa3d6':'#565f8e');cg.addColorStop(1,'#353c63');g.fillStyle=cg;g.beginPath();g.arc(x+dx,cy+dy+bob,r,0,TAU);g.fill();}
+      // little angry eyes, it's a mean cloud
+      g.fillStyle='#fff';g.strokeStyle='#1b1830';g.lineWidth=2.5;for(const s of [-1,1]){g.beginPath();g.ellipse(x+s*14,cy+2+bob,6,7,0,0,TAU);g.fill();g.stroke();g.fillStyle='#1b1830';g.beginPath();g.arc(x+s*13,cy+4+bob,3,0,TAU);g.fill();g.fillStyle='#fff';
+        g.beginPath();g.moveTo(x+s*6,cy-8+bob);g.lineTo(x+s*22,cy-4+bob);g.stroke();}
       g.restore();}
     // the countdown (and what is coming) in the middle of the yard
     if(ct<ev.s){const n=Math.ceil((ev.s-ct)/1000),x=OX+C.AW/2,y=OY+C.AH/2;g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
