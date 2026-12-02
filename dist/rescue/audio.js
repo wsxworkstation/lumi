@@ -30,7 +30,7 @@
      listening page only plays (its clicks once changed the teacher's computer alone, so it sounded different from the phones). */
   const DEFAULT_PICK={main1:2,main2:1,main3:0,boss:0,win:0,lose:1,tick:1,tick3:0,tap:0,laser:3,empty:1,hit:2,boom:0,big:0,ring:1,gold:0,
     reload:1,wrong:0,full:1,go:1,count:1,wave:0,ufo:1,zap:1,fleet:1,blast:0,rage:1,warn:0,king:1,
-    orb:1,power:2,beam:1,cannon:1,snake:1,shield:1,ting:1,thief:2,steal:1};
+    orb:1,power:2,beam:1,cannon:1,snake:1,shield:0,ting:0,thief:2,steal:1};
   const PICK={...DEFAULT_PICK};
   const want=n=>PICK[n]>0?PICK[n]-1:undefined;   // only that file is fetched
   const MUSIC_KEYS=['main','main1','main2','main3','boss'];
