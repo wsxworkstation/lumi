@@ -190,7 +190,7 @@
     // are there, its replay is beyond) and said nothing — or 15 s have gone by
     for(const [id,m] of mineOrbs)if((s.ph==='play'&&mine&&mine.lt>=m.t&&s.T>=m.t+300)||now()-m.at>15000)cancelPower(id);
   }
-  const EV_NOTE={gold:'🎯 金色地盘要出现了！那里的格子 ×3 分',rain:'🌧️ 颜料雨要来了！10 秒颜料用不完',storm:'⛈️ 暴风雨要来了！走过的地方会被洗掉'};
+  const EV_NOTE={gold:'🎯 金色地盘要出现了！那里的格子 ×3 分',rain:'🔥 狂喷时间要来了！10 秒颜料用不完',storm:'⛈️ 暴风雨要来了！走过的地方会被洗掉'};
   let noteTimer=0;
   function note(text,kind=''){const n=$('#note');n.textContent=text;n.className='show '+kind;clearTimeout(noteTimer);noteTimer=setTimeout(()=>{n.className='';},2400);}
 

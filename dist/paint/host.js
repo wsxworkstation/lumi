@@ -254,7 +254,7 @@
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;
       if(f.k==='lead'){const T=teamOf(Number(f.w));banner(`<b style="color:${T.color}">${T.zh}</b> 领先了！`);P.sfx.lead();}
       else if(f.k==='final'){banner('<b>最后 30 秒！</b> 大家走得更快了',3500);P.sfx.final();}
-      else if(f.k==='ev'){banner({gold:'🎯 <b>金色地盘</b> 3 秒后出现：那里的格子 ×3 分',rain:'🌧️ <b>颜料雨</b> 3 秒后：10 秒颜料用不完',storm:'⛈️ <b>暴风雨</b> 3 秒后：走过的地方会被洗掉'}[f.w]||'',3500);P.sfx.event();}
+      else if(f.k==='ev'){banner({gold:'🎯 <b>金色地盘</b> 3 秒后出现：那里的格子 ×3 分',rain:'🔥 <b>狂喷时间</b> 3 秒后：10 秒颜料用不完',storm:'⛈️ <b>暴风雨</b> 3 秒后：走过的地方会被洗掉'}[f.w]||'',3500);P.sfx.event();}
       else if(f.k==='pick'){const k=String(f.w).split('|')[0],p=g.players.get(f.by);P.sfx.pick();
         if(p)banner(`<b style="color:${teamOf(p.team).color}">${esc(p.name)}</b> 拿到「${C.POWER_ZH[k]||k}」`,2000);
 }

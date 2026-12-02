@@ -40,7 +40,7 @@
        before (a countdown on every screen), never two the same in a row, none in the last 30 s. gold: a block of the
        yard glows, its cells count K× for T ms · rain: T ms of paint that costs nothing · storm: a cloud drifts across
        the yard in T ms and washes the floor R px round its way back to concrete (everyone grabs it again). */
-    EVENT:{FIRST:40000,EVERY:45000,WARN:3000,KINDS:['gold','rain','storm'],GOLD:{T:15000,W:9,H:7,K:3},RAIN:{T:10000},STORM:{T:4500,R:72}},
+    EVENT:{FIRST:25000,EVERY:30000,WARN:3000,KINDS:['gold','rain','storm'],ODDS:{gold:1,rain:1,storm:2},GOLD:{T:15000,W:9,H:7,K:3},RAIN:{T:10000},STORM:{T:4500,R:72}},
     // street-spray colours: neon pink, electric blue, lime
     TEAMS:[{zh:'粉队',en:'PINK',color:'#ff2e88',dark:'#a8004f',light:'#ffa3cf'},
       {zh:'蓝队',en:'BLUE',color:'#1e9bff',dark:'#00509e',light:'#a3d6ff'},
@@ -448,7 +448,7 @@
       const E=C.EVENT,L=lenMs(g.len);
       if(g.ev&&g.ct>g.ev.e+1500)g.ev=null;
       if(!g.ev&&g.ct>=g.nextEv){g.nextEv=g.ct+E.EVERY;
-        const ks=E.KINDS.filter(k=>k!==g.lastEv),k=ks[Math.floor(rnd()*ks.length)],s=g.ct+E.WARN,T2=k==='gold'?E.GOLD.T:k==='rain'?E.RAIN.T:E.STORM.T;
+        const ks=E.KINDS.filter(k=>k!==g.lastEv),tot=ks.reduce((a,k)=>a+(E.ODDS[k]||1),0);let r0=rnd()*tot,k=ks[ks.length-1];for(const kk of ks){r0-=E.ODDS[kk]||1;if(r0<0){k=kk;break;}}const s=g.ct+E.WARN,T2=k==='gold'?E.GOLD.T:k==='rain'?E.RAIN.T:E.STORM.T;
         if(s+T2<=L-C.FINAL){let d=[];
           if(k==='gold'){const G=E.GOLD;d=[3+Math.floor(rnd()*(COLS-6-G.W)),1+Math.floor(rnd()*(ROWS-2-G.H)),G.W,G.H];}
           else if(k==='storm'){const R=E.STORM.R,yy=()=>OY+90+rnd()*(C.AH-180);d=rnd()<0.5?[OX-R,yy(),OX+C.AW+R,yy()]:[OX+C.AW+R,yy(),OX-R,yy()];d=d.map(Math.round);}
