@@ -18,7 +18,7 @@
      (meteors by kind; b = the Meteor King), u (UFO), a0 a1 (alien, two frames), d (alien bomb). Until a picture has
      loaded, that thing is drawn in code, so a missing or slow file never breaks the game. See docs/star-ring-art.md. */
   // 2026-11-29: Codex's pictures (originals and prompts in design-samples/star-ring-2026-11-29/).
-  const ART_FILES={bg:'bg.webp',s:'s.png',m:'m.png',l:'l.png',p:'p.png',r:'r.png',x:'x.png',g:'g.png',f:'f.png',b:'b.png',u:'u.png',a0:'a0.png',a1:'a1.png',d:'d.png',
+  const ART_FILES={bg:'bg.webp',n0:'n0.png',n1:'n1.png',q:'q.png',t:'t.png',o:'o.png',s:'s.png',m:'m.png',l:'l.png',p:'p.png',r:'r.png',x:'x.png',g:'g.png',f:'f.png',b:'b.png',u:'u.png',a0:'a0.png',a1:'a1.png',d:'d.png',
     // the second batch (design-samples/star-ring-fx-2026-11-29/): skill orbs, the black hole meteor, explosions and sparks
     'k-spread':'k-spread.png','k-rapid':'k-rapid.png','k-laser':'k-laser.png','k-homing':'k-homing.png','k-big':'k-big.png',h:'h.png',
     'fx-boom':'fx-boom.png','fx-big':'fx-big.png','fx-ufo':'fx-ufo.png','fx-alien':'fx-alien.png','fx-blast':'fx-blast.png','fx-nova':'fx-nova.png',

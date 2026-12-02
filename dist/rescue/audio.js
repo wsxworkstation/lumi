@@ -22,12 +22,15 @@
     win:'win.mp3',lose:'lose.mp3',tick:'tick.mp3',tick3:'tick3.mp3',
     tap:'tap.mp3',laser:['laser-1.mp3','laser-2.mp3','laser-3.mp3'],empty:'empty.mp3',hit:['hit-1.mp3','hit-2.mp3'],boom:['boom-1.mp3','boom-2.mp3','boom-3.mp3'],
     big:'big.mp3',ring:'ring.mp3',gold:'gold.mp3',reload:'reload.mp3',wrong:'wrong.mp3',full:'full.mp3',go:'go.mp3',count:'count.mp3',wave:'wave.mp3',
-    ufo:'ufo.mp3',zap:'zap.mp3',fleet:'fleet.mp3',blast:'blast.mp3',rage:'rage.mp3',warn:'warn.mp3',king:'king.mp3'};
+    ufo:'ufo.mp3',zap:'zap.mp3',fleet:'fleet.mp3',blast:'blast.mp3',rage:'rage.mp3',warn:'warn.mp3',king:'king.mp3',
+    // third batch (2026-12-02): skill orbs and the new enemies, two versions each — the made-up one plays until the teacher picks
+    orb:['orb-1.mp3','orb-2.mp3'],power:['power-1.mp3','power-2.mp3'],beam:['beam-1.mp3','beam-2.mp3'],cannon:['cannon-1.mp3','cannon-2.mp3'],snake:['snake-1.mp3','snake-2.mp3'],shield:['shield-1.mp3','shield-2.mp3'],ting:['ting-1.mp3','ting-2.mp3'],thief:['thief-1.mp3','thief-2.mp3'],steal:['steal-1.mp3','steal-2.mp3']};
   /* Which version each sound uses (name → 0 the made-up one, n the n-th file; not listed → every file in turn).
      DEFAULT_PICK: the teacher's choice on the listening page, 2026-11-29. The same on every computer and phone: the
      listening page only plays (its clicks once changed the teacher's computer alone, so it sounded different from the phones). */
   const DEFAULT_PICK={main1:2,main2:1,main3:0,boss:0,win:0,lose:1,tick:1,tick3:0,tap:0,laser:3,empty:1,hit:2,boom:0,big:0,ring:1,gold:0,
-    reload:1,wrong:0,full:1,go:1,count:1,wave:0,ufo:1,zap:1,fleet:1,blast:0,rage:1,warn:0,king:1};
+    reload:1,wrong:0,full:1,go:1,count:1,wave:0,ufo:1,zap:1,fleet:1,blast:0,rage:1,warn:0,king:1,
+    orb:0,power:0,beam:0,cannon:0,snake:0,shield:0,ting:0,thief:0,steal:0};
   const PICK={...DEFAULT_PICK};
   const want=n=>PICK[n]>0?PICK[n]-1:undefined;   // only that file is fetched
   const MUSIC_KEYS=['main','main1','main2','main3','boss'];
@@ -35,7 +38,7 @@
   const VARY=new Set(['laser','hit','boom','tap','empty','full']);   // played very often: a little higher or lower each time
   const FILE_GAIN={music:0.6,sfx:0.8};                                // files are mastered louder than the made-up sounds
   // Codex's effects measured 2–4 times louder than the made-up ones (the ones heard all the time most of all): each one's own level
-  const FILE_VOL={laser:.45,hit:.45,tap:.5,empty:.5,full:.35,count:.45,tick:.45,tick3:.4,ufo:.35,rage:.3,warn:.4,zap:.45,fleet:.45,gold:.45,
+  const FILE_VOL={ting:.5,beam:.6,laser:.45,hit:.45,tap:.5,empty:.5,full:.35,count:.45,tick:.45,tick3:.4,ufo:.35,rage:.3,warn:.4,zap:.45,fleet:.45,gold:.45,
     reload:.6,wrong:.55,go:.5,wave:.6,king:.6,win:.65,lose:.65,boom:.8};
   const fv=n=>FILE_GAIN.sfx*(FILE_VOL[n]??1);
   const LABEL={main1:'第 1 波',main2:'第 2 波',main3:'第 3 波',boss:'陨石王',win:'赢了',lose:'输了',tick:'最后 10 秒滴答',tick3:'最后 3 秒滴答',
