@@ -237,16 +237,17 @@
   addEventListener('resize',resize);resize();
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
-  let lastFx=0,lastCount=-1,lastTick=0,bannerTxt='',bannerUntil=0;
+  const heardBonk=new Set();let lastFx=0,lastCount=-1,lastTick=0,bannerTxt='',bannerUntil=0;
   function banner(html,ms=2600){bannerTxt=html;bannerUntil=performance.now()+ms;}
   function frame(){
     requestAnimationFrame(frame);
     if($('#stage').classList.contains('hidden'))return;
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph,moving=ph==='play'&&g.ph!=='pause';
     // (walked: moved in the last step of the replay; fx, fy: the way they last moved)
-    // (powers that last: on the replay's clock, like everything on this screen; knocked: flying, then dizzy)
+    // (powers that last: on the replay's clock, like everything on this screen; knocked: dizzy stars from the knock until
+    //  2.5 s after they really stopped)
     const ps=[...g.players.values()].map(p=>{const mv=moving&&!!p.walked,pw=p.pw&&p.pw.until>g.T?p.pw.k:'',roll=pw==='roller';
-      const stun=p.bot?g.ct<p.vstun&&g.ct>p.vstun-C.POW.blast.STUN:false;
+      const stun=moving&&P.dazed(p.kt,p.dz,g.T);
       return {id:p.id,name:p.name,team:p.team,seq:p.seq,x:p.x,y:p.y,fx:p.fx??(p.team%2?-1:1),fy:p.fy??0.3,mv,paint:roll?C.PAINT.FULL:p.paint,painting:mv&&(roll||p.paint>=1),away:p.away&&!p.bot,pw,stun,
         goo:moving&&P.inSlime(g.slime,p.team,p.x,p.y,g.ct)};});
     window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct,orbs:g.orbs,slime:g.slime},now,{top:64,scale:1,shake:true});
@@ -257,9 +258,12 @@
         if(p)banner(`<b style="color:${teamOf(p.team).color}">${esc(p.name)}</b> 拿到「${C.POWER_ZH[k]||k}」`,2000);
 }
       else if(f.k==='orb')P.sfx.orb();
-      else if(f.k==='blast')P.sfx.blast();else if(f.k==='knock')P.sfx.knocked();else if(f.k==='bomb')P.sfx.bomb();
+      else if(f.k==='bomb')P.sfx.bomb();
       else if(f.k==='rocket')P.sfx.rocket();else if(f.k==='firework')P.sfx.firework();else if(f.k==='supply')P.sfx.supply();
       else if(f.k==='throw')P.sfx.rocket();else if(f.k==='goo')P.sfx.slime();}
+    // a knock is heard when the replay gets to it (its fx is made earlier, drawn then)
+    for(const f of g.fx)if(f.k==='bonk'&&!heardBonk.has(f.id)&&g.ct>=f.at){heardBonk.add(f.id);String(f.w).split('|')[0]?P.sfx.bonk():P.sfx.whiff();}
+    if(heardBonk.size>60)heardBonk.clear();
     PA?.music(g.ph==='play'||g.ph==='count'||g.ph==='pause'?(P.lenMs(g.len)-g.ct<=C.FINAL?'final':'main'):null);
     // the top bar: time left, every team's points and floor
     const left=P.lenMs(g.len)-g.ct;setHtml($('#clock'),mmss(left));

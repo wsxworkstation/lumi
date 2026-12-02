@@ -162,7 +162,7 @@
   }
   function phase(was,ph){
     if(ph==='play'&&was==='count'){P.sfx.go();buzz(60);}
-    if(ph==='count'){closeAsk();emptySaid=false;kbAt=-1e9;mineOrbs.clear();myItem=null;drawItem();boostTo=rollTo=stunTo=-1e9;fly=null;landings.length=0;localFx.length=0;}
+    if(ph==='count'){closeAsk();emptySaid=false;kbAt=-1e9;myBonk=null;myDz=0;mineOrbs.clear();myItem=null;drawItem();boostTo=rollTo=stunTo=-1e9;landings.length=0;localFx.length=0;}
     if(ph==='end'){closeAsk();PA?.spray(false);if(S.end&&S.end.o!=='stop'){const w=S.end.win;PA?.jingle(w>=0&&w===mine?.team?'win':'lose');}}
     if(ph==='lobby'){closeAsk();PA?.spray(false);}
     if(ph==='pause'||ph==='end'||ph==='lobby')setDir(0,0,true);
@@ -176,8 +176,10 @@
       else if(f.k==='final'){note('最后 30 秒！快去抢地盘','gold');P.sfx.final();buzz(120);}
       else if(f.k==='pick'){const [k,oid]=String(f.w).split('|'),id=Number(oid);
         if(mineOrbs.has(id)){if(f.by===myId())mineOrbs.delete(id);else{cancelPower(id);note('道具被别人先拿到了','bad');}}}
-      else if(f.k==='knock'){if(f.by===myId()){const [a,who]=String(f.w).split('|');startFly(Number(a),who);}}
-      else if(f.k==='blast'){if(f.by!==myId())P.sfx.blast();}
+      else if(f.k==='bonk'){const [who,,n,tp]=String(f.w).split('|');
+        if(who&&who===myId()&&gameNow()-Number(tp)<6000)dizzy(f.by);
+        // my own knock, settled by the teacher's computer: nobody after all (they had just been knocked, or ran off)
+        else if(f.by===myId()&&!who&&myBonk&&myBonk.n===Number(n)){myBonk=null;note('没敲到！他刚跑开了','bad');}}
       else if(f.k==='bomb'){if(f.by!==myId())P.sfx.bomb();}
       else if(f.k==='rocket'){P.sfx.rocket();}
       else if(f.k==='firework'){P.sfx.firework();}
@@ -226,12 +228,12 @@
      teacher's computer gives each orb to whoever its replay finds there first and says so ('pick'): if that was
      someone else, it is taken back. Using: speed and the roller start here at once; a bomb or slime is thrown the way
      I face and lands here first (the bomb's middle is painted here too); the rest happens on the teacher's computer.
-     Being knocked away: I fly (no paint) and can't walk for a moment. Another team's slime under my feet: half speed. */
+     Knocked (敲晕): I can't walk or paint for a moment. Another team's slime under my feet: half speed. */
   const mineOrbs=new Map();   // orb id → {k, at, t, used}: picked up here, not confirmed yet
-  let myItem=null,myOrb=0,boostTo=-1e9,rollTo=-1e9,fly=null,stunTo=-1e9,inGoo=false;
+  let myItem=null,myOrb=0,boostTo=-1e9,rollTo=-1e9,stunTo=-1e9,inGoo=false;
   const landings=[],localFx=[];let localId=-1;
   const ZH=C.POWER_ZH;
-  const USE_NOTE={speed:'⚡ 加速！5 秒走得飞快',blast:'击飞！身边的别队被推开了',bomb:'丢出颜料炸弹！',fireworks:'颜色烟花！马上落下五团颜色',
+  const USE_NOTE={speed:'⚡ 加速！5 秒走得飞快',bomb:'丢出颜料炸弹！',fireworks:'颜色烟花！马上落下五团颜色',
     slime:'丢出粘液！别队走进去会变慢',roller:'大滚筒！6 秒刷子变宽、不花颜料',supply:'全队补给！全队颜料 +50%'};
   function touchOrbs(t){
     if(myItem)return;   // (hands full: walk through)
@@ -240,7 +242,7 @@
   }
   const faceAngle=()=>Math.atan2(face.fy,face.fx);
   function useItem(){
-    if(!myItem||!S||S.ph!=='play'||fly)return;
+    if(!myItem||!S||S.ph!=='play'||gameNow()<stunTo)return;
     const k=myItem,t=gameNow(),W=C.POW,a=faceAngle();myItem=null;const m=mineOrbs.get(myOrb);if(m)m.used=true;
     sendUse({it:k,t:Math.round(t),x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,a:Math.round(a*100)/100});
     note(USE_NOTE[k]||'','gold');buzz(30);drawItem();
@@ -249,7 +251,6 @@
     else if(k==='bomb'||k==='slime'){const to=P.throwTo(pos.x,pos.y,a);P.sfx.rocket();
       localFx.push({id:localId--,k:'throw',x:pos.x,y:pos.y,at:t,by:myId(),w:`${k}|${mine.team}|${Math.round(to.x)},${Math.round(to.y)}`});
       landings.push({k,t:t+W.bomb.FLY,x:to.x,y:to.y,orb:myOrb});}
-    else if(k==='blast'){P.sfx.blast();localFx.push({id:localId--,k:'blast',x:pos.x,y:pos.y,at:t,by:myId(),w:String(mine.team)});}
     else if(k==='fireworks')P.sfx.rocket();
   }
   // what's in my hand: the item button (its picture, its name)
@@ -258,22 +259,50 @@
     $('#itemName').textContent=ZH[myItem];window.PaintStage.drawOrbIcon($('#itemIcon'),myItem);
   }
   $('#item').onclick=()=>{P.sfx.unlock();useItem();};
-  /* Everyone's blast (2026-11-30, the teacher's idea): a button that is ready again C.KNOCK.COOL after each use. It goes
-     off here at once (the ring); the teacher's computer pushes the others when its replay gets to that moment. */
-  let kbAt=-1e9,kbWasReady=true;
+  /* 敲晕 the knock (2026-12-02, the teacher's idea, instead of the blast): everyone's own button, ready again
+     C.KNOCK.COOL after each press (with nobody near it is used up too). It hits the nearest of another team within
+     C.KNOCK.R as this phone shows them (a red ring marks who, while the button is ready); the teacher's computer checks
+     it and tells them. Here at once: the swing, the 咚 on them, their stars. */
+  let kbAt=-1e9,kbWasReady=true,myBonk=null,myDz=0;
   const kbReady=t=>t-kbAt>=C.KNOCK.COOL;
+  // who a press would hit now: the nearest sprayer of another team in reach, as drawn here (not one just knocked)
+  function aimAt(t){
+    if(!S||!mine||!pos)return null;let best=null,bd=C.KNOCK.R;
+    for(const q of S.p){if(q.team===mine.team||q.id===myId()||(q.away&&!q.bot)||(q.safe&&t<q.safe))continue;const o=others.get(q.id);if(!o)continue;
+      const d=Math.hypot(o.x-pos.x,o.y-pos.y);if(d<bd){bd=d;best=q;}}
+    return best;
+  }
   function useKnock(){
-    const t=gameNow();if(!S||S.ph!=='play'||fly||t<stunTo||!kbReady(t))return;kbAt=t;
-    sendUse({it:'blast',t:Math.round(t),x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,a:0});
-    P.sfx.blast();buzz(40);localFx.push({id:localId--,k:'blast',x:pos.x,y:pos.y,at:t,by:myId(),w:String(mine.team)});
+    const t=gameNow();if(!S||S.ph!=='play'||t<stunTo||!kbReady(t))return;kbAt=t;
+    const q=aimAt(t);
+    sendUse({it:'knock',t:Math.round(t),x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10,a:0,to:q?q.id:'',ag:Math.round(AGO())});
+    localFx.push({id:localId--,k:'bonk',x:pos.x,y:pos.y,at:t,by:myId(),w:`${q?q.id:''}|${mine.team}|${useN}|${Math.round(t)}`});
+    if(q){myBonk={id:q.id,n:useN,t,td:t-AGO()};P.sfx.bonk();buzz(60);note(`咚！敲晕了 ${q.name}`,'good');}
+    else{P.sfx.whiff();buzz(20);note('没敲到人（25 秒后才能再用）');}
   }
   $('#kb').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();P.sfx.unlock();useKnock();});
   let kbArt=-1;
-  function drawKnock(t){
-    if(kbArt!==window.PaintStage.art){kbArt=window.PaintStage.art;window.PaintStage.drawOrbIcon($('#kbIcon'),'blast');}
-    const b=$('#kb'),k=Math.max(0,Math.min(1,(t-kbAt)/C.KNOCK.COOL)),ok=k>=1&&!fly&&t>=stunTo;
-    b.style.setProperty('--p',k.toFixed(3));b.classList.toggle('wait',!ok);
+  function drawKnock(t,aim){
+    if(kbArt!==window.PaintStage.art){kbArt=window.PaintStage.art;window.PaintStage.drawKnockIcon($('#kbIcon'));}
+    const b=$('#kb'),k=Math.max(0,Math.min(1,(t-kbAt)/C.KNOCK.COOL)),ok=k>=1&&t>=stunTo;
+    b.style.setProperty('--p',k.toFixed(3));b.classList.toggle('kb-wait',!ok);b.classList.toggle('hot',ok&&!!aim);
+    const s=k<1?String(Math.ceil((C.KNOCK.COOL-(t-kbAt))/1000)):'';if($('#kbLeft').textContent!==s)$('#kbLeft').textContent=s;
     if(ok&&!kbWasReady){b.classList.remove('ready');void b.offsetWidth;b.classList.add('ready');}kbWasReady=ok;
+  }
+  // knocked: I stop where I am (the teacher's computer follows my points, so it stops me there too) and say when
+  function dizzy(by){
+    if(S?.ph!=='play')return;const t=gameNow();if(t<stunTo)return;
+    setDir(0,0);stunTo=t+C.KNOCK.STUN;myDz=t;segPaint=false;addPoint(t,true,false);if(quick())flush();
+    const w=S.p.find(q=>q.id===by);note(`被 ${w?w.name:'别队'} 敲晕了！`,'bad');P.sfx.knocked();buzz([80,60,80]);
+  }
+  // the dizzy stars over another sprayer (td: the time they are drawn at): the teacher's computer's word, and on the
+  // presser's own phone from the moment of pressing
+  function dazedOther(q,td,t){
+    if(P.dazed(q.kt,q.dz,td))return true;
+    if(!myBonk||myBonk.id!==q.id)return false;
+    if(t-myBonk.t>AGO()+6000){myBonk=null;return false;}
+    const same=q.kt&&Math.abs(q.kt-myBonk.t)<2;
+    return td>=myBonk.td&&td<(same&&q.dz?q.dz:myBonk.t+1500)+C.KNOCK.STUN;
   }
   // no paint: red round the screen and a red bar that stays; low (under 20 %): a small orange note
   function paintWarn(t){
@@ -286,11 +315,6 @@
     if(m.k==='speed')boostTo=-1e9;
     else if(m.k==='roller'){rollTo=-1e9;for(const q of trail)if(q.r===C.POW.roller.BRUSH){q.r=0;q.f=q.p||0;}}
     else if(m.k==='bomb'){for(let i=trail.length-1;i>=0;i--)if(trail[i].orb===id)trail.splice(i,1);for(let i=landings.length-1;i>=0;i--)if(landings[i].orb===id)landings.splice(i,1);}
-  }
-  function startFly(a,who){
-    if(fly||S?.ph!=='play')return;const t=gameNow(),B=C.POW.blast;
-    setDir(0,0);fly={a,t0:t,done:0};stunTo=t+B.FLY+B.STUN;segPaint=false;
-    const w=S.p.find(q=>q.id===who);note(`被 ${w?w.name:'别队'} 击飞了！`,'bad');P.sfx.knocked();buzz(160);
   }
   // The others are drawn AGO ms in the past, along the points of their real way (no guessing ahead, so nobody jumps
   // back when they turn), and their paint is laid along the same way. (2026-11-29: guessing ahead made other sprayers
@@ -342,10 +366,10 @@
   const bent=()=>{if(!lastPt||!(dir[0]||dir[1]))return true;const dx=pos.x-lastPt.x,dy=pos.y-lastPt.y,l=Math.hypot(dx,dy);return l>6&&(dx*dir[0]+dy*dir[1])/(l*Math.hypot(dir[0],dir[1]))<0.985;};
   function addPoint(t,force,moving){
     const had=paintLeft>=1||t<rollTo;
-    if(!force&&(t-lastPtT<80||(t-lastPtT<(S?.pg||80)&&had===lastHad&&!fly&&!bent())))return;
+    if(!force&&(t-lastPtT<80||(t-lastPtT<(S?.pg||80)&&had===lastHad&&!bent())))return;
     outbox.push([Math.round(t),Math.round(pos.x*10)/10,Math.round(pos.y*10)/10,segPaint?1:0]);lastPtT=t;lastPt={x:pos.x,y:pos.y};lastHad=had;segPaint=moving&&had;
   }
-  // the points go out every S.ug ms (the cloud's budget); the blast and items ride along (they are only needed by the
+  // the points go out every S.ug ms (the cloud's budget); the knock and items ride along (they are only needed by the
   // time the replay gets there). With few phones, starting, stopping and using go out at once.
   const quick=()=>(S?.ug||350)<=400;
   // (a message can be lost on a weak network: points and uses go again with the next message until the computer has
@@ -359,7 +383,9 @@
     unacked();const mv=dir[0]||dir[1]?1:0;if(!outbox.length&&!usesOut.length&&mv===sentMv&&!stale())return;lastFlush=now();sentMv=mv;
     const fresh=outbox.splice(0),m={k:'pt',p:sentPts.concat(fresh).slice(-50),dx:Math.round(dir[0]*100)/100,dy:Math.round(dir[1]*100)/100,mv};
     sentPts.push(...fresh);if(sentPts.length>50)sentPts.splice(0,sentPts.length-50);
-    if(usesOut.length)m.u=usesOut.slice(0,4);send(m);
+    if(usesOut.length)m.u=usesOut.slice(0,4);
+    if(myDz&&gameNow()<myDz+C.KNOCK.STUN+3000)m.z=Math.round(myDz);   // (knocked: when I stopped)
+    send(m);
   }
   // points that should have been acknowledged by now (sent, followed by a snapshot or two) but weren't
   const stale=()=>sentPts.length>0&&sentPts[0][0]<gameNow()-AGO()-450;
@@ -367,7 +393,7 @@
 
   /* ── Walking: drag anywhere on the yard (a joystick appears under the finger), or the arrow keys / WASD ── */
   const joy={id:null,bx:0,by:0,a:0,l:0},keys=new Set(),joyEl=$('#joy'),knob=joyEl.firstElementChild;
-  const canWalk=()=>S&&S.ph==='play'&&mine&&pos&&$('#ask').classList.contains('hidden')&&!fly&&gameNow()>=stunTo;
+  const canWalk=()=>S&&S.ph==='play'&&mine&&pos&&$('#ask').classList.contains('hidden')&&gameNow()>=stunTo;
   cv.addEventListener('pointerdown',e=>{
     if(!document.body.classList.contains('playing')||joy.id!=null)return;e.preventDefault();P.sfx.unlock();
     const p=pt(e);joy.id=e.pointerId;joy.bx=p.x;joy.by=p.y;joy.l=0;cv.setPointerCapture?.(e.pointerId);
@@ -518,7 +544,7 @@
       <p class="me-name">${esc(me?.name||'')}</p></div>
       <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">${counts}</p>
       <div class="tips4"><div>${ICON.walk}<b>拖动走路</b><span>手指按住画面拖</span></div><div>${ICON.paint}<b>走过就涂色</b><span>别队的格子也能抢</span></div>
-        <div>${ICON.ask}<b>颜料用完就答题</b><span>答对，颜料装满</span></div><div>${ICON.orb}<b>击飞＋道具</b><span>右下角按钮推开别队</span></div></div>
+        <div>${ICON.ask}<b>颜料用完就答题</b><span>答对，颜料装满</span></div><div>${ICON.orb}<b>敲晕＋道具</b><span>右下角按钮敲晕身边的别队</span></div></div>
       <p class="hint">占得越久分越多 · 游戏开始时手机横拿</p>`,'lobby:'+S.p.length+':'+(mine?.team??'')+':'+S.nt+':'+mates);
     if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinMe);}
   }
@@ -549,10 +575,7 @@
     else if(dir[0]||dir[1])setDir(0,0,S.ph!=='play');
     let painted=false,moved=false;
     const goo=S.ph==='play'&&P.inSlime(S.slime,mine.team,pos.x,pos.y,t);if(goo&&!inGoo){note('踩到粘液，变慢了！','bad');P.sfx.slime();buzz(40);}inGoo=goo;
-    if(fly){const B=C.POW.blast,k=Math.min(1,(t-fly.t0)/B.FLY),d=B.PUSH*(1-(1-k)*(1-k)),q=P.walk(pos.x,pos.y,Math.cos(fly.a),Math.sin(fly.a),Math.max(0,d-fly.done));
-      fly.done=d;if(q.x!==pos.x||q.y!==pos.y){pos=q;moved=true;trail.push({t,x:pos.x,y:pos.y,f:0});addPoint(t,false,false);}
-      if(k>=1){addPoint(t,true,false);if(quick())flush();fly=null;}}
-    else if(S.ph==='play'&&(dir[0]||dir[1])){
+    if(S.ph==='play'&&(dir[0]||dir[1])){
       const want=P.speedK(grid,mine.team,pos.x,pos.y,dir[0],dir[1])*(t<boostTo?C.POW.speed.K:1)*(goo?C.POW.slime.K:1);speedNow+=(want-speedNow)*Math.min(1,dt*8);
       let left=C.SPEED*speedNow*dt;const roll=t<rollTo,R=roll?C.POW.roller.BRUSH:undefined;
       while(left>1e-9){const s=Math.min(left,C.STEP);left-=s;const q=P.walk(pos.x,pos.y,dir[0],dir[1],s);if(q.x===pos.x&&q.y===pos.y)break;pos=q;moved=true;
@@ -561,7 +584,7 @@
       if(moved)addPoint(t,false,true);}
     if(S.ph==='play'&&moved)touchOrbs(t);
     if(S.ph==='play'&&tn-lastFlush>=(S.ug||350)){unacked();if(outbox.length||usesOut.length||!!(dir[0]||dir[1])!==!!sentMv||stale())flush();}
-    painting=moved&&!fly&&(paintLeft>=1||t<rollTo);PA?.spray(painting||painted);
+    painting=moved&&(paintLeft>=1||t<rollTo);PA?.spray(painting||painted);
     if(moved&&!hinted){hinted=true;$('#joyHint').classList.add('hidden');}
     // the can ran dry: say so, and open the questions (once)
     if(S.ph==='play'&&paintLeft<1&&t>=rollTo&&!emptySaid&&mine.paint<C.PAINT.FULL){emptySaid=true;P.sfx.empty();buzz(50);}
@@ -574,8 +597,8 @@
     // the others: from where the computer last had them, on along their way (painting it, so their paint looks smooth too)
     const ps=[];
     for(const p of S.p){
-      if(p.id===myId()){ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:pos.x,y:pos.y,fx:face.fx,fy:face.fy,mv:moved&&!fly,paint:t<rollTo?C.PAINT.FULL:paintLeft,painting,away:false,
-        pw:t<boostTo?'speed':t<rollTo?'roller':'',fly:!!fly,stun:!fly&&t<stunTo,goo,item:myItem});continue;}
+      if(p.id===myId()){ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:pos.x,y:pos.y,fx:face.fx,fy:face.fy,mv:moved,paint:t<rollTo?C.PAINT.FULL:paintLeft,painting,away:false,
+        pw:t<boostTo?'speed':t<rollTo?'roller':'',stun:t<stunTo,goo,item:myItem});continue;}
       // (AGO ms ago, on their real way)
       const o=others.get(p.id);if(!o)continue;
       const td=t-AGO(),at=pathAt(o.pts,td)||{x:p.x,y:p.y};
@@ -584,12 +607,14 @@
       if(d>0.3&&d<150){o.fx=dx/d;o.fy=dy/d;o.walkUntil=tn+160;}
       const walking=S.ph==='play'&&tn<o.walkUntil;
       const pw=p.pw&&td<p.pw.until?p.pw.k:'';
-      ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:o.x,y:o.y,fx:o.fx,fy:o.fy,mv:walking,paint:pw==='roller'?C.PAINT.FULL:p.paint-o.spent,painting:walking&&(pw==='roller'||p.paint-o.spent>=1),away:p.away&&!p.bot,pw});
+      ps.push({id:p.id,name:p.name,team:p.team,seq:p.seq,x:o.x,y:o.y,fx:o.fx,fy:o.fy,mv:walking,paint:pw==='roller'?C.PAINT.FULL:p.paint-o.spent,painting:walking&&(pw==='roller'||p.paint-o.spent>=1),away:p.away&&!p.bot,pw,stun:S.ph==='play'&&dazedOther(p,td,t)});
     }
     const dpr=cv.width/GW();
-    const fxs=S.fx.filter(f=>!(f.by===myId()&&(f.k==='throw'||f.k==='blast'||f.k==='bomb'||f.k==='goo'))).concat(localFx);
-    window.PaintStage.render(ctx,GW(),GH(),dpr,{grid,ver:gver,nt:S.nt,players:ps,fx:fxs,ct:t,orbs:(S.orbs||[]).filter(o=>!mineOrbs.has(o.id)),slime:S.slime},tn,{padR:SIDE,top:TOP,me:myId(),scale:1.05});
-    powerBadge(t);drawKnock(t);paintWarn(t);
+    const fxs=S.fx.filter(f=>!(f.by===myId()&&(f.k==='throw'||f.k==='bonk'||f.k==='bomb'||f.k==='goo'))).concat(localFx);
+    // (the red ring: who the knock would hit, while it is ready)
+    const aim=S.ph==='play'&&kbReady(t)&&t>=stunTo?aimAt(t):null;
+    window.PaintStage.render(ctx,GW(),GH(),dpr,{grid,ver:gver,nt:S.nt,players:ps,fx:fxs,ct:t,orbs:(S.orbs||[]).filter(o=>!mineOrbs.has(o.id)),slime:S.slime},tn,{padR:SIDE,top:TOP,me:myId(),scale:1.05,aim:aim?.id});
+    powerBadge(t);drawKnock(t,aim);paintWarn(t);
   }
   requestAnimationFrame(frame);
   setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();}},250);
@@ -597,6 +622,6 @@
   findRooms();
   const ver=P.freshen(()=>!!room);if(ver)$('#ver').textContent='版本 '+ver;
   // test mode only: a script can hold a direction, read where I am and how much paint is left
-  if(local||qp.has('debug'))window.__phone={get snaps(){return snapTimes;},get dbg(){return {fly,stunTo,boostTo,rollTo,t:gameNow(),mine:[...mineOrbs.keys()],orbs:(S?.orbs||[]).map(o=>[o.id,o.k,o.x,o.y]),pos};},get S(){return S;},get mine(){return mine;},get pos(){return pos;},get paint(){return paintLeft;},get grid(){return grid;},id:myId,
+  if(local||qp.has('debug'))window.__phone={get snaps(){return snapTimes;},dazed(id){const q=S?.p.find(x=>x.id===id),t=gameNow();return q?dazedOther(q,t-AGO(),t):false;},get dbg(){return {stunTo,myDz,myBonk,kbAt,boostTo,rollTo,t:gameNow(),mine:[...mineOrbs.keys()],orbs:(S?.orbs||[]).map(o=>[o.id,o.k,o.x,o.y]),pos};},get S(){return S;},get mine(){return mine;},get pos(){return pos;},get paint(){return paintLeft;},get grid(){return grid;},id:myId,
     useKnock,hold(dx,dy){forced=dx||dy?P.snapDir(dx,dy):null;if(dx||dy)face={fx:P.unit(dx,dy)[0],fy:P.unit(dx,dy)[1]};},openAsk,closeAsk,useItem,get item(){return myItem;}};
 })();

@@ -51,21 +51,23 @@
        when you like (2026-11-30: at first they worked the moment you touched them — a blast with nobody near was
        wasted, so the teacher asked for a button). At most MAX on the yard; the first ones after FIRST ms, then one more
        every EVERY ms while there are fewer than MAX. Every kind is equally likely (no help for the team behind).
-       speed: 5 s at ×1.6 · blast: pushes the other teams' sprayers within 4 cells away (they can't move for a moment)
-       · bomb: thrown the way you face, lands THROW px away and splashes a big blot of your colour (radius 5 cells, with
+       speed: 5 s at ×1.6 · bomb: thrown the way you face, lands THROW px away and splashes a big blot of your colour (radius 5 cells, with
        spokes and drops), free · fireworks: a second later five blobs of your colour land around the yard · slime:
        thrown like the bomb, a big pool of goo for 6 s; other teams walk at half speed in it · roller: for 6 s your
        spray is twice as wide and costs nothing · supply: everybody in your team gets +50 % paint. */
     // 2026-11-30 (the teacher, after playing): orbs came too slowly — one more every 6 s now, and more of them with more
-    // students (MAX + 1 for every PER students, at most TOP); the blast is no longer an orb but everyone's own skill.
+    // students (MAX + 1 for every PER students, at most TOP); the blast is no longer an orb but everyone's own button (now the knock).
     ORB:{MAX:4,PER:5,TOP:10,FIRST:4000,EVERY:6000,R:28},
     POWERS:['speed','bomb','fireworks','slime','roller','supply'],
-    // The blast: everyone's own button, ready again COOL ms after use; pushed sprayers fly, then are dizzy for STUN ms
-    // (no paint lost), and can't be pushed again for SAFE ms after a push.
-    KNOCK:{COOL:8000},
-    POW:{speed:{T:5000,K:1.6},blast:{R:96,PUSH:150,FLY:420,STUN:1500,SAFE:3000},bomb:{R:120,SPOKES:7,THROW:110,FLY:600},fireworks:{N:5,R:48,WAIT:1000},
+    /* 敲晕 the knock (2026-12-02, the teacher: instead of the blast, which pushed everyone near away): everyone's own
+       button, ready again COOL ms after it is pressed — pressed with nobody near, it is used up too (the teacher: 按了就按了).
+       It hits the one nearest sprayer of another team within R px (about 3 cells, as the presser's phone shows them;
+       the teacher's computer allows SLACK more for the network). They can't walk or paint for STUN ms (no paint lost),
+       and can't be knocked again for SAFE ms from the knock. */
+    KNOCK:{COOL:25000,R:80,SLACK:40,STUN:2500,SAFE:5000},
+    POW:{speed:{T:5000,K:1.6},bomb:{R:120,SPOKES:7,THROW:110,FLY:600},fireworks:{N:5,R:48,WAIT:1000},
       slime:{R:84,LIFE:6000,K:0.5},roller:{T:6000,BRUSH:52},supply:{ADD:0.5}},
-    POWER_ZH:{speed:'加速',blast:'击飞',bomb:'颜料炸弹',fireworks:'颜色烟花',slime:'粘液',roller:'大滚筒',supply:'全队补给'},
+    POWER_ZH:{speed:'加速',bomb:'颜料炸弹',fireworks:'颜色烟花',slime:'粘液',roller:'大滚筒',supply:'全队补给'},
     SKINS:['#f6d2b4','#e8b48c','#c98d62','#a86b44','#7d4a2c','#f1c39b']
   };
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -177,7 +179,7 @@
     }
     function ready(p,k){
       const at=spawnAt(g.nt,p.team,k);
-      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,vfast:0,vstun:0,pw:null,roll:0,item:null,itemAt:0,uses:[],useAt:0,un:0,kbT:-1e9,kbAt:-1e9,safe:0,powers:0,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
+      Object.assign(p,{x:at.x,y:at.y,dx:0,dy:0,paint:C.PAINT.FULL,cd:0,rs:0,rk:-1,cells:0,steals:0,path:[],recent:[],cur:{t:0,x:at.x,y:at.y},done:0,lt:0,lx:at.x,ly:at.y,vx:at.x,vy:at.y,vLast:-1e9,vfast:0,vstun:0,pw:null,roll:0,item:null,itemAt:0,uses:[],useAt:0,un:0,kbT:-1e9,kbAt:-1e9,kbWait:0,safe:0,kt:0,dz:0,kby:'',kos:0,powers:0,mv:0,heard:0,walked:false,fx:p.team%2?-1:1,fy:0.3,simT:0,
         queue:shuffle(g.qs.map((_,i)=>i)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},botNext:0,goal:null,goalAt:0,stuck:null});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -242,6 +244,8 @@
         p.lag=Math.round(g.ct-t);   // (how late points arrive: for checking the network)
       }
       [p.dx,p.dy]=unit(m.dx,m.dy);p.mv=m.mv&&(p.dx||p.dy)?1:0;p.heard=g.ct;
+      // knocked: the phone says when it really stopped (it heard of the knock a moment after it; the stars are drawn from then)
+      const z=Number(m.z);if(Number.isFinite(z)&&p.kt&&z>=p.kt-500&&z<=g.ct+1500&&z>g.ct-15000)p.dz=z;
       return true;
     }
     // The newest points of everyone's way (they go to the phones, which draw the others along them)
@@ -324,13 +328,12 @@
         for(const o of [...g.orbs])if((o.x-p.x)**2+(o.y-p.y)**2<C.ORB.R**2){g.orbs.splice(g.orbs.indexOf(o),1);take(p,o,T);break;}}
       for(const p of g.players.values()){
         if(p.bot&&p.item&&g.ct>=p.useAt)botUse(p,T);
-        if(p.bot&&g.ct-p.kbAt>=C.KNOCK.COOL+rnd()*3000&&g.ct>=p.vstun&&[...g.players.values()].some(q=>q.team!==p.team&&!q.away&&Math.hypot(q.x-p.x,q.y-p.y)<C.POW.blast.R*0.75)){p.kbAt=g.ct;blast(p);}
-        // a phone's use waits until its item is here (the replay may not have reached the pick-up yet); the blast goes off
-        // when the replay reaches the moment it was pressed (everybody where they were then)
+        // robots knock when one of another team is close (where it really is now, like a phone), a while after the last time
+        if(p.bot&&g.ct-p.kbAt>=C.KNOCK.COOL+p.kbWait&&g.ct>=p.vstun){const q=botTarget(p);if(q){p.kbAt=g.ct;p.kbWait=rnd()*6000;hit(p,q,g.ct,p.vx,p.vy);}}
+        // a phone's use waits until its item is here (the replay may not have reached the pick-up yet)
         while(p.uses.length){const u=p.uses[0];
-          if(u.skill){if(T<u.t)break;p.uses.shift();blast(p);continue;}
           if(g.ct-u.got>3000+g.plan.dl){p.uses.shift();continue;}
-          if(p.item!==u.k)break;if(u.k==='blast'&&T<u.t)break;
+          if(p.item!==u.k)break;
           p.uses.shift();use(p,u,T);}}
       for(const b of [...g.flying])if(g.ct>=b.at){g.flying.splice(g.flying.indexOf(b),1);land(b);}
       for(const f of [...g.fires])if(g.ct>=f.at){g.fires.splice(g.fires.indexOf(f),1);const p=g.players.get(f.by)||{team:f.team,steals:0,cells:0};
@@ -342,21 +345,22 @@
     // picked up: into the item slot (robots use theirs a moment later)
     function take(p,o,T){
       p.item=o.k;p.itemAt=g.ct;p.powers++;fx('pick',o.x,o.y,p.id,o.k+'|'+o.id);
-      if(p.bot)p.useAt=g.ct+(o.k==='blast'?600:400+rnd()*1600);
+      if(p.bot)p.useAt=g.ct+400+rnd()*1600;
     }
     // a phone pressed its item button: [k, t (its game time), x, y (where it was), a (the way it faced)]
     function queueUse(p,m){
       const t=Number(m.t),x=Number(m.x),y=Number(m.y),a=Number(m.a),n=Number(m.n);
       if(Number.isFinite(n)){if(n<=(p.un||0))return false;p.un=n;}   // (sent again until acknowledged: once only)
-      // everyone's own blast (not an item): at most once every KNOCK.COOL on the phone's own clock
-      if(m.it==='blast'&&g.ph==='play'){const tt=Number.isFinite(t)?clamp(t,g.T-3000,g.ct+1500):g.T;if(tt-p.kbT<C.KNOCK.COOL-300||p.uses.length>3)return false;
-        p.kbT=tt;p.uses.push({k:'blast',skill:1,t:tt});return true;}
+      // everyone's own knock (not an item): at most once every KNOCK.COOL on the phone's own clock. It is settled at once
+      // (not when the replay gets there), so the one knocked hears of it soon; `to`: who it hit on the presser's phone,
+      // `ag`: how far in the past that phone drew the others
+      if(m.it==='knock'){if(g.ph!=='play')return false;const tt=Number.isFinite(t)?clamp(t,g.ct-6000,g.ct+1500):g.ct;if(tt-p.kbT<C.KNOCK.COOL-300)return false;
+        p.kbT=tt;knock(p,tt,Number.isFinite(x)?clamp(x,OX,OX+C.AW):p.lx,Number.isFinite(y)?clamp(y,OY,OY+C.AH):p.ly,String(m.to||''),clamp(Number(m.ag)||g.plan.dl,0,6000),n);return true;}
       if(g.ph!=='play'||!C.POWERS.includes(m.it)||p.uses.length>3)return false;
       p.uses.push({k:m.it,t:Number.isFinite(t)?t:g.T,x:Number.isFinite(x)?clamp(x,OX,OX+C.AW):p.x,y:Number.isFinite(y)?clamp(y,OY,OY+C.AH):p.y,a:Number.isFinite(a)?a:0,got:g.ct});
       return true;
     }
     function botUse(p,T){
-      if(p.item==='blast'&&g.ct-p.itemAt<6000&&![...g.players.values()].some(q=>q.team!==p.team&&Math.hypot(q.x-p.x,q.y-p.y)<C.POW.blast.R*0.8)){p.useAt=g.ct+400;return;}
       // throw towards the nearest sprayer of another team (or the way it walks)
       let a=Math.atan2(p.dy||0.01,p.dx||1),best=1e9;
       for(const q of g.players.values())if(q.team!==p.team){const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<best&&d<260){best=d;a=Math.atan2(q.y-p.y,q.x-p.x);}}
@@ -374,24 +378,33 @@
         for(let n=0;n<60&&spots.length<W.fireworks.N;n++){const i=Math.floor(rnd()*N);if(g.L.block[i]||g.L.pad[i]>=0)continue;const c=cellXY(i);
           if(spots.some(([x,y])=>Math.hypot(x-c.x,y-c.y)<140))continue;spots.push([Math.round(c.x),Math.round(c.y)]);}
         g.fires.push({at:g.ct+W.fireworks.WAIT,team:p.team,by:p.id,spots});fx('rocket',p.x,p.y,p.id,p.team+'|'+spots.flat().join(','));}
-      else if(k==='blast')blast(p);
     }
-    // the blast: the other teams' sprayers near (where the replay has them) are pushed straight away (each phone moves its own)
-    // where q was at time t (along the newest points of its way; for the blast: what a phone showed of q)
-    function seenAt(q,t){const r=q.recent||[];if(!r.length||t>=q.cur.t)return null;if(t<=r[0].t)return r[0];
-      for(let i=1;i<r.length;i++)if(r[i].t>=t){const a=r[i-1],b=r[i],k=(t-a.t)/Math.max(1,b.t-a.t);return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k};}return null;}
-    function blast(p){
-      const W=C.POW.blast,ago=g.ct-g.T;fx('blast',p.x,p.y,p.id,String(p.team));p.blasts=(p.blasts||0)+1;
-      for(const q of g.players.values()){if(q.team===p.team||g.ct<q.safe||(q.away&&!q.bot))continue;let d=Math.hypot(q.x-p.x,q.y-p.y);
-        // (a student pressed it seeing the others `ago` ms in the past: in reach on that phone counts too)
-        if(d>W.R&&!p.bot){const s=seenAt(q,g.T-ago);if(s&&Math.hypot(s.x-p.x,s.y-p.y)<=W.R)d=W.R;}
-        if(d>W.R)continue;
-        const a=d>1?Math.atan2(q.y-p.y,q.x-p.x):rnd()*Math.PI*2;q.safe=g.ct+W.SAFE;
-        if(q.bot){botPoint(q,q.simT);const to=walk(q.vx,q.vy,Math.cos(a),Math.sin(a),W.PUSH);q.vx=to.x;q.vy=to.y;botPoint(q,q.simT+W.FLY,0);
-          q.simT+=W.FLY;q.vstun=q.simT+W.STUN;q.dx=q.dy=0;q.mv=0;}
-        fx('knock',q.x,q.y,q.id,Math.round(a*100)/100+'|'+p.id);}
+    /* ── 敲晕 the knock ── Settled as soon as the press is heard (the one knocked stops on their own phone when the next
+       snapshot tells it; waiting for the replay would let them walk on for a second or two more). Who: the presser's
+       phone names the one it hit (the nearest of another team in reach, as it showed them `ago` ms in the past); this
+       computer checks they really were near then, on another team, and not just knocked. Robots pick for themselves. */
+    // where q was at time t, along the newest points of its way (past the newest: there)
+    function whereAt(q,t){const r=q.recent||[];if(!r.length)return {x:q.x,y:q.y};if(t<=r[0].t)return r[0];
+      for(let i=1;i<r.length;i++)if(r[i].t>=t){const a=r[i-1],b=r[i],k=(t-a.t)/Math.max(1,b.t-a.t);return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k};}return r[r.length-1];}
+    const knockable=(p,q)=>q&&q!==p&&q.team!==p.team&&!(q.away&&!q.bot)&&g.ct>=q.safe;
+    function knock(p,t,x,y,to,ago,n){
+      let q=to?g.players.get(to):null;
+      if(q&&!(knockable(p,q)&&Math.min(Math.hypot(whereAt(q,t-ago).x-x,whereAt(q,t-ago).y-y),Math.hypot(q.x-x,q.y-y))<=C.KNOCK.R+C.KNOCK.SLACK))q=null;
+      hit(p,q,t,x,y,n);
     }
-    g.blast=id=>{const p=g.players.get(id);if(p)blast(p);};   // (tests)
+    // a robot: the nearest of another team in reach (the robot where it really is; them at their newest point)
+    function botTarget(p){let best=null,bd=C.KNOCK.R*0.9;
+      for(const q of g.players.values()){if(!knockable(p,q))continue;const d=Math.hypot((q.bot?q.vx:q.lx??q.x)-p.vx,(q.bot?q.vy:q.ly??q.y)-p.vy);if(d<bd){bd=d;best=q;}}
+      return best;}
+    // q (or nobody: a miss) knocked by p, pressed at t (game time) where p stood (x, y). The fx is drawn when the replay
+    // gets to that moment (at: t + how far behind the replay runs); the phones hear of it at once. w: who|team|n|t
+    function hit(p,q,t,x,y,n=0){
+      const K=C.KNOCK;p.knocks=(p.knocks||0)+1;
+      if(q){q.safe=g.ct+K.SAFE;q.kt=t;q.dz=0;q.kby=p.id;p.kos=(p.kos||0)+1;
+        if(q.bot){botPoint(q,q.simT);q.vstun=q.simT+K.STUN;q.dz=q.simT;q.dx=q.dy=0;q.mv=0;}}
+      g.fx.push({id:g.id++,k:'bonk',x:Math.round(x),y:Math.round(y),at:Math.max(g.ct,t+(g.ct-g.T)),by:p.id,w:`${q?q.id:''}|${p.team}|${n||0}|${Math.round(t)}`});
+    }
+    g.knock=(id,to)=>{const p=g.players.get(id),q=g.players.get(to);if(p)hit(p,q&&knockable(p,q)?q:null,g.ct,p.x,p.y);};   // (tests)
     // a thrown bomb or slime lands
     function land(b){
       const p=g.players.get(b.by)||{team:b.team,steals:0,cells:0},who={...p,team:b.team,steals:0,cells:0};
@@ -459,7 +472,7 @@
       const L=lenMs(g.len);
       if(!g.finalSaid&&L>=120000&&g.ct>=L-C.FINAL){g.finalSaid=true;fx('final',600,300);}
       if(g.ct>=L)return finish('time');
-      while(g.fx.length&&g.fx[0].at<g.ct-4000)g.fx.shift();
+      if(g.fx.length&&g.fx[0].at<g.ct-4000)g.fx=g.fx.filter(f=>f.at>=g.ct-4000);
     };
 
     /* ── Snapshot for the phones (compact arrays) ── */
@@ -472,7 +485,8 @@
           Math.floor(p.paint),p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.away?1:0,p.bot?1:0,p.dev||'',p.cells||0,p.steals||0,
           p.mv||0,Math.round(rt),Math.round(p.lt||0),r1(p.lx??p.x),r1(p.ly??p.y),
           (p.recent||[]).filter(q=>q.t>rt-150).slice(0,48).flatMap(q=>[Math.round(q.t-g.ct),Math.round(q.x),Math.round(q.y),q.f]),
-          p.pw&&p.pw.until>g.T?[p.pw.k,Math.round(p.pw.until-g.ct)]:0,p.powers||0,p.item||0,p.un||0];}),
+          p.pw&&p.pw.until>g.T?[p.pw.k,Math.round(p.pw.until-g.ct)]:0,p.powers||0,p.item||0,p.un||0,
+          p.kt&&g.ct-p.kt<15000?[Math.round(p.kt-g.ct),p.dz?Math.round(p.dz-g.ct):0,p.kby||'']:0,Math.max(0,Math.round((p.safe||0)-g.ct))];}),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12),
         o:g.orbs.map(o=>[o.id,o.k,o.x,o.y]),sl:g.slime.map(s=>[s.x,s.y,s.team,Math.round(s.end-g.ct),s.r||0])};
       if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,
@@ -487,11 +501,15 @@
     return {...s,grid:gridFrom(s.g||''),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],team:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],paint:a[8],q:a[9],rs:a[10],rk:a[11],cd:a[12],away:!!a[13],bot:!!a[14],dev:a[15],
         cells:a[16]||0,steals:a[17]||0,mv:a[18]||0,rt:a[19]||0,lt:a[20]||0,lx:a[21]??a[4],ly:a[22]??a[5],tr:points(a[23],s.ct),
-        pw:Array.isArray(a[24])?{k:a[24][0],until:s.ct+a[24][1]}:null,powers:a[25]||0,item:a[26]||null,un:a[27]||0})),
+        pw:Array.isArray(a[24])?{k:a[24][0],until:s.ct+a[24][1]}:null,powers:a[25]||0,item:a[26]||null,un:a[27]||0,
+        kt:Array.isArray(a[28])?s.ct+a[28][0]:0,dz:Array.isArray(a[28])&&a[28][1]?s.ct+a[28][1]:0,kby:Array.isArray(a[28])?a[28][2]:'',safe:a[29]?s.ct+a[29]:0})),
       orbs:(s.o||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),slime:(s.sl||[]).map(a=>({x:a[0],y:a[1],team:a[2],end:s.ct+a[3],r:a[4]||C.POW.slime.R})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7],powers:a[8]||0}]))}:null};
   }
+  /* Dizzy stars over someone knocked at kt who really stopped at dz (their phone's word; until it is heard: about 1.5 s
+     after the knock), on a screen showing time td: from the knock until STUN after they stopped. */
+  function dazed(kt,dz,td){return kt>0&&td>=kt&&td<(dz||kt+1500)+C.KNOCK.STUN;}
   /* Snapshots: Supabase's free plan allows 100 messages a second, and every phone that receives one counts.
      The regular gap for this many phones, given how many messages a second the phones are sending up (up). */
   function snapGap(phones,up=0){const room=Math.max(20,C.NET.B-1-2*up);return Math.max(C.NET.MIN_S,Math.round((phones+1)*1000/room));}
@@ -588,7 +606,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,inSlime,throwTo,ORB_SPOTS,botValue,createGame,unpack,snapGap,netPlan,resultTable,
+  const api={C,clamp,rng,pickRoom,lenMs,layout,cellOf,cellXY,newGrid,hits,walk,speedK,spray,spawnAt,gridStr,gridFrom,snapDir,unit,inSlime,throwTo,ORB_SPOTS,botValue,createGame,unpack,snapGap,netPlan,dazed,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.PaintGame=api;

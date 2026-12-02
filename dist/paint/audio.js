@@ -64,8 +64,11 @@
     orb(){[1568,2093,2637].forEach((f,i)=>tone(f,0.18,{v:0.025,at:i*0.06,send:0.4}));},
     pick(){[67,71,74,79].forEach((n,i)=>tone(midi(n+12),0.14,{type:'square',v:0.035,at:i*0.045,lp:3200,send:0.3}));},
     speed(){noise(0.45,{f:600,f2:4200,q:0.8,v:0.12});tone(300,0.35,{type:'sawtooth',v:0.04,f2:1200,lp:2400});},
-    blast(){tone(110,0.45,{v:0.35,f2:40});noise(0.5,{f:1800,f2:150,type:'lowpass',v:0.3,send:0.2});noise(0.3,{f:500,f2:4000,q:0.7,v:0.08,at:0.05});},
-    knocked(){tone(620,0.12,{type:'triangle',v:0.08});tone(900,0.5,{type:'triangle',v:0.06,f2:250,at:0.1});noise(0.2,{f:300,type:'lowpass',v:0.15,at:0.45});},
+    // the knock: a wooden mallet's 咚 and a cartoon boing · nobody hit: a swish · knocked: the 咚 on my head, then birds
+    bonk(){tone(150,0.2,{v:0.4,f2:65});noise(0.07,{f:900,q:1.2,v:0.25});tone(330,0.4,{type:'triangle',v:0.07,f2:820,at:0.07,send:0.25});tone(820,0.25,{type:'triangle',v:0.04,f2:500,at:0.3});},
+    whiff(){noise(0.24,{f:1600,f2:350,q:1.4,v:0.12});},
+    knocked(){tone(130,0.22,{v:0.38,f2:58});noise(0.08,{f:800,q:1,v:0.22});
+      for(let i=0;i<5;i++){tone(2300,0.07,{v:0.035,f2:3000,at:0.32+i*0.17,send:0.3});tone(2700,0.06,{v:0.03,f2:2100,at:0.4+i*0.17});}},
     bomb(){noise(0.5,{f:1200,f2:120,type:'lowpass',v:0.32,send:0.25});tone(90,0.4,{v:0.3,f2:35});noise(0.25,{f:3000,f2:800,q:1.2,v:0.1,at:0.05});},
     rocket(){noise(0.9,{f:700,f2:5000,q:3,v:0.07});tone(400,0.9,{type:'triangle',v:0.03,f2:1600});},
     firework(){noise(0.35,{f:2500,f2:600,type:'lowpass',v:0.18,send:0.3});for(let i=0;i<6;i++)noise(0.04,{f:7000,type:'highpass',v:0.05,at:0.12+i*0.06});},

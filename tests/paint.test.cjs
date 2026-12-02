@@ -211,7 +211,7 @@ test('power orbs: they turn up beside the crates, more with more students; walki
   for(const k of C.POWERS)assert.ok(n[k]>220&&n[k]<380,`${k}: ${n[k]} of 1800`);assert.ok(!n.blast);
 });
 
-test('powers when used: speed and roller last a while; supply fills the team; fireworks land; slime is a pool; blast pushes the other team', () => {
+test('powers when used: speed and roller last a while; supply fills the team; fireworks land; slime is a pool', () => {
   const g=started(4),[a,b,c]=['s0','s1','s2'].map(id=>g.players.get(id));
   assert.equal(a.team,c.team);assert.notEqual(a.team,b.team);
   const both=(id,k,ang=0)=>{g.take(id,k);g.use(id,ang);};
@@ -226,49 +226,57 @@ test('powers when used: speed and roller last a while; supply fills the team; fi
   both('s2','slime',Math.PI/2);run(g,C.POW.bomb.FLY+60);assert.equal(g.slime.length,1);const s=g.slime[0];
   assert.ok(s.r>=60&&P.inSlime(g.slime,b.team,s.x+s.r*0.6,s.y,g.ct)&&!P.inSlime(g.slime,a.team,s.x,s.y,g.ct));
   run(g,C.POW.slime.LIFE);assert.ok(!P.inSlime(g.slime,b.team,s.x,s.y,g.ct),'it dries up');
-  // blast: the other team's sprayers near are pushed (a phone moves its own; a robot here); not my team; not twice in a row
-  g.join('r0','R0',{bot:true});const r=g.players.get('r0');r.team=b.team;r.item=null;
-  for(const q of [b,c,r]){q.x=a.x+40;q.y=a.y;}r.vx=r.x;r.vy=r.y;const rx=r.vx;
-  g.fx.length=0;both('s0','blast');
-  assert.ok(g.fx.some(f=>f.k==='knock'&&f.by==='s1'),'the phone is told to fly');assert.ok(!g.fx.some(f=>f.k==='knock'&&f.by==='s2'),'not my teammate');
-  assert.ok(Math.abs(r.vx-rx)>=100&&r.vstun>g.ct,'the robot flies and is dizzy');
-  g.fx.length=0;both('s0','blast');assert.ok(!g.fx.some(f=>f.k==='knock'),'safe for a moment after being knocked');
   g.orbs.push({id:5,k:'roller',x:300,y:300});const z=P.unpack(JSON.parse(JSON.stringify(g.snapshot())));
   assert.deepEqual(z.orbs.at(-1),{id:5,k:'roller',x:300,y:300});assert.ok(Array.isArray(z.slime));
 });
 
-test('a phone\'s item button: its use waits for the pick-up the replay hasn\'t reached yet; a blast goes off when the replay gets there', () => {
+test('a phone\'s item button: its use waits for the pick-up the replay hasn\'t reached yet', () => {
   const g=started(2),p=g.players.get('s0');g.orbs.length=0;
   // the phone took a bomb and threw it at once (its messages are ahead of the replay)
   g.input({k:'use',id:'s0',it:'bomb',t:g.ct,x:p.x,y:p.y,a:0});run(g,100);assert.ok(!g.fx.some(f=>f.k==='throw'),'not without the bomb');
   g.take('s0','bomb');run(g,60);assert.ok(g.fx.some(f=>f.k==='throw'&&f.by==='s0'),'thrown as soon as the bomb is in hand');
   // a use nobody's item matches is dropped after a while
   g.input({k:'use',id:'s0',it:'speed',t:g.ct,x:p.x,y:p.y,a:0});run(g,3200+g.plan.dl);assert.equal(p.uses.length,0);
-  // the blast (no item needed) waits for the replay to reach the moment it was pressed
-  assert.equal(p.item,null);const at=g.ct+300;g.input({k:'use',id:'s0',it:'blast',t:at,x:p.x,y:p.y,a:0});
-  run(g,200);assert.ok(!g.fx.some(f=>f.k==='blast'));run(g,C.DELAY+400);assert.ok(g.fx.some(f=>f.k==='blast'&&f.by==='s0'));
   // robots use what they pick up
   const h=game(5);for(let i=0;i<6;i++)h.join('b'+i,'B'+i,{bot:true});h.start();run(h,90000);
   assert.ok(h.fx.length>=0);let used=0;for(const q of h.players.values())used+=q.powers;assert.ok(used>=3,`robots picked up ${used}`);
   assert.ok([...h.players.values()].every(q=>!q.item||h.ct-q.itemAt<7000),'and use them');
 });
 
-test('everyone\'s blast: no item needed, ready again after 8 s; pushed sprayers are dizzy 1.5 s and lose no paint; robots use it too', () => {
-  assert.equal(C.KNOCK.COOL,8000);assert.equal(C.POW.blast.STUN,1500);
-  const g=started(2),a=g.players.get('s0');g.orbs.length=0;
-  g.join('r0','R0',{bot:true});const r=g.players.get('r0');r.team=1-a.team;r.item=null;r.x=r.vx=a.x+40;r.y=r.vy=a.y;r.paint=60;
-  const press=t=>g.input({k:'use',id:'s0',it:'blast',t,x:a.x,y:a.y,a:0});
-  const blasts=()=>g.fx.filter(f=>f.k==='blast'&&f.by==='s0').length;
-  g.fx.length=0;assert.ok(press(g.ct)!==false);run(g,C.DELAY+200);assert.equal(blasts(),1,'it goes off');
-  assert.ok(Math.abs(r.vx-(a.x+40))>=100,'the robot flies');assert.ok(Math.abs(r.vstun-r.simT-C.POW.blast.STUN)<1,'dizzy 1.5 s after landing');
-  {const b=g.players.get('s1');b.x=a.x+30;b.y=a.y;b.safe=0;b.paint=55;r.safe=0;r.x=a.x-30;r.y=a.y;r.paint=44;g.blast('s0');assert.equal(b.paint,55,'no paint lost');assert.equal(r.paint,44);g.fx.length=0;}
-  const t1=g.T;press(g.ct);run(g,C.DELAY+200);assert.equal(blasts(),0,'not again straight away');
-  run(g,C.KNOCK.COOL);press(g.ct);run(g,C.DELAY+200);assert.equal(blasts(),1,'ready again after 8 s');
-  assert.ok(t1>0);
-  // robots: they blast the other team when someone is close
+test('敲晕 the knock: the one named is knocked at once (not my team, not one far off, not one just knocked); dizzy 2.5 s, no paint lost; once every 25 s, even when nobody was hit', () => {
+  assert.equal(C.KNOCK.COOL,25000);assert.equal(C.KNOCK.STUN,2500);assert.equal(C.KNOCK.SAFE,5000);
+  const g=started(4),[a,b,c,d]=['s0','s1','s2','s3'].map(id=>g.players.get(id));g.orbs.length=0;g.nextOrb=1e12;run(g,1500);
+  assert.equal(a.team,c.team);assert.notEqual(a.team,b.team);assert.equal(b.team,d.team);
+  const put=(q,x,y)=>g.input({k:'pt',id:q.id,p:[[g.ct-50,x,y,0]],dx:0,dy:0,mv:0});
+  const press=(id,to)=>{const p=g.players.get(id);return g.input({k:'use',id,it:'knock',t:g.ct,x:p.x,y:p.y,to,ag:g.ct-g.T});};
+  const bonk=id=>g.fx.filter(f=>f.k==='bonk'&&f.by===id).at(-1),hitWho=id=>bonk(id).w.split('|')[0];
+  put(b,a.x+40,a.y);put(c,a.x+30,a.y);put(d,a.x+500,a.y);
+  // my teammate: nobody knocked — and the button is used up all the same (按了就按了)
+  assert.ok(press('s0','s2'));assert.equal(hitWho('s0'),'','not my teammate');assert.equal(c.kt,0);
+  const n0=g.fx.length;assert.ok(!press('s0','s1'),'used up: 25 s to wait');assert.equal(g.fx.length,n0);assert.equal(b.kt,0);
+  run(g,C.KNOCK.COOL);put(d,a.x+500,a.y);press('s0','s3');assert.equal(hitWho('s0'),'','one far off: not knocked');
+  run(g,C.KNOCK.COOL);put(b,a.x+40,a.y);const paint=b.paint,t0=g.ct;
+  press('s0','s1');const f=bonk('s0');assert.equal(hitWho('s0'),'s1','knocked at once');
+  assert.ok(f.at>=g.ct+C.DELAY-60,'drawn when the replay gets to that moment');
+  assert.equal(b.kt,t0);assert.equal(b.safe,g.ct+C.KNOCK.SAFE);assert.equal(b.paint,paint,'no paint lost');
+  // b's phone says when it really stopped: everyone is told; stars from the knock until 2.5 s after that
+  g.input({k:'pt',id:'s1',p:[[g.ct+300,a.x+40,a.y,0]],dx:0,dy:0,mv:0,z:g.ct+300});
+  const u=P.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(q=>q.id==='s1');
+  assert.equal(u.kt,t0);assert.equal(u.dz,t0+300);assert.equal(u.kby,'s0');assert.equal(u.safe,b.safe);
+  assert.ok(!P.dazed(u.kt,u.dz,t0-1)&&P.dazed(u.kt,u.dz,t0)&&P.dazed(u.kt,u.dz,t0+2799)&&!P.dazed(u.kt,u.dz,t0+2800));
+  assert.ok(P.dazed(t0,0,t0+3999)&&!P.dazed(t0,0,t0+4000),'before the phone says: about 1.5 s after the knock');
+  // just knocked: safe for 5 s
+  press('s2','s1');assert.equal(hitWho('s2'),'','b is safe for 5 s');
+  run(g,C.KNOCK.SAFE+50);g.knock('s0','s1');assert.equal(hitWho('s0'),'s1','and can be knocked again after');
+  // a robot knocked: it stops where it is for 2.5 s
+  g.join('r0','R0',{bot:true});const r=g.players.get('r0');r.team=b.team;r.item=null;r.recent=[];r.x=r.vx=a.x+40;r.y=r.vy=a.y;r.paint=44;
+  g.knock('s0','r0');assert.equal(hitWho('s0'),'r0');assert.equal(r.vstun-r.simT,C.KNOCK.STUN);assert.equal(r.paint,44,'no paint lost');
+  const rx=r.vx,ry=r.vy;run(g,2300);assert.ok(r.vx===rx&&r.vy===ry,'the robot stands still');
+  // robots knock the other team when one is close, no more often than every 25 s
   const h=game(5);for(let i=0;i<8;i++)h.join('b'+i,'B'+i,{bot:true});h.start();run(h,90000);
-  let n=0;for(const q of h.players.values())n+=q.blasts||0;assert.ok(n>=5,`robots blasted ${n} times`);
-  for(const q of h.players.values())assert.ok((q.blasts||0)<=Math.ceil(90000/C.KNOCK.COOL)+1,'no more often than the cool-down');
+  let n=0;for(const q of h.players.values()){n+=q.kos||0;assert.ok((q.knocks||0)<=Math.ceil(90000/C.KNOCK.COOL),'no more often than the cool-down');}
+  assert.ok(n>=3,`robots knocked ${n} times`);
+  assert.ok(h.fx.every(f=>f.k!=='bonk'||f.w.split('|')[0]),'robots only press with someone there');
 });
 
 test('the cloud\'s budget (about 100 messages a second, sent + received): every room size stays within it; more phones, a longer delay', () => {
@@ -292,20 +300,20 @@ test('a new delay is eased in: the replay never runs backwards, and catches up w
   g.setPlan(P.netPlan(2));for(let i=0;i<160;i++)step();assert.ok(Math.abs(g.ct-g.T-C.DELAY)<1,'caught up');
 });
 
-test('the blast and items ride along with the points; a blast counts who was in reach on the presser\'s phone', () => {
-  const g=started(2),a=g.players.get('s0'),b=g.players.get('s1');assert.notEqual(a.team,b.team);g.orbs.length=0;run(g,1200);
-  // b was right next to a, then walked far off; a pressed when b was already far — but on a's phone (drawn
-  // g.ct − g.T in the past) b was still next to a
-  const t0=g.ct,ago=g.ct-g.T;
+test('敲晕 counts who was in reach on the presser\'s phone (it draws the others ago ms in the past); it rides along with the points, once only', () => {
+  const g=started(2),a=g.players.get('s0'),b=g.players.get('s1');assert.notEqual(a.team,b.team);g.orbs.length=0;g.nextOrb=1e12;run(g,1200);
+  // b was next to a, then walked far off; a pressed when b was already far — but on a's phone (a big room: drawn 1.7 s
+  // in the past) b was still next to a
+  const t0=g.ct,ago=1700;
   g.input({k:'pt',id:'s1',p:[[t0+100,a.x+40,a.y,0],[t0+700,a.x+45,a.y,0],[t0+1100,a.x+300,a.y,0]],dx:1,dy:0,mv:0});
-  const tp=t0+1300;g.input({k:'pt',id:'s0',p:[],dx:0,dy:0,mv:0,u:[{it:'blast',t:tp,x:a.x,y:a.y,a:0}]});
-  run(g,1300+ago+150);
-  assert.ok(g.fx.some(f=>f.k==='blast'&&f.by==='s0'),'it went off (riding along with the points)');
-  assert.ok(Math.hypot(b.x-a.x,b.y-a.y)>C.POW.blast.R,'b really was far off');
-  assert.ok(g.fx.some(f=>f.k==='knock'&&f.by==='s1'),'but on the presser\'s phone b was in reach: pushed');
-  // somebody far off on the phone too is not pushed
-  g.fx.length=0;b.safe=0;run(g,C.KNOCK.COOL);const t1=g.ct;g.input({k:'pt',id:'s0',p:[],dx:0,dy:0,mv:0,u:[{it:'blast',t:t1+100,x:a.x,y:a.y,a:0}]});
-  run(g,100+ago+150);assert.ok(g.fx.some(f=>f.k==='blast'&&f.by==='s0'));assert.ok(!g.fx.some(f=>f.k==='knock'),'nobody in reach');
+  run(g,2100);assert.ok(Math.hypot(b.x-a.x,b.y-a.y)>C.KNOCK.R+C.KNOCK.SLACK,'b really is far off');
+  const msg=n=>({k:'pt',id:'s0',p:[],dx:0,dy:0,mv:0,u:[{it:'knock',t:g.ct,x:a.x,y:a.y,a:0,to:'s1',ag:ago,n}]});
+  g.input(msg(1));assert.ok(g.fx.some(f=>f.k==='bonk'&&f.w.startsWith('s1|')),'but on a\'s phone b was in reach: knocked');
+  // sent again until acknowledged: counted once
+  g.input(msg(1));assert.equal(g.fx.filter(f=>f.k==='bonk').length,1);
+  assert.equal(P.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(q=>q.id==='s0').un,1);
+  // later, b far off on a's phone too: a miss
+  run(g,C.KNOCK.COOL);g.fx.length=0;g.input(msg(2));assert.ok(g.fx.some(f=>f.k==='bonk'&&f.by==='s0'&&f.w.startsWith('|')),'nobody in reach');
 });
 
 test('an orb passed in a late batch of points is still picked up (checked all along the way, not only where the replay stops)', () => {

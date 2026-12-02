@@ -332,8 +332,10 @@
       if(im){g.globalAlpha=0.85;g.drawImage(im,-34,-18,36,36);}else{g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=2.5;g.lineCap='round';
         for(const [y,l] of [[-8,16],[0,24],[8,14]]){const o=(t/40+y*3)%10;g.beginPath();g.moveTo(-6-o,y);g.lineTo(-6-o-l,y);g.stroke();}}g.restore();}
     if(p.pw==='slime'){g.fillStyle='#8a4dff';for(let i=0;i<3;i++){const a=t/300+i*2.1;g.beginPath();g.arc(p.x+Math.cos(a)*10,p.y+10+Math.sin(a)*3,2.6,0,TAU);g.fill();}}
-    if(p.fly){g.fillStyle='rgba(230,225,240,.7)';for(let i=0;i<4;i++){const a=t/90+i*1.6;g.beginPath();g.arc(p.x-fx*10+Math.cos(a)*8,p.y+8+Math.sin(a)*4,4+i,0,TAU);g.fill();}}
-    if(p.stun){g.fillStyle='#ffe14d';g.strokeStyle=OUT;g.lineWidth=1.2;for(let i=0;i<3;i++){const a=t/180+i*2.09;star(g,p.x+Math.cos(a)*13,p.y-40+Math.sin(a)*4,4);}}
+    if(p.stun){const z=big(),y=p.y-(IMG['p-pink-d0']?58:50)-z*6,R=16*z;g.fillStyle='#ffe14d';g.strokeStyle=OUT;g.lineWidth=1.4;
+      for(let i=0;i<4;i++){const a=t/170+i*TAU/4,s=Math.sin(a);if(s<0)star(g,p.x+Math.cos(a)*R,y+s*4*z,4.4*z);}
+      g.strokeStyle='rgba(27,24,48,.35)';g.lineWidth=1;g.beginPath();g.ellipse(p.x,y,R,4*z,0,0,TAU);g.stroke();
+      g.strokeStyle=OUT;g.lineWidth=1.4;for(let i=0;i<4;i++){const a=t/170+i*TAU/4,s=Math.sin(a);if(s>=0)star(g,p.x+Math.cos(a)*R,y+s*4*z,5.6*z);}}
     if(p.goo){g.fillStyle='rgba(138,77,255,.8)';g.beginPath();g.ellipse(p.x,p.y+12,14,5,0,0,TAU);g.fill();}
   }
   function star(g,x,y,r){g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.45:r;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}g.closePath();g.fill();g.stroke();}
@@ -344,10 +346,7 @@
       g.globalAlpha=1-e;g.strokeStyle=c;g.lineWidth=4*(1-e)+1;g.beginPath();g.arc(f.x,f.y-4,16+e*34,0,TAU);g.stroke();
       g.save();g.translate(f.x,f.y-14-e*36);const im=IMG['orb-'+k];if(im)g.drawImage(im,-15,-15,30,30);else{g.fillStyle=c;g.strokeStyle=OUT;g.lineWidth=2;g.beginPath();g.arc(0,0,13,0,TAU);g.fill();g.stroke();g.scale(0.8,0.8);orbIcon(g,k);}
       g.restore();g.globalAlpha=1;}
-    else if(f.k==='blast'){if(age>600)return;const e=age/600,R=C.POW.blast.R*1.15*(0.25+0.75*Math.sqrt(e)),pic=tinted('fx-blast',T.color);g.globalAlpha=1-e*e;
-      if(pic)g.drawImage(pic,f.x-R,f.y-R,R*2,R*2);else{g.strokeStyle=T.color;g.lineWidth=10*(1-e)+2;g.beginPath();g.arc(f.x,f.y,R,0,TAU);g.stroke();g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(f.x,f.y,R*0.8,0,TAU);g.stroke();}
-      g.globalAlpha=1;}
-    else if(f.k==='knock'){if(age>500)return;const e=age/500;g.globalAlpha=0.7*(1-e);g.fillStyle='#e8e4f0';for(let i=0;i<6;i++){const a=i*1.05;g.beginPath();g.arc(f.x+Math.cos(a)*(8+e*22),f.y+6+Math.sin(a)*(5+e*10),5*(1-e)+2,0,TAU);g.fill();}g.globalAlpha=1;}
+    else if(f.k==='bonk')bonk(g,f,age,players);
     else if(f.k==='bomb'){if(age>900)return;const e=age/900,R=C.POW.bomb.R*(0.5+0.9*Math.sqrt(e)),pic=tinted('fx-bomb',T.color);
       // a white flash, a shock ring, paint flung out in drops
       if(age<160){g.globalAlpha=1-age/160;g.fillStyle='#fff';g.beginPath();g.arc(f.x,f.y,C.POW.bomb.R*0.7,0,TAU);g.fill();}
@@ -381,10 +380,54 @@
       g.globalAlpha=1;}
   }
 
+  // (a small screen — a phone — draws the knock's marks bigger, so they read at its size)
+  let VK=1;const big=()=>Math.max(1,0.85/VK);
+  /* 敲晕: the presser swings a big mallet (towards the one hit), then a 咚 burst pops over their head; nobody: a swish */
+  function bonk(g,f,age,players){
+    if(age>800)return;const [who,tm]=String(f.w).split('|'),T=C.TEAMS[Number(tm)]||C.TEAMS[0];
+    const by=players.find(q=>q.id===f.by),q=who?players.find(x=>x.id===who):null,px=by?by.x:f.x,py=by?by.y:f.y;
+    // the swing: raised behind, down onto them in 0.25 s, held a moment, gone
+    if(age<520){const k=Math.min(1,age/250),e=1-(1-k)*(1-k),aim=q?Math.atan2(q.y-py,q.x-px):(by&&by.fx<0?Math.PI:0),side=Math.cos(aim)<0?-1:1;
+      g.save();g.globalAlpha=age<400?1:1-(age-400)/120;g.translate(px+Math.cos(aim)*6,py-14);
+      g.rotate(aim+side*(-1.9+2.1*e));mallet(g,1.15*Math.min(1.3,big()),T.color);g.restore();
+      if(!q&&age>180&&age<460){const s=(age-180)/280;g.globalAlpha=0.8*(1-s);g.strokeStyle='#fff';g.lineWidth=4*(1-s)+1;g.lineCap='round';
+        g.beginPath();g.arc(px,py-14,30+s*8,aim-0.9,aim+0.5);g.stroke();g.globalAlpha=1;}
+      g.globalAlpha=1;}
+    if(!q||age<200)return;
+    const a=age-200,e=Math.min(1,a/600),pop=a<90?0.4+0.8*a/90:a<160?1.2-0.2*(a-90)/70:1,x=q.x,y=q.y-34;
+    // a ring on the ground and a little blast of the presser's colour
+    if(a<400){const r=(18+a/400*40),pic=tinted('fx-blast',T.color);g.globalAlpha=1-a/400;
+      if(pic)g.drawImage(pic,x-r,q.y+4-r*0.6,r*2,r*1.2);else{g.strokeStyle=T.color;g.lineWidth=4;g.beginPath();g.ellipse(x,q.y+8,r,r*0.45,0,0,TAU);g.stroke();}g.globalAlpha=1;}
+    const z=big();g.save();g.globalAlpha=e<0.7?1:1-(e-0.7)/0.3;g.translate(x,y-(z-1)*12);g.scale(pop*z,pop*z);g.rotate(-0.12);
+    g.fillStyle='#ffe14d';g.strokeStyle=OUT;g.lineWidth=2.4;g.lineJoin='round';g.beginPath();
+    for(let i=0;i<20;i++){const r=i%2?11:22+(i%4?0:4),b=i/20*TAU;g.lineTo(Math.cos(b)*r*1.25,Math.sin(b)*r);}g.closePath();g.fill();g.stroke();
+    g.fillStyle=OUT;g.font='900 17px "ZCOOL QingKe HuangYou","Noto Sans SC",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('咚!',1,1);
+    g.restore();
+    // little stars flung out
+    g.fillStyle='#ffe14d';g.strokeStyle=OUT;g.lineWidth=1.2;for(let i=0;i<5;i++){const b=i*1.26+0.3,d=16+e*34;g.globalAlpha=1-e;star(g,x+Math.cos(b)*d*z,y+Math.sin(b)*d*0.7*z-e*10,3.5*z);}
+    g.globalAlpha=1;
+  }
+  // a cartoon mallet: the handle from 0,0 outwards along +x, the head across its end (s: size, c: the band's colour)
+  function mallet(g,s,c){
+    g.save();g.scale(s,s);g.lineJoin='round';g.strokeStyle=OUT;g.lineWidth=2;
+    g.fillStyle='#c98d62';rrect(g,-2,-2.6,28,5.2,2.4);g.fill();g.stroke();
+    g.fillStyle='#ff3b3b';rrect(g,22,-10,14,20,4);g.fill();g.stroke();
+    g.fillStyle=c||'#ffe14d';g.fillRect(27,-9,4,18);g.strokeStyle=OUT;g.lineWidth=1.2;g.strokeRect(27,-9,4,18);
+    g.fillStyle='rgba(255,255,255,.55)';g.fillRect(24,-8,2,14);
+    g.restore();
+  }
+  // the knock button's picture
+  function drawKnockIcon(cv){
+    if(!cv)return;const g=cv.getContext('2d'),s=cv.width;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,s,s);
+    g.translate(s/2,s/2);g.scale(s/64,s/64);g.save();g.translate(-17,15);g.rotate(-0.8);mallet(g,1.15,'#ffe14d');g.restore();
+    g.fillStyle='#ffe14d';g.strokeStyle=OUT;g.lineWidth=1.6;star(g,16,-18,6);star(g,22,-4,4);star(g,6,-25,3.4);
+    g.setTransform(1,0,0,1,0,0);
+  }
+
   /* ── One frame. st: {grid, ver, nt, players:[{id,name,team,seq,x,y,fx,fy,mv,paint,painting,away}], fx, ct}
      opt: {top, padR, me (my id), scale (labels)} ── */
   function render(ctx,w,h,dpr,st,now,opt={}){
-    const v=viewport(w,h,opt),k=v.k;
+    const v=viewport(w,h,opt),k=v.k;VK=k;
     if(opt.shake){let s=0;for(const f of st.fx||[])if(f.k==='bomb'){const age=st.ct-f.at;if(age>=0&&age<320)s=Math.max(s,(1-age/320)*7);}
       if(s){v.ox+=(Math.random()-0.5)*2*s*k;v.oy+=(Math.random()-0.5)*2*s*k;}}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#3d3550';ctx.fillRect(0,0,w,h);
@@ -405,11 +448,17 @@
     drawMist(ctx,t);
     const list=st.players.slice().sort((a,b)=>a.y-b.y);
     const me=list.find(p=>p.id===opt.me);if(me)marker(ctx,me,t);
-    for(const p of list)if(p.pw||p.fly||p.stun||p.goo)aura(ctx,p,t);
+    if(opt.aim){const q=list.find(p=>p.id===opt.aim);if(q){const b=0.65+0.35*Math.sin(t/110),z=big();ctx.save();ctx.globalAlpha=b;
+      ctx.strokeStyle='#fff';ctx.lineWidth=7*z;ctx.beginPath();ctx.ellipse(q.x,q.y+12,24*z,10*z,0,0,TAU);ctx.stroke();
+      ctx.strokeStyle='#ff2e4d';ctx.lineWidth=4*z;ctx.setLineDash([8*z,5*z]);ctx.lineDashOffset=t/25;ctx.stroke();ctx.restore();}}
+    for(const p of list)if(p.pw||p.stun||p.goo)aura(ctx,p,t);
     for(const p of list)sprayer(ctx,p,t);
     effects(ctx,st.fx||[],st.ct);
     for(const f of st.fx||[]){const age=st.ct-f.at;if(age>=0&&age<1200)powerFx(ctx,f,age,list);}
     for(const p of list)label(ctx,p,k,p.id===opt.me,opt.scale||1,dpr);
+    // (and a red arrow over the head of the one my knock would hit)
+    if(opt.aim){const q=list.find(p=>p.id===opt.aim);if(q){const z=big(),b=Math.sin(t/120)*3,y=q.y-(IMG['p-pink-d0']?58:50)-z*4+b;ctx.fillStyle='#ff2e4d';ctx.strokeStyle='#fff';ctx.lineWidth=2.2;
+      ctx.beginPath();ctx.moveTo(q.x-8*z,y-9*z);ctx.lineTo(q.x+8*z,y-9*z);ctx.lineTo(q.x,y);ctx.closePath();ctx.fill();ctx.stroke();}}
     if(me){const b=Math.sin(t/180)*2.5;ctx.fillStyle='#ffe14d';ctx.strokeStyle=OUT;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(me.x-6,me.y-62+b);ctx.lineTo(me.x+6,me.y-62+b);ctx.lineTo(me.x,me.y-54+b);ctx.closePath();ctx.fill();ctx.stroke();}
     ctx.setTransform(1,0,0,1,0,0);
     return v;
@@ -439,5 +488,5 @@
     g.translate(s/2,s/2);g.scale(s/40,s/40);g.fillStyle=POWER_COL[k]||'#fff';g.strokeStyle=OUT;g.lineWidth=2.6;g.beginPath();g.arc(0,0,17,0,TAU);g.fill();g.stroke();
     g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(-5,-6,5,0,TAU);g.fill();orbIcon(g,k);g.setTransform(1,0,0,1,0,0);
   }
-  root.PaintStage={render,viewport,preview,sprayer,background,overlay,paintLayer,drawOrbIcon,ART_FILES,POWER_COL,get art(){return artVer;}};
+  root.PaintStage={render,viewport,preview,sprayer,background,overlay,paintLayer,drawOrbIcon,drawKnockIcon,ART_FILES,POWER_COL,get art(){return artVer;}};
 })(globalThis);
