@@ -134,7 +134,7 @@ test('the first 15 s are practice (a few slow small ones); then the director sen
   // (nobody shoots here and the sky is cleared every 10 s, so only what the director sends is counted)
   const sent=(n,ammo,hurt)=>{const h=started(n,5);run(h,C.WARM);let hp=0,hull=1e6;
     for(let s=0;s<12;s++){for(const p of h.players.values())p.ammo=ammo;if(hurt)hull-=12;h.hull=hull;
-      const before=new Set(h.ms.map(m=>m.id));run(h,10000);for(const m of h.ms)if(!before.has(m.id))hp+=m.max;h.ms=[];h.hull=hull;}
+      const before=new Set(h.ms.map(m=>m.id));run(h,10000);for(const m of h.ms)if(!before.has(m.id)&&!'ntq'.includes(m.k))hp+=m.max;h.ms=[];h.hull=hull;}   // (not the snake, thief UFO, shield drone: own clocks)
     return [hp,h.D];};
   const [small]=sent(3,2),[big,D]=sent(20,2),[spare,D2]=sent(20,8),[hurt,D3]=sent(20,2,true);
   assert.ok(big>small*3,`bigger class, more meteors (${small} → ${big})`);
@@ -325,6 +325,75 @@ test('wave rhythm: each wave builds up, then a quiet break with nothing new befo
   const g=started(6,3);run(g,B[0][1]-C.BREAK+500-g.ct);assert.ok(R.waveInfo(g.ct,g.len).calm);
   const ids=new Set(g.ms.map(m=>m.id));run(g,C.BREAK-1500);
   assert.ok(R.waveInfo(g.ct,g.len).calm);assert.equal(g.ms.filter(m=>!ids.has(m.id)).length,0,'nothing new comes in the break');
+});
+
+// ── The four new enemies (2026-12-02) ──
+test('space snake (wave 2 on): segments one behind the other on one way, 1 hit each; each one that reaches the ring hurts the base', () => {
+  const g=started(1);calm(g);const segs=g.snake(6);
+  assert.equal(segs.length,6);assert.ok(segs.every((m,i)=>m.k==='n'&&m.i===i&&m.hp===1&&m.sn===segs[0].sn));
+  const lag=segs[1].t0-segs[0].t0;assert.ok(lag>300&&lag<2000,'about GAP px apart: '+lag);
+  run(g,6000);const t=g.ct,A=R.mPos(segs[0],t-lag),B=R.mPos(segs[1],t);
+  assert.ok(Math.hypot(A.x-B.x,A.y-B.y)<1,'the second follows exactly where the first was');
+  assert.ok(R.mPos(segs[5],segs[5].t0-10).hid,'not there yet before it starts (cannot be hit)');
+  const p=g.players.get('s0');p.ammo=9;assert.ok(shootAt(g,'s0',segs[0]));run(g,900);
+  assert.equal(g.ms.filter(m=>m.k==='n').length,5,'one shot, one segment');assert.equal(p.kills,1);
+  const hull=g.hull;run(g,40000);assert.equal(g.ms.filter(m=>m.k==='n').length,0);assert.equal(g.hull,hull-5*C.KIND.n.dmg,'each segment that got through hurt the base');
+  // longer for a bigger class
+  const big=started(30);calm(big);const n=big.snake().length;assert.ok(n>=8&&n<=C.SNAKE.N[1],'a class of 30: '+n);
+  const small=started(3);calm(small);const k=small.snake().length;assert.ok(k>=C.SNAKE.N[0]&&k<=6,'a class of 3: '+k);
+});
+
+test('shield drone (wave 3): bullets bounce off what it shields (no hit) until the drone is broken', () => {
+  const g=started(2);calm(g);const q=g.drone();Object.assign(q,{cx:600,cy:200});assert.ok(q.max>=3);
+  assert.ok(!R.qPos(q,g.ct+100).on,'flying in: no shield yet');
+  run(g,C.SHIELD.IN+100);const Q=R.qPos(q,g.ct);assert.ok(Q.on);
+  const m=rock(g,'m',Math.round(Q.x-90),Q.y+70,3);   // (off the line from the other turret to the drone)assert.ok(R.shieldOf(m,R.ePos(m,g.ct),g.ct,g.ms)===q);
+  const far=rock(g,'s',150,200);assert.equal(R.shieldOf(far,R.ePos(far,g.ct),g.ct,g.ms),null,'out of its reach');
+  for(const p of g.players.values())p.ammo=9;
+  assert.ok(shootAt(g,'s0',m));run(g,900);assert.equal(m.hp,3,'bounced off');assert.ok(g.fx.some(f=>f.k==='ting'));assert.equal(g.players.get('s0').hits,0);
+  q.hp=1;assert.ok(shootAt(g,'s1',q));run(g,900);assert.ok(!g.ms.includes(q),'the drone is broken');assert.ok(g.fx.some(f=>f.k==='boom'&&f.w==='q'));
+  assert.equal(R.shieldOf(m,R.ePos(m,g.ct),g.ct,g.ms),null,'no shield any more');
+  assert.ok(shootAt(g,'s0',m));run(g,900);assert.equal(m.hp,2,'now it hits');
+  // it leaves by itself after its time
+  const q2=g.drone();run(g,C.SHIELD.IN+C.SHIELD.STAY+C.SHIELD.OUT+200);assert.ok(!g.ms.includes(q2));
+});
+
+test('thief UFO: locks onto a student with bullets; not broken in time it takes 2 of them, broken it takes nothing', () => {
+  const g=started(2);calm(g);const a=g.players.get('s0'),b=g.players.get('s1');a.ammo=7;b.ammo=0;
+  const t=g.thief();assert.equal(t.tg,'s0','goes for a student who has bullets');assert.ok(g.fx.some(f=>f.k==='thief'&&f.by==='s0'));
+  run(g,C.THIEF.IN+300);assert.ok(R.tPos(t,g.ct).lock>=0,'locked on');
+  run(g,C.THIEF.LOCK);assert.equal(a.ammo,5);assert.ok(g.fx.some(f=>f.k==='steal'&&f.by==='s0'&&f.w==='2'));
+  run(g,C.THIEF.OUT+200);assert.ok(!g.ms.includes(t),'gone with them');
+  const t2=g.thief('s0');run(g,C.THIEF.IN+300);t2.hp=1;b.ammo=3;assert.ok(shootAt(g,'s1',t2));run(g,1300);
+  assert.ok(!g.ms.includes(t2),'broken by a classmate');run(g,C.THIEF.LOCK);assert.equal(a.ammo,5,'nothing taken');
+});
+
+test('ghost meteor: seen ON ms, gone OFF ms; only a seen one can be hit', () => {
+  const g=started(1);calm(g);const m=rock(g,'o',600,200),G=C.GHOST;
+  let seen=0,n=0,tGone=null,tSeen=null;
+  for(let t=g.ct;t<g.ct+(G.ON+G.OFF)*5;t+=10){n++;const P=R.mPos(m,t);if(P.hid){if(tGone==null)tGone=t;}else{seen++;if(tSeen==null)tSeen=t;}}
+  assert.ok(Math.abs(seen/n-G.ON/(G.ON+G.OFF))<0.02,'seen about ON of the time');
+  const b={x:600,y:600,a:-Math.PI/2,t0:0,by:'s0'};
+  assert.equal(R.touch(b,R.mPos(m,tGone),tGone,g.ms,''),null,'a bullet passes through while it is gone');
+  assert.ok(R.touch(b,R.mPos(m,tSeen),tSeen,g.ms,''),'and hits while it is seen');
+});
+
+test('the new enemies come by wave (snake and thief from wave 2, drone and ghost in wave 3), never while the Meteor King is out; phones see them the same', () => {
+  const g=started(4);const B=R.waveBounds(g.len);
+  for(const p of g.players.values())p.ammo=5;
+  g.ct=B[1][0]-100;run(g,Math.max(C.SNAKE.FIRST,C.THIEF.FIRST)+1500);
+  assert.ok(g.ms.some(m=>m.k==='n'),'a snake in wave 2');assert.ok(g.ms.some(m=>m.k==='t'),'a thief UFO in wave 2');assert.ok(!g.ms.some(m=>m.k==='q'),'no drone yet');
+  g.ct=B[2][0]-100;run(g,C.SHIELD.FIRST+1500);assert.ok(g.ms.some(m=>m.k==='q'),'a drone in wave 3');
+  assert.ok(C.MIX[2].o>0&&!C.MIX[1].o,'ghosts in wave 3 only');
+  // the phones: the same paths from the snapshot
+  rock(g,'o',400,150);g.thief();const s=R.unpack(JSON.parse(JSON.stringify(g.snapshot())));
+  for(const m of g.ms.filter(m=>'ntqo'.includes(m.k))){const u=s.m.find(x=>x.id===m.id);assert.ok(u,m.k);
+    for(const dt of [0,700,2300]){const P=R.ePos(m,g.ct+dt),U=R.ePos(u,g.ct+dt);assert.ok(Math.hypot(P.x-U.x,P.y-U.y)<1.5,`${m.k} at +${dt}`);assert.equal(!!P.hid,!!U.hid);}}
+  assert.ok(s.m.some(u=>u.k==='t'&&u.tg),'the phone knows whose bullets the thief is after');
+  // the Meteor King: none of them come
+  assert.equal(g.ph,'play');g.ms=[];g.hull=1e6;g.ct=R.lenMs(g.len)-10;run(g,C.BOSS.WARN+200);assert.equal(g.stage,'boss');
+  g.ms=g.ms.filter(m=>m.k==='b');g.nextSnake=g.nextThief=g.nextShield=0;run(g,12000);
+  assert.ok(!g.ms.some(m=>'ntq'.includes(m.k)),'not with the King');
 });
 
 test('sound: every effect the game plays has a made-up version; listed sound files and pictures exist', () => {

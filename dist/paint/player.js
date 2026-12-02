@@ -214,7 +214,7 @@
     applyTurn();
   }
   // (phones draw at most 1.5 pixels a point: sharp enough, and much less work for a slow phone)
-  function resize(){const dpr=Math.min(coarse?1.5:2,devicePixelRatio||1);cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
+  function resize(){const dpr=Math.min(coarse?1.5:2,(devicePixelRatio||1)*(window.TouchGuard?TouchGuard.scale():1));cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
   addEventListener('resize',()=>applyTurn());
 
   /* ── The floor on this phone: the computer's floor, then my own newest steps on top (and where the others are heading) ── */

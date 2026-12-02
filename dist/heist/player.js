@@ -221,7 +221,7 @@
     if(document.body.classList.contains('playing')===on)return;
     document.body.classList.toggle('playing',on);$('#game').classList.toggle('hidden',!on);if(on){ui.classList.add('hidden');ui.dataset.key='';}applyTurn();
   }
-  function resize(){const dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
+  function resize(){const dpr=Math.min(2,(devicePixelRatio||1)*(window.TouchGuard?TouchGuard.scale():1));cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
   addEventListener('resize',()=>applyTurn());
 
   /* ── Controls ── The left thumb anywhere on the map: a joystick where it lands (8 directions). Tapping the vault next to

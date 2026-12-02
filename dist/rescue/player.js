@@ -154,12 +154,13 @@
     if(ph==='lobby'){closeAsk();myShots=[];}
   }
   /* What happened that this student should hear about. */
-  let lastFx=-1,waveAt=-1e9;const sparks=[];
-  const WAVE_NOTE={1:'第 1 波：陨石来袭！',2:'第 2 波：飞碟、黑洞陨石来袭！',3:'第 3 波：外星舰队来袭！'};
+  let lastFx=-1,waveAt=-1e9,tingAt=0;const sparks=[];
+  const WAVE_NOTE={1:'第 1 波：陨石来袭！',2:'第 2 波：飞碟、黑洞陨石、太空蛇来袭！',3:'第 3 波：外星舰队、护盾机、幽灵陨石来袭！'};
   function events(s){
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
     for(const f of s.fx){if(f.id<=lastFx)continue;const mineFx=f.by===myId();
-      if(f.k==='boom'){if(mineFx){R.sfx[f.w==='l'||f.w==='b'?'big':'boom']();buzz(f.w==='b'?200:25);if(f.w==='m'||f.w==='l')note(f.w==='l'?'击碎大陨石！':'击碎！','good');if(f.w==='b')note('最后一击！你击碎了陨石王！','gold');}
+      if(f.k==='boom'){if(f.w==='q')note(mineFx?'你打爆了护盾机！护盾没了':'护盾机爆了！护盾没了','good');if(f.w==='t'&&!mineFx)note('偷弹飞碟被打下来了！','good');
+        if(mineFx){R.sfx[f.w==='l'||f.w==='b'?'big':'boom']();buzz(f.w==='b'?200:25);if(f.w==='m'||f.w==='l')note(f.w==='l'?'击碎大陨石！':'击碎！','good');if(f.w==='t')note('你打下了偷弹飞碟！','good');if(f.w==='b')note('最后一击！你击碎了陨石王！','gold');}
         else if(f.w==='b'||f.w==='l')R.sfx.big();}
       else if(f.k==='hit'&&mineFx)R.sfx.hit();
       else if(f.k==='ring'){R.sfx.ring();buzz(Number(f.w)>=20?150:60);}
@@ -177,6 +178,12 @@
         if(mineFx){R.sfx.power();buzz(150);note(`⚡ 你拿到「${I.name}」！按住一直射，不用子弹`,'gold');}
         else{const who=S.p.find(p=>p.id===f.by);if(who)note(`${who.name} 拿到「${I.name}」`);}}
       else if(f.k==='nova'){if(mineFx)buzz(30);}
+      // the new enemies
+      else if(f.k==='snake'){R.sfx.snake();note('太空蛇来了！一节一节打掉它','bad');}
+      else if(f.k==='shield'){R.sfx.shield();note('护盾机来了！先打护盾机，陨石才打得动','bad');buzz(60);}
+      else if(f.k==='thief'){R.sfx.thief();if(mineFx){note('⚠ 偷弹飞碟锁定你了！快打它','bad');buzz([80,60,80]);}else{const who=S.p.find(p=>p.id===f.by);note('偷弹飞碟锁定 '+(who?who.name:'同学')+'！帮忙打它','bad');}}
+      else if(f.k==='steal'){if(mineFx&&Number(f.w)>0){R.sfx.steal();note('被偷走 '+f.w+' 发子弹！','bad');buzz(150);}}
+      else if(f.k==='ting'&&mineFx){if(now()-tingAt>150){tingAt=now();R.sfx.ting();}}
       else if(f.k==='warn'){note('⚠ 陨石王正在接近！','bad');R.sfx.warn();buzz(300);}
       else if(f.k==='king'){note('陨石王出现！全员集中火力！','bad');R.sfx.king();}}
     lastFx=Math.max(lastFx,top);
@@ -222,16 +229,26 @@
   const pending=()=>Math.max(0,shotN-(mine?.ln||0));
   const ammo=()=>Math.max(0,(mine?.ammo||0)-pending());
   const canShoot=()=>S&&S.ph==='play'&&mine&&$('#ask').classList.contains('hidden');
+  // Several fingers at once (2026-12-02: students tap fast, some with two thumbs): each finger aims on its own and shoots
+  // when it lets go; the aim line follows the newest finger. A tap too soon after the last shot (0.25 s apart) is not lost:
+  // it waits its turn (at most 4 waiting), so every tap fires.
+  const fingers=new Map();let waiting=[];
+  const newest=()=>{let f=null;for(const v of fingers.values())f=v;aim=f;};
   cv.addEventListener('pointerdown',e=>{
     if(!canShoot())return;e.preventDefault();R.sfx.unlock();
-    if(!mySkill()&&ammo()<=0){R.sfx.empty();openAsk();return;}
-    const a=aimAt(e);if(a==null)return;aim={id:e.pointerId,a};cv.setPointerCapture?.(e.pointerId);
+    if(!mySkill()&&ammo()-waiting.length<=0){if(!waiting.length){R.sfx.empty();openAsk();}return;}
+    const a=aimAt(e);if(a==null)return;fingers.set(e.pointerId,{id:e.pointerId,a});newest();cv.setPointerCapture?.(e.pointerId);
     if(mySkill())shoot(a);
   });
-  cv.addEventListener('pointermove',e=>{if(aim&&aim.id===e.pointerId){const a=aimAt(e);if(a!=null)aim.a=a;}});
+  cv.addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);if(f){const a=aimAt(e);if(a!=null)f.a=a;}});
   // (with a skill the shots already came while the finger was down: letting go just stops)
-  const release=e=>{if(!aim||aim.id!==e.pointerId)return;const a=aim.a;aim=null;if(e.type==='pointerup'&&!mySkill())shoot(a);};
+  const release=e=>{const f=fingers.get(e.pointerId);if(!f)return;fingers.delete(e.pointerId);newest();if(e.type==='pointerup'&&!mySkill())tapShot(f.a);};
   cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',release);
+  function tapShot(a){if(shoot(a))return;if(canShoot()&&waiting.length<4&&ammo()-waiting.length>0)waiting.push(a);}
+  setInterval(()=>{if(!waiting.length)return;if(!canShoot()||mySkill()){waiting=[];return;}if(now()-lastShotAt>=C.SHOT.COOL){const a=waiting.shift();if(!shoot(a))waiting=[];}},30);
+  // a finger that never came back up (the phone was locked, the app switched): forget it
+  const forget=()=>{fingers.clear();aim=null;waiting=[];};
+  addEventListener('blur',forget);document.addEventListener('visibilitychange',()=>{if(document.hidden)forget();});
   // Shots go to the teacher's computer together, every BUNDLE ms (longer in a big class): a class of 30 sending every shot on its
   // own went over the cloud's limit and everything lagged (2026-12-01). The phone still shows each shot at once.
   let outShots=[],outAt=0;
@@ -240,14 +257,15 @@
   let lastPew=0;
   function shoot(a){
     const sk=mySkill();
-    if(!canShoot()||(!sk&&ammo()<=0)||now()-lastShotAt<(sk?C.SKILL.RATE[sk]:C.SHOT.COOL))return;
-    const T=myTurret();if(!T)return;lastShotAt=now();
+    if(!canShoot()||(!sk&&ammo()<=0)||now()-lastShotAt<(sk?C.SKILL.RATE[sk]:C.SHOT.COOL))return false;
+    const T=myTurret();if(!T)return false;lastShotAt=now();
     const t=gameNow();if(!sk)shotN++;   // (skill shots use no bullet: they keep the number, so the count of bullets stays right)
     for(const b of R.makeShots(sk,T,a,t,S.m))myShots.push({id:'L'+(++myN),by:myId(),te:0,ck:t,...b});
     queueShot([Math.round(a*1000)/1000,Math.round(t),shotN]);
     if(sk==='laser'){if(now()-lastPew>380){lastPew=now();R.sfx.beam();}}else if(sk==='big')R.sfx.cannon();else if(!sk||now()-lastPew>100){lastPew=now();R.sfx.laser();}
     buzz(sk?4:6);
     if(!sk&&ammo()<=0)autoOpen();
+    return true;
   }
   // out of bullets: the card opens by itself (but not when that last bullet broke a skill orb: the skill is coming)
   function autoOpen(){setTimeout(()=>{if(mySkill()||ammo()>0||!canShoot())return;if(now()-orbHit<1500)return autoOpen();openAsk();},450);}
@@ -259,6 +277,7 @@
       while(!b.te&&b.ck<t){const s=Math.min(t,b.ck+14);b.ck=s;const P=R.bPos(b,s);
         if(R.offScreen(P)||s-b.t0>C.SHOT.LIFE){b.te=s;break;}
         const h=R.touch(b,P,s,S.m,S.lk);
+        if(h&&h[2]){b.te=s;sparks.push({id:-sparks.length-1,k:'ting',x:P.x,y:P.y,at:s});if(now()-tingAt>150){tingAt=now();R.sfx.ting();}break;}
         if(h){b.te=s;if(h[0].k==='k')orbHit=now();sparks.push({id:-sparks.length-1,k:'hit',x:P.x,y:P.y,at:s,w:h[0].k});
           if(b.bg)sparks.push({id:-sparks.length-1,k:'nova',x:P.x,y:P.y,at:s});}}
     }
@@ -274,7 +293,7 @@
   // (For 0.7 s after opening the card ignores touches: a student still tapping to shoot must not pick an answer by accident.)
   let armTimer=0;
   function openAsk(){if(!mine||S?.ph!=='play')return;const box=$('#ask');box.classList.remove('hidden');box.classList.add('arming');
-    clearTimeout(armTimer);armTimer=setTimeout(()=>box.classList.remove('arming'),700);aim=null;qKey='';drawAsk();}
+    clearTimeout(armTimer);armTimer=setTimeout(()=>box.classList.remove('arming'),700);fingers.clear();aim=null;waiting=[];qKey='';drawAsk();}
   function closeAsk(){$('#ask').classList.add('hidden');qKey='';}
   $('#reload').onclick=()=>{R.sfx.unlock();if($('#ask').classList.contains('hidden'))openAsk();else if(ammo()>0||mySkill())closeAsk();};
   function askState(){
@@ -373,7 +392,7 @@
 
   /* The wave bar (1 · 2 · 3 · King) and the big words in the middle: WAVE N when a wave starts, a countdown in the calm
      seconds before the next one (the same as the big screen, from the game clock). */
-  const WAVE_BIG={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞陨石来袭！'],3:['WAVE 3','外星舰队来袭！']};
+  const WAVE_BIG={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞陨石、太空蛇来袭！'],3:['WAVE 3','外星舰队、护盾机、幽灵陨石来袭！']};
   function waveBar(){
     const t=gameNow(),B=R.waveBounds(S.len),wi=R.waveInfo(t,S.len),segs=$('#hWaves').children;
     for(let i=0;i<3;i++){const [s,e]=B[i],f=R.clamp((t-(i?s:0))/((e-(i?s:0))||1),0,1);segs[i].firstChild.style.width=f*100+'%';segs[i].classList.toggle('on',S.st==='main'&&wi.wave===i+1);}
@@ -449,5 +468,5 @@
 
   findRooms();
   const ver=R.freshen(()=>!!room);if(ver)$('#ver').textContent='版本 '+ver;
-  if(local){window.__phone={get S(){return S;},get mine(){return mine;},id:myId,shoot,ammo,aimAtWorld:(x,y)=>{const T=myTurret();return T?R.aimLimit(Math.atan2(y-T.y,x-T.x)):null;},openAsk};}   // test mode only
+  if(local){window.__phone={get S(){return S;},get mine(){return mine;},id:myId,shoot,ammo,aimAtWorld:(x,y)=>{const T=myTurret();return T?R.aimLimit(Math.atan2(y-T.y,x-T.x)):null;},openAsk,aiming:()=>!!aim};}   // test mode only
 })();

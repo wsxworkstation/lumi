@@ -397,7 +397,7 @@
 
   /* ── Every frame ── */
   let last=now(),moveKey='0,0',moveAt=0,moveSeq=0,lastCount=-1,lastFrost='',wasSlow=false;
-  function resize(){const dpr=Math.min(2,devicePixelRatio||1);cv.width=GW()*dpr;cv.height=GH()*dpr;}
+  function resize(){const dpr=Math.min(2,(devicePixelRatio||1)*(window.TouchGuard?TouchGuard.scale():1));cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
   addEventListener('resize',()=>applyTurn());resize();
   function frame(){
     requestAnimationFrame(frame);

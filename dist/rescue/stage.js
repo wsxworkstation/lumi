@@ -8,11 +8,11 @@
   const R=root.RescueGame,C=R.C,W=C.W,H=C.H,RING=C.RING,TAU=Math.PI*2;
   const FONT='"Orbitron","Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
   // level 1 pink · level 2 orange · level 3 red · split purple · rage dark red · bomb yellow · golden · piece · alien bomb · UFO green · alien lime · King
-  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff',e:'#a6ff3d',h:'#9b4dff'};
+  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff',e:'#a6ff3d',h:'#9b4dff',n:'#3dffb5',q:'#4dd2ff',t:'#ff4fd8',o:'#c9d6ff'};
   // the five skills: name, English, colour (shared by the big screen, the phones and their HUD)
   const SKILL={spread:{name:'散弹',en:'SPREAD',col:'#2ef2ff'},rapid:{name:'连发',en:'RAPID',col:'#ffd23f'},laser:{name:'穿透雷射',en:'LASER',col:'#ff4fd8'},
     homing:{name:'追踪弹',en:'HOMING',col:'#3dff8a'},big:{name:'巨炮',en:'CANNON',col:'#ff8a3d'}};
-  const SPIN={s:1.6,f:2.4,m:0.9,l:0.45,p:1.2,r:1.8,x:1,g:2,d:0,b:0.12,h:0.8};
+  const SPIN={s:1.6,f:2.4,m:0.9,l:0.45,p:1.2,r:1.8,x:1,g:2,d:0,b:0.12,h:0.8,o:0.7};
 
   /* Pictures (Codex): put the files in ./img/ and list them here (key → file). Keys: bg (background), s m l p r x g f b
      (meteors by kind; b = the Meteor King), u (UFO), a0 a1 (alien, two frames), d (alien bomb). Until a picture has
@@ -57,7 +57,7 @@
     const g={q:1,cap,sum:0,n:0,at:0,
       track(ms,now){g.sum+=ms;g.n++;if(now-g.at<2000)return false;const avg=g.sum/g.n;g.sum=g.n=0;g.at=now;
         const old=g.q;if(avg>13)g.q=Math.max(0.5,g.q*0.8);else if(avg<5&&g.q<1)g.q=Math.min(1,g.q*1.12);return g.q!==old;},
-      dpr(){const d=Math.min(g.cap,root.devicePixelRatio||1);return Math.max(Math.min(1,d),d*g.q);},
+      dpr(){const d=Math.min(g.cap,(root.devicePixelRatio||1)*(root.TouchGuard?root.TouchGuard.scale():1));return Math.max(Math.min(1,d),d*g.q);},
       lite(players){return players>=16||g.q<0.95;}};
     return g;
   }
@@ -242,7 +242,99 @@
     if(P.k>0.75){const p=0.5+0.5*Math.sin(now/70);c.save();c.strokeStyle='#ff3d5a';c.globalAlpha=0.35+p*0.5;c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,26+p*4,0,TAU);c.stroke();c.restore();}
     return P;
   }
-  function meteor(c,m,ct,now){
+  /* ── The four new enemies (2026-12-02) ── program-drawn until Codex's pictures come (art keys n0/n1, q, t, o) */
+  // A space snake: one disc a segment, green and blue in turn; a segment with no segment in front of it is a head (red eyes,
+  // snapping jaws), so a snake broken in the middle has two heads. Drawn tail first, the head on top.
+  let heads=new Set();
+  function snakeSeg(c,m,ct,now){
+    const P=R.mPos(m,ct);if(P.hid)return P;
+    const Q=R.mPos(m,ct-140),a=Math.atan2(P.y-Q.y,P.x-Q.x),head=heads.has(m.id),r=C.KIND.n.r*(head?1.3:1),col=head||m.i%2===0?COL.n:'#2ee6ff';
+    const ex=Math.cos(a),ey=Math.sin(a),nx=-ey,ny=ex,pic=art(head?'n0':'n1');
+    if(pic){c.save();c.translate(P.x,P.y);c.rotate(a);c.drawImage(pic,-r*1.5,-r*1.5,r*3,r*3);c.restore();}
+    else{
+      c.save();c.fillStyle='#0f2b3a';c.beginPath();c.arc(P.x,P.y,r,0,TAU);c.fill();
+      c.globalCompositeOperation='lighter';glow(c,()=>{c.beginPath();c.arc(P.x,P.y,r,0,TAU);c.stroke();},col,head?2.6:2);
+      c.lineCap='round';
+      if(head){c.globalCompositeOperation='source-over';c.fillStyle='#ff3d5a';
+        for(const sd of [-1,1]){c.beginPath();c.arc(P.x+ex*r*0.3+nx*sd*r*0.42,P.y+ey*r*0.3+ny*sd*r*0.42,3.4,0,TAU);c.fill();}
+        c.globalCompositeOperation='lighter';c.strokeStyle=COL.n;c.lineWidth=2.6;const open=0.35+0.3*Math.sin(now/110);
+        for(const sd of [-1,1]){const bx=P.x+ex*r*0.75+nx*sd*r*0.45,by=P.y+ey*r*0.75+ny*sd*r*0.45;c.beginPath();c.moveTo(bx,by);c.lineTo(bx+Math.cos(a+sd*open)*r*0.85,by+Math.sin(a+sd*open)*r*0.85);c.stroke();}}
+      else{c.strokeStyle=col;c.globalAlpha=0.75;c.lineWidth=1.8;c.beginPath();c.moveTo(P.x-ex*r*0.35+nx*r*0.55,P.y-ey*r*0.35+ny*r*0.55);c.lineTo(P.x+ex*r*0.35,P.y+ey*r*0.35);c.lineTo(P.x-ex*r*0.35-nx*r*0.55,P.y-ey*r*0.35-ny*r*0.55);c.stroke();}
+      c.restore();}
+    if(P.k>0.8){const p=0.5+0.5*Math.sin(now/70);c.save();c.strokeStyle='#ff3d5a';c.globalAlpha=0.3+p*0.45;c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,r+9+p*3,0,TAU);c.stroke();c.restore();}
+    return P;
+  }
+  // A shield drone: a blue hexagon with three turning arms and a bright core; while its shield works, its reach is a turning
+  // dashed circle (the bubbles on what it protects are drawn after everything: shields()).
+  function drone(c,m,ct,now){
+    const P=R.qPos(m,ct),col=COL.q,rot=now/500,pic=art('q');
+    c.save();
+    if(P.on){c.globalCompositeOperation='lighter';c.strokeStyle=col;c.globalAlpha=0.25;c.lineWidth=2;c.setLineDash([10,12]);c.lineDashOffset=-now/40;
+      c.beginPath();c.arc(P.x,P.y,C.SHIELD.R,0,TAU);c.stroke();c.setLineDash([]);c.globalAlpha=1;c.globalCompositeOperation='source-over';}
+    if(pic)c.drawImage(pic,P.x-30,P.y-30,60,60);
+    else{const hex=()=>{c.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6+Math.PI/6;i?c.lineTo(P.x+Math.cos(a)*18,P.y+Math.sin(a)*18):c.moveTo(P.x+Math.cos(a)*18,P.y+Math.sin(a)*18);}c.closePath();};
+      hex();c.fillStyle='#0d2a44';c.fill();c.globalCompositeOperation='lighter';glow(c,()=>{hex();c.stroke();},col,2.2);
+      c.strokeStyle=col;c.lineWidth=2;for(let i=0;i<3;i++){const a=rot+i*TAU/3;c.beginPath();c.moveTo(P.x+Math.cos(a)*20,P.y+Math.sin(a)*20);c.lineTo(P.x+Math.cos(a)*29,P.y+Math.sin(a)*29);c.stroke();
+        c.fillStyle=col;c.beginPath();c.arc(P.x+Math.cos(a)*30,P.y+Math.sin(a)*30,3,0,TAU);c.fill();}
+      const k=0.6+0.4*Math.sin(now/140);c.fillStyle='#e8f8ff';c.globalAlpha=k;c.beginPath();c.arc(P.x,P.y,6,0,TAU);c.fill();c.globalAlpha=1;}
+    c.globalCompositeOperation='source-over';pips(c,P,24,m,col);c.restore();
+    return P;
+  }
+  // The shields: a bubble on every enemy a drone protects, and a thin beam from the drone to it
+  function shields(c,ms,ct,now){
+    const drones=ms.filter(m=>m.k==='q'&&ct>=m.t0&&R.qPos(m,ct).on);if(!drones.length)return;
+    c.save();c.globalCompositeOperation='lighter';
+    for(const e of ms){if(ct<e.t0||e.k==='q')continue;const P=R.ePos(e,ct);if(P.hid)continue;const q=R.shieldOf(e,P,ct,ms);if(!q)continue;const Q=R.qPos(q,ct),r=C.KIND[e.k].r+9;
+      c.strokeStyle=COL.q;c.globalAlpha=0.28;c.lineWidth=1.5;c.beginPath();c.moveTo(Q.x,Q.y);c.lineTo(P.x,P.y);c.stroke();
+      const hex=()=>{c.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6+now/900;i?c.lineTo(P.x+Math.cos(a)*r,P.y+Math.sin(a)*r):c.moveTo(P.x+Math.cos(a)*r,P.y+Math.sin(a)*r);}c.closePath();};
+      c.globalAlpha=0.16;c.fillStyle=COL.q;hex();c.fill();c.globalAlpha=0.75;glow(c,hex,COL.q,1.6);}
+    c.restore();
+  }
+  // A thief UFO: a magenta saucer with a claw; locked on, a beam reaches down to its student's turret, brighter and blinking
+  // as it is about to steal; leaving with the bullets, two little yellow bullets hang under it.
+  function thief(c,m,ct,now,who){
+    const P=R.tPos(m,ct),col=COL.t,T=who&&who.turret(m.tg)||{x:m.tx,y:m.ty},pic=art('t');
+    if(P.lock>=0){const k=P.lock,blink=k>0.65?0.55+0.45*Math.sin(now/40):1;
+      c.save();c.globalCompositeOperation='lighter';
+      const g=c.createLinearGradient(P.x,P.y,T.x,T.y);g.addColorStop(0,'rgba(255,79,216,'+((0.25+0.4*k)*blink)+')');g.addColorStop(1,'rgba(255,79,216,'+(0.05+0.2*k)+')');
+      c.fillStyle=g;c.beginPath();c.moveTo(P.x-12,P.y+8);c.lineTo(P.x+12,P.y+8);c.lineTo(T.x+30,T.y);c.lineTo(T.x-30,T.y);c.closePath();c.fill();
+      c.strokeStyle=col;c.globalAlpha=(0.4+0.5*k)*blink;c.lineWidth=2;c.beginPath();c.arc(T.x,T.y-4,30-k*10,0,TAU);c.stroke();
+      if(k>0.5){c.fillStyle='#ffe53d';for(let i=0;i<3;i++){const u=((now/500+i/3)%1);c.globalAlpha=0.9*(1-u);c.beginPath();c.arc(T.x+(P.x-T.x)*u,T.y-10+(P.y+14-T.y)*u,3,0,TAU);c.fill();}}
+      c.restore();}
+    c.save();
+    if(pic)c.drawImage(pic,P.x-40,P.y-22,80,44);
+    else{c.fillStyle='#3a1037';c.beginPath();c.ellipse(P.x,P.y+2,30,10,0,0,TAU);c.fill();
+      c.globalCompositeOperation='lighter';glow(c,()=>{c.beginPath();c.ellipse(P.x,P.y+2,30,10,0,0,TAU);c.stroke();},col,2.2);
+      glow(c,()=>{c.beginPath();c.arc(P.x,P.y-2,12,Math.PI,TAU);c.stroke();},'#ffd1f4',1.6);
+      c.strokeStyle=col;c.lineWidth=2.4;c.lineCap='round';const op=P.lock>=0?0.5+0.3*Math.sin(now/90):0.25;
+      for(const sd of [-1,1]){c.beginPath();c.moveTo(P.x+sd*5,P.y+11);c.lineTo(P.x+sd*(9+op*6),P.y+21);c.lineTo(P.x+sd*4,P.y+27);c.stroke();}}
+    if(P.gone&&m.done){c.globalCompositeOperation='source-over';c.fillStyle='#ffe53d';for(const dx of [-5,5]){c.fillRect(P.x+dx-2,P.y+18,4,9);}}
+    c.globalCompositeOperation='source-over';pips(c,{x:P.x,y:P.y-6},24,m,col);c.restore();
+    return P;
+  }
+  // A ghost meteor: a pale rock with dark eye holes; while it is gone only a faint dotted outline shows where it is
+  function ghost(c,m,ct,now){
+    const P=R.mPos(m,ct),r=C.KIND.o.r,rot=m.s*TAU+ct/1000*SPIN.o,sh=shapeOf(m),pic=art('o');
+    const path=()=>{c.beginPath();sh.forEach(([a,d],i)=>{const x=P.x+Math.cos(a+rot)*r*d,y=P.y+Math.sin(a+rot)*r*d;i?c.lineTo(x,y):c.moveTo(x,y);});c.closePath();};
+    c.save();
+    if(P.gh){c.globalAlpha=0.22;c.strokeStyle=COL.o;c.lineWidth=1.5;c.setLineDash([3,6]);path();c.stroke();c.restore();return P;}
+    // fading in, and flickering in its last 250 ms before it goes
+    const G=C.GHOST,cyc=G.ON+G.OFF,ph=((ct-m.t0+m.s*cyc)%cyc+cyc)%cyc,fade=Math.min(1,ph/120)*(ph>G.ON-250?0.55+0.45*Math.sin(now/25):1);
+    c.globalAlpha=fade;
+    if(pic){c.translate(P.x,P.y);c.rotate(rot);c.drawImage(pic,-r*1.3,-r*1.3,r*2.6,r*2.6);}
+    else{path();c.fillStyle='#2b3157';c.fill();c.fillStyle='#0b0d22';for(const sd of [-1,1]){c.beginPath();c.ellipse(P.x+sd*r*0.32,P.y-r*0.1,r*0.17,r*0.24,0,0,TAU);c.fill();}
+      c.globalCompositeOperation='lighter';glow(c,()=>{path();c.stroke();},COL.o,2.2);}
+    c.restore();
+    c.save();c.globalAlpha=fade;pips(c,P,r,m,COL.o);
+    if(P.k>0.78){const p=0.5+0.5*Math.sin(now/70);c.strokeStyle='#ff3d5a';c.globalAlpha=0.35+p*0.5;c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,r+16+p*4,0,TAU);c.stroke();}
+    c.restore();
+    return P;
+  }
+  function meteor(c,m,ct,now,who){
+    if(m.k==='n')return snakeSeg(c,m,ct,now);
+    if(m.k==='q')return drone(c,m,ct,now);
+    if(m.k==='t')return thief(c,m,ct,now,who);
+    if(m.k==='o')return ghost(c,m,ct,now);
     if(m.k==='u')return ufo(c,m,ct,now);
     if(m.k==='a')return alien(c,m,ct,now);
     if(m.k==='e')return diver(c,m,ct,now);
@@ -343,9 +435,9 @@
     const spr=(k,s0,s1,life,{col,sx=1,sy=1,a0=1,rot=true}={})=>{const pic=col?tinted(k,col):art(k);if(!pic)return false;const t=age/life;if(t>=1||t<0)return true;
       const d=s0+(s1-s0)*(1-Math.pow(1-t,2.4));c.save();if(!col&&k!=='fx-spark')c.globalCompositeOperation='source-over';c.translate(f.x,f.y);if(rot)c.rotate((f.id*2.39)%TAU);c.scale(sx,sy);c.globalAlpha=a0*(1-Math.pow(t,1.7));c.drawImage(pic,-d/2,-d/2,d,d);c.restore();c.globalAlpha=1;return true;};
     if(f.k==='hit'){if(!spr('fx-spark',12,34,240))burst(6,18,COL[f.w]||'#fff',260);}
-    else if(f.k==='boom'){const big={b:5,l:2.2,u:1.8,m:1.5,p:1.3,a:1.2}[f.w]||1,col=COL[f.w]||'#fff';
+    else if(f.k==='boom'){const big={b:5,l:2.2,u:1.8,t:1.7,q:1.6,m:1.5,p:1.3,a:1.2,n:0.8}[f.w]||1,col=COL[f.w]||'#fff';
       if(age<120){c.globalAlpha=(1-age/120)*0.8;c.fillStyle='#fff';c.beginPath();c.arc(f.x,f.y,22*big,0,TAU);c.fill();c.globalAlpha=1;}
-      const r=(C.KIND[f.w]||{r:20}).r,pk=f.w==='b'||f.w==='l'?'fx-big':f.w==='u'?'fx-ufo':f.w==='a'||f.w==='e'||f.w==='d'?'fx-alien':'fx-boom';
+      const r=(C.KIND[f.w]||{r:20}).r,pk=f.w==='b'||f.w==='l'?'fx-big':f.w==='u'||f.w==='t'||f.w==='q'?'fx-ufo':f.w==='a'||f.w==='e'||f.w==='d'?'fx-alien':'fx-boom';
       if(spr(pk,r*1.4,r*(f.w==='b'?5:4.6)+20,f.w==='b'?1100:f.w==='l'?800:600))spr('fx-ring',r,r*5.2+30,650,{col,a0:0.8});
       else{burst(10+Math.round(big*4),60*big,col,700*Math.min(2,big));wave(55*big,col,600*Math.min(2,big));}
       if(f.w==='b'||f.w==='l')shake=Math.max(0,(1-age/700))*(f.w==='b'?16:6);}
@@ -355,6 +447,9 @@
     else if(f.k==='laser'){const tx=Number(f.w)||f.x,ty=R.ringY(tx),k=age/420;if(k<1){const beam=()=>{c.beginPath();c.moveTo(f.x,f.y+8);c.lineTo(tx,ty);c.stroke();};
         c.globalAlpha=1-k;glow(c,beam,'#ff3d5a',6*(1-k)+1);c.strokeStyle='#fff';c.lineWidth=2;c.globalAlpha=(1-k)*0.9;beam();c.globalAlpha=1;}
       const g2={...f,x:tx,y:ty};effect(c,{...g2,k:'spark'},ct,now);}
+    else if(f.k==='ting'){wave(20,COL.q,320,2.5);burst(5,16,'#e8f8ff',260,1.6);}
+    else if(f.k==='steal'){const n=Number(f.w)||0,T=who&&who.turret(f.by);if(age<1400)text(c,n?'偷走 '+n+' 发！':'没东西可偷',f.x,f.y-34-age/40,{size:22,color:COL.t,alpha:1-age/1400});
+      if(T&&n&&age<600){const u=age/600;c.fillStyle='#ffe53d';for(let i=0;i<n;i++){const v=Math.max(0,u-i*0.15);c.globalAlpha=1-v;c.fillRect(T.x+(f.x-T.x)*v-2+i*6,T.y-14+(f.y+18-T.y)*v,4,9);}c.globalAlpha=1;}}
     else if(f.k==='spark'){if(!spr('fx-spark',16,60,450))burst(10,40,'#ff8a3d',500);}
     else if(f.k==='blast'){if(spr('fx-blast',70,C.BLAST.R*2.3,750))spr('fx-ring',60,C.BLAST.R*2.2,700,{col:'#ffd400'});else{const k=age/700;if(k<1){c.fillStyle=`rgba(255,212,0,${0.35*(1-k)})`;c.beginPath();c.arc(f.x,f.y,C.BLAST.R*Math.min(1,k*2.5),0,TAU);c.fill();}
       wave(C.BLAST.R,'#ffd400',700,5);burst(18,C.BLAST.R*0.9,'#ff8a3d',650,3);}if(age<1100)text(c,'轰！',f.x,f.y-30-age/30,{size:30,color:'#ffd400',alpha:1-age/1100});
@@ -394,15 +489,21 @@
       const flash=V.fx.some(f=>f.k==='ring'&&V.ct-f.at<140);
       ring(ctx,V.hull,flash,now);
       const taken=!!o.me&&o.lk===o.me;
-      for(const m of V.ms)if(V.ct>=m.t0){if(m.k==='k')orb(ctx,m,V.ct,now,taken);else meteor(ctx,m,V.ct,now);}
       const n=V.ps.length,col=new Map(),spacing=n>1?900/(n-1):200,turrets=new Map(),size=R.clamp(spacing/70,0.6,1.35);
+      V.ps.forEach((p,i)=>turrets.set(p.id,{T:R.turretAt(i,n),name:p.name}));
+      const who={turret:id=>turrets.get(id)?.T,name:id=>turrets.get(id)?.name};
+      // snakes: a head is a segment with nobody in front of it; tails are drawn first
+      const alive=new Set(),segs=[];for(const m of V.ms)if(m.k==='n'&&V.ct>=m.t0){alive.add(m.sn+':'+m.i);segs.push(m);}
+      heads=new Set(segs.filter(m=>!alive.has(m.sn+':'+(m.i-1))).map(m=>m.id));
+      segs.sort((a,b)=>b.i-a.i);for(const m of segs)snakeSeg(ctx,m,V.ct,now);
+      for(const m of V.ms)if(V.ct>=m.t0&&m.k!=='n'){if(m.k==='k')orb(ctx,m,V.ct,now,taken);else meteor(ctx,m,V.ct,now,who);}
+      shields(ctx,V.ms,V.ct,now);
       // who just fired (a flash at the muzzle)
       const shot=new Map();for(const b of V.bs.concat(o.mine||[]))if(b.t0<=V.ct&&V.ct-b.t0<90)shot.set(b.by,Math.max(shot.get(b.by)||0,1-(V.ct-b.t0)/90));
-      V.ps.forEach((p,i)=>{const T=R.turretAt(i,n),c=C.COLORS[p.col]||'#fff',me=p.id===o.me;col.set(p.id,c);turrets.set(p.id,{T,name:p.name});
+      V.ps.forEach((p,i)=>{const T=R.turretAt(i,n),c=C.COLORS[p.col]||'#fff',me=p.id===o.me;col.set(p.id,c);
         if(p.sk&&V.ct<p.sk.t1)aura(ctx,T,p.sk,p.sk.t1-V.ct,now,size);
         turret(ctx,T,c,me&&o.aim!=null?o.aim:p.aim??-Math.PI/2,me,p.away,now,shot.get(p.id)||0,size);
         if(me||n<=24||i%2===0)label(ctx,p.name,T.x,Math.min(H-9,T.y+16*size*(me?1.15:1)+(me?12:10)),c,Math.max(34,Math.min(110,spacing*(n>24?2:1)-6)),me);});
-      const who={turret:id=>turrets.get(id)?.T,name:id=>turrets.get(id)?.name};
       // my aim line
       if(o.aim!=null&&o.me&&col.has(o.me)){const i=V.ps.findIndex(p=>p.id===o.me),T=R.turretAt(i,n),c=col.get(o.me);
         ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=c;ctx.globalAlpha=0.55;ctx.lineWidth=2;ctx.setLineDash([10,9]);ctx.lineDashOffset=-now/30;
