@@ -226,7 +226,10 @@
      behind (its picture grows with the gems), a bob while walking, a lean and speed lines while dashing. */
   function thiefPicture(c,P,now,o,col,pic){
     const face=(P.fx??1)<-0.05?-1:1,walking=!!P.mv&&!P.stunned;
-    c.save();c.translate(P.x,P.y);if(o.scale)c.scale(o.scale,o.scale);if(P.away)c.globalAlpha=0.4;if(P.ghost)c.globalAlpha=0.32;
+    // (2026-12-03) a higher level: a bigger thief (8 % a level) and a ring under the feet in the level's colour
+    const lv=P.lvl||1,big=o.scale||(1+(lv-1)*0.08);
+    c.save();c.translate(P.x,P.y);if(big!==1)c.scale(big,big);if(P.away)c.globalAlpha=0.4;if(P.ghost)c.globalAlpha=0.32;
+    if(lv>1&&!P.ghost)levelRing(c,lv,now);
     if(P.boosting){c.fillStyle=col;for(let i=1;i<=3;i++){c.globalAlpha=(P.ghost?0.12:0.28)/i;c.beginPath();c.ellipse(-(P.fx??1)*i*9,-(P.fy??0)*i*9-10,12,20,0,0,TAU);c.fill();}c.globalAlpha=P.ghost?0.32:P.away?0.4:1;}
     c.fillStyle='rgba(10,12,45,.5)';c.beginPath();c.ellipse(0,17,16,5,0,0,TAU);c.fill();
     if(o.me){const r=22+Math.sin(now/200)*2;c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2.5;c.beginPath();c.ellipse(0,17,r,r*0.38,0,0,TAU);c.stroke();}
@@ -237,7 +240,7 @@
       g.addColorStop(0,`rgba(255,220,80,${0.45+k*0.2})`);g.addColorStop(1,'rgba(255,200,60,0)');c.fillStyle=g;c.beginPath();c.arc(0,-8,R+14,0,TAU);c.fill();
       c.strokeStyle=`rgba(255,226,110,${0.6+k*0.3})`;c.lineWidth=2.5;c.beginPath();c.ellipse(0,17,R*0.85,R*0.32,0,0,TAU);c.stroke();}
     const bob=walking?-Math.abs(Math.sin(now/90))*3:Math.sin(now/500+P.x)*0.6;
-    if((P.lvl||1)>=4&&!P.ghost)flame(c,0,-44+bob,now,P.x);
+    if((P.lvl||1)>=4&&!P.ghost)flame(c,0,-36+bob,now,P.x);
     const sack=art('sack');
     if(P.bag>0&&sack){const d=18+Math.min(26,Math.sqrt(P.bag)*6.5);c.drawImage(sack,-face*(12+d*0.2)-d/2,-14-d/2+bob*0.6,d,d);}
     c.save();c.translate(0,17+bob);if(P.dashing)c.rotate(face*0.14);if(P.stunned)c.rotate(Math.sin(now/90)*0.12);c.scale(face,1);c.drawImage(pic,-32,-58.5,64,64);c.restore();
@@ -247,7 +250,21 @@
       if(sh){c.globalAlpha=k;c.drawImage(sh,P.x-32,P.y-44,64,64);c.globalAlpha=1;}
       else{c.strokeStyle='rgba(120,240,255,'+(0.5+k*0.3)+')';c.lineWidth=2.5;c.beginPath();c.arc(P.x,P.y-12,28,0,TAU);c.stroke();}}
     if(o.noTags)return;
-    tags(c,P,now,o,col,P.y-46);
+    tags(c,P,now,o,col,P.y-46-(big-1)*58);
+  }
+  const LV_COL=['','','#5ee7ff','#c08bff','#ff7a2d'];
+  // the ring under a levelled-up thief: Lv2 blue, Lv3 violet, Lv4 fire (turning dashes and flickering)
+  function levelRing(c,lv,now){
+    const col=LV_COL[lv],k=0.6+0.4*Math.sin(now/260),R=24+lv*2;
+    c.save();c.globalCompositeOperation='lighter';
+    const g=c.createRadialGradient(0,17,4,0,17,R+6);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(0.7,col+'55');g.addColorStop(1,'rgba(0,0,0,0)');
+    c.fillStyle=g;c.beginPath();c.ellipse(0,17,R+6,(R+6)*0.38,0,0,TAU);c.fill();
+    c.strokeStyle=col;c.globalAlpha=0.55+0.45*k;c.lineWidth=lv>=4?4:3;
+    if(lv>=3){c.setLineDash([10,6]);c.lineDashOffset=-now/40;}
+    c.beginPath();c.ellipse(0,17,R,R*0.36,0,0,TAU);c.stroke();c.setLineDash([]);
+    if(lv>=4)for(let i=0;i<6;i++){const a=now/500+i*TAU/6,x=Math.cos(a)*R,y=17+Math.sin(a)*R*0.36,h=8+4*Math.sin(now/90+i);
+      c.fillStyle='rgba(255,150,40,.8)';c.beginPath();c.moveTo(x-3,y);c.quadraticCurveTo(x,y-h,x+3,y);c.fill();}
+    c.restore();
   }
   // Lv4: fire on the head (flickering tongues, drawn in code)
   function flame(c,x,y,now,seed){
@@ -271,7 +288,7 @@
     const lv=P.lvl||1,nm=P.name.length>10?P.name.slice(0,9)+'…':P.name;
     label(c,nm,P.x,P.y+29,{size:12,color:o.me?'#fff':shade(col,0.35)});
     if(lv>1){c.font=`800 12px ${FONT}`;const w=c.measureText(nm).width;const bx=P.x+w/2+4;
-      c.fillStyle=['','','#5ee7ff','#c08bff','#ff7a2d'][lv];rr(c,bx,P.y+22,26,14,7);c.fill();label(c,'Lv'+lv,bx+13,P.y+29.5,{size:10,color:'#14173a',weight:900,stroke:null});}
+      c.fillStyle=LV_COL[lv];rr(c,bx,P.y+22,26,14,7);c.fill();label(c,'Lv'+lv,bx+13,P.y+29.5,{size:10,color:'#14173a',weight:900,stroke:null});}
     if(P.bag>0){const t=String(P.bag),w=22+t.length*8;c.fillStyle='#ffd23f';rr(c,P.x-w/2,top-10,w,20,10);c.fill();c.strokeStyle='#7a4a00';c.lineWidth=2;c.stroke();
       gem(c,P.x-w/2+10,top,5);label(c,t,P.x+5,top+0.5,{size:13,color:'#4a2a00',weight:900,stroke:null});top-=22;}
     if(o.leader){const p=Math.sin(now/180)>0,t='悬赏 +'+(o.bounty||C.BOUNTY.BASE),w=70;c.fillStyle=p?'#ff3d5a':'#d4143a';rr(c,P.x-w/2,top-11,w,22,6);c.fill();c.strokeStyle='#ffe066';c.lineWidth=2;c.stroke();

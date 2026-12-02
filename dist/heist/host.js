@@ -291,7 +291,7 @@
     setHtml($('#phase'),g.ph==='pause'?'暂停中':ph==='count'?'准备':ph==='end'?'结束':left<=C.LAST?'最后冲刺':'行动中');
     $('#clock').classList.toggle('hot',ph==='play'&&left<=C.LAST);
     const rich=[...g.players.values()].sort((a,b)=>(b.score||0)-(a.score||0)||a.seq-b.seq).slice(0,5);
-    setHtml($('#board'),rich.map((p,i)=>`<span class="rk ${p.id===g.leader?'wanted':''}" style="--c:${colorOf(p)}"><em>${i+1}</em><b>${esc(p.name)}</b><i class="gem"></i>${p.score||0}</span>`).join(''));
+    setHtml($('#board'),rich.map((p,i)=>`<span class="rk ${p.id===g.leader?'wanted':''}" style="--c:${colorOf(p)}"><em>${i+1}</em><b>${esc(p.name)}</b>${(p.lvl||1)>1?`<small class="lv lv${p.lvl}">Lv${p.lvl}</small>`:''}<i class="gem"></i>${p.score||0}</span>`).join(''));
     $('#pause').textContent=g.ph==='pause'?'继续':'暂停';
     let show=ph==='play'&&now-bannerAt<4500?bannerTxt:'';
     if(!show&&ph==='play'&&ev&&g.ct>=ev.t0){const E=EVS[ev.k];show=`<b>${E.ico} ${E.name}</b> ${E.tip} · ${Math.max(0,Math.ceil((ev.t1-g.ct)/1000))}`;}

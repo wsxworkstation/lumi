@@ -351,3 +351,5 @@ body.host{height:auto;min-height:100vh}
 #replay .rp-head small{font-size:.55em;color:#c9d0ff;margin-left:12px}
 #replay .rp-cap{font:800 min(2.6vw,26px) "Noto Sans SC",sans-serif;color:#fff}
 #replay .rp-skip{position:absolute;right:18px;top:16px}
+.rk .lv{margin-left:4px;padding:0 5px;border-radius:6px;font:900 11px var(--read);color:#14173a}
+.rk .lv2{background:#5ee7ff}.rk .lv3{background:#c08bff}.rk .lv4{background:#ff7a2d}
