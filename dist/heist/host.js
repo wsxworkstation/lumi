@@ -145,7 +145,7 @@
     if(!inGame){drawPlayers();showLast();}
   }
   function phaseChanged(was,ph){
-    if(ph==='end'){save();const hl=game.end?.outcome==='time'?game.end.hl:[];if(hl.length)replay(hl,()=>showEnd(false));else showEnd(false);}
+    if(ph==='end'){showEnd(false);save();}   // (the 今晚最精彩 replay was taken out: 「怪怪的」, 2026-12-03)
     else if(ph==='play'&&was==='count')G.sfx.go();
     if(ph==='lobby'||was==='lobby')view();
   }
