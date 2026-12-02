@@ -441,14 +441,15 @@
         g.font='900 28px "Rubik","Noto Sans SC",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#1b1830';g.fillText('×3',0,2);
       }else{g.globalAlpha=0.55+0.45*Math.sin(t/120);g.strokeStyle='#ffc21a';g.lineWidth=4;g.setLineDash([14,9]);g.lineDashOffset=-t/30;rrect(g,x,y,ww,hh,14);g.stroke();}
       g.restore();}
+    // 狂喷时间: the whole yard shifts through bright colours, with a glowing rainbow frame
+    if(ev.k==='rain'&&ct>=ev.s&&ct<ev.e){const h=(t/12)%360,fade=Math.min(1,(ct-ev.s)/400,(ev.e-ct)/400);g.save();g.globalAlpha=0.26*fade;
+      const gr=g.createLinearGradient(OX,OY,OX+C.AW,OY+C.AH);for(let k=0;k<=4;k++)gr.addColorStop(k/4,`hsl(${(h+k*90)%360},100%,60%)`);
+      g.fillStyle=gr;g.fillRect(OX,OY,C.AW,C.AH);g.globalAlpha=0.9*fade;g.lineWidth=10;g.strokeStyle=gr;g.strokeRect(OX+5,OY+5,C.AW-10,C.AH-10);g.restore();}
     if(ev.k==='storm'&&ct<ev.s){const [x0,y0,x1,y1]=ev.d;g.save();g.beginPath();g.rect(OX,OY,C.AW,C.AH);g.clip();g.globalAlpha=0.22+0.12*Math.sin(t/120);g.strokeStyle='#2a3a66';g.lineCap='round';g.lineWidth=C.EVENT.STORM.R*2;
       g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.globalAlpha=0.9;g.strokeStyle='#fff';g.lineWidth=3;g.setLineDash([14,10]);g.lineDashOffset=-t/20;g.stroke();g.restore();}
   }
   function evOver(g,ev,ct,evT,t){
     if(!ev)return;
-    if(ev.k==='rain'&&ct>=ev.s&&ct<ev.e){g.save();g.strokeStyle='rgba(120,200,255,.75)';g.lineWidth=2;g.beginPath();
-      for(let i=0;i<70;i++){const sx=(hash(i*7+1)%1000)/1000,sy=((hash(i*13+5)%1000)/1000+t/700)%1;const x=OX+sx*C.AW,y=OY+sy*C.AH;g.moveTo(x,y);g.lineTo(x-5,y+14);}
-      g.stroke();g.restore();}
     if(ev.k==='storm'&&evT>=ev.s&&evT<ev.e){const q=window.PaintGame.stormAt(ev,evT),R=C.EVENT.STORM.R;g.save();
       g.fillStyle='rgba(20,24,50,.28)';g.beginPath();g.ellipse(q.x,q.y+10,R,R*0.6,0,0,TAU);g.fill();
       g.strokeStyle='rgba(150,210,255,.8)';g.lineWidth=2;g.beginPath();for(let i=0;i<16;i++){const a=hash(i*3+9)%100/100*TAU,d=(hash(i*5+2)%100)/100*R*0.8,y=((t/300+i/16)%1)*R;g.moveTo(q.x+Math.cos(a)*d,q.y-R*0.5+y);g.lineTo(q.x+Math.cos(a)*d-4,q.y-R*0.5+y+12);}g.stroke();
