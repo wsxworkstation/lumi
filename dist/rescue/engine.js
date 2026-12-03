@@ -234,7 +234,7 @@
   // the whale: its facing (dir) and whether its mouth is open; the mouth is in front of it
   function whaleAt(m,t){const V=C.BV.whale,e=t-m.t0,k=clamp(e/Math.max(1,m.t1-m.t0),0,1),a=e/16000*TAU+m.s*TAU,dir=Math.cos(a)>=0?1:-1;
     const x=600+420*Math.sin(a),y=Math.min(175,-140+e/1500*315)+26*Math.sin(e/3100)+200*Math.pow(k,1.4),ph=e%V.MOUTH,open=e>3000&&ph>=V.MOUTH-V.OPEN;
-    return {x,y,k,dir,open,mx:x+dir*115,my:y+14};}
+    return {x,y,k,dir,open,mx:x+dir*135,my:y+12};}
   function bossPos(m,t){
     const bv=m.bv||'king';if(bv==='king')return mPos(m,t);
     const e=t-m.t0,k=clamp(e/Math.max(1,m.t1-m.t0),0,1);

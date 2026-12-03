@@ -24,7 +24,11 @@
     'fx-boom':'fx-boom.png','fx-big':'fx-big.png','fx-ufo':'fx-ufo.png','fx-alien':'fx-alien.png','fx-blast':'fx-blast.png','fx-nova':'fx-nova.png',
     'fx-gold':'fx-gold.png','fx-hit':'fx-hit.png','fx-ring':'fx-ring.png','fx-spark':'fx-spark.png','fx-warp':'fx-warp.png',
     // the fourth batch (design-samples/star-ring-foes-2026-12-03/): ice meteor, lightning meteor, space rift and their effects
-    i:'i.png',z:'z.png',v:'v.png','fx-ice':'fx-ice.png','fx-zap':'fx-zap.png','fx-rift':'fx-rift.png','ice-shell':'ice-shell.png'};
+    i:'i.png',z:'z.png',v:'v.png','fx-ice':'fx-ice.png','fx-zap':'fx-zap.png','fx-rift':'fx-rift.png','ice-shell':'ice-shell.png',
+    // the bosses (Codex, 2026-12-03); c.png (the eye's charge orb) still to come: program-drawn until then
+    'boss-rift':'boss-rift.png','boss-mother':'boss-mother.png','boss-eye-open':'boss-eye-open.png','boss-eye-shut':'boss-eye-shut.png',
+    'boss-snake-head':'boss-snake-head.png','boss-snake-body':'boss-snake-body.png','boss-snake-tail':'boss-snake-tail.png',
+    'boss-whale':'boss-whale.png','boss-whale-open':'boss-whale-open.png',w:'w.png',y:'y.png','fx-ring-cool':'fx-ring-cool.png'};
   const ART=new Map();let artRev=0;
   if(typeof Image==='function'&&typeof document!=='undefined'){const src=document.currentScript?.src||location.href,base=new URL('./img/',src),v=new URL(src).searchParams.get('v');
     // a picture that fails (slow classroom Wi-Fi, or the site being published just then) is tried again, up to 6 times
@@ -426,7 +430,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       if(e>1500)hudRing(c,P.x,P.y,150,k,left,now);
       const p=art(Math.floor(now/140)%2&&art('boss-rift-2')?'boss-rift-2':'boss-rift');
       c.save();if(P.hid)c.globalAlpha=0.25;
-      if(p)pic2(c,p,P.x,P.y,330,132);
+      if(p)pic2(c,p,P.x,P.y,420,168);
       else{const fake={id:-m.id,s:m.s,x0:0,y0:0,t0:m.t0,t1:m.t1,big:1};c.translate(P.x,P.y);c.rotate(Math.PI/2);c.scale(2.1,2.1);riftDraw(c,fake,ct,now);}
       c.restore();
       // its own lightning: bolts jumping out of both ends and the edges
@@ -460,15 +464,17 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     if(m.bv==='eye'){
       const x=P.x,y=P.y,open=P.open,ph=P.ph,ok=open?Math.min(1,ph/220,(V.OPEN-ph)/220):0;
       // the accretion disc: glowing rings turning both ways, lightning veins
-      c.save();c.globalCompositeOperation='lighter';
+      const p=art(ok>0.4?'boss-eye-open':'boss-eye-shut');
+      if(!p){c.save();c.globalCompositeOperation='lighter';
       const AG=c.createRadialGradient(x,y,40,x,y,150);AG.addColorStop(0,'rgba(255,61,140,.0)');AG.addColorStop(0.45,'rgba(255,90,180,.35)');AG.addColorStop(0.75,'rgba(123,77,255,.25)');AG.addColorStop(1,'rgba(60,20,160,0)');
       c.fillStyle=AG;c.beginPath();c.ellipse(x,y,150,100,0,0,TAU);c.fill();
       for(let i=0;i<(LITE?3:6);i++){c.strokeStyle=['#ff8a3d','#ff3df0','#c86bff','#7b4dff','#4dd2ff','#ff5c8a'][i];c.globalAlpha=0.55-i*0.06;c.lineWidth=6-i*0.6;
         c.beginPath();c.ellipse(x,y,128-i*7,80-i*5,now/(1200+i*260)*(i%2?-1:1),0.3,TAU-0.9);c.stroke();}
-      c.restore();
+      c.restore();}
+      else{c.save();c.globalCompositeOperation='lighter';const AG=c.createRadialGradient(x,y,60,x,y,150);AG.addColorStop(0,open?'rgba(255,61,90,.35)':'rgba(200,107,255,.25)');AG.addColorStop(1,'rgba(80,0,200,0)');
+        c.fillStyle=AG;c.beginPath();c.arc(x,y,150,0,TAU);c.fill();c.restore();}
       if(!LITE&&Math.floor(now/180)%3===0)for(let i=0;i<2;i++){const r=R.rng(Math.floor(now/180)+i*7),a=r()*TAU;bolt(c,x+Math.cos(a)*80,y+Math.sin(a)*52,x+Math.cos(a)*150,y+Math.sin(a)*100,Math.floor(now/90)+i,'#ff6bf0',2,now,5);}
-      const p=art(ok>0.4?'boss-eye-open':'boss-eye-shut');
-      if(p){c.save();if(!open)c.globalAlpha=0.9;pic2(c,p,x,y,210,210);c.restore();}
+      if(p){c.save();c.translate(x,y);c.rotate(Math.sin(now/1400)*0.04);const s=1+0.03*Math.sin(now/300);c.drawImage(p,-110*s,-110*s,220*s,220*s);c.restore();}
       else{c.save();
         const SG=c.createRadialGradient(x,y,10,x,y,90);SG.addColorStop(0,'#2a0b3e');SG.addColorStop(1,'#0e0620');c.fillStyle=SG;c.beginPath();c.ellipse(x,y,92,60,0,0,TAU);c.fill();
         if(ok>0){c.save();c.beginPath();c.ellipse(x,y,84,52*ok,0,0,TAU);c.clip();
@@ -489,7 +495,9 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       const body=R.snakeBody(m,ct),hp=art('boss-snake-head'),bp=art('boss-snake-body');
       // body from the tail forward, so the head is on top
       for(let i=body.length-1;i>=0;i--){const B=body[i],s=1-i/(body.length+4)*0.45,r=C.BV.snake.BODY*s;
-        if(bp){pic2(c,bp,B.x,B.y,r*2.2,r*2.2);continue;}
+        const tp=i===body.length-1&&body.length>2?art('boss-snake-tail'):null;
+        if(tp){const Q=body[i-1],a=Math.atan2(B.y-Q.y,B.x-Q.x)+Math.PI;c.save();c.translate(B.x,B.y);c.rotate(a);c.drawImage(tp,-r*1.3,-r*1.3,r*2.6,r*2.6);c.restore();continue;}
+        if(bp){c.save();c.translate(B.x,B.y);c.rotate(now/900+i);c.drawImage(bp,-r*1.45,-r*1.45,r*2.9,r*2.9);c.restore();continue;}
         c.save();const G=c.createRadialGradient(B.x-r*0.3,B.y-r*0.3,2,B.x,B.y,r);G.addColorStop(0,'#3a6a8a');G.addColorStop(1,'#0d1f3a');c.fillStyle=G;c.beginPath();c.arc(B.x,B.y,r,0,TAU);c.fill();
         c.globalCompositeOperation='lighter';glow(c,()=>{c.beginPath();c.arc(B.x,B.y,r,0,TAU);},i%2?'#3dffb5':'#4dd2ff',1.8);
         c.fillStyle='#3dffb5';c.globalAlpha=0.6+0.4*Math.sin(now/150-i*0.6);c.beginPath();c.arc(B.x,B.y,r*0.32,0,TAU);c.fill();c.restore();}
