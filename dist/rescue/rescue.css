@@ -362,3 +362,11 @@ body.host{height:auto;min-height:100vh}
 .res-phone .res-stats{grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}
 .res-phone .st{padding:10px 6px}.res-phone .st b{font-size:28px}.res-phone .st em{font:700 11.5px var(--read);font-style:normal;color:#ffd23f}
 .res-class{margin:4px 0 12px;font:700 13.5px var(--read);color:#c6ccf5}.res-class b{color:#fff}
+/* (2026-12-03) the moment a skill comes: a big sign in the middle, which skill and "hold to fire" */
+.sk-big{position:absolute;left:50%;top:44%;z-index:40;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:.1em;
+  padding:.5em 1.4em .6em;border-radius:1em;background:rgba(20,16,60,.82);border:3px solid var(--sk,#ffd84d);box-shadow:0 0 28px var(--sk,#ffd84d);
+  color:#fff;text-align:center;opacity:0;transform:translate(-50%,-50%) scale(.6);transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+.sk-big.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.sk-big img{width:64px;height:64px}
+.sk-big b{font-size:34px;color:var(--sk,#ffd84d);text-shadow:0 0 12px var(--sk,#ffd84d)}
+.sk-big span{font-size:17px;font-weight:700}

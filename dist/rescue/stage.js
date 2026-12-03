@@ -195,12 +195,12 @@
   const INV=[['..x.....x..','...x...x...','..xxxxxxx..','.xx.xxx.xx.','xxxxxxxxxxx','x.xxxxxxx.x','x.x.....x.x','...xx.xx...'],
              ['..x.....x..','x..x...x..x','x.xxxxxxx.x','xxx.xxx.xxx','xxxxxxxxxxx','.xxxxxxxxx.','..x.....x..','.x.......x.']];
   function alien(c,m,ct,now){
-    const P=R.aPos(m,ct),col=COL.a,f=Math.abs(Math.floor(now/400+m.ox/62))%2,frame=INV[f],s=3,pic=art('a'+f);
-    if(pic){c.drawImage(pic,P.x-22,P.y-17,44,33);c.save();pips(c,P,16,m,col);c.restore();return P;}
+    const P=R.aPos(m,ct),col=COL.a,f=Math.abs(Math.floor(now/400+m.ox/62))%2,frame=INV[f],s=4.4,pic=art('a'+f);
+    if(pic){c.drawImage(pic,P.x-32,P.y-24,64,48);c.save();pips(c,P,23,m,col);c.restore();return P;}
     c.save();c.globalCompositeOperation='lighter';c.fillStyle=col;c.shadowColor=col;c.shadowBlur=0;
-    c.globalAlpha=0.35;c.fillRect(P.x-19,P.y-14,38,27);c.globalAlpha=1;
-    frame.forEach((row,y)=>{for(let x=0;x<row.length;x++)if(row[x]==='x')c.fillRect(P.x-16.5+x*s,P.y-12+y*s,s,s);});
-    pips(c,P,16,m,col);c.restore();
+    c.globalAlpha=0.35;c.fillRect(P.x-28,P.y-20,56,40);c.globalAlpha=1;
+    frame.forEach((row,y)=>{for(let x=0;x<row.length;x++)if(row[x]==='x')c.fillRect(P.x-24.2+x*s,P.y-17.6+y*s,s,s);});
+    pips(c,P,23,m,col);c.restore();
     return P;
   }
   /* A black hole swirl: dark centre, three glowing spiral arms turning (the black hole meteor's face and its warp). */
@@ -236,10 +236,10 @@
     c.save();c.globalCompositeOperation='lighter';const tr=c.createLinearGradient(Q.x,Q.y,P.x,P.y);tr.addColorStop(0,'rgba(0,0,0,0)');tr.addColorStop(1,col);
     c.strokeStyle=tr;c.globalAlpha=0.7;c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(Q.x+(Q.x-P.x)*2,Q.y+(Q.y-P.y)*2);c.lineTo(P.x,P.y);c.stroke();c.restore();
     c.save();c.translate(P.x,P.y);c.rotate(tilt);
-    if(pic)c.drawImage(pic,-22,-17,44,33);
-    else{c.globalCompositeOperation='lighter';c.fillStyle=col;INV[f].forEach((row,y)=>{for(let x=0;x<row.length;x++)if(row[x]==='x')c.fillRect(-16.5+x*3,-12+y*3,3,3);});}
+    if(pic)c.drawImage(pic,-31,-23,62,46);
+    else{c.globalCompositeOperation='lighter';c.fillStyle=col;INV[f].forEach((row,y)=>{for(let x=0;x<row.length;x++)if(row[x]==='x')c.fillRect(-23.1+x*4.2,-16.8+y*4.2,4.2,4.2);});}
     c.restore();
-    if(P.k>0.75){const p=0.5+0.5*Math.sin(now/70);c.save();c.strokeStyle='#ff3d5a';c.globalAlpha=0.35+p*0.5;c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,26+p*4,0,TAU);c.stroke();c.restore();}
+    if(P.k>0.75){const p=0.5+0.5*Math.sin(now/70);c.save();c.strokeStyle='#ff3d5a';c.globalAlpha=0.35+p*0.5;c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,34+p*4,0,TAU);c.stroke();c.restore();}
     return P;
   }
   /* ── The four new enemies (2026-12-02) ── program-drawn until Codex's pictures come (art keys n0/n1, q, t, o) */

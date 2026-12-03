@@ -77,10 +77,10 @@
       f:{r:11,hp:1,T:[6500,8500],dmg:3,pts:1},       // a piece of a broken one
       d:{r:8,hp:1,T:[0,0],dmg:2,pts:1},              // an alien's bomb, falling straight down
       u:{r:26,hp:3,T:[0,0],dmg:0,pts:5},             // UFO
-      a:{r:17,hp:2,T:[0,0],dmg:8,pts:2},             // alien
+      a:{r:25,hp:2,T:[0,0],dmg:8,pts:2},             // alien
       b:{r:95,hp:0,T:[80000,80000],dmg:60,pts:30},   // the Meteor King
       k:{r:26,hp:1,T:[0,0],dmg:0,pts:0},             // a skill orb (never hurts the base)
-      e:{r:17,hp:1,T:[5000,6500],dmg:3,pts:1},      // an alien escaping from a broken UFO: dives at the base
+      e:{r:24,hp:1,T:[5000,6500],dmg:3,pts:1},      // an alien escaping from a broken UFO: dives at the base
       h:{r:24,hp:4,T:[18000,22000],dmg:8,pts:4},    // black hole meteor: warps once, at half
       n:{r:15,hp:1,T:[0,0],dmg:2,pts:1},            // a space snake's segment
       q:{r:22,hp:0,T:[0,0],dmg:0,pts:4},            // shield drone (hits from the class size)
@@ -99,7 +99,8 @@
     // Skill shots don't count in shots / hits (the teacher's hit rate stays honest); what they break counts.
     // spread: three bullets in a fan · rapid: a machine gun · laser: a beam through everything in line · homing: bullets curve to
     // the enemy nearest the aim · big: a big shell, 2 hits and 1 to everything near it.
-    SKILL:{FIRST:12000,EVERY:30000,FAST:20000,CROSS:[9000,11000],T:6000,
+    SKILL:{FIRST:8000,EVERY:16000,FAST:11000,CROSS:[9000,11000],T:4000,   // (2026-12-03 teacher: more orbs, shorter skills, anyone may take the next one)
+     
       RATE:{spread:280,rapid:110,laser:200,homing:220,big:380},SPREAD:0.17,LASER:180,HOME:0.9,BIG:{R:15,DMG:2,SPLASH:95}},
     SKILLS:['spread','rapid','laser','homing','big'],
     MAXM:22,GAP:800,GOLD_GAP:25000,FLOOR:2,FLOOR_GAP:1400,   // at least 2 (+1 per 3 students) things in the sky
@@ -338,7 +339,7 @@
       m.hp-=n;
       if(m.hp>0){if(m.k==='r'&&!m.rt)enrage(m);fx('hit',M.x,M.y,by,m.k);if(m.k==='h'&&!m.w&&m.hp<=m.max/2)warp(m,by);return;}
       // a skill orb: its skill goes to whoever broke it, at once
-      if(m.k==='k'){g.ms.splice(g.ms.indexOf(m),1);if(p){p.sk={k:m.sk,t1:g.ct+C.SKILL.T};p.skills=(p.skills||0)+1;g.lk=p.id;}fx('skill',M.x,M.y,by,m.sk);return;}
+      if(m.k==='k'){g.ms.splice(g.ms.indexOf(m),1);if(p){p.sk={k:m.sk,t1:g.ct+C.SKILL.T};p.skills=(p.skills||0)+1;}fx('skill',M.x,M.y,by,m.sk);return;}
       g.tally.kills++;g.tally.score+=C.KIND[m.k].pts;if(p)p.kills++;
       g.ms.splice(g.ms.indexOf(m),1);fx('boom',M.x,M.y,by,m.k);
       if(m.k==='l')for(const dx of [-60,60])spawn('f',{x:M.x,y:M.y},M.x+dx*3);
@@ -395,7 +396,7 @@
     function fleet(){
       // its size follows the class: more students and a class doing well → a bigger fleet
       const F=C.FLEET,n=clamp(Math.round((2+crew()/4)*clamp(g.D/C.DIRECTOR.START,0.6,1.3)),3,10),cols=Math.min(5,n),id=g.id++,gx=600+(rnd()-0.5)*160,gy=-30;
-      for(let i=0;i<n;i++){const col=i%cols,row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),ox=(col-(inRow-1)/2)*62,oy=-row*52;
+      for(let i=0;i<n;i++){const col=i%cols,row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),ox=(col-(inRow-1)/2)*84,oy=-row*68;
         const reach=Math.max(5000,(ringY(gx+ox)-(gy+oy))/F.DOWN*1000);
         g.ms.push({id:g.id++,k:'a',fl:id,gx,gy,ga:F.SWAY,gw:F.PERIOD,gv:F.DOWN,ox,oy,x0:gx+ox,y0:gy+oy,x1:gx+ox,y1:ringY(gx+ox),t0:g.ct,t1:g.ct+reach+30000,s:rnd(),hp:C.KIND.a.hp,max:C.KIND.a.hp});}
       g.fleets.push({id,next:g.ct+F.DROP});g.nextFleet=g.ct+F.EVERY*slowness();fx('fleet',gx,0);

@@ -173,9 +173,9 @@
       else if(f.k==='laser'){R.sfx.zap();buzz(40);}
       else if(f.k==='blast'){R.sfx.blast();buzz(mineFx?120:40);if(mineFx)note('轰！连旁边的一起炸掉了','gold');}
       else if(f.k==='rage'){R.sfx.rage();}
-      else if(f.k==='orb'){R.sfx.orb();note(S.lk===myId()?'技能球来了（你刚拿过，这颗让给别人）':'⚡ 技能球来了！打中就是你的','gold');}
+      else if(f.k==='orb'){R.sfx.orb();note('⚡ 技能球来了！打中就是你的','gold');}
       else if(f.k==='skill'){const I=SK[f.w]||SK.spread;
-        if(mineFx){R.sfx.power();buzz(150);note(`⚡ 你拿到「${I.name}」！按住一直射，不用子弹`,'gold');}
+        if(mineFx){R.sfx.power();buzz(150);closeAsk();skBig(f.w);}
         else{const who=S.p.find(p=>p.id===f.by);if(who)note(`${who.name} 拿到「${I.name}」`);}}
       else if(f.k==='nova'){if(mineFx)buzz(30);}
       // the new enemies
@@ -292,10 +292,10 @@
   let qKey='',busyAns=false,ansAt=0,needAt=0,flash=null;
   // (For 0.7 s after opening the card ignores touches: a student still tapping to shoot must not pick an answer by accident.)
   let armTimer=0;
-  function openAsk(){if(!mine||S?.ph!=='play')return;const box=$('#ask');box.classList.remove('hidden');box.classList.add('arming');
+  function openAsk(){if(!mine||S?.ph!=='play'||mySkill())return;const box=$('#ask');box.classList.remove('hidden');box.classList.add('arming');
     clearTimeout(armTimer);armTimer=setTimeout(()=>box.classList.remove('arming'),700);fingers.clear();aim=null;waiting=[];qKey='';drawAsk();}
   function closeAsk(){$('#ask').classList.add('hidden');qKey='';}
-  $('#reload').onclick=()=>{R.sfx.unlock();if($('#ask').classList.contains('hidden'))openAsk();else if(ammo()>0||mySkill())closeAsk();};
+  $('#reload').onclick=()=>{R.sfx.unlock();if(mySkill()){closeAsk();return;}if($('#ask').classList.contains('hidden'))openAsk();else if(ammo()>0||mySkill())closeAsk();};
   function askState(){
     if(!mine)return 'none';
     if(flash&&now()<flash.until)return 'flash:'+flash.n;   // "right! +3" for a moment, then the next question
@@ -380,9 +380,14 @@
   }
 
   /* My skill: a badge at the top (its name, "hold to fire", the time running down); a note when it runs out. */
-  let badgeSk='';
+  let badgeSk='',skBigT=0;
+  // (2026-12-03 teacher) a skill is used, not saved: the moment it comes a big sign says which, and the answer card stays shut
+  function skBig(k){const I=SK[k]||SK.spread,el=$('#skBig');if(!el)return;el.style.setProperty('--sk',I.col);
+    el.innerHTML=`<img src="./img/sk-${k}.png" alt="" onerror="this.remove()"><b>${I.name}</b><span>按住屏幕一直射！不用子弹</span>`;
+    el.className='sk-big show';clearTimeout(skBigT);skBigT=setTimeout(()=>{el.className='sk-big';},1800);}
   function skillBadge(){
     const sk=mySkill(),el=$('#skill');
+    if(sk&&!$('#ask').classList.contains('hidden'))closeAsk();
     if(sk!==badgeSk){
       if(badgeSk&&!sk&&S?.ph==='play')note(ammo()>0?'技能结束了':'技能结束了，答题装弹吧');
       badgeSk=sk;el.classList.toggle('hidden',!sk);

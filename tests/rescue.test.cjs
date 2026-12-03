@@ -251,7 +251,7 @@ test('robots play whole games to the end', () => {
 // a skill orb that stays at (x,y)
 function still(o,g,x,y){Object.assign(o,{x0:x,y0:y,x1:x,y1:y,t0:g.ct,t1:g.ct+60000});return o;}
 const fireUp=(g,id,a=-Math.PI/2)=>g.input({k:'fire',id,a,t:g.ct,n:1});
-test('skill orbs: one drifts across now and then; whoever breaks it gets its skill at once; not the same student twice in a row', () => {
+test('skill orbs: one drifts across now and then; whoever breaks it gets its skill at once; the same student may take the next one too (2026-12-03)', () => {
   const g=started(2,5);calm(g);
   run(g,C.WARM+C.SKILL.FIRST+100-g.ct);
   const o=g.ms.find(m=>m.k==='k');assert.ok(o&&C.SKILLS.includes(o.sk),'an orb with a skill');assert.ok(g.fx.some(f=>f.k==='orb'));
@@ -260,12 +260,11 @@ test('skill orbs: one drifts across now and then; whoever breaks it gets its ski
   const left=g.hull;run(g,o.t1-g.ct+100);assert.equal(g.hull,left);assert.ok(!g.ms.includes(o));
   // the next one: s0 breaks it and gets its skill at once
   const o2=still(g.orb('laser'),g,300,250);shootAt(g,'s0',o2);run(g,1000);
-  const p=g.players.get('s0');assert.ok(!g.ms.includes(o2));assert.equal(p.sk.k,'laser');assert.equal(g.lk,'s0');
+  const p=g.players.get('s0');assert.ok(!g.ms.includes(o2));assert.equal(p.sk.k,'laser');
   assert.ok(g.fx.some(f=>f.k==='skill'&&f.by==='s0'&&f.w==='laser'));
   assert.ok(g.skillOf(p));run(g,C.SKILL.T);assert.ok(!g.skillOf(p),'the skill lasts a few seconds');
-  // the next orb: s0's bullets pass through it, s1 can take it
-  const o3=still(g.orb('big'),g,600,250);p.ammo=3;p.lastT=-1e9;shootAt(g,'s0',o3);run(g,1000);assert.ok(g.ms.includes(o3),"s0 can't take two in a row");
-  shootAt(g,'s1',o3);run(g,1000);assert.ok(!g.ms.includes(o3));assert.equal(g.players.get('s1').sk.k,'big');assert.equal(g.lk,'s1');
+  // the next orb: s0 may take it again
+  const o3=still(g.orb('big'),g,600,250);p.ammo=3;p.lastT=-1e9;shootAt(g,'s0',o3);run(g,1000);assert.ok(!g.ms.includes(o3),'s0 takes a second one');assert.equal(p.sk.k,'big');
   // an orb never takes the place of a meteor in the director's count, and a bomb's blast leaves it alone
   assert.notEqual(g.orb().sk,'big','a different skill from the last orb');
 });
