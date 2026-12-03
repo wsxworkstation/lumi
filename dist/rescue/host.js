@@ -248,7 +248,7 @@
   // the new enemies say what to do on the big screen when they come
   function newEnemy(f,g){const who=g.players.get(f.by);
     newTxt=f.k==='rift'?'<b>时空裂缝</b> 10 秒内打碎它，不然怪陨石会冲出来！':f.k==='snake'?'<b>太空蛇</b> 一节一节打掉它！':f.k==='shield'?'<b>护盾机</b> 先打护盾机，陨石才打得动！':'<b>偷弹飞碟</b> 锁定 '+esc(who?who.name:'同学')+'，快帮忙打它！';newAt=performance.now();}
-  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp',snake:'snake',shield:'shield',thief:'thief',steal:'steal',ice:'ice',chain:'chain',shock:'shock',rift:'rift',riftopen:'riftopen',riftok:'riftok',stare:'zap',bstop:'riftok',bjump:'warp',charge:'warn'};
+  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp',snake:'snake',shield:'shield',thief:'thief',steal:'steal',ice:'ice',chain:'chain',shock:'shock',rift:'rift',riftopen:'riftopen',riftok:'riftok',stare:'zap',bstop:'riftok',bjump:'warp',charge:'warn',minis:'ufo',tail:'snake',spout:'gold',gulp:'warp',spit:'riftopen'};
   // what each wave brings (the big words in the middle when it starts)
   const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞、太空蛇、冰冻、闪电、时空裂缝！'],3:['WAVE 3','外星舰队、护盾机、幽灵陨石来袭！']};
   /* The wave bar (1 · 2 · 3 · King, each filling up) and the big words: WAVE N when a wave starts, a countdown in the calm
@@ -298,6 +298,9 @@
     else if(g.stage==='boss'&&now-fleetAt<3500)banner=`<b>外星舰队</b> 来支援${BN}了！`;
     else if(g.stage==='boss'&&g.boss&&g.bv==='mother'&&Array.isArray(g.boss.cg))banner=`<b>母舰充能中</b> 3 秒内全班打中 ${g.boss.cg[1]} 发就能打断！`;
     else if(g.stage==='boss'&&g.boss&&g.bv==='eye'&&R.ePos(g.boss,g.ct).open&&g.ct-g.boss.t0>1500)banner='<b>魔眼睁开了</b> 快打！闭眼时打不到';
+    else if(g.stage==='boss'&&g.boss&&g.bv==='whale'&&R.whaleAt(g.boss,g.ct).open)banner='<b>太空鲸张嘴了</b> 别往嘴巴打，子弹会被吞掉！';
+    else if(g.stage==='boss'&&g.boss&&g.bv==='snake'&&g.ct-g.boss.t0<6000)banner='<b>太空巨蛇王</b> 只有头打得动，身体会挡子弹！';
+    else if(g.stage==='boss'&&g.boss&&g.bv==='eye'&&g.ms.some(m=>m.k==='c'))banner='<b>能量球在变大</b> 满了会打基地，快打掉它！';
     else if(g.stage==='boss'&&g.boss&&g.bv==='rift'&&R.C.BV.rift.BURST-((g.ct-g.boss.t0)%R.C.BV.rift.BURST)<5000)banner='<b>裂缝要爆发了</b> 准备清怪陨石！';
     else if(ph==='play'&&now-newAt<3500)banner=newTxt;
     setHtml($('#banner'),banner);$('#banner').classList.toggle('hidden',!banner);$('#banner').classList.toggle('hot',g.stage==='warn');$('#banner').classList.toggle('low',g.stage==='boss');

@@ -470,7 +470,7 @@ test('space rift (wave 2 on): broken in time, everyone gets bullets; not, it ope
 });
 
 test('boss choice and test boss: the chosen boss comes 3 s in; phones place it the same; each boss attacks and can be stopped', () => {
-  for(const bv of ['king','rift','mother','eye']){
+  for(const bv of ['king','rift','mother','eye','snake','whale']){
     const g=game(5);for(let i=0;i<4;i++)g.join('s'+i,'S'+i);g.bossPick=bv;g.test=true;g.start();
     assert.equal([...g.players.values()][0].ammo,C.AMMO.MAX);
     run(g,C.COUNT+C.TEST.IN+200);assert.equal(g.stage,'boss');assert.equal(g.boss.bv,bv);
@@ -490,4 +490,18 @@ test('boss choice and test boss: the chosen boss comes 3 s in; phones place it t
   for(let i=0;i<300&&!Array.isArray(m.boss.cg);i++)run(m,50);
   assert.ok(Array.isArray(m.boss.cg));m.boss.cg[2]=m.boss.cg[1]-1;const p=m.players.get('a');p.ammo=9;p.lastT=-1e9;
   m.ms=[m.boss];m.fleets=[];assert.ok(shootAt(m,'a',m.boss));run(m,1200);assert.ok(m.fx.some(f=>f.k==='bstop'));assert.equal(m.boss.cg,0);
+});
+
+test('serpent king: the body blocks bullets; space whale: an open mouth swallows bullets and spits meteors back', () => {
+  const g=game(9);g.join('a','A');g.bossPick='snake';g.test=true;g.start();run(g,C.COUNT+C.TEST.IN+6000);g.ms=[g.boss];
+  const body=R.snakeBody(g.boss,g.ct);assert.ok(body.length>5);
+  const P=R.bPos({x:body[4].x,y:body[4].y+200,a:-Math.PI/2,t0:0},0);const hp=g.boss.hp;
+  assert.equal(R.touch({x:0,y:0,a:0,t0:0},body[4],g.ct,g.ms,'')[2],g.boss);assert.ok(P);assert.equal(g.boss.hp,hp);
+  const w=game(10);w.join('a','A');w.bossPick='whale';w.test=true;w.start();run(w,C.COUNT+C.TEST.IN+200);w.boss.hp=w.boss.max=999;
+  for(let i=0;i<400&&!R.whaleAt(w.boss,w.ct).open;i++)run(w,50);
+  const W=R.whaleAt(w.boss,w.ct);assert.ok(W.open);w.ms=[w.boss];
+  const p=w.players.get('a');p.ammo=9;p.lastT=-1e9;const T=w.turret('a');
+  assert.ok(w.input({k:'fire',id:'a',a:Math.atan2(W.my-T.y,W.mx-T.x),t:w.ct,n:1}));run(w,700);
+  assert.ok(w.fx.some(f=>f.k==='gulp'));assert.equal(w.boss.hp,999);
+  run(w,C.BV.whale.OPEN+200);assert.ok(w.fx.some(f=>f.k==='spit'));
 });

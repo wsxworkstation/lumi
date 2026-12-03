@@ -74,11 +74,19 @@
     //        the class lands NEED hits in that time to stop it, or the base takes DMG.
     //  eye: the black hole eye — open OPEN ms (only then it can be hit), shut SHUT ms (it lets out meteors); each time it opens
     //        the class lands NEED hits before it shuts, or it stares at the base (DMG).
-    BOSSES:['king','rift','mother','eye'],
+    //  snake: the serpent king — a long body wriggles across the sky; only the head can be hurt (the body blocks bullets);
+    //        its tail throws meteors every SPIT ms.
+    //  whale: the space whale — swims back and forth; golden meteors fall from its back every GOLD ms; every MOUTH ms its
+    //        mouth opens for OPEN ms and swallows bullets near it (GULP px), then spits meteors back (one per 3 swallowed, at most 5).
+    // (2026-12-03 the teacher: the mothership and the eye were too weak — the mothership now fires slow missiles (w) and lets out
+    //  mini UFOs (y) instead of a fleet; the eye, while shut, grows charge orbs (c) beside it that hit the base when full unless broken.)
+    BOSSES:['king','rift','mother','eye','snake','whale'],
     BV:{king:{n:'陨石王',e:'METEOR KING',hp:1},
       rift:{n:'巨大时空裂缝',e:'GIANT RIFT',hp:1.15,SPIT:2800,BURST:17000,BN:[6,10],JUMP:700},
-      mother:{n:'外星母舰',e:'MOTHERSHIP',hp:1.1,FLEET:22000,LASER:9000,CH:3000,DMG:7,NEED:0.5},
-      eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:1,OPEN:3200,SHUT:2600,DMG:7,NEED:0.5}},
+      mother:{n:'外星母舰',e:'MOTHERSHIP',hp:1,MISSILE:2600,MINI:9000,MINIS:2,LASER:9000,CH:3000,DMG:7,NEED:0.5},
+      eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:0.6,OPEN:3200,SHUT:2600,DMG:5,NEED:0.35,ORB:{T:6000,N:1,HP:0.22}},
+      snake:{n:'太空巨蛇王',e:'SERPENT KING',hp:0.75,SEG:12,LAG:260,SPIT:3500,R:46,BODY:30},
+      whale:{n:'太空鲸',e:'SPACE WHALE',hp:1.9,GOLD:12000,MOUTH:11000,OPEN:3200,GULP:210,R:110}},
     TEST:{IN:3000,HITS:7},   // test boss: the boss comes 3 s in; its health as if every student hit 7 times a minute
     BOSS:{WARN:4000,T:80000,SPIT:4000,DMG:60,RATE:0.95,PER:2,FLEETS:[25000,50000],DIFF:{easy:1,std:1.3,hard:1.6}},   // two alien fleets come to help the King (s after it appears)
     // D: hits' worth of meteors per student per minute, checked every 5 s against the last 20 s: the base lost over HURT % → ×EASE,
@@ -109,7 +117,10 @@
       o:{r:21,hp:2,T:[17000,21000],dmg:6,pts:3},    // ghost meteor
       i:{r:22,hp:3,T:[17000,21000],dmg:6,pts:3},    // ice meteor: broken, it freezes everything near it (ICE)
       z:{r:20,hp:2,T:[18000,22000],dmg:6,pts:4},    // lightning meteor: jumps sideways now and then; broken, lightning chains on (ZAP)
-      v:{r:46,hp:0,T:[0,0],dmg:0,pts:6}},           // space rift: break it in time or it opens (RIFT)
+      v:{r:46,hp:0,T:[0,0],dmg:0,pts:6},           // space rift: break it in time or it opens (RIFT)
+      w:{r:12,hp:1,T:[9500,11500],dmg:4,pts:1},     // the mothership's slow missile
+      y:{r:18,hp:2,T:[9000,11000],dmg:5,pts:2},     // a mini UFO from the mothership: zigzags down to the base
+      c:{r:30,hp:0,T:[0,0],dmg:6,pts:3}},           // the eye's charge orb: grows beside it; full, it hits the base           // space rift: break it in time or it opens (RIFT)
     RAGE:0.35,                                       // hit once, a rage meteor covers the rest of its way in 35 % of the time
     BLAST:{R:150,DMG:2},                             // a bomb meteor's blast: 2 hits to everything within 150
     // UFO: flies in, stops 3 times; at each stop it locks onto the ring for 2 s, then fires (DMG to the base) unless broken
@@ -139,7 +150,7 @@
   const ease=k=>k*k*(3-2*k);
   /* ── Paths ── A meteor flies from (x0,y0) to a point on the ring, swaying a little (golden ones a lot). A rage meteor that
      was hit at rt (at rk of its way) covers the rest by its new t1. */
-  const SWAY={g:70,b:40,l:12,d:0,f:14,p:18,k:45,e:30,h:26,o:20};
+  const SWAY={w:0,y:110,c:0,g:70,b:40,l:12,d:0,f:14,p:18,k:45,e:30,h:26,o:20};
   const along=(x0,y0,x1,y1,k,s,A,f)=>{const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy)||1,w=Math.sin(k*Math.PI*f+s*6.283)*A*Math.sin(k*Math.PI);return {x:x0+dx*k-dy/len*w,y:y0+dy*k+dx/len*w,k};};
   // frozen time (an ice meteor): while frozen an enemy's own clock stands still (fz: [from, to] in game time)
   const frz=(m,t)=>{if(!m.fz)return t;let s=t;for(const [a,b] of m.fz){if(t>=b)s-=b-a;else if(t>a)s-=t-a;}return s;};
@@ -215,6 +226,15 @@
   /* The bosses: where each one is (the same on the phones: from its start, its health and the jump time jt). */
   const bossCyc=()=>C.BV.eye.OPEN+C.BV.eye.SHUT;
   function riftSpot(m,q){return {x:Math.round(260+hash(m.s,q*3+1)*680),y:Math.round(140+hash(m.s,q*3+2)*130)};}
+  const rOf=m=>m.k==='b'?(C.BV[m.bv]?.R||C.KIND.b.r):C.KIND[m.k].r;
+  // the serpent king: where its head was at time t (its body follows the same way, LAG ms behind each)
+  function snakeAt(m,t){const e=t-m.t0,k=clamp(e/Math.max(1,m.t1-m.t0),0,1);
+    return {x:600+430*Math.sin(e/9500*TAU+m.s*TAU),y:Math.min(150,-120+e/1500*270)+80*Math.sin(e/4300*TAU)+240*Math.pow(k,1.3),k};}
+  function snakeBody(m,t){const V=C.BV.snake,out=[];for(let i=1;i<=V.SEG;i++){const u=t-i*V.LAG;if(u<m.t0)break;out.push(snakeAt(m,u));}return out;}
+  // the whale: its facing (dir) and whether its mouth is open; the mouth is in front of it
+  function whaleAt(m,t){const V=C.BV.whale,e=t-m.t0,k=clamp(e/Math.max(1,m.t1-m.t0),0,1),a=e/16000*TAU+m.s*TAU,dir=Math.cos(a)>=0?1:-1;
+    const x=600+420*Math.sin(a),y=Math.min(175,-140+e/1500*315)+26*Math.sin(e/3100)+200*Math.pow(k,1.4),ph=e%V.MOUTH,open=e>3000&&ph>=V.MOUTH-V.OPEN;
+    return {x,y,k,dir,open,mx:x+dir*115,my:y+14};}
   function bossPos(m,t){
     const bv=m.bv||'king';if(bv==='king')return mPos(m,t);
     const e=t-m.t0,k=clamp(e/Math.max(1,m.t1-m.t0),0,1);
@@ -224,6 +244,8 @@
     if(bv==='mother'){const yy=Math.min(175,-120+e/1500*295);return {x:600+340*Math.sin(e/11000*TAU+m.s*TAU)*Math.min(1,e/2500),y:yy+220*Math.pow(k,1.4),k};}
     if(bv==='eye'){const c=bossCyc(),ph=((e%c)+c)%c,open=e>=1500&&ph<C.BV.eye.OPEN;
       const o={x:600+220*Math.sin(e/13000*TAU+m.s*TAU),y:Math.min(210,-120+e/1500*330)+40*Math.sin(e/7000*TAU)+120*k,k,open,ph};if(!open)o.hid=true;return o;}
+    if(bv==='snake')return snakeAt(m,t);
+    if(bv==='whale')return whaleAt(m,t);
     return mPos(m,t);
   }
   const ePos=(m,t)=>m.k==='b'?bossPos(m,t):m.k==='u'?uState(m,t):m.k==='a'?aPos(m,t):m.k==='q'?qPos(m,t):m.k==='t'?tPos(m,t):m.k==='v'?vPos(m,t):mPos(m,t);
@@ -268,8 +290,9 @@
   // a third item: the shield drone it bounced off (no hit)
   function touch(b,P,s,ms,lk){
     const br=b.bg?C.SKILL.BIG.R:C.SHOT.R;
-    for(const m of ms){if(m.hp<=0||s<m.t0||(m.k==='k'&&b.by===lk))continue;const M=ePos(m,s),r=C.KIND[m.k].r+br;if(M.hid)continue;
-      if((M.x-P.x)**2+(M.y-P.y)**2<=r*r){const q=shieldOf(m,M,s,ms);return q?[m,M,q]:[m,M];}}
+    for(const m of ms){if(m.hp<=0||s<m.t0||(m.k==='k'&&b.by===lk))continue;const M=ePos(m,s),r=rOf(m)+br;if(M.hid)continue;
+      if((M.x-P.x)**2+(M.y-P.y)**2<=r*r){const q=shieldOf(m,M,s,ms);return q?[m,M,q]:[m,M];}
+      if(m.bv==='snake'){const rb=C.BV.snake.BODY+br;for(const B of snakeBody(m,s))if((B.x-P.x)**2+(B.y-P.y)**2<=rb*rb)return [m,B,m];}}
     return null;
   }
   // everything a laser beam crosses at time t
@@ -277,7 +300,7 @@
     const out=[],dx=Math.cos(b.a),dy=Math.sin(b.a);
     for(const m of ms){if(m.hp<=0||t<m.t0||(m.k==='k'&&b.by===lk))continue;const M=ePos(m,t);if(M.hid||offScreen(M)||shieldOf(m,M,t,ms))continue;
       const u=(M.x-b.x)*dx+(M.y-b.y)*dy;if(u<0)continue;
-      if(Math.abs((M.x-b.x)*dy-(M.y-b.y)*dx)<=C.KIND[m.k].r+8)out.push([m,M]);}
+      if(Math.abs((M.x-b.x)*dy-(M.y-b.y)*dx)<=rOf(m)+8)out.push([m,M]);}
     return out;
   }
 
@@ -371,6 +394,8 @@
       while(!b.te&&b.ck<t){
         const s=Math.min(t,b.ck+14);b.ck=s;const P=bPos(b,s);
         if(offScreen(P)||s-b.t0>C.SHOT.LIFE){b.te=s;break;}
+        const wb=g.boss;if(wb&&wb.bv==='whale'&&wb.hp>0&&g.ms.includes(wb)){const W=whaleAt(wb,s);
+          if(W.open&&Math.hypot(P.x-W.mx,P.y-W.my)<C.BV.whale.GULP){b.te=s;b.gulp=1;wb.gulp=(wb.gulp||0)+1;if(g.ct-(wb.gfx||0)>250){wb.gfx=g.ct;fx('gulp',W.mx,W.my);}break;}}
         const h=touch(b,P,s,g.ms,g.lk);if(!h)continue;
         const [m,M,q]=h;b.te=s;
         if(q){if(g.ct-g.tingAt>120){g.tingAt=g.ct;fx('ting',P.x,P.y,b.by);}break;}   // bounced off a shield (one spark at a time is enough)
@@ -453,7 +478,9 @@
           fx('riftopen',P.x,P.y,'',String(n));}
         return;}
       if(m.bv==='mother'){
-        if(e>4000&&Math.floor((e-4000)/V.FLEET)+1>(m.fi||0)&&!g.fleets.length){m.fi=Math.floor((e-4000)/V.FLEET)+1;fleet();}
+        if(e>2500&&t-(m.mt||0)>=V.MISSILE){m.mt=t;const list=order(),tx=list.length?turretAt(Math.floor(rnd()*list.length),list.length).x:200+rnd()*800;
+          for(const d of [-1,1])if(rnd()<0.6)spawn('w',{x:P.x+d*95,y:P.y+30},tx+(rnd()-0.5)*160);fx('missile',P.x,P.y);}
+        if(e>4000&&t-(m.ut||0)>=V.MINI){m.ut=t;for(let i=0;i<V.MINIS+(crew()>=15?1:0);i++)spawn('y',{x:P.x+(i-0.5)*70,y:P.y+40},150+rnd()*900);fx('minis',P.x,P.y);}
         if(m.cg&&t>=m.cg[0]+V.CH){const tx=m.cg[3];m.cg=0;hurt(V.DMG,tx);fx('laser',P.x,P.y+40,'',String(tx));}
         if(!m.cg&&e>3000&&t-g.spit>=V.LASER){g.spit=t;const list=order();const tx=list.length?Math.round(turretAt(Math.floor(rnd()*list.length),list.length).x):600;
           m.cg=[Math.round(t),need(V.NEED),0,tx];fx('charge',P.x,P.y,'',String(tx));}
@@ -463,7 +490,18 @@
         // it just shut: was it hit enough while open?
         if(e>=1500&&ph>=V.OPEN&&(m.di??-1)<i){m.di=i;const got=m.og&&m.og[0]===i?m.og[1]:0;
           if(got<need(V.NEED)){const tx=Math.round(150+rnd()*900);hurt(V.DMG,tx);fx('stare',P.x,P.y,'',String(tx));}else fx('bstop',P.x,P.y);
-          for(const k of [['h'],['o','r'],['s','s','p']][i%3]){const s=spawn(k,{x:P.x+(rnd()-0.5)*90,y:P.y+40});s.t1=s.t0+(s.t1-s.t0)*1.2;}}
+          const O=V.ORB,hp=clamp(Math.round(crew()*O.HP),2,6);
+          for(let j=0;j<O.N+(crew()>=15?1:0);j++){const side=j%2?1:-1,ox=clamp(P.x+side*(150+Math.floor(j/2)*80),70,1130),oy=clamp(P.y+30+(rnd()-0.5)*60,110,330);
+            const c=spawn('c',{x:ox,y:oy},ox);Object.assign(c,{x1:ox,y1:oy,t1:Math.round(t+O.T+j*400),hp,max:hp,tx:Math.round(150+rnd()*900)});}}
+        return;}
+      if(m.bv==='snake'){
+        if(e>2500&&t-g.spit>=V.SPIT){g.spit=t;const body=snakeBody(m,t),T=body[body.length-1]||P;for(const k of (rnd()<0.5?['s','s']:['p']))spawn(k,{x:T.x+(rnd()-0.5)*40,y:T.y+20});fx('tail',T.x,T.y);}
+        return;}
+      if(m.bv==='whale'){
+        if(e>3000&&t-g.spit>=V.GOLD){g.spit=t;spawn('g',{x:P.x-P.dir*40,y:P.y-30});fx('spout',P.x-P.dir*30,P.y-50);}
+        const i=Math.floor(e/V.MOUTH);if(!P.open&&(m.mi??0)<i&&m.gulp){const n=Math.min(7,Math.ceil(m.gulp/2));
+          for(let j=0;j<n;j++)spawn(rnd()<0.5?'m':'s',{x:P.mx,y:P.my},150+rnd()*900);fx('spit',P.mx,P.my,'',String(n));m.gulp=0;}
+        if(!P.open)m.mi=i;
         return;}
     }
 
@@ -644,7 +682,8 @@
         if(frz(m,t)<m.t1)continue;
         g.ms.splice(g.ms.indexOf(m),1);
         if(m.k==='k')continue;                           // a skill orb nobody broke just drifts away
-        if(m.k==='g'){fx('away',m.x1,m.y1);continue;}   // a golden meteor nobody broke just flies past
+        if(m.k==='g'){fx('away',m.x1,m.y1);continue;}
+        if(m.k==='c'){hurt(C.KIND.c.dmg,m.tx||600);fx('stare',m.x0,m.y0,'',String(m.tx||600));continue;}   // a golden meteor nobody broke just flies past
         hurt(C.KIND[m.k].dmg,m.x1);
         if(m.k==='z')shock(m.x1);
         if(m.k==='b')return finish('breach');
@@ -682,7 +721,9 @@
       if(m.k==='h')return P.hid?-9:P.k+0.3;
       if(m.k==='o')return P.hid?-9:P.k+0.1;
       if(m.k==='n')return P.hid?-9:P.k+0.15;
-      if(m.k==='v')return 1.3+P.k;                    // the rift first: it is a race
+      if(m.k==='v')return 1.3+P.k;
+      if(m.k==='c')return 1.2+P.k;
+      if(m.k==='w'||m.k==='y')return P.k+0.3;                    // the rift first: it is a race
       if(m.k==='i')return P.k+0.35;
       if(m.k==='q')return P.on?1.5:0.2;               // students learn to break the drone first
       if(m.k==='t')return P.lock>=0?1.4+P.lock:P.gone?-9:0.5;
@@ -827,7 +868,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,frz,frozen,vPos,mPos,uState,aPos,ePos,qPos,tPos,shieldOf,ghostSeen,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,bundleMs,resultTable,
+  const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,frz,frozen,vPos,mPos,snakeAt,snakeBody,whaleAt,rOf,uState,aPos,ePos,qPos,tPos,shieldOf,ghostSeen,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,bundleMs,resultTable,
     makeShots,homeCurve,touch,beam,lenMs,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

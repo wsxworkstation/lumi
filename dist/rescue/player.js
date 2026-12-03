@@ -195,6 +195,9 @@
       else if(f.k==='charge'){R.sfx.warn();note('母舰在充能！一起打它就能打断','bad');buzz(80);}
       else if(f.k==='bstop'){R.sfx.riftok();note('打断了！','gold');}
       else if(f.k==='stare'){R.sfx.zap();buzz(120);}
+      else if(f.k==='gulp'){if(f.by===myId()||Math.random()<0.3)R.sfx.warp();}
+      else if(f.k==='spit'){R.sfx.riftopen();note('太空鲸把子弹吐成陨石了！','bad');}
+      else if(f.k==='minis'){R.sfx.ufo();note('母舰放出小 UFO！','bad');}
       else if(f.k==='bjump'){R.sfx.warp();note('裂缝换位置了！快找它','bad');}}
     lastFx=Math.max(lastFx,top);
   }
@@ -287,6 +290,7 @@
       if(b.lz){if(!b.sp){b.sp=1;for(const [m,M] of R.beam(b,b.t0,S.m,S.lk))sparks.push({id:-sparks.length-1,k:'hit',x:M.x,y:M.y,at:b.t0,w:m.k});}continue;}
       while(!b.te&&b.ck<t){const s=Math.min(t,b.ck+14);b.ck=s;const P=R.bPos(b,s);
         if(R.offScreen(P)||s-b.t0>C.SHOT.LIFE){b.te=s;break;}
+        const WB=S.m.find(m=>m.k==='b'&&m.bv==='whale');if(WB){const W=R.whaleAt(WB,s);if(W.open&&Math.hypot(P.x-W.mx,P.y-W.my)<C.BV.whale.GULP){b.te=s;break;}}   // swallowed by the whale
         const h=R.touch(b,P,s,S.m,S.lk);
         if(h&&h[2]){b.te=s;sparks.push({id:-sparks.length-1,k:'ting',x:P.x,y:P.y,at:s});if(now()-tingAt>150){tingAt=now();R.sfx.ting();}break;}
         if(h){b.te=s;if(h[0].k==='k')orbHit=now();sparks.push({id:-sparks.length-1,k:'hit',x:P.x,y:P.y,at:s,w:h[0].k});
@@ -376,7 +380,7 @@
   let hudKey='';
   function drawHud(){
     const a=ammo(),col=C.COLORS[mine?.col]||'#2ef2ff',B=S.m.find(m=>m.k==='b'),sk=mySkill();
-    const key=[Math.ceil(S.hull),S.sc,a,col,S.st,S.wv,now()-waveAt<4000,B?B.hp:'',S.ph,$('#ask').classList.contains('hidden'),sk,B&&B.bv==='eye'&&R.ePos(B,gameNow()).open,Array.isArray(B?.cg)].join('|');if(key===hudKey)return;hudKey=key;
+    const key=[Math.ceil(S.hull),S.sc,a,col,S.st,S.wv,now()-waveAt<4000,B?B.hp:'',S.ph,$('#ask').classList.contains('hidden'),sk,B&&B.bv==='eye'&&R.ePos(B,gameNow()).open,Array.isArray(B?.cg),B&&B.bv==='whale'&&R.whaleAt(B,gameNow()).open].join('|');if(key===hudKey)return;hudKey=key;
     waveBar();
     const h=$('#hHull');h.querySelector('i').style.width=R.clamp(S.hull,0,100)+'%';setText(h.querySelector('b'),Math.ceil(S.hull)+'%');h.className='mini'+(S.hull<=30?' low':S.hull<=60?' mid':'');
     setText($('#hKills'),String(S.sc||0));
@@ -385,7 +389,7 @@
     $('#pips').innerHTML=Array.from({length:C.AMMO.MAX},(_,i)=>`<i class="${i<a?'on':''}"></i>`).join('');
     $('#reload').classList.toggle('glow',a===0&&!sk);
     $('#boss').classList.toggle('hidden',!B);if(B){setText($('#bossName'),bossName());$('#boss i').style.width=(B.hp/B.max*100)+'%';setText($('#bossHp'),`${B.hp}/${B.max}`);}
-    const ban=S.ph==='play'&&S.ct<C.WARM&&!S.ts?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ '+(S.bv==='?'?'神秘 Boss':bossName())+'正在接近！':S.st==='boss'&&B&&B.bv==='eye'&&R.ePos(B,gameNow()).open?'魔眼睁开了！快打':S.st==='boss'&&B&&B.bv==='mother'&&Array.isArray(B.cg)?'母舰充能中！一起打断它':'';
+    const ban=S.ph==='play'&&S.ct<C.WARM&&!S.ts?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ '+(S.bv==='?'?'神秘 Boss':bossName())+'正在接近！':S.st==='boss'&&B&&B.bv==='eye'&&R.ePos(B,gameNow()).open?'魔眼睁开了！快打':S.st==='boss'&&B&&B.bv==='mother'&&Array.isArray(B.cg)?'母舰充能中！一起打断它':S.st==='boss'&&B&&B.bv==='whale'&&R.whaleAt(B,gameNow()).open?'鲸鱼张嘴了！别打嘴巴':S.st==='boss'&&B&&B.bv==='snake'?'只打头！身体会挡子弹':'';
     setText($('#banner'),ban);$('#banner').classList.toggle('hidden',!ban);$('#banner').classList.toggle('hot',S.st==='warn');
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
   }
