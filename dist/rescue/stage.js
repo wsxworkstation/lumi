@@ -25,7 +25,10 @@
     'fx-gold':'fx-gold.png','fx-hit':'fx-hit.png','fx-ring':'fx-ring.png','fx-spark':'fx-spark.png','fx-warp':'fx-warp.png'};
   const ART=new Map();let artRev=0;
   if(typeof Image==='function'&&typeof document!=='undefined'){const src=document.currentScript?.src||location.href,base=new URL('./img/',src),v=new URL(src).searchParams.get('v');
-    for(const [k,f] of Object.entries(ART_FILES)){const im=new Image();im.decoding='async';im.onload=()=>{ART.set(k,im);artRev++;};const u=new URL(f,base);if(v)u.searchParams.set('v',v);im.src=u.href;}}
+    // a picture that fails (slow classroom Wi-Fi, or the site being published just then) is tried again, up to 6 times
+    const load=(k,f,n)=>{const im=new Image();im.decoding='async';im.onload=()=>{ART.set(k,im);artRev++;};
+      im.onerror=()=>{if(n<6)setTimeout(()=>load(k,f,n+1),1500*(n+1));};const u=new URL(f,base);if(v)u.searchParams.set('v',v);if(n)u.searchParams.set('r',n);im.src=u.href;};
+    for(const [k,f] of Object.entries(ART_FILES))load(k,f,0);}
   const art=k=>ART.get(k);
   // a white picture (the ring) in any colour, made once and kept
   const tints=new Map();
