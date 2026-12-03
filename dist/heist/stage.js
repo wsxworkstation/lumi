@@ -21,6 +21,16 @@
     sack:'sack.png',gem:'gem.png',vault:'vault.png','vault-gold':'vault-gold.png','vault-open':'vault-open.png',
     safe:'safe.png',shield:'shield.png','fx-steal':'fx-steal.png','fx-alarm':'fx-alarm.png','fx-bank':'fx-bank.png'};
   for(let i=0;i<C.LOOKS;i++){ART_FILES['thief-'+i]='thief-'+i+'.png';ART_FILES['thief-'+i+'-tint']='thief-'+i+'-tint.png';}
+  // (2026-12-03) the dress-up parts, Codex's third batch: 256×256, feet at (128,236), facing right, two walking frames a/b;
+  // hair, tops and bottoms are grey and tinted here; bodies, face things and the guard are in colour (docs/night-heist-art-3.md)
+  for(const g of 'mf'){for(const f of 'ab')ART_FILES[`body-${g}-${f}`]=`av/body-${g}-${f}.png`;
+    for(let i=0;i<C.AV.HAIR;i++)ART_FILES[`hair-${g}-${i}`]=`av/hair-${g}-${i}.png`;
+    for(let i=0;i<C.AV.TOP;i++)for(const f of 'ab')ART_FILES[`top-${g}-${i}-${f}`]=`av/top-${g}-${i}-${f}.png`;
+    for(let i=0;i<C.AV.BOTTOM;i++)for(const f of 'ab')ART_FILES[`bottom-${g}-${i}-${f}`]=`av/bottom-${g}-${i}-${f}.png`;}
+  for(let i=0;i<3;i++)ART_FILES['acc-'+i]=`av/acc-${i}.png`;
+  for(const k of ['cop-a','cop-b','cop-stun'])ART_FILES[k]=`av/${k}.png`;
+  const HAIR_COLS=['#33303a','#6b4329','#f2c14e','#dfe3ee','#e0453a','#3f7bff','#9a5cff','#ff7ab8'];
+  const CLOTH_COLS=['#ff4d5e','#ff9a3c','#ffd23f','#4fd17a','#2ec4c4','#3f7bff','#9a5cff','#ff7ab8','#f4f4f4','#4a4e5e'];
   const ART=new Map();let artRev=0;
   if(typeof Image==='function'&&typeof document!=='undefined'){const src=document.currentScript?.src||location.href,base=new URL('./img/',src),v=new URL(src).searchParams.get('v');
     for(const [k,f] of Object.entries(ART_FILES)){const im=new Image();im.decoding='async';im.onload=()=>{ART.set(k,im);artRev++;};const u=new URL(f,base);if(v)u.searchParams.set('v',v);im.src=u.href;}}
@@ -49,6 +59,22 @@
     tinted.set(key,cv);return cv;
   }
 
+  // A dressed-up thief, one walking frame: body, bottom, top, hair, face thing — the grey parts multiplied by their colour.
+  // Made once for each outfit and frame (only when every part has loaded; until then the old picture is used).
+  const dressed=new Map();
+  function tint(pic,col){const w=pic.naturalWidth,h=pic.naturalHeight,cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d');
+    c.drawImage(pic,0,0);c.globalCompositeOperation='multiply';c.fillStyle=col;c.fillRect(0,0,w,h);c.globalCompositeOperation='destination-in';c.drawImage(pic,0,0);return cv;}
+  function avatarPic(code,fr){
+    const key=code+fr;let cv=dressed.get(key);if(cv)return cv;
+    const g=code[0],n=i=>Number(code[i]);
+    const parts=[[art(`body-${g}-${fr}`)],[art(`bottom-${g}-${n(5)}-${fr}`),CLOTH_COLS[n(6)]],[art(`top-${g}-${n(3)}-${fr}`),CLOTH_COLS[n(4)]],[art(`hair-${g}-${n(1)}`),HAIR_COLS[n(2)]]];
+    if(n(7)<3)parts.push([art('acc-'+n(7))]);
+    if(parts.some(p=>!p[0]))return null;
+    cv=document.createElement('canvas');cv.width=cv.height=256;const c=cv.getContext('2d');
+    for(const [pic,col] of parts)c.drawImage(col?tint(pic,col):pic,0,0,256,256);
+    dressed.set(key,cv);return cv;
+  }
+  const isCode=v=>typeof v==='string'&&v.length===8;
   function viewport(cw,ch,o={}){
     const top=o.top||0,l=o.padL||0,r=o.padR||0,aw=cw-l-r,ah=ch-top;
     if(o.cam){   // a phone: the camera follows my thief, about 520 px of the square across (2026-12-03)
@@ -189,7 +215,9 @@
 
   /* ── A thief: a hoodie in their colour, a black eye mask, a loot sack behind that grows with the gems carried ── */
   function thief(c,P,now,o={}){
-    const col=C.COLORS[P.col]||'#fff',pic=thiefPic(((P.av|0)%C.LOOKS+C.LOOKS)%C.LOOKS,col);
+    const col=C.COLORS[P.col]||'#fff';
+    if(isCode(P.av)){const fr=P.mv&&!P.stunned&&Math.floor(now/170+(P.x||0)*0.01)%2?'b':'a',pic=avatarPic(P.av,fr);if(pic)return thiefPicture(c,P,now,o,col,pic,1);}
+    const pic=thiefPic(isCode(P.av)?(P.av.charCodeAt(1)+P.av.charCodeAt(3))%C.LOOKS:((P.av|0)%C.LOOKS+C.LOOKS)%C.LOOKS,col);
     if(pic)return thiefPicture(c,P,now,o,col,pic);
     const dark=shade(col,-0.45),face=(P.fx??1)<-0.05?-1:1,walking=!!P.mv,ph=now/85,s=o.scale||1;
     c.save();c.translate(P.x,P.y);if(s!==1)c.scale(s,s);
@@ -230,7 +258,7 @@
   }
   /* Codex's thief: 128×128, feet at (64,117), facing right; drawn 64 wide with the feet where the shadow is. A loot sack
      behind (its picture grows with the gems), a bob while walking, a lean and speed lines while dashing. */
-  function thiefPicture(c,P,now,o,col,pic){
+  function thiefPicture(c,P,now,o,col,pic,dress){
     const face=(P.fx??1)<-0.05?-1:1,walking=!!P.mv&&!P.stunned;
     // (2026-12-03) a higher level: a bigger thief (8 % a level) and a ring under the feet in the level's colour
     const lv=P.lvl||1,big=o.scale||(1+(lv-1)*0.08);
@@ -245,11 +273,13 @@
     if(P.bag>=C.GLOW&&!P.ghost&&!o.noGlow){const k=0.5+0.5*Math.sin(now/170),R=30+k*6;const g=c.createRadialGradient(0,-8,6,0,-8,R+14);
       g.addColorStop(0,`rgba(255,220,80,${0.45+k*0.2})`);g.addColorStop(1,'rgba(255,200,60,0)');c.fillStyle=g;c.beginPath();c.arc(0,-8,R+14,0,TAU);c.fill();
       c.strokeStyle=`rgba(255,226,110,${0.6+k*0.3})`;c.lineWidth=2.5;c.beginPath();c.ellipse(0,17,R*0.85,R*0.32,0,0,TAU);c.stroke();}
-    const bob=walking?-Math.abs(Math.sin(now/90))*3:Math.sin(now/500+P.x)*0.6;
-    if((P.lvl||1)>=4&&!P.ghost)flame(c,0,-36+bob,now,P.x);
+    const bob=dress?(walking?-Math.abs(Math.sin(now/170*Math.PI))*1.5:0):walking?-Math.abs(Math.sin(now/90))*3:Math.sin(now/500+P.x)*0.6;
+    // a dressed-up thief: the team colour is a ring under the feet (the clothes are the student's own choice)
+    if(dress&&!P.ghost){c.strokeStyle=col;c.globalAlpha*=0.85;c.lineWidth=3;c.beginPath();c.ellipse(0,17,18,6.5,0,0,TAU);c.stroke();c.globalAlpha=P.away?0.4:1;}
+    if((P.lvl||1)>=4&&!P.ghost)flame(c,0,(dress?-44:-36)+bob,now,P.x);
     const sack=art('sack');
     if(P.bag>0&&sack){const d=18+Math.min(26,Math.sqrt(P.bag)*6.5);c.drawImage(sack,-face*(12+d*0.2)-d/2,-14-d/2+bob*0.6,d,d);}
-    c.save();c.translate(0,17+bob);if(P.dashing)c.rotate(face*0.14);if(P.stunned)c.rotate(Math.sin(now/90)*0.12);c.scale(face,1);c.drawImage(pic,-32,-58.5,64,64);c.restore();
+    c.save();c.translate(0,17+bob);if(P.dashing)c.rotate(face*0.14);if(P.stunned)c.rotate(Math.sin(now/90)*0.12);c.scale(face,1);if(dress)c.drawImage(pic,-36,-66.4,72,72);else c.drawImage(pic,-32,-58.5,64,64);c.restore();
     if(P.cuffed){const k=0.5+0.5*Math.sin(now/200);c.strokeStyle='#e8ecff';c.lineWidth=3;
       for(const sx of [-7,7]){c.beginPath();c.arc(sx,-8,6,0,TAU);c.stroke();}c.beginPath();c.moveTo(-1,-8);c.lineTo(1,-8);c.stroke();
       c.strokeStyle=`rgba(94,231,255,${0.4+k*0.5})`;c.lineWidth=2.5;c.beginPath();c.ellipse(0,17,26,9,0,0,TAU);c.stroke();}
@@ -259,7 +289,7 @@
       if(sh){c.globalAlpha=k;c.drawImage(sh,P.x-32,P.y-44,64,64);c.globalAlpha=1;}
       else{c.strokeStyle='rgba(120,240,255,'+(0.5+k*0.3)+')';c.lineWidth=2.5;c.beginPath();c.arc(P.x,P.y-12,28,0,TAU);c.stroke();}}
     if(o.noTags)return;
-    tags(c,P,now,o,col,P.y-46-(big-1)*58);
+    tags(c,P,now,o,col,P.y-(dress?54:46)-(big-1)*58);
   }
   const LV_COL=['','','#5ee7ff','#c08bff','#ff7a2d'];
   // the ring under a levelled-up thief: Lv2 blue, Lv3 violet, Lv4 fire (turning dashes and flickering)
@@ -315,6 +345,11 @@
   }
   function cop(c,P,V,now,o){
     const st=(P.stun||0)>V.ct,mv=!st&&(P.dx||P.dy),face=(P.fx??1)<0?-1:1,bob=mv?-Math.abs(Math.sin(now/(P.st===1?70:110)))*2.5:0;
+    const pic=art(st?'cop-stun':mv&&Math.floor(now/(P.st===1?120:190))%2?'cop-b':'cop-a');
+    if(pic){c.save();c.translate(P.x,P.y);c.fillStyle='rgba(10,12,45,.5)';c.beginPath();c.ellipse(0,17,16,5,0,0,TAU);c.fill();
+      if(P.st===1&&!st){c.strokeStyle='#ff3d5a';c.lineWidth=3;c.globalAlpha=0.6+0.4*Math.sin(now/90);c.beginPath();c.ellipse(0,17,20,7,0,0,TAU);c.stroke();c.globalAlpha=1;}
+      c.translate(0,17+(st?0:bob*0.6));c.scale(face,1);c.drawImage(pic,-38,-70.1,76,76);c.restore();}
+    else{
     c.save();c.translate(P.x,P.y);
     c.fillStyle='rgba(10,12,45,.5)';c.beginPath();c.ellipse(0,17,16,5,0,0,TAU);c.fill();
     const lg=mv?Math.sin(now/(P.st===1?70:110))*4:0;c.fillStyle='#141838';rr(c,-8,8+lg*0.3,7,10-lg*0.4,3);c.fill();rr(c,1,8-lg*0.3,7,10+lg*0.4,3);c.fill();
@@ -327,9 +362,9 @@
     c.fillStyle='#14173a';c.beginPath();c.arc(face*1.5+face*3-3,-16,1.8,0,TAU);c.arc(face*1.5+face*3+3,-16,1.8,0,TAU);c.fill();
     // the torch in hand
     c.fillStyle='#ffe066';c.beginPath();c.arc(face*15,-4,4,0,TAU);c.fill();
-    c.restore();
-    if(st){for(let i=0;i<3;i++){const a=now/250+i*TAU/3;label(c,'★',P.x+Math.cos(a)*16,P.y-46+Math.sin(a)*5,{size:13,color:'#ffe066',stroke:'rgba(60,30,0,.8)',sw:2.5});}}
-    else if(P.st===1){const b=Math.sin(now/90)*2;label(c,'!',P.x,P.y-52+b,{size:24,color:'#ff3d5a',weight:900,stroke:'#fff',sw:4});}
+    c.restore();}
+    if(st){for(let i=0;i<3;i++){const a=now/250+i*TAU/3;label(c,'★',P.x+Math.cos(a)*16,P.y-(pic?58:46)+Math.sin(a)*5,{size:13,color:'#ffe066',stroke:'rgba(60,30,0,.8)',sw:2.5});}}
+    else if(P.st===1){const b=Math.sin(now/90)*2;label(c,'!',P.x,P.y-(pic?64:52)+b,{size:24,color:'#ff3d5a',weight:900,stroke:'#fff',sw:4});}
     label(c,'警卫',P.x,P.y+29,{size:11,color:'#c9d4ff'});
   }
   /* ── A phone's edge arrows: the nearest ready vaults off the screen (in their ring's colour, gold bigger), and the way
@@ -515,9 +550,9 @@
     const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
     // the whole thief fits, from the top of the head (about 50 above where they stand) to the shadow (about 22 below);
     // a small sack and no glow (2026-11-30: on the podium the head was cut off and a gold ring sat under the feet)
-    const k=Math.min(w/90,h*0.9/72);c.setTransform(dpr*k,0,0,dpr*k,dpr*w/2,dpr*(h*0.04+50*k));
+    const tall=isCode(look)?82:72,k=Math.min(w/90,h*0.9/tall);c.setTransform(dpr*k,0,0,dpr*k,dpr*w/2,dpr*(h*0.04+(tall-22)*k));
     const i=Math.max(0,C.COLORS.indexOf(col));
     thief(c,{x:0,y:0,col:i,av:look,name:'',bag:Math.min(bag,5),fx:Math.sin(now/1300)>0?1:-1,mv:true},now,{noTags:true,noGlow:true});
   }
-  root.HeistStage={render,viewport,preview,thief,gem,town:s2=>town(s2),ART_FILES,SKILLS,EVENTS,SAFE_NAMES};
+  root.HeistStage={HAIR_COLS,CLOTH_COLS,render,viewport,preview,thief,gem,town:s2=>town(s2),ART_FILES,SKILLS,EVENTS,SAFE_NAMES};
 })(globalThis);

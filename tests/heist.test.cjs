@@ -334,7 +334,7 @@ test('pages: version meta, every script with ?v=__V__, the deploy stamps them, t
 
 test('looks: six of them, picked on joining or changed later, carried in snapshots and results', () => {
   const g=game();g.join('s0','S0',{av:4});g.join('s1','S1',{av:9});g.join('s2','S2');
-  assert.equal(P(g,'s0').av,4);assert.equal(P(g,'s1').av,9%C.LOOKS);assert.ok(P(g,'s2').av>=0&&P(g,'s2').av<C.LOOKS);
+  assert.equal(P(g,'s0').av,4);assert.equal(P(g,'s1').av,9%C.LOOKS);assert.equal(G.look(P(g,'s2').av),P(g,'s2').av,'a new student gets a random outfit code');
   g.input({k:'av',id:'s0',av:-1});assert.equal(P(g,'s0').av,C.LOOKS-1);
   g.start();run(g,C.COUNT+10);
   let s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.p.find(p=>p.id==='s0').av,C.LOOKS-1);
@@ -345,7 +345,8 @@ test('pictures: every file the game asks for is in dist/heist/img, and every fil
   require('../dist/heist/stage.js');
   const files=globalThis.HeistStage.ART_FILES,dir=path.join(__dirname,'../dist/heist/img');
   const extra=['cover.webp','logo.png'];   // (used by the pages' CSS and HTML)
-  assert.deepEqual(fs.readdirSync(dir).sort(),[...new Set([...Object.values(files),...extra])].sort());
+  const all=fs.readdirSync(dir).flatMap(f=>f==='av'?fs.readdirSync(path.join(dir,'av')).map(x=>'av/'+x):[f]);
+  assert.deepEqual(all.sort(),[...new Set([...Object.values(files),...extra])].sort());
   for(let i=0;i<C.LOOKS;i++)assert.ok(files['thief-'+i]&&files[`thief-${i}-tint`],`look ${i}`);
 });
 
@@ -376,4 +377,13 @@ test('patrol guards: chase a thief with gems, cuff on touch; cuffed = untouchabl
   run(g,C.COP.WRONG+50);right(g,'s0');assert.equal(a.cuff,0,'a right answer frees');assert.ok(a.sh>g.ct);
   const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.ok(s.cp.length===g.cops.length&&s.cp[0].x!==undefined);
   assert.equal(s.p.find(x=>x.id==='s0').cuff,0);
+});
+
+test('dress-up looks: an 8-character code is kept, a bad one is not; robots get a random outfit', () => {
+  const g=game();g.join('s0','A',{av:'f2314071'});g.join('s1','B',{av:'x9999999'});g.join('b1','R',{bot:true});
+  assert.equal(P(g,'s0').av,'f2314071');assert.equal(typeof P(g,'s1').av,'number','not a code: an old look number');
+  assert.match(P(g,'b1').av,/^[mf][0-4][0-7][0-3][0-9][0-2][0-9][0-3]$/);
+  g.input({k:'av',id:'s0',av:'m0000003'});assert.equal(P(g,'s0').av,'m0000003');
+  for(let i=0;i<50;i++)assert.equal(G.look(G.randomLook()).length,8);
+  g.start();const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.p.find(x=>x.id==='s0').av,'m0000003');
 });

@@ -19,8 +19,9 @@
   let me=readMe();
   const DEV=(()=>{let d=store('lumi-heist-dev',undefined,sessionStorage);if(!d){d=Math.random().toString(36).slice(2,8);store('lumi-heist-dev',d,sessionStorage);}return d;})();
   const myId=()=>me?(me.guest?'g:':'s:')+me.id:'';
-  // my thief's look (one of six, Codex's pictures): kept on this phone, picked at random the first time, changed on the waiting screen
-  let myLook=(()=>{const v=Number(store('lumi-heist-look'));if(Number.isInteger(v)&&v>=0&&v<C.LOOKS)return v;const r=Math.floor(Math.random()*C.LOOKS);store('lumi-heist-look',String(r));return r;})();
+  // my thief's look (2026-12-03: dress-up — gender, hair, hair colour, top, bottom, face thing; an 8-character code, see
+  // engine.js C.AV): kept on this phone, random the first time, changed on the waiting screen
+  let myLook=(()=>{const v=store('lumi-heist-av');if(typeof v==='string'&&G.look(v)===v)return v;const r=G.randomLook();store('lumi-heist-av',r);return r;})();
   G.pressFeedback();
   const HA=window.HeistAudio;HA?.setup({key:'lumi-heist-sound'});
   const buzz=ms=>{if(navigator.vibrate)try{navigator.vibrate(ms);}catch{}};
@@ -40,7 +41,7 @@
   // a thief walking on the spot on the waiting screens (in my colour once I have one)
   let previewOn=false;
   function previews(){const list=ui.querySelectorAll('canvas.thief-pic');if(!list.length||ui.classList.contains('hidden')){previewOn=false;return;}
-    const t=now();list.forEach(c=>window.HeistStage.preview(c,c.dataset.col,t,Number(c.dataset.bag)||0,Number(c.dataset.look)||0));requestAnimationFrame(previews);}
+    const t=now();list.forEach(c=>window.HeistStage.preview(c,c.dataset.col,t,Number(c.dataset.bag)||0,G.look(c.dataset.look)));requestAnimationFrame(previews);}
   const startPreviews=()=>{if(!previewOn){previewOn=true;requestAnimationFrame(previews);}};
 
   /* ── 1. Find the teacher's room ── */
@@ -447,16 +448,32 @@
     dash:'<svg viewBox="0 0 32 32" fill="none" stroke="#ffd23f" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h9M3 16h11M5 21h9"/><path d="M17 9l9 7-9 7z" fill="#ffd23f"/></svg>'};
   function lobby(){
     const n=S.p.length,col=C.COLORS[mine?.col]||'#5ee7ff';
-    const drew=screen(`${head()}<div class="me-card" style="--c:${col}"><div class="look-row"><button class="look-btn" id="lookPrev" aria-label="上一个造型">‹</button>
-      <canvas class="thief-pic mine" id="myThief" data-col="${col}" data-bag="0" data-look="${myLook}"></canvas><button class="look-btn" id="lookNext" aria-label="下一个造型">›</button></div>
-      <p class="me-name">${esc(me?.name||'')}</p><p class="small">点箭头换造型 Tap the arrows to change your look</p></div>
+    const drew=screen(`${head()}<div class="me-card dress" style="--c:${col}"><div class="dress-pic"><canvas class="thief-pic mine" id="myThief" data-col="${col}" data-bag="0" data-look="${myLook}"></canvas>
+      <p class="me-name">${esc(me?.name||'')}</p><button class="dress-rand" id="dressRand">🎲 随机</button></div><div class="dress-rows" id="dress"></div></div>
       <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">今晚有 <b>${n}</b> 个怪盗</p>
       <div class="tips4"><div>${ICON.walk}<b>拖动走路</b><span>左手在画面上拖</span></div><div>${ICON.vault}<b>开保险箱</b><span>答对拿宝石</span></div>
         <div>${ICON.safe}<b>回安全屋</b><span>存进去才算分</span></div><div>${ICON.dash}<b>冲刺抢宝石</b><span>答对得冲刺，撞人抢一半</span></div></div>
       <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col);
     if(drew!==false){startPreviews();
-      const turnLook=d=>{myLook=(myLook+d+C.LOOKS)%C.LOOKS;store('lumi-heist-look',String(myLook));const cv=$('#myThief');if(cv)cv.dataset.look=myLook;send({k:'av',av:myLook});};
-      $('#lookPrev').onclick=()=>turnLook(-1);$('#lookNext').onclick=()=>turnLook(1);}
+      dressRows();$('#dressRand').onclick=()=>setLook(G.randomLook());}
+  }
+  // the dress-up rows: each change is saved on this phone and sent to the teacher's computer
+  const TOPS=['连帽衣','夹克','风衣','背心'],BOTTOMS={m:['长裤','工装裤','短裤'],f:['长裤','百褶裙','短裤']},FACES=['眼罩','墨镜','口罩','不戴'];
+  function setLook(code){myLook=code;store('lumi-heist-av',code);const cv=$('#myThief');if(cv)cv.dataset.look=code;send({k:'av',av:code});dressRows();}
+  const setAt=(i,v)=>setLook(myLook.slice(0,i)+v+myLook.slice(i+1));
+  function dressRows(){
+    const box=$('#dress');if(!box)return;const L=myLook,g=L[0],A=C.AV,HS=window.HeistStage;
+    const step=(i,n,names)=>`<span class="dress-step"><button data-step="${i}:-1:${n}">‹</button><b>${names?names[+L[i]]:`${+L[i]+1}/${n}`}</b><button data-step="${i}:1:${n}">›</button></span>`;
+    const sw=(i,cols)=>`<span class="dress-sw">${cols.map((c,k)=>`<button data-sw="${i}:${k}" style="--s:${c}" class="${+L[i]===k?'on':''}"></button>`).join('')}</span>`;
+    box.innerHTML=`<div class="dress-row"><em>性别</em><span class="dress-seg">${[['m','男'],['f','女']].map(([v,t])=>`<button data-g="${v}" class="${g===v?'on':''}">${t}</button>`).join('')}</span></div>
+      <div class="dress-row"><em>发型</em>${step(1,A.HAIR)}</div><div class="dress-row"><em>发色</em>${sw(2,HS.HAIR_COLS)}</div>
+      <div class="dress-row"><em>上衣</em>${step(3,A.TOP,TOPS)}</div><div class="dress-row"><em></em>${sw(4,HS.CLOTH_COLS)}</div>
+      <div class="dress-row"><em>下身</em>${step(5,A.BOTTOM,BOTTOMS[g])}</div><div class="dress-row"><em></em>${sw(6,HS.CLOTH_COLS)}</div>
+      <div class="dress-row"><em>脸</em><span class="dress-seg">${FACES.map((t,k)=>`<button data-face="${k}" class="${+L[7]===k?'on':''}">${t}</button>`).join('')}</span></div>`;
+    box.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>setAt(0,b.dataset.g));
+    box.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{const [i,d,n]=b.dataset.step.split(':').map(Number);setAt(i,String((+L[i]+d+n)%n));});
+    box.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.sw.split(':');setAt(+i,k);});
+    box.querySelectorAll('[data-face]').forEach(b=>b.onclick=()=>setAt(7,b.dataset.face));
   }
   function ending(){
     const e=S.end;if(!e)return;const m=e.r.find(p=>p.id===myId()),col=C.COLORS[mine?.col]||'#5ee7ff',th=e.r.find(p=>p.id===e.th);

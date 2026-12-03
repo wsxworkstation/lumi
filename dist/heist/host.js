@@ -179,7 +179,7 @@
       $('#end').querySelectorAll('.st b').forEach(b=>{b.textContent=String(Math.round(Number(b.dataset.n)*ease));});if(k<1)requestAnimationFrame(count);};
     requestAnimationFrame(count);
     const spin=()=>{if($('#end').classList.contains('hidden'))return;const now=performance.now();
-      $('#end').querySelectorAll('.pod-thief').forEach(cv=>window.HeistStage.preview(cv,cv.dataset.col,now,Number(cv.dataset.bag),Number(cv.dataset.look)));requestAnimationFrame(spin);};
+      $('#end').querySelectorAll('.pod-thief').forEach(cv=>window.HeistStage.preview(cv,cv.dataset.col,now,Number(cv.dataset.bag),window.HeistGame.look(cv.dataset.look)));requestAnimationFrame(spin);};
     $('#end').classList.remove('hidden');requestAnimationFrame(spin);
     $('#again').onclick=()=>{replaying?.end();startGame();};$('#lobby').onclick=()=>{game.toLobby();snapNow();view();};
     $('#mine').onclick=()=>$('#who').classList.toggle('hidden');

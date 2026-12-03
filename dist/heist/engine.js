@@ -63,7 +63,10 @@
     // events: the first at 45 s, then every 45–55 s (none in the last 60 s), each announced WARN ms ahead
     EVENT:{FIRST:45000,EVERY:[45000,55000],WARN:3000,LIST:['rain','super','sweep','dark'],
       RAIN:{T:8000,EVERY:240},SUPER:{GEMS:10,T:25000},SWEEP:{T:10000,EVERY:1300,STUN:3000},DARK:{T:10000,R:170}},
-    LOOKS:6,                                // six thief looks (Codex's pictures), the student picks one
+    LOOKS:6,                                // the old six thief looks (2026-11-29); still read, the dress-up code replaced them
+    // (2026-12-03) dress-up: an 8-character code — gender m/f, hair 0–4, hair colour 0–7, top 0–3, top colour 0–9,
+    // bottom 0–2, bottom colour 0–9, face 0 mask / 1 sunglasses / 2 face mask / 3 nothing. Codex's layered pictures, img/av/.
+    AV:{HAIR:5,HAIRC:8,TOP:4,CLOTH:10,BOTTOM:3,FACE:4},
     COUNT:3000,AWAY:10000,MAX_PLAYERS:40,MINUTES:[3,7],LAST:60000,MOVE_OK:260,   // MOVE_OK: a phone's place is taken unless it is this far off
     COLORS:['#ff5c7a','#3dd6ff','#ffd23f','#7dff6b','#ff9a3d','#c08bff','#ff6bd6','#3dffc8','#6b9bff','#ffffff','#ffb3a1','#b8ff3d'],
     BOT:[4000,9000]                         // a robot answers in 4–13 s
@@ -116,7 +119,9 @@
   const inGuard=(x,y)=>C.SAFE.some(([sx,sy])=>(x-sx)**2+(y-sy)**2<(C.SAFE_R+C.GUARD)**2);
   const nearestSafe=(x,y)=>C.SAFE.reduce((a,s)=>Math.hypot(s[0]-x,s[1]-y)<Math.hypot(a[0]-x,a[1]-y)?s:a);
   const vaultCount=n=>clamp(Math.round(10+n*0.8),16,C.SPOTS.length);
-  const look=v=>{const n=Math.floor(Number(v));return Number.isFinite(n)?((n%C.LOOKS)+C.LOOKS)%C.LOOKS:0;};
+  const AV_RE=/^[mf][0-4][0-7][0-3][0-9][0-2][0-9][0-3]$/;
+  const randomLook=(r=Math.random)=>{const n=k=>Math.floor(r()*k),A=C.AV;return (r()<0.5?'m':'f')+n(A.HAIR)+n(A.HAIRC)+n(A.TOP)+n(A.CLOTH)+n(A.BOTTOM)+n(A.CLOTH)+n(A.FACE);};
+  const look=v=>{if(typeof v==='string'&&AV_RE.test(v))return v;const n=Math.floor(Number(v));return Number.isFinite(n)?((n%C.LOOKS)+C.LOOKS)%C.LOOKS:0;};
   const unit=(dx,dy)=>{dx=Number(dx)||0;dy=Number(dy)||0;const l=Math.hypot(dx,dy);return l>0.01?[dx/l,dy/l]:[0,0];};
 
   /* Robots find their way round the obstacles on a grid of 25 px squares (a search from the goal). */
@@ -169,7 +174,7 @@
     g.join=(id,name,o={})=>{
       id=String(id||'');if(!id)return null;let p=g.players.get(id);
       if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
-        p={id,name:String(name||'').trim().slice(0,24)||'?',seq,col:seq%C.COLORS.length,av:o.av!=null?look(o.av):Math.floor(rnd()*C.LOOKS),bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0};
+        p={id,name:String(name||'').trim().slice(0,24)||'?',seq,col:seq%C.COLORS.length,av:o.av!=null?look(o.av):randomLook(rnd),bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0};
         g.players.set(id,p);if(g.ph!=='lobby')ready(p,g.players.size-1);}
       else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;if(o.av!=null)p.av=look(o.av);p.seen=clock();p.away=false;}
       g.kicked=g.kicked.filter(k=>k!==id);
@@ -638,7 +643,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,clamp,rng,pickRoom,lenMs,look,safeAt,confine,walk,speed,pace,inSlime,copSpeed,policePath,carAt,carHits,dashPos,dashT,dashLen,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,W,H,clamp,rng,pickRoom,lenMs,look,randomLook,safeAt,confine,walk,speed,pace,inSlime,copSpeed,policePath,carAt,carHits,dashPos,dashT,dashLen,inSafe,inGuard,nearestSafe,vaultCount,unit,route,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.HeistGame=api;
