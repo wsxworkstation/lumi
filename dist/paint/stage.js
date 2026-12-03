@@ -484,18 +484,20 @@
   /* the storm from above (Codex's pictures): two cloud frames turning slowly and fading into each other, rain drops
      hitting the ground under it, lightning now and then: a bolt, the cloud lit from inside, the whole yard flashing */
   function stormPic(g,x,y,R,t,ev){
-    const W=R*4.1,a=t/5200,k=0.5+0.5*Math.sin(t/900);
+    const W=R*5.2,a=t/5200,k=0.5+0.5*Math.sin(t/900);
     // raindrops seen from above: little rings popping on the ground under the cloud
     g.strokeStyle='rgba(210,230,255,.75)';g.lineWidth=1.4;
     for(let i=0;i<22;i++){const s=((t/420)+(hash(i*17+5)%1000)/1000)%1,an=(hash(i*5+9)%1000)/1000*TAU,d=Math.sqrt((hash(i*3+4)%1000)/1000)*R*1.25,
       cyc=Math.floor((t/420)+(hash(i*17+5)%1000)/1000),j=(hash(cyc*31+i)%100)/100*TAU;g.globalAlpha=0.9*(1-s);g.beginPath();
       g.ellipse(x+Math.cos(an+j)*d,y+Math.sin(an+j)*d*0.8,2+s*7,1+s*3,0,0,TAU);g.stroke();}
     g.globalAlpha=1;
-    const cyc=Math.floor(t/380),ph=t%380,bolt=hash(cyc+ev.s)%6!==0&&ph<170,fl=bolt?1-ph/170:0;
+    const cyc=Math.floor(t/600),ph=t%600,bolt=hash(cyc+ev.s)%3===0&&ph<170,fl=bolt?1-ph/170:0;
     const draw=(key,al,rot)=>{const im=IMG[key];if(!im)return;g.save();g.globalAlpha=al;g.translate(x,y);g.rotate(rot);g.drawImage(im,-W/2,-W/2,W,W);g.restore();};
     draw('storm-cloud',IMG['storm-cloud-2']?1-k*0.6:1,a);draw('storm-cloud-2',k*0.6+0.0,-a*0.8+1.3);
+    // darker: the cloud drawn once more, a little smaller, so its middle is thick and dark
+    g.save();g.globalCompositeOperation='multiply';g.scale(1,1);draw('storm-cloud',0.75,a+0.7);g.restore();
     if(fl){draw('storm-glow',fl,a);
-      const bi=IMG['storm-bolt'];if(bi){const nb=hash(cyc*7+1)%2?2:1;for(let j=0;j<nb;j++){const bx=x+((hash(cyc*13+j*97)%100)/100-0.5)*R*1.4,by=y+((hash(cyc*29+j*41)%100)/100-0.5)*R*0.9,h=R*2.2,r=((hash(cyc*3+j)%100)/100-0.5)*0.6;
+      const bi=IMG['storm-bolt'];if(bi){const nb=1;for(let j=0;j<nb;j++){const bx=x+((hash(cyc*13+j*97)%100)/100-0.5)*R*1.4,by=y+((hash(cyc*29+j*41)%100)/100-0.5)*R*0.9,h=R*2.2,r=((hash(cyc*3+j)%100)/100-0.5)*0.6;
         g.save();g.globalAlpha=fl;g.translate(bx,by);g.rotate(r);g.drawImage(bi,-h/6,-h/2,h/3,h);g.restore();}}
       // the whole yard lights up for a moment
       g.save();g.globalAlpha=fl*0.28;g.fillStyle='#eef2ff';g.fillRect(OX,OY,C.AW,C.AH);g.restore();}
