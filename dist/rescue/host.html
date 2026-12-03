@@ -36,6 +36,9 @@
         <div class="seg" id="len"><button data-l="3">3<small>分钟</small></button><button data-l="4">4<small>分钟</small></button><button data-l="5" class="on">5<small>分钟</small></button><button data-l="6">6<small>分钟</small></button><button data-l="7">7<small>分钟</small></button></div>
         <p class="msgs">难度（人少或题目难就选简单）</p>
         <div class="seg" id="diff"><button data-d="easy">简单</button><button data-d="std" class="on">标准</button><button data-d="hard">困难</button></div>
+        <p class="msgs">最后的 Boss</p>
+        <div class="seg wrap" id="bosspick"><button data-b="king" class="on">陨石王</button><button data-b="rift">巨大时空裂缝</button><button data-b="mother">外星母舰</button><button data-b="eye">黑洞魔眼</button><button data-b="random">随机</button></div>
+        <label class="msgs testboss"><input type="checkbox" id="testboss"> 测试 Boss：开局 3 秒直接打 Boss（不打三波、结果不保存）</label>
         <p class="msgs">声音（这台电脑）</p>
         <div class="seg" id="sound"><button data-m="all" class="on">音乐＋音效</button><button data-m="sfx">只有音效</button><button data-m="off">静音</button></div>
         <div class="row" style="margin-top:10px"><span class="msgs" style="margin:0">音乐大小</span><input id="musicVol" type="range" min="0" max="100" value="40" style="flex:1"><button class="btn" id="hear">试听</button></div>
@@ -75,7 +78,7 @@
       </div>
       <div class="ctrl"><span class="rate" id="rate"></span><button class="btn" id="hsound" data-quiet></button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
     </div>
-    <div id="boss" class="boss-bar hidden"><span>陨石王 METEOR KING</span><div class="track"><i></i></div><b id="bossHp"></b><small id="bossEta"></small></div>
+    <div id="boss" class="boss-bar hidden"><span id="bossName">陨石王 METEOR KING</span><div class="track"><i></i></div><b id="bossHp"></b><small id="bossEta"></small></div>
     <div id="banner" class="banner hidden"></div>
     <div id="waveBig" class="wave-big hidden"></div>
     <div id="count3" class="count-big hidden"></div>

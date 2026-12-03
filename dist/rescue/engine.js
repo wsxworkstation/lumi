@@ -67,6 +67,19 @@
     // the Meteor King's hits: (0.95 × the class's hits in the last minute + 2 a student) × its own difficulty (DIFF). It throws meteors every 5 s.
     // (2026-12-01: a class of 30 on hard got a King of 515 — too long; the teacher wanted about 400. It used the general difficulty
     //  1 / 1.4 / 1.8 on top of the harder waves; now its own, smaller: that class would get about 250 / 330 / 400.)
+    // Which boss comes at the end (2026-12-03, the teacher's idea: pick one, or random). hp: × the King's health.
+    //  rift: a giant space rift — stays up, lets out a special meteor every SPIT ms and a burst every BURST ms; jumps to a new place
+    //        after every quarter of its health (hidden JUMP ms). Not broken in time: it collapses onto the base.
+    //  mother: the alien mothership — sways and sinks; sends a fleet every FLEET ms; charges its cannon every LASER ms for CH ms:
+    //        the class lands NEED hits in that time to stop it, or the base takes DMG.
+    //  eye: the black hole eye — open OPEN ms (only then it can be hit), shut SHUT ms (it lets out meteors); each time it opens
+    //        the class lands NEED hits before it shuts, or it stares at the base (DMG).
+    BOSSES:['king','rift','mother','eye'],
+    BV:{king:{n:'陨石王',e:'METEOR KING',hp:1},
+      rift:{n:'巨大时空裂缝',e:'GIANT RIFT',hp:1.15,SPIT:2800,BURST:17000,BN:[6,10],JUMP:700},
+      mother:{n:'外星母舰',e:'MOTHERSHIP',hp:1.1,FLEET:22000,LASER:9000,CH:3000,DMG:7,NEED:0.5},
+      eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:1,OPEN:3200,SHUT:2600,DMG:7,NEED:0.5}},
+    TEST:{IN:3000,HITS:7},   // test boss: the boss comes 3 s in; its health as if every student hit 7 times a minute
     BOSS:{WARN:4000,T:80000,SPIT:4000,DMG:60,RATE:0.95,PER:2,FLEETS:[25000,50000],DIFF:{easy:1,std:1.3,hard:1.6}},   // two alien fleets come to help the King (s after it appears)
     // D: hits' worth of meteors per student per minute, checked every 5 s against the last 20 s: the base lost over HURT % → ×EASE,
     // over OK % → ×LESS; otherwise the class holds over 45 % of the bullet limit each → ×MORE; the base wasn't touched → ×CALM; over 28 % → ×LITTLE.
@@ -199,7 +212,21 @@
   /* Where any enemy is at time t. */
   // a space rift: hangs where it opened, trembling more as its time runs out
   function vPos(m,t){const k=clamp((t-m.t0)/Math.max(1,m.t1-m.t0),0,1),e=t-m.t0,sh=k*k*5;return {x:m.x0+Math.sin(e/37)*sh,y:m.y0+Math.cos(e/53)*sh,k};}
-  const ePos=(m,t)=>m.k==='u'?uState(m,t):m.k==='a'?aPos(m,t):m.k==='q'?qPos(m,t):m.k==='t'?tPos(m,t):m.k==='v'?vPos(m,t):mPos(m,t);
+  /* The bosses: where each one is (the same on the phones: from its start, its health and the jump time jt). */
+  const bossCyc=()=>C.BV.eye.OPEN+C.BV.eye.SHUT;
+  function riftSpot(m,q){return {x:Math.round(260+hash(m.s,q*3+1)*680),y:Math.round(140+hash(m.s,q*3+2)*130)};}
+  function bossPos(m,t){
+    const bv=m.bv||'king';if(bv==='king')return mPos(m,t);
+    const e=t-m.t0,k=clamp(e/Math.max(1,m.t1-m.t0),0,1);
+    if(bv==='rift'){const q=clamp(Math.floor((1-m.hp/m.max)*4),0,3),P=riftSpot(m,q),sh=k*k*6;
+      const o={x:P.x+Math.sin(e/37)*sh,y:P.y+Math.cos(e/53)*sh,k,q};if(m.jt&&t-m.jt<C.BV.rift.JUMP&&t>=m.jt)o.hid=true;
+      if(e<1200){o.y=-120+(P.y+120)*ease(clamp(e/1200,0,1));}return o;}
+    if(bv==='mother'){const yy=Math.min(175,-120+e/1500*295);return {x:600+340*Math.sin(e/11000*TAU+m.s*TAU)*Math.min(1,e/2500),y:yy+220*Math.pow(k,1.4),k};}
+    if(bv==='eye'){const c=bossCyc(),ph=((e%c)+c)%c,open=e>=1500&&ph<C.BV.eye.OPEN;
+      const o={x:600+220*Math.sin(e/13000*TAU+m.s*TAU),y:Math.min(210,-120+e/1500*330)+40*Math.sin(e/7000*TAU)+120*k,k,open,ph};if(!open)o.hid=true;return o;}
+    return mPos(m,t);
+  }
+  const ePos=(m,t)=>m.k==='b'?bossPos(m,t):m.k==='u'?uState(m,t):m.k==='a'?aPos(m,t):m.k==='q'?qPos(m,t):m.k==='t'?tPos(m,t):m.k==='v'?vPos(m,t):mPos(m,t);
   /* Where a bullet is at time t: straight along its angle, or (homing, h=[cx,cy,px,py,dur]) along a curve that leaves along
      the aim and reaches (px,py) after dur ms, then straight on. */
   const bPos=(b,t)=>{const e=Math.max(0,t-b.t0);
@@ -260,7 +287,7 @@
   /* ── The game (runs on the teacher's computer) ── */
   function createGame(opt={}){
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
-    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,diff:'std',stage:'main',wave:0,qs:[],players:new Map(),kicked:[],seq:0,
+    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,diff:'std',bossPick:'king',bv:'king',test:false,stage:'main',wave:0,qs:[],players:new Map(),kicked:[],seq:0,
       hull:100,ms:[],bs:[],fx:[],made:[],acc:0,last:0,lastGold:-1e9,nextUfo:1e12,nextFleet:1e12,nextShield:1e12,nextThief:1e12,nextSnake:1e12,nextRift:1e12,tingAt:-1e9,fleets:[],id:1,boss:null,bossAt:0,spit:0,spits:0,finisher:'',
       D:C.DIRECTOR.START,dAt:0,hulls:[],hitLog:[],next:'',nextOrb:1e12,lk:'',lastSk:'',
       tally:{right:0,shots:0,hits:0,kills:0,score:0},qStat:[],end:null};
@@ -359,7 +386,10 @@
       if(!g.ms.includes(m)||m.hp<=0)return;
       const p=g.players.get(by);
       if(bullet){g.tally.hits++;if(p)p.hits++;g.hitLog.push(g.ct);}
+      if(m.k==='b')bossHit(m,n,M);
       m.hp-=n;
+      if(m.k==='b'&&m.bv==='rift'&&m.hp>0){const q0=clamp(Math.floor((1-(m.hp+n)/m.max)*4),0,3),q1=clamp(Math.floor((1-m.hp/m.max)*4),0,3);
+        if(q1!==q0){m.jt=Math.round(g.ct);const P=riftSpot(m,q1);fx('bjump',M.x,M.y,by,P.x+','+P.y);}}
       if(m.hp>0){if(m.k==='r'&&!m.rt)enrage(m);fx('hit',M.x,M.y,by,m.k);if(m.k==='h'&&!m.w&&m.hp<=m.max/2)warp(m,by);return;}
       // a skill orb: its skill goes to whoever broke it, at once
       if(m.k==='k'){g.ms.splice(g.ms.indexOf(m),1);if(p){p.sk={k:m.sk,t1:g.ct+C.SKILL.T};p.skills=(p.skills||0)+1;}fx('skill',M.x,M.y,by,m.sk);return;}
@@ -406,6 +436,37 @@
     function blast(M,by){fx('blast',M.x,M.y,by);
       for(const e of [...g.ms]){if(e.k==='k')continue;const P=ePos(e,g.ct);if(P.hid||shieldOf(e,P,g.ct,g.ms))continue;if(Math.hypot(P.x-M.x,P.y-M.y)<=C.BLAST.R+C.KIND[e.k].r)damage(e,C.BLAST.DMG,by,P,false);}}
 
+    /* ── The other bosses ── */
+    const need=f=>clamp(Math.round(crew()*f),2,14);
+    // hits during the mothership's charge or while the eye is open count towards stopping its attack
+    function bossHit(m,n,M){
+      if(m.bv==='mother'&&m.cg&&g.ct<m.cg[0]+C.BV.mother.CH){m.cg[2]+=n;if(m.cg[2]>=m.cg[1]){fx('bstop',M.x,M.y);m.cg=0;}}
+      if(m.bv==='eye'){const c=Math.floor((g.ct-m.t0)/bossCyc());if(!m.og||m.og[0]!==c)m.og=[c,0,need(C.BV.eye.NEED)];m.og[1]+=n;}
+    }
+    function bossTick(m,t){
+      const V=C.BV[m.bv],e=t-m.t0,P=ePos(m,t);
+      if(m.bv==='rift'){
+        if(e>1500&&t-g.spit>=V.SPIT){g.spit=t;const k=C.RIFT.KINDS[Math.floor(rnd()*C.RIFT.KINDS.length)],s=spawn(k,{x:P.x+(rnd()-0.5)*60,y:P.y+30},150+rnd()*900);s.t1=s.t0+(s.t1-s.t0)*1.35;}
+        const i=Math.floor(e/V.BURST);if(i>(m.bi||0)){m.bi=i;const n=clamp(V.BN[0]+Math.round(crew()/6),V.BN[0],V.BN[1]);
+          for(let j=0;j<n;j++){const k=C.RIFT.KINDS[Math.floor(rnd()*C.RIFT.KINDS.length)],s=spawn(k,{x:P.x+(rnd()-0.5)*80,y:P.y+(rnd()-0.5)*30},120+rnd()*960),d=j*220;
+            s.t1=Math.round(t+d+(s.t1-s.t0)*1.5);s.t0=Math.round(t+d);}
+          fx('riftopen',P.x,P.y,'',String(n));}
+        return;}
+      if(m.bv==='mother'){
+        if(e>4000&&Math.floor((e-4000)/V.FLEET)+1>(m.fi||0)&&!g.fleets.length){m.fi=Math.floor((e-4000)/V.FLEET)+1;fleet();}
+        if(m.cg&&t>=m.cg[0]+V.CH){const tx=m.cg[3];m.cg=0;hurt(V.DMG,tx);fx('laser',P.x,P.y+40,'',String(tx));}
+        if(!m.cg&&e>3000&&t-g.spit>=V.LASER){g.spit=t;const list=order();const tx=list.length?Math.round(turretAt(Math.floor(rnd()*list.length),list.length).x):600;
+          m.cg=[Math.round(t),need(V.NEED),0,tx];fx('charge',P.x,P.y,'',String(tx));}
+        return;}
+      if(m.bv==='eye'){
+        const c=bossCyc(),i=Math.floor(e/c),ph=e-i*c;
+        // it just shut: was it hit enough while open?
+        if(e>=1500&&ph>=V.OPEN&&(m.di??-1)<i){m.di=i;const got=m.og&&m.og[0]===i?m.og[1]:0;
+          if(got<need(V.NEED)){const tx=Math.round(150+rnd()*900);hurt(V.DMG,tx);fx('stare',P.x,P.y,'',String(tx));}else fx('bstop',P.x,P.y);
+          for(const k of [['h'],['o','r'],['s','s','p']][i%3]){const s=spawn(k,{x:P.x+(rnd()-0.5)*90,y:P.y+40});s.t1=s.t0+(s.t1-s.t0)*1.2;}}
+        return;}
+    }
+
     /* ── The director ── rate() — bullets earned in the last minute — is a number for the teacher and the tests. */
     function rate(){
       const t=g.ct,w=60000;while(g.made.length&&g.made[0][0]<=t-w)g.made.shift();
@@ -426,8 +487,8 @@
       if(k==='d')x1=clamp(x0,60,1140);
       let T=k==='d'?Math.max(800,(ringY(x1)-y0)/C.FLEET.BOMB*1000):K.T[0]+rnd()*(K.T[1]-K.T[0]);if(g.ct<C.WARM&&k==='s')T*=1.3;
       // the Meteor King: about what this class hit in the last minute (answering pace and aim both count), plus a few each
-      const hp=k==='l'?bigHp():k==='b'?clamp(Math.round((hitsLastMinute()*C.BOSS.RATE+crew()*C.BOSS.PER)*(C.BOSS.DIFF[g.diff]||C.BOSS.DIFF.std)),12,600):K.hp;
-      const m={id:g.id++,k,x0,y0,x1,y1:ringY(x1),t0:g.ct,t1:g.ct+T,s,hp,max:hp};
+      const hp=k==='l'?bigHp():k==='b'?clamp(Math.round(((g.test?crew()*C.TEST.HITS:hitsLastMinute())*C.BOSS.RATE+crew()*C.BOSS.PER)*(C.BOSS.DIFF[g.diff]||C.BOSS.DIFF.std)*(C.BV[g.bv]||C.BV.king).hp),12,600):K.hp;
+      const m={id:g.id++,k,x0,y0,x1,y1:ringY(x1),t0:g.ct,t1:g.ct+T,s,hp,max:hp};if(k==='b'){m.bv=g.bv;m.jt=0;m.cg=0;m.og=0;m.s=Math.round(m.s*1000)/1000;}
       g.ms.push(m);if(k!=='f'&&k!=='d')g.last=g.ct;if(k==='g')g.lastGold=g.ct;return m;
     }
     g.spawn=spawn;
@@ -537,6 +598,8 @@
         boss:null,bossAt:0,spit:0,spits:0,kingFleets:0,finisher:'',end:null,nextShield:1e12,nextThief:1e12,nextSnake:1e12,nextRift:1e12,tingAt:-1e9,D:C.DIRECTOR.START,dAt:0,hulls:[],hitLog:[],nextOrb:C.WARM+C.SKILL.FIRST,lk:'',lastSk:'',
         tally:{right:0,shots:0,hits:0,kills:0,score:0},qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       for(const p of [...g.players.values()]){if(!here(p)){g.players.delete(p.id);continue;}ready(p);}
+      g.bv=C.BV[g.bossPick]?g.bossPick:C.BOSSES[Math.floor(rnd()*C.BOSSES.length)];
+      if(g.test){g.stage='warn';g.bossAt=C.TEST.IN-C.BOSS.WARN;g.nextOrb=6000;for(const p of g.players.values())p.ammo=C.AMMO.MAX;}
       g.ph='count';g.cd=C.COUNT;return true;
     };
     function finish(outcome){
@@ -549,7 +612,7 @@
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
       const boss=g.boss?g.boss.hp/g.boss.max:1;   // how much of the Meteor King was left (0 when it was broken)
-      g.end={outcome,stars,hull:Math.round(g.hull),tally:{...g.tally},players,hard,finisher:g.finisher,bossLeft:Math.round(Math.max(0,boss)*100),wave:g.wave,len:g.ct};
+      g.end={outcome,stars,hull:Math.round(g.hull),tally:{...g.tally},players,hard,finisher:g.finisher,bossLeft:Math.round(Math.max(0,boss)*100),bv:g.bv,test:g.test,wave:g.wave,len:g.ct};
       g.ph='end';g.ms=[];
     }
     g.finish=finish;
@@ -600,9 +663,10 @@
       if(g.stage==='main'&&t>=lenMs(g.len)){g.stage='warn';g.bossAt=t;fx('warn',600,200);}
       if(g.stage==='warn'&&t-g.bossAt>=C.BOSS.WARN){g.stage='boss';g.boss=spawn('b');g.spit=t;fx('king',600,0);}
       // alien fleets come to help the King (BOSS.FLEETS after it appears)
-      if(g.stage==='boss'&&g.boss&&g.ms.includes(g.boss)&&g.kingFleets<C.BOSS.FLEETS.length&&t-g.bossAt-C.BOSS.WARN>=C.BOSS.FLEETS[g.kingFleets]){g.kingFleets++;fleet();}
+      if(g.stage==='boss'&&g.boss&&g.ms.includes(g.boss)&&g.bv!=='king')bossTick(g.boss,t);
+      if(g.bv==='king'&&g.stage==='boss'&&g.boss&&g.ms.includes(g.boss)&&g.kingFleets<C.BOSS.FLEETS.length&&t-g.bossAt-C.BOSS.WARN>=C.BOSS.FLEETS[g.kingFleets]){g.kingFleets++;fleet();}
       // the Meteor King throws meteors: split, rage, then two small ones, in turn
-      if(g.stage==='boss'&&g.boss&&g.ms.includes(g.boss)&&t-g.spit>=C.BOSS.SPIT){g.spit=t;const B=mPos(g.boss,t);
+      if(g.bv==='king'&&g.stage==='boss'&&g.boss&&g.ms.includes(g.boss)&&t-g.spit>=C.BOSS.SPIT){g.spit=t;const B=ePos(g.boss,t);
         const kinds=[['p'],['r'],['h'],['s','s']][g.spits++%4];kinds.forEach((k,i)=>spawn(k,{x:B.x+(i?50:-50),y:B.y+50}));}
       for(const p of g.players.values())if(p.bot)bot(p);
       g.bs=g.bs.filter(b=>!b.te||t-b.te<600);
@@ -629,7 +693,7 @@
     }
     function botTarget(p,T,t){
       let best=null,bs=-1;
-      for(const m of g.ms){if(m.k==='k'&&p.id===g.lk)continue;const M=ePos(m,t);if(M.y<10||M.x<0||M.x>W||t-m.t0<g.botReact*(1+(m.id*7%10)/10))continue;
+      for(const m of g.ms){if(m.k==='k'&&p.id===g.lk)continue;const M=ePos(m,t);if(M.hid||M.y<10||M.x<0||M.x>W||t-m.t0<g.botReact*(1+(m.id*7%10)/10))continue;
         const s=threat(m,M)-Math.abs(M.x-T.x)/2000+rnd()*0.3-(shieldOf(m,M,t,g.ms)?1.2:0);if(s>bs){bs=s;best=m;}}
       return best;
     }
@@ -646,10 +710,10 @@
     }
 
     /* ── Snapshot for the phones (compact arrays) ── */
-    const extra=m=>m.k==='u'?[m.st,m.nf]:m.k==='a'?[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]:m.k==='k'?[m.sk]:m.k==='n'?[m.sn,m.i]:m.k==='q'?[m.cx,m.cy]:
+    const extra=m=>m.k==='b'?[m.bv||'king',m.jt||0,m.cg||0,m.og||0]:m.k==='u'?[m.st,m.nf]:m.k==='a'?[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]:m.k==='k'?[m.sk]:m.k==='n'?[m.sn,m.i]:m.k==='q'?[m.cx,m.cy]:
       m.k==='t'?[m.tg,m.tx,m.ty,m.hx,m.hy,m.done]:m.w?[Math.round(m.w.t),m.w.ox1,m.w.oy1,Math.round(m.w.ot1),m.w.nx,m.w.ny]:m.rt?[Math.round(m.to),Math.round(m.rt),Math.round(m.rk*1000)/1000]:0;
     g.snapshot=()=>{
-      const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),hull:Math.round(g.hull*10)/10,len:g.len,st:g.stage,wv:g.wave,ba:Math.round(g.bossAt),nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',
+      const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),hull:Math.round(g.hull*10)/10,len:g.len,st:g.stage,wv:g.wave,ba:Math.round(g.bossAt),nq:g.qs.length,bv:g.stage==='main'&&g.bossPick==='random'?'?':g.bv,ts:g.test?1:0,pz:g.ph==='pause'?g.paused:'',
         sc:g.tally.kills,lk:g.lk,
         m:g.ms.map(m=>[m.id,m.k,Math.round(m.x0),Math.round(m.y0),Math.round(m.x1),Math.round(m.y1),Math.round(m.t0),Math.round(m.t1),Math.round(m.s*1000)/1000,m.hp,m.max,extra(m),m.fz||0]),
         // (8th: a laser beam 'z', a big shell 'g', or a homing bullet's curve)
@@ -657,7 +721,7 @@
         p:order().map(p=>[p.id,p.name,p.col,p.seq,p.ammo??C.AMMO.START,p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.streak||0,p.shots||0,p.hits||0,p.kills||0,
           p.away?1:0,p.bot?1:0,p.dev||'',p.gain||0,Math.round((p.aim??-Math.PI/2)*100)/100,p.ln||0,skillOf(p)?[p.sk.k,Math.round(p.sk.t1)]:0,p.stun&&g.ct<p.stun?Math.round(p.stun):0]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
-      if(g.end){const e=g.end;s.end={o:e.outcome,s:e.stars,hull:e.hull,ta:e.tally,bl:e.bossLeft,fin:e.finisher,
+      if(g.end){const e=g.end;s.end={o:e.outcome,s:e.stars,hull:e.hull,ta:e.tally,bl:e.bossLeft,fin:e.finisher,bv:e.bv,
         me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.shots,p.hits,p.kills,p.fixed])};}
       return s;
     };
@@ -667,7 +731,7 @@
   function unpack(s){
     return {...s,
       m:(s.m||[]).map(a=>{const m={id:a[0],k:a[1],x0:a[2],y0:a[3],x1:a[4],y1:a[5],t0:a[6],t1:a[7],s:a[8],hp:a[9],max:a[10]},e=a[11];if(Array.isArray(a[12]))m.fz=a[12];
-        if(Array.isArray(e)){if(m.k==='u'){m.st=e[0];m.nf=e[1];}else if(m.k==='a')[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]=e;else if(m.k==='k')m.sk=e[0];else if(m.k==='n')[m.sn,m.i]=e;else if(m.k==='q')[m.cx,m.cy]=e;
+        if(Array.isArray(e)){if(m.k==='u'){m.st=e[0];m.nf=e[1];}else if(m.k==='b')[m.bv,m.jt,m.cg,m.og]=e;else if(m.k==='a')[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]=e;else if(m.k==='k')m.sk=e[0];else if(m.k==='n')[m.sn,m.i]=e;else if(m.k==='q')[m.cx,m.cy]=e;
         else if(m.k==='t')[m.tg,m.tx,m.ty,m.hx,m.hy,m.done]=e;else if(m.k==='h'){const [t,ox1,oy1,ot1,nx,ny]=e;m.w={t,ox1,oy1,ot1,nx,ny};}else [m.to,m.rt,m.rk]=e;}
         return m;}),
       b:(s.b||[]).map(a=>{const b={id:a[0],by:a[1],x:a[2],y:a[3],a:a[4],t0:a[5],te:a[6]},e=a[7];

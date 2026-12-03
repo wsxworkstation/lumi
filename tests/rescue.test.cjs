@@ -468,3 +468,26 @@ test('space rift (wave 2 on): broken in time, everyone gets bullets; not, it ope
   assert.ok(!g.ms.includes(v2));assert.ok(g.fx.some(f=>f.k==='riftok'));for(const p of g.players.values())assert.ok(p.ammo>=1+C.RIFT.AMMO-1);
   assert.ok(!g.ms.some(m=>C.RIFT.KINDS.includes(m.k)),'nothing came out');
 });
+
+test('boss choice and test boss: the chosen boss comes 3 s in; phones place it the same; each boss attacks and can be stopped', () => {
+  for(const bv of ['king','rift','mother','eye']){
+    const g=game(5);for(let i=0;i<4;i++)g.join('s'+i,'S'+i);g.bossPick=bv;g.test=true;g.start();
+    assert.equal([...g.players.values()][0].ammo,C.AMMO.MAX);
+    run(g,C.COUNT+C.TEST.IN+200);assert.equal(g.stage,'boss');assert.equal(g.boss.bv,bv);
+    const S=R.unpack(JSON.parse(JSON.stringify(g.snapshot())));const B=S.m.find(m=>m.k==='b');assert.equal(B.bv,bv);
+    for(const t of [g.ct,g.ct+3000,g.ct+9000]){const a=R.ePos(g.boss,t),b=R.ePos(B,t);assert.ok(Math.abs(a.x-b.x)<1&&Math.abs(a.y-b.y)<1,bv);}
+    run(g,20000);assert.ok(g.hull<100||g.ms.length>1,bv+' did something');
+    g.finish('stop');assert.equal(g.end.test,true);
+  }
+  // the rift jumps to a new place after a quarter of its health (hidden for a moment)
+  const g=game(6);g.join('a','A');g.bossPick='rift';g.test=true;g.start();run(g,C.COUNT+C.TEST.IN+2000);
+  const P0=R.ePos(g.boss,g.ct);g.boss.hp=Math.floor(g.boss.max*0.75)+1;g.players.get('a').ammo=9;g.players.get('a').lastT=-1e9;
+  g.ms=[g.boss];assert.ok(shootAt(g,'a',g.boss));run(g,1500);assert.ok(g.fx.some(f=>f.k==='bjump'));const P1=R.ePos(g.boss,g.ct);assert.ok(Math.hypot(P1.x-P0.x,P1.y-P0.y)>1);
+  // random: phones see '?' until the boss is out
+  const h=game(7);h.join('a','A');h.bossPick='random';h.start();run(h,C.COUNT+1000);assert.equal(h.snapshot().bv,'?');assert.ok(C.BOSSES.includes(h.bv));
+  // the mothership's charge: enough hits stop it
+  const m=game(8);m.join('a','A');m.bossPick='mother';m.test=true;m.start();run(m,C.COUNT+C.TEST.IN+200);m.boss.hp=m.boss.max=999;
+  for(let i=0;i<300&&!Array.isArray(m.boss.cg);i++)run(m,50);
+  assert.ok(Array.isArray(m.boss.cg));m.boss.cg[2]=m.boss.cg[1]-1;const p=m.players.get('a');p.ammo=9;p.lastT=-1e9;
+  m.ms=[m.boss];m.fleets=[];assert.ok(shootAt(m,'a',m.boss));run(m,1200);assert.ok(m.fx.some(f=>f.k==='bstop'));assert.equal(m.boss.cg,0);
+});

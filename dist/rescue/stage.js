@@ -402,6 +402,64 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
   // the space rift: a jagged tear in the sky, white-hot inside, purple fire around it, stars pulled into it; it grows and
   // trembles as its countdown runs out; the seconds left above it, its strength below
   const riftPts=new Map();
+  /* The other bosses (2026-12-03): program-drawn until Codex's pictures come. */
+  const meter=(c,x,y,got,need,col,label)=>{c.save();c.globalCompositeOperation='source-over';c.font=`900 16px ${FONT}`;c.textAlign='center';c.textBaseline='middle';
+    const w=150,k=Math.min(1,got/Math.max(1,need));c.fillStyle='rgba(20,10,50,.75)';c.fillRect(x-w/2,y-9,w,18);c.fillStyle=col;c.fillRect(x-w/2,y-9,w*k,18);
+    c.strokeStyle='#fff';c.lineWidth=1.5;c.strokeRect(x-w/2,y-9,w,18);c.fillStyle='#fff';c.fillText(`${label} ${Math.min(got,need)}/${need}`,x,y+1);c.restore();};
+  function bossDraw(c,m,ct,now){
+    const P=R.ePos(m,ct),V=C.BV[m.bv],e=ct-m.t0;
+    if(m.bv==='rift'){
+      const fake={id:-m.id,s:m.s,x0:0,y0:0,t0:m.t0,t1:m.t1,big:1};
+      c.save();c.translate(P.x,P.y);c.scale(2.3,2.3);if(P.hid)c.globalAlpha=0.25;riftDraw(c,fake,ct,now);c.restore();
+      // the next burst: a ring that fills up, and a big number for the last 5 s
+      const left=V.BURST-(e%V.BURST),k=1-left/V.BURST;
+      c.save();c.globalCompositeOperation='lighter';c.lineWidth=6;c.strokeStyle=left<5000?'#ff4d8a':'#c86bff';c.globalAlpha=0.8;
+      c.beginPath();c.arc(P.x,P.y,120,-Math.PI/2,-Math.PI/2+k*TAU);c.stroke();c.restore();
+      if(left<5000&&e>1500){c.save();c.font=`900 34px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.strokeStyle='#ff2d7a';c.lineWidth=5;
+        const n=String(Math.ceil(left/1000));c.strokeText(n,P.x,P.y+158);c.fillText(n,P.x,P.y+158);c.restore();}
+      return P;}
+    if(m.bv==='mother'){
+      const x=P.x,y=P.y,cg=Array.isArray(m.cg)?m.cg:null;
+      if(cg){const k=Math.min(1,(ct-cg[0])/V.CH),tx=cg[3],ty=R.ringY(tx)-10;   // charging: a red line to the ring, brighter and brighter
+        c.save();c.globalCompositeOperation='lighter';c.strokeStyle='#ff3d5a';c.globalAlpha=0.25+0.6*k*(0.6+0.4*Math.sin(now/50));c.lineWidth=2+k*8;c.setLineDash([14,10]);c.lineDashOffset=-now/20;
+        c.beginPath();c.moveTo(x,y+40);c.lineTo(tx,ty);c.stroke();c.setLineDash([]);
+        const G=c.createRadialGradient(x,y+44,0,x,y+44,20+k*30);G.addColorStop(0,'rgba(255,240,240,.95)');G.addColorStop(1,'rgba(255,40,80,0)');c.fillStyle=G;c.beginPath();c.arc(x,y+44,20+k*30,0,TAU);c.fill();c.restore();}
+      c.save();
+      // hull
+      const G=c.createLinearGradient(x,y-40,x,y+40);G.addColorStop(0,'#5a4ab8');G.addColorStop(1,'#1d1650');
+      c.fillStyle=G;c.beginPath();c.ellipse(x,y+6,150,38,0,0,TAU);c.fill();
+      c.fillStyle='#2c2270';c.beginPath();c.ellipse(x,y+22,96,22,0,0,TAU);c.fill();
+      c.fillStyle='rgba(120,255,200,.35)';c.beginPath();c.ellipse(x,y-18,62,40,0,Math.PI,TAU);c.fill();
+      c.globalCompositeOperation='lighter';
+      glow(c,()=>{c.beginPath();c.ellipse(x,y+6,150,38,0,0,TAU);},'#3dffb5',2.5);
+      glow(c,()=>{c.beginPath();c.ellipse(x,y-18,62,40,0,Math.PI,TAU);c.stroke();},'#a6ff3d',2);
+      for(let i=0;i<10;i++){const a=i/10*TAU+now/700,lx=x+Math.cos(a)*128,ly=y+8+Math.sin(a)*30;if(Math.sin(a)<-0.2)continue;c.fillStyle=i%2?'#ffe53d':'#2ef2ff';c.globalAlpha=0.6+0.4*Math.sin(now/120+i);c.beginPath();c.arc(lx,ly,4,0,TAU);c.fill();}
+      c.globalAlpha=1;c.fillStyle=cg?'#ff3d5a':'#ff8aa0';c.beginPath();c.arc(x,y+40,9,0,TAU);c.fill();
+      c.restore();
+      if(cg)meter(c,x,y+72,cg[2],cg[1],'#ff3d5a','打断');
+      return P;}
+    if(m.bv==='eye'){
+      const x=P.x,y=P.y,open=P.open,c0=V.OPEN+V.SHUT,ph=P.ph,ok=open?Math.min(1,ph/220,(V.OPEN-ph)/220):0;
+      c.save();c.globalCompositeOperation='lighter';
+      // the swirling disc around it
+      for(let i=0;i<(LITE?3:5);i++){c.strokeStyle=i%2?'#c86bff':'#7b4dff';c.globalAlpha=0.5-i*0.07;c.lineWidth=7-i;
+        c.beginPath();c.ellipse(x,y,110-i*6,70-i*4,now/(1400+i*300)*(i%2?-1:1),0.2,TAU-0.6);c.stroke();}
+      c.restore();c.save();
+      c.fillStyle='#120a2e';c.beginPath();c.ellipse(x,y,86,56,0,0,TAU);c.fill();
+      if(ok>0){   // open: white of the eye, a red iris looking down at the base, a black pupil
+        c.save();c.beginPath();c.ellipse(x,y,80,50*ok,0,0,TAU);c.clip();
+        c.fillStyle='#f4ecff';c.fillRect(x-82,y-52,164,104);
+        const ix=x+Math.sin(now/900)*14,iy=y+14,G=c.createRadialGradient(ix,iy,4,ix,iy,36);G.addColorStop(0,'#ffb0b0');G.addColorStop(0.5,'#ff3d5a');G.addColorStop(1,'#7a0b2a');
+        c.fillStyle=G;c.beginPath();c.arc(ix,iy,36,0,TAU);c.fill();c.fillStyle='#05020f';c.beginPath();c.arc(ix,iy,16+4*Math.sin(now/200),0,TAU);c.fill();
+        c.fillStyle='#fff';c.beginPath();c.arc(ix-10,iy-12,6,0,TAU);c.fill();c.restore();}
+      c.globalCompositeOperation='lighter';
+      glow(c,()=>{c.beginPath();c.ellipse(x,y,82,52*Math.max(0.08,ok),0,0,TAU);c.stroke();},open?'#ff3d5a':'#c86bff',2.5);
+      c.restore();
+      if(open&&e>=1500){const i=Math.floor(e/c0),og=Array.isArray(m.og)&&m.og[0]===i?m.og:null,need=og?og[2]:null;
+        if(need)meter(c,x,y+92,og[1],need,'#ff3d5a','趁它睁眼');else{c.save();c.font=`900 18px ${FONT}`;c.textAlign='center';c.fillStyle='#fff';c.fillText('睁眼了！快打！',x,y+96);c.restore();}}
+      return P;}
+    return P;
+  }
   function riftDraw(c,m,ct,now){
     const P=R.vPos(m,ct),k=P.k,left=Math.max(0,m.t1-ct),H2=58+k*34,Wd=7+k*16;
     let pts=riftPts.get(m.id);if(!pts){const r=R.rng(Math.floor(m.s*1e6));pts=[];for(let i=0;i<=9;i++)pts.push([(r()-0.5)*(i%2?26:16),-1+i*2/9]);riftPts.set(m.id,pts);if(riftPts.size>20)riftPts.delete(riftPts.keys().next().value);}
@@ -420,6 +478,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     c.globalCompositeOperation='source-over';shape(Wd*0.2);c.fillStyle='#120326';c.fill();}
     c.restore();
     if(!LITE&&Math.floor(now/110+m.id)%2===0){const i=Math.floor(now/110)%pts.length,[ox,v]=pts[i],y=P.y+v*H2,sg=i%2?1:-1;bolt(c,P.x+ox,y,P.x+ox+sg*(30+k*30),y+(i%3-1)*18,m.id+i,COL.v,1.6,now,4);}
+    if(m.big)return;   // the giant rift (a boss) draws its own countdown
     const sec=Math.ceil(left/1000),hot=sec<=3;
     text(c,String(sec),P.x,P.y-H2-24,{size:hot?40:32,color:hot?'#ff4d6d':'#fff',weight:900});
     text(c,'时空裂缝',P.x,P.y+H2+16,{size:15,color:'#f0d9ff'});
@@ -430,6 +489,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
   function meteor(c,m,ct,now,who){
     if(m.k==='i')return iceRock(c,m,ct,now);
     if(m.k==='z')return boltRock(c,m,ct,now);
+    if(m.k==='b'&&m.bv&&m.bv!=='king')return bossDraw(c,m,ct,now);
     if(m.k==='v')return riftDraw(c,m,ct,now);
     if(m.k==='n')return snakeSeg(c,m,ct,now);
     if(m.k==='q')return drone(c,m,ct,now);
@@ -568,6 +628,13 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     else if(f.k==='laser'){const tx=Number(f.w)||f.x,ty=R.ringY(tx),k=age/420;if(k<1){const beam=()=>{c.beginPath();c.moveTo(f.x,f.y+8);c.lineTo(tx,ty);c.stroke();};
         c.globalAlpha=1-k;glow(c,beam,'#ff3d5a',6*(1-k)+1);c.strokeStyle='#fff';c.lineWidth=2;c.globalAlpha=(1-k)*0.9;beam();c.globalAlpha=1;}
       const g2={...f,x:tx,y:ty};effect(c,{...g2,k:'spark'},ct,now);}
+    else if(f.k==='stare'){const tx=Number(f.w)||f.x,ty=R.ringY(tx),k=age/600;if(k<1){const beam=()=>{c.beginPath();c.moveTo(f.x,f.y+10);c.lineTo(tx,ty);c.stroke();};
+        c.globalAlpha=1-k;glow(c,beam,'#c86bff',12*(1-k)+2);c.strokeStyle='#ff3d5a';c.lineWidth=4;c.globalAlpha=(1-k);beam();c.globalAlpha=1;}
+      effect(c,{...f,x:tx,y:ty,k:'spark'},ct,now);}
+    else if(f.k==='bstop'){const k=age/700;if(k<1){c.globalAlpha=1-k;c.strokeStyle='#3dffb5';c.lineWidth=6;c.beginPath();c.arc(f.x,f.y,40+k*160,0,TAU);c.stroke();c.globalAlpha=1;}
+      if(age<1200)text(c,'打断了！',f.x,f.y-110-age/30,{size:28,color:'#3dffb5',alpha:1-age/1200});}
+    else if(f.k==='bjump'){const [nx,ny]=String(f.w).split(',').map(Number),k=age/700;if(k<1){c.globalAlpha=1-k;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,30+k*120,0,TAU);c.fill();
+        c.beginPath();c.arc(nx,ny,150*(1-k)+10,0,TAU);c.strokeStyle='#ff3df0';c.lineWidth=5;c.stroke();c.globalAlpha=1;}}
     else if(f.k==='ting'){wave(20,COL.q,320,2.5);burst(5,16,'#e8f8ff',260,1.6);}
     else if(f.k==='steal'){const n=Number(f.w)||0,T=who&&who.turret(f.by);if(age<1400)text(c,n?'偷走 '+n+' 发！':'没东西可偷',f.x,f.y-34-age/40,{size:22,color:COL.t,alpha:1-age/1400});
       if(T&&n&&age<600){const u=age/600;c.fillStyle='#ffe53d';for(let i=0;i<n;i++){const v=Math.max(0,u-i*0.15);c.globalAlpha=1-v;c.fillRect(T.x+(f.x-T.x)*v-2+i*6,T.y-14+(f.y+18-T.y)*v,4,9);}c.globalAlpha=1;}}

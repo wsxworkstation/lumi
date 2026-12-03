@@ -190,8 +190,12 @@
       else if(f.k==='thief'){R.sfx.thief();if(mineFx){note('⚠ 偷弹飞碟锁定你了！快打它','bad');buzz([80,60,80]);}else{const who=S.p.find(p=>p.id===f.by);note('偷弹飞碟锁定 '+(who?who.name:'同学')+'！帮忙打它','bad');}}
       else if(f.k==='steal'){if(mineFx&&Number(f.w)>0){R.sfx.steal();note('被偷走 '+f.w+' 发子弹！','bad');buzz(150);}}
       else if(f.k==='ting'&&mineFx){if(now()-tingAt>150){tingAt=now();R.sfx.ting();}}
-      else if(f.k==='warn'){note('⚠ 陨石王正在接近！','bad');R.sfx.warn();buzz(300);}
-      else if(f.k==='king'){note('陨石王出现！全员集中火力！','bad');R.sfx.king();}}
+      else if(f.k==='warn'){note('⚠ '+(S.bv==='?'?'神秘 Boss':bossName())+'正在接近！','bad');R.sfx.warn();buzz(300);}
+      else if(f.k==='king'){note(bossName()+'出现！全员集中火力！','bad');R.sfx.king();}
+      else if(f.k==='charge'){R.sfx.warn();note('母舰在充能！一起打它就能打断','bad');buzz(80);}
+      else if(f.k==='bstop'){R.sfx.riftok();note('打断了！','gold');}
+      else if(f.k==='stare'){R.sfx.zap();buzz(120);}
+      else if(f.k==='bjump'){R.sfx.warp();note('裂缝换位置了！快找它','bad');}}
     lastFx=Math.max(lastFx,top);
   }
   let noteTimer=0;
@@ -372,7 +376,7 @@
   let hudKey='';
   function drawHud(){
     const a=ammo(),col=C.COLORS[mine?.col]||'#2ef2ff',B=S.m.find(m=>m.k==='b'),sk=mySkill();
-    const key=[Math.ceil(S.hull),S.sc,a,col,S.st,S.wv,now()-waveAt<4000,B?B.hp:'',S.ph,$('#ask').classList.contains('hidden'),sk].join('|');if(key===hudKey)return;hudKey=key;
+    const key=[Math.ceil(S.hull),S.sc,a,col,S.st,S.wv,now()-waveAt<4000,B?B.hp:'',S.ph,$('#ask').classList.contains('hidden'),sk,B&&B.bv==='eye'&&R.ePos(B,gameNow()).open,Array.isArray(B?.cg)].join('|');if(key===hudKey)return;hudKey=key;
     waveBar();
     const h=$('#hHull');h.querySelector('i').style.width=R.clamp(S.hull,0,100)+'%';setText(h.querySelector('b'),Math.ceil(S.hull)+'%');h.className='mini'+(S.hull<=30?' low':S.hull<=60?' mid':'');
     setText($('#hKills'),String(S.sc||0));
@@ -380,8 +384,8 @@
     setText($('#ammoN'),sk?'∞':String(a));$('#side').classList.toggle('skill',!!sk);if(sk)$('#side').style.setProperty('--sk',SK[sk].col);
     $('#pips').innerHTML=Array.from({length:C.AMMO.MAX},(_,i)=>`<i class="${i<a?'on':''}"></i>`).join('');
     $('#reload').classList.toggle('glow',a===0&&!sk);
-    $('#boss').classList.toggle('hidden',!B);if(B){$('#boss i').style.width=(B.hp/B.max*100)+'%';setText($('#bossHp'),`${B.hp}/${B.max}`);}
-    const ban=S.ph==='play'&&S.ct<C.WARM?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ 陨石王正在接近！':'';
+    $('#boss').classList.toggle('hidden',!B);if(B){setText($('#bossName'),bossName());$('#boss i').style.width=(B.hp/B.max*100)+'%';setText($('#bossHp'),`${B.hp}/${B.max}`);}
+    const ban=S.ph==='play'&&S.ct<C.WARM&&!S.ts?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ '+(S.bv==='?'?'神秘 Boss':bossName())+'正在接近！':S.st==='boss'&&B&&B.bv==='eye'&&R.ePos(B,gameNow()).open?'魔眼睁开了！快打':S.st==='boss'&&B&&B.bv==='mother'&&Array.isArray(B.cg)?'母舰充能中！一起打断它':'';
     setText($('#banner'),ban);$('#banner').classList.toggle('hidden',!ban);$('#banner').classList.toggle('hot',S.st==='warn');
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
   }
@@ -433,6 +437,7 @@
     king:'<svg viewBox="0 0 32 32"><path d="M4 24l2-14 6 6 4-9 4 9 6-6 2 14z" fill="#ff8a3d" stroke="#ffd23f" stroke-width="1.6" stroke-linejoin="round"/><rect x="4" y="25" width="24" height="3" rx="1.5" fill="#ffd23f"/></svg>'};
   const rgba=(hex,a)=>{const n=parseInt(String(hex).slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;};
   let spinning=false;
+  const bossName=()=>(C.BV[S.bv]||C.BV.king).n;
   function spinTurret(){const cv=$('#myTurret');if(!cv||!cv.getClientRects().length){spinning=false;return;}window.RescueStage.preview(cv,cv.dataset.col,performance.now());requestAnimationFrame(spinTurret);}
   function lobby(){
     const n=S.p.length,col=C.COLORS[mine?.col]||'#2ef2ff';
@@ -440,8 +445,8 @@
       <p class="me-name">${esc(me?.name||'')}</p><p class="small">你的炮台 Your turret</p></div>
       <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">防卫队 <b>${n}</b> 人</p>
       <div class="tips4"><div>${ICON.aim}<b>拖动瞄准</b><span>放开就发射</span></div><div>${ICON.ask}<b>没子弹就答题</b><span>答对 +3 发</span></div>
-        <div>${ICON.orb}<b>打中技能球</b><span>按住一直射</span></div><div>${ICON.king}<b>打爆陨石王</b><span>守住基地！</span></div></div>
-      <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col);
+        <div>${ICON.orb}<b>打中技能球</b><span>按住一直射</span></div><div>${ICON.king}<b>打爆${S.bv==='?'?'神秘 Boss':bossName()}</b><span>${S.ts?'测试 Boss 模式':'守住基地！'}</span></div></div>
+      <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col+':'+S.bv+':'+S.ts);
     if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinTurret);}
   }
   // (2026-11-29: was a plain list — now like the teacher's results: ribbon, stars, my numbers in tiles, my turret if I broke the King)

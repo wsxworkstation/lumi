@@ -13,7 +13,7 @@
   try{const v=localStorage.getItem('lumi-rescue-music-vol');if(v!==null&&Number(v)>=0&&Number(v)<=1)musicVol=Number(v);}catch{}
   RA?.setup({key:'lumi-rescue-host-sound',music:musicVol,preload:'all'});
   const game=R.createGame({check:(q,v)=>window.LumiQuiz.check(q,v)});
-  try{const l=localStorage.getItem('lumi-rescue-len'),m={short:3,std:5,long:7}[l]??Number(l);if(m>=C.MINUTES[0]&&m<=C.MINUTES[1])game.len=m;const d=localStorage.getItem('lumi-rescue-diff');if(C.DIFF[d])game.diff=d;}catch{}
+  try{const l=localStorage.getItem('lumi-rescue-len'),m={short:3,std:5,long:7}[l]??Number(l);if(m>=C.MINUTES[0]&&m<=C.MINUTES[1])game.len=m;const d=localStorage.getItem('lumi-rescue-diff');if(C.DIFF[d])game.diff=d;const b=localStorage.getItem('lumi-rescue-boss');if(C.BV[b]||b==='random')game.bossPick=b;}catch{}
   // Opened from the computer's folder (file://…): students still need the website address.
   const joinUrl=/^https?:$/.test(location.protocol)?new URL('./',location.href).href:'https://wsxworkstation.github.io/lumi/rescue/';
   $('#url').textContent=joinUrl.replace(/^https?:\/\//,'')+(local?'?local':'');
@@ -110,6 +110,11 @@
   const showDiff=()=>$('#diff').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.d===game.diff));
   $('#diff').onclick=e=>{const b=e.target.closest('[data-d]');if(!b||game.ph!=='lobby')return;game.diff=b.dataset.d;try{localStorage.setItem('lumi-rescue-diff',game.diff);}catch{}showDiff();};
   showDiff();
+  // which boss comes at the end, and the test switch (straight to the boss, for the teacher trying it out)
+  const showBoss=()=>$('#bosspick').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===game.bossPick));
+  $('#bosspick').onclick=e=>{const b=e.target.closest('[data-b]');if(!b||game.ph!=='lobby')return;game.bossPick=b.dataset.b;try{localStorage.setItem('lumi-rescue-boss',game.bossPick);}catch{}showBoss();};
+  showBoss();
+  $('#testboss').onchange=()=>{if(game.ph==='lobby')game.test=$('#testboss').checked;else $('#testboss').checked=game.test;};
   const SOUND_TXT={all:'音乐＋音效',sfx:'只有音效',off:'静音'};
   const showSound=()=>{const m=RA?.mode||'all';$('#sound').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));$('#hsound').textContent=SOUND_TXT[m];};
   $('#sound').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||!RA)return;RA.unlock();RA.mode=b.dataset.m;showSound();};
@@ -166,7 +171,7 @@
     const t=e.tally,acc=t.shots?Math.round(t.hits/t.shots*100):0,over=e.outcome!=='stop';
     const RIB={win:['胜利','VICTORY'],breach:['失败','DEFEAT'],lost:['失败','DEFEAT'],stop:['结束','GAME OVER']}[e.outcome];
     const stars=over?`<div class="res-stars">${[0,1,2].map(i=>`<i class="${i<e.stars?'on':''}" style="--d:${0.35+i*0.28}s"></i>`).join('')}</div>`:'';
-    const extra=e.outcome==='breach'?`陨石王还剩 ${e.bossLeft}%`:e.outcome==='lost'?`撑到第 ${e.wave||1} 波`:'';
+    const extra=e.outcome==='breach'?`${C.BV[e.bv]?.n||'陨石王'}还剩 ${e.bossLeft}%`:e.outcome==='lost'?`撑到第 ${e.wave||1} 波`:'';
     const ICO={hull:'<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z" fill="currentColor"/></svg>',
       kill:'<svg viewBox="0 0 24 24"><path d="M12 2l2.4 5.6L20 6l-2 5.6L22 14l-5.8.8L15 21l-3-4.6L9 21l-1.2-6.2L2 14l4-2.4L4 6l5.6 1.6z" fill="currentColor"/></svg>',
       acc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
@@ -202,7 +207,7 @@
     if(!quiet){RA?.music(null);if(e.outcome!=='stop')RA?.jingle(e.outcome==='win'?'win':'lose');}
   }
   function save(){
-    const e=game.end;if(!e||e.outcome==='stop'&&!e.tally.right)return;
+    const e=game.end;if(!e||e.test||e.outcome==='stop'&&!e.tally.right)return;
     try{const list=JSON.parse(localStorage.getItem('lumi-rescue-results')||'[]');
       list.push({at:Date.now(),game:'star-ring',room:code,outcome:e.outcome,stars:e.stars,questions:game.qs.map(q=>q.text),
         players:e.players.filter(p=>!p.bot).map(({bot,col,...p})=>p),hard:e.hard});
@@ -243,7 +248,7 @@
   // the new enemies say what to do on the big screen when they come
   function newEnemy(f,g){const who=g.players.get(f.by);
     newTxt=f.k==='rift'?'<b>时空裂缝</b> 10 秒内打碎它，不然怪陨石会冲出来！':f.k==='snake'?'<b>太空蛇</b> 一节一节打掉它！':f.k==='shield'?'<b>护盾机</b> 先打护盾机，陨石才打得动！':'<b>偷弹飞碟</b> 锁定 '+esc(who?who.name:'同学')+'，快帮忙打它！';newAt=performance.now();}
-  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp',snake:'snake',shield:'shield',thief:'thief',steal:'steal',ice:'ice',chain:'chain',shock:'shock',rift:'rift',riftopen:'riftopen',riftok:'riftok'};
+  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp',snake:'snake',shield:'shield',thief:'thief',steal:'steal',ice:'ice',chain:'chain',shock:'shock',rift:'rift',riftopen:'riftopen',riftok:'riftok',stare:'zap',bstop:'riftok',bjump:'warp',charge:'warn'};
   // what each wave brings (the big words in the middle when it starts)
   const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞、太空蛇、冰冻、闪电、时空裂缝！'],3:['WAVE 3','外星舰队、护盾机、幽灵陨石来袭！']};
   /* The wave bar (1 · 2 · 3 · King, each filling up) and the big words: WAVE N when a wave starts, a countdown in the calm
@@ -275,7 +280,8 @@
     RA?.music(g.ph==='play'||g.ph==='count'?(g.stage==='boss'||g.stage==='warn'?'boss':'main'+R.clamp(g.wave||1,1,3)):null);
     // the top bar
     setHtml($('#clock'),mmss(g.ct));
-    const phase=g.ph==='pause'?'暂停中':ph==='count'?'准备':ph==='end'?'结束':g.stage==='boss'?'陨石王':g.stage==='warn'?'警报':g.ct<C.WARM?'练习瞄准':`第 ${g.wave||1} 波`;
+    const BN=C.BV[g.bv]?.n||'陨石王',hidden=g.bossPick==='random'&&g.stage!=='boss';
+    const phase=g.ph==='pause'?'暂停中':ph==='count'?'准备':ph==='end'?'结束':g.stage==='boss'?BN:g.stage==='warn'?'警报':g.ct<C.WARM?'练习瞄准':`第 ${g.wave||1} 波`;
     setHtml($('#phase'),phase);waves(g);
     const hull=$('#mHull');hull.querySelector('i').style.width=R.clamp(g.hull,0,100)+'%';hull.querySelector('b').textContent=Math.ceil(g.hull)+'%';
     hull.className='meter'+(g.hull<=30?' low':g.hull<=60?' mid':'');
@@ -283,12 +289,16 @@
     $('#pause').textContent=g.ph==='pause'?'继续':'暂停';
     // the Meteor King's health and how long until it reaches the ring
     const B=g.boss&&g.ms.includes(g.boss)?g.boss:null,bb=$('#boss');bb.classList.toggle('hidden',!B);
+    if(B)setHtml($('#bossName'),`${BN} ${C.BV[g.bv]?.e||''}`);
     if(B){bb.querySelector('i').style.width=(B.hp/B.max*100)+'%';setHtml($('#bossHp'),`${B.hp}/${B.max}`);setHtml($('#bossEta'),`撞击 ${mmss(B.t1-g.ct)}`);
       const n=Math.ceil((B.t1-g.ct)/1000);if(g.ph==='play'&&n<=10&&n>0&&n!==lastTick){lastTick=n;RA?.tick(n);}}
     let banner='';
-    if(ph==='play'&&g.ct<C.WARM)banner='<b>练习瞄准</b> 手指拖动瞄准、放开发射 · 子弹打完就答题装弹';
-    else if(g.stage==='warn')banner='<b>⚠ 警报</b> 陨石王正在接近基地！';
-    else if(g.stage==='boss'&&now-fleetAt<3500)banner='<b>外星舰队</b> 来支援陨石王了！';
+    if(ph==='play'&&g.ct<C.WARM&&!g.test)banner='<b>练习瞄准</b> 手指拖动瞄准、放开发射 · 子弹打完就答题装弹';
+    else if(g.stage==='warn')banner=`<b>⚠ 警报</b> ${hidden?'神秘 Boss':BN}正在接近基地！`;
+    else if(g.stage==='boss'&&now-fleetAt<3500)banner=`<b>外星舰队</b> 来支援${BN}了！`;
+    else if(g.stage==='boss'&&g.boss&&g.bv==='mother'&&Array.isArray(g.boss.cg))banner=`<b>母舰充能中</b> 3 秒内全班打中 ${g.boss.cg[1]} 发就能打断！`;
+    else if(g.stage==='boss'&&g.boss&&g.bv==='eye'&&R.ePos(g.boss,g.ct).open&&g.ct-g.boss.t0>1500)banner='<b>魔眼睁开了</b> 快打！闭眼时打不到';
+    else if(g.stage==='boss'&&g.boss&&g.bv==='rift'&&R.C.BV.rift.BURST-((g.ct-g.boss.t0)%R.C.BV.rift.BURST)<5000)banner='<b>裂缝要爆发了</b> 准备清怪陨石！';
     else if(ph==='play'&&now-newAt<3500)banner=newTxt;
     setHtml($('#banner'),banner);$('#banner').classList.toggle('hidden',!banner);$('#banner').classList.toggle('hot',g.stage==='warn');$('#banner').classList.toggle('low',g.stage==='boss');
     const c3=$('#count3');
