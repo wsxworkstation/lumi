@@ -22,7 +22,9 @@
     // the second batch (design-samples/star-ring-fx-2026-11-29/): skill orbs, the black hole meteor, explosions and sparks
     'k-spread':'k-spread.png','k-rapid':'k-rapid.png','k-laser':'k-laser.png','k-homing':'k-homing.png','k-big':'k-big.png',h:'h.png',
     'fx-boom':'fx-boom.png','fx-big':'fx-big.png','fx-ufo':'fx-ufo.png','fx-alien':'fx-alien.png','fx-blast':'fx-blast.png','fx-nova':'fx-nova.png',
-    'fx-gold':'fx-gold.png','fx-hit':'fx-hit.png','fx-ring':'fx-ring.png','fx-spark':'fx-spark.png','fx-warp':'fx-warp.png'};
+    'fx-gold':'fx-gold.png','fx-hit':'fx-hit.png','fx-ring':'fx-ring.png','fx-spark':'fx-spark.png','fx-warp':'fx-warp.png',
+    // the fourth batch (design-samples/star-ring-foes-2026-12-03/): ice meteor, lightning meteor, space rift and their effects
+    i:'i.png',z:'z.png',v:'v.png','fx-ice':'fx-ice.png','fx-zap':'fx-zap.png','fx-rift':'fx-rift.png','ice-shell':'ice-shell.png'};
   const ART=new Map();let artRev=0;
   if(typeof Image==='function'&&typeof document!=='undefined'){const src=document.currentScript?.src||location.href,base=new URL('./img/',src),v=new URL(src).searchParams.get('v');
     // a picture that fails (slow classroom Wi-Fi, or the site being published just then) is tried again, up to 6 times
@@ -32,6 +34,9 @@
   const art=k=>ART.get(k);
   // a white picture (the ring) in any colour, made once and kept
   const tints=new Map();
+  // the lightning picture stretched from one point to another, yellow, flickering
+  function zapPic(c,x0,y0,x1,y1,a){const pic=tinted('fx-zap',COL.z);if(!pic)return false;const L=Math.hypot(x1-x0,y1-y0);
+    c.save();c.globalCompositeOperation='lighter';c.globalAlpha=a*(0.75+0.25*Math.random());c.translate(x0,y0);c.rotate(Math.atan2(y1-y0,x1-x0));c.drawImage(pic,0,-L*0.09-10,L,L*0.18+20);c.restore();return true;}
   function tinted(k,col){const pic=art(k);if(!pic)return null;let cv=tints.get(k+col);if(cv)return cv;
     cv=document.createElement('canvas');cv.width=pic.naturalWidth;cv.height=pic.naturalHeight;const c=cv.getContext('2d');c.drawImage(pic,0,0);
     c.globalCompositeOperation='source-in';c.fillStyle=col;c.fillRect(0,0,cv.width,cv.height);c.globalCompositeOperation='lighter';c.globalAlpha=0.4;c.drawImage(pic,0,0);tints.set(k+col,cv);return cv;}
@@ -344,7 +349,10 @@
   }
   // an ice block around something frozen: clear blue crystal, white edges, a glint running over it
   function iceShell(c,P,r,now,id){
-    const R2=r*1.35+6;c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
+    const R2=r*1.35+6,ip=art('ice-shell');
+    if(ip){c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);c.globalAlpha=0.92;c.drawImage(ip,-R2*1.15,-R2*1.15,R2*2.3,R2*2.3);c.restore();
+      c.save();c.globalCompositeOperation='lighter';c.fillStyle='#e8fbff';for(let i=0;i<3;i++){const a=now/600+i*2.1+id,d=R2*0.8;c.globalAlpha=0.5+0.5*Math.sin(now/120+i*2);const x=P.x+Math.cos(a)*d,y=P.y+Math.sin(a)*d;c.fillRect(x-0.8,y-4,1.6,8);c.fillRect(x-4,y-0.8,8,1.6);}c.restore();return;}
+c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     c.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6+0.3,d=R2*(0.92+((id*13+i*7)%5)*0.03);i?c.lineTo(Math.cos(a)*d,Math.sin(a)*d):c.moveTo(Math.cos(a)*d,Math.sin(a)*d);}c.closePath();
     const g=c.createLinearGradient(-R2,-R2,R2,R2);g.addColorStop(0,'rgba(220,250,255,.55)');g.addColorStop(0.5,'rgba(120,220,255,.32)');g.addColorStop(1,'rgba(60,170,255,.5)');
     c.fillStyle=g;c.fill();c.strokeStyle='rgba(235,252,255,.95)';c.lineWidth=2.2;c.stroke();
@@ -404,10 +412,12 @@
     c.fillStyle=G;c.beginPath();c.arc(P.x,P.y,H2*1.7,0,TAU);c.fill();
     c.fillStyle='#f3e4ff';for(let i=0;i<(LITE?6:12);i++){const ph=((now/900+i/12+m.s)%1),a=i*2.4+m.s*9,d=(1-ph)*H2*1.5+8;c.globalAlpha=ph;c.beginPath();c.arc(P.x+Math.cos(a)*d,P.y+Math.sin(a)*d*0.8,1.6,0,TAU);c.fill();}
     c.globalAlpha=1;
-    shape(Wd*1.6);c.fillStyle='rgba(155,60,255,.55)';c.fill();
+    const vp=art('v');
+    if(vp){c.globalCompositeOperation='source-over';const h=H2*2.3,w=h*160/256*(0.8+k*0.5),tr=1+0.03*Math.sin(now/(k>0.7?45:120));c.translate(P.x,P.y);c.scale(tr,tr);c.drawImage(vp,-w/2,-h/2,w,h);}
+    else{shape(Wd*1.6);c.fillStyle='rgba(155,60,255,.55)';c.fill();
     shape(Wd);c.fillStyle='rgba(255,80,220,.85)';c.fill();
     shape(Wd*0.45);c.fillStyle='#fff';c.fill();
-    c.globalCompositeOperation='source-over';shape(Wd*0.2);c.fillStyle='#120326';c.fill();
+    c.globalCompositeOperation='source-over';shape(Wd*0.2);c.fillStyle='#120326';c.fill();}
     c.restore();
     if(!LITE&&Math.floor(now/110+m.id)%2===0){const i=Math.floor(now/110)%pts.length,[ox,v]=pts[i],y=P.y+v*H2,sg=i%2?1:-1;bolt(c,P.x+ox,y,P.x+ox+sg*(30+k*30),y+(i%3-1)*18,m.id+i,COL.v,1.6,now,4);}
     const sec=Math.ceil(left/1000),hot=sec<=3;
@@ -525,7 +535,7 @@
     const spr=(k,s0,s1,life,{col,sx=1,sy=1,a0=1,rot=true}={})=>{const pic=col?tinted(k,col):art(k);if(!pic)return false;const t=age/life;if(t>=1||t<0)return true;
       const d=s0+(s1-s0)*(1-Math.pow(1-t,2.4));c.save();if(!col&&k!=='fx-spark')c.globalCompositeOperation='source-over';c.translate(f.x,f.y);if(rot)c.rotate((f.id*2.39)%TAU);c.scale(sx,sy);c.globalAlpha=a0*(1-Math.pow(t,1.7));c.drawImage(pic,-d/2,-d/2,d,d);c.restore();c.globalAlpha=1;return true;};
     if(f.k==='hit'){if(!spr('fx-spark',12,34,240))burst(6,18,COL[f.w]||'#fff',260);}
-    else if(f.k==='ice'){const k=age/900;if(k<1){   // a frost wave: a white flash, a ring of ice spreading out, shards flying
+    else if(f.k==='ice'){const k=age/900;if(spr('fx-ice',50,C.ICE.R*2.3,900)){if(age<120){c.globalAlpha=(1-age/120)*0.8;c.fillStyle='#eafcff';c.beginPath();c.arc(f.x,f.y,50,0,TAU);c.fill();c.globalAlpha=1;}}else if(k<1){   // a frost wave: a white flash, a ring of ice spreading out, shards flying
         if(age<120){c.globalAlpha=(1-age/120)*0.8;c.fillStyle='#eafcff';c.beginPath();c.arc(f.x,f.y,50,0,TAU);c.fill();c.globalAlpha=1;}
         const rad=C.ICE.R*1.1*(1-Math.pow(1-k,3));c.globalAlpha=(1-k)*0.35;c.fillStyle='#9fe9ff';c.beginPath();c.arc(f.x,f.y,rad,0,TAU);c.fill();
         c.globalAlpha=1-k;c.strokeStyle='#e6fbff';c.lineWidth=4*(1-k)+1;c.beginPath();c.arc(f.x,f.y,rad,0,TAU);c.stroke();
@@ -533,13 +543,13 @@
         c.globalAlpha=1;}
       if(age<1300)text(c,'冻住了！',f.x,f.y-50-age/40,{size:26,color:'#bff3ff',alpha:1-age/1300});}
     else if(f.k==='chain'){const pts=String(f.w||'').split(';').filter(Boolean).map(s=>s.split(',').map(Number)),life=520;
-      if(age<life){let x=f.x,y=f.y;pts.forEach(([px,py],i)=>{if(age>i*60){c.globalAlpha=1-age/life;bolt(c,x,y,px,py,f.id+i,COL.z,3.2,now);c.globalAlpha=1-age/life;c.fillStyle='#fffbd0';c.beginPath();c.arc(px,py,10*(1-age/life)+3,0,TAU);c.fill();}x=px;y=py;});c.globalAlpha=1;}
+      if(age<life){let x=f.x,y=f.y;pts.forEach(([px,py],i)=>{if(age>i*60){c.globalAlpha=1-age/life;if(!zapPic(c,x,y,px,py,1-age/life))bolt(c,x,y,px,py,f.id+i,COL.z,3.2,now);c.globalAlpha=1-age/life;c.fillStyle='#fffbd0';c.beginPath();c.arc(px,py,10*(1-age/life)+3,0,TAU);c.fill();}x=px;y=py;});c.globalAlpha=1;}
       if(age<120){c.globalAlpha=(1-age/120)*0.7;c.fillStyle='#fff8b0';c.beginPath();c.arc(f.x,f.y,40,0,TAU);c.fill();c.globalAlpha=1;}
       if(age<1100&&pts.length)text(c,'连锁闪电 ×'+pts.length,f.x,f.y-44-age/40,{size:24,color:COL.z,alpha:1-age/1100});}
     else if(f.k==='shock'){if(age<700){const ids=String(f.w||'').split(',');ids.forEach((id,i)=>{const T=who&&who.turret(id);if(T){c.globalAlpha=1-age/700;bolt(c,f.x,f.y-160,T.x,T.y-6,f.id+i,COL.z,3,now);}});c.globalAlpha=1;}}
     else if(f.k==='rift'){if(age<500){c.globalAlpha=(1-age/500)*0.8;c.fillStyle='#e3c2ff';c.beginPath();c.arc(f.x,f.y,30+age/4,0,TAU);c.fill();c.globalAlpha=1;}
       if(age<1600)text(c,'时空裂缝！快打碎它',f.x,f.y-110,{size:24,color:'#f0d9ff',alpha:Math.min(1,(1600-age)/400)});}
-    else if(f.k==='riftopen'){const k=age/1100;if(k<1){c.globalAlpha=(1-k)*0.55;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,40+k*360,0,TAU);c.fill();
+    else if(f.k==='riftopen'){const k=age/1100;spr('fx-rift',80,420,1100);if(k<1){c.globalAlpha=(1-k)*0.55;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,40+k*360,0,TAU);c.fill();
         c.globalAlpha=1-k;c.strokeStyle='#ff6bf0';c.lineWidth=6*(1-k)+1;c.beginPath();c.arc(f.x,f.y,30+k*300,0,TAU);c.stroke();
         for(let i=0;i<6;i++){const a=i*TAU/6+f.id;c.globalAlpha=1-k;bolt(c,f.x,f.y,f.x+Math.cos(a)*(60+k*200),f.y+Math.sin(a)*(60+k*200),f.id+i,COL.v,2.4*(1-k)+0.6,now,5);}c.globalAlpha=1;}
       if(age<1800)text(c,'裂缝打开了！',f.x,f.y-70-age/50,{size:34,color:'#ff7bf2',alpha:1-age/1800});}
