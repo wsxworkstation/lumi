@@ -28,7 +28,7 @@
 <body class="host">
   <main class="listen">
     <h1>午夜怪盗 · 声音试听</h1>
-    <p class="note">点按钮就会播放，<b>点了就是选这个</b>（紫色打勾）。每一行各自选。挑好后按「复制我的选择」，把那一行发给 Claude。这一页只播放，不会改到游戏。</p>
+    <p class="note">「Codex」是 Codex 做的声音文件，「程序」是原本程序合成的。点按钮就会播放，<b>点了就是选这个</b>（紫色打勾）。每一行各自选。挑好后按「复制我的选择」，把那一行发给 Claude。这一页只播放，不会改到游戏。</p>
     <section class="card"><h2>背景音乐（老师大屏幕）</h2><div id="music"></div></section>
     <section class="card"><h2>学生手机的短音乐</h2><div id="phone"></div></section>
     <section class="card"><h2>音效</h2><div id="sfx"></div></section>
@@ -39,6 +39,7 @@
   <script>
   (()=>{
     const HA=window.HeistAudio,wish={...HA.PICK},$=s=>document.querySelector(s);
+    for(const k of HA.names)if(HA.versions(k)>1&&wish[k]==null)wish[k]=HA.PICK[k]||0;
     const NAMES={enter:['开锁转盘','走进保险箱'],open:['答对开箱','拿到宝石'],alarm:['答错警报',''],dash:['冲刺',''],steal:['抢到宝石',''],stolen:['被抢',''],
       bank:['存进安全屋',''],bigheist:['大劫案','一次抢 5 颗以上'],whistle:['警卫发现你','哨声'],cuff:['被铐住','手铐'],free:['答对解开手铐','快跑'],
       copslip:['警卫滑倒／被撞晕',''],tick:['最后 10 秒滴答','大屏幕每秒一下'],tock:['最后 3 秒',''],last:['最后 60 秒开始',''],win:['第一名',''],end:['其他人「收工」',''],
@@ -46,9 +47,9 @@
       busted:['被警车撞到',''],beat:['心跳','背 6 颗以上'],skill:['拿到技能',''],shield:['保护罩',''],invis:['隐身',''],boots:['加速鞋',''],banana:['香蕉皮',''],slime:['粘液',''],empty:['不能用',''],tap:['按钮','']};
     let playingBtn=null;
     const mark=(b,on)=>{if(playingBtn)playingBtn.classList.remove('playing');playingBtn=on?b:null;if(on)b.classList.add('playing');};
-    function row(box,key,label,sub,n,play){
+    function row(box,key,label,sub,n,play,labels){
       const d=document.createElement('div');d.className='item';
-      d.innerHTML=`<div><b>${label}</b>${sub?`<small>${sub}</small>`:''}</div><div class="vers">${Array.from({length:n},(_,i)=>`<button data-v="${i}">${n>1?'版本 '+'ABCD'[i]:'播放'}</button>`).join('')}</div>`;
+      d.innerHTML=`<div><b>${label}</b>${sub?`<small>${sub}</small>`:''}</div><div class="vers">${Array.from({length:n},(_,i)=>`<button data-v="${i}">${labels?labels[i]:n>1?'版本 '+'ABCD'[i]:'播放'}</button>`).join('')}</div>`;
       d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;if(key&&n>1){wish[key]=v;paint();}play(v,b);});
       d.dataset.key=key||'';box.appendChild(d);
     }
@@ -57,25 +58,26 @@
     function playMusic(name,style,b){
       HA.unlock();clearTimeout(stopT);HA.music(null);
       setTimeout(()=>{if(b.classList.contains('playing')){HA.music(null);mark(b,false);return;}
-        const k=name==='fast'?'fast':'music',old=HA.PICK[k];HA.PICK[k]=style;HA.mode='all';HA.mood({});HA.music(name);HA.PICK[k]=old;mark(b,true);
-        stopT=setTimeout(()=>{HA.music(null);mark(b,false);},20000);},60);
+        const k=name==='fast'?'fast':'music';mark(b,true);b.dataset.wait='1';
+        Promise.all([HA.prepare(k,style),HA.loadFile('chase')]).then(()=>{if(playingBtn!==b)return;const old=HA.PICK[k];HA.PICK[k]=style;HA.mode='all';HA.mood({});HA.music(name);HA.PICK[k]=old;if(b.dataset.mood)HA.mood({[b.dataset.mood]:true});
+          stopT=setTimeout(()=>{HA.music(null);mark(b,false);},30000);});},60);
     }
     const mbox=$('#music');
-    row(mbox,'music','平常（偷偷摸摸）','点一下听 20 秒，再点停止',2,(v,b)=>playMusic('main',v,b));
-    row(mbox,'fast','最后 60 秒','更快更满',2,(v,b)=>playMusic('fast',v,b));
-    row(mbox,'','有人被警卫追','用上面「平常」选的那首，加弦乐和鼓',1,(v,b)=>{playMusic('main',wish.music,b);setTimeout(()=>HA.mood({chase:true}),120);});
-    row(mbox,'','停电','用「平常」选的那首，音乐变闷',1,(v,b)=>{playMusic('main',wish.music,b);setTimeout(()=>HA.mood({dark:true}),120);});
+    row(mbox,'music','平常（偷偷摸摸）','点一下听 30 秒，再点停止（第一次要下载几秒）',HA.versions('music'),(v,b)=>playMusic('main',v,b),HA.options('music'));
+    row(mbox,'fast','最后 60 秒','更快更满',HA.versions('fast'),(v,b)=>playMusic('fast',v,b),HA.options('fast'));
+    row(mbox,'','有人被警卫追','用上面「平常」选的那首，加弦乐和鼓',1,(v,b)=>{b.dataset.mood='chase';playMusic('main',wish.music,b);});
+    row(mbox,'','停电','用「平常」选的那首，音乐变闷',1,(v,b)=>{b.dataset.mood='dark';playMusic('main',wish.music,b);});
     const pbox=$('#phone');
-    row(pbox,'','被警卫追','只在被追的那部手机',1,(v,b)=>{HA.unlock();HA.music(null);setTimeout(()=>{HA.mode='all';HA.music('chase');mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{HA.music(null);mark(b,false);},12000);},60);});
-    row(pbox,'','最后 10 秒','每部手机',1,(v,b)=>{HA.unlock();HA.music(null);setTimeout(()=>{HA.mode='all';HA.music('tick');mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{HA.music(null);mark(b,false);},10000);},60);});
+    row(pbox,'','被警卫追','只在被追的那部手机',1,(v,b)=>{HA.unlock();HA.music(null);HA.loadFile('phone-chase').then(()=>{HA.mode='all';HA.music('chase');mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{HA.music(null);mark(b,false);},12000);});});
+    row(pbox,'','最后 10 秒','每部手机',1,(v,b)=>{HA.unlock();HA.music(null);HA.loadFile('phone-tick').then(()=>{HA.mode='all';HA.music('tick');mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{HA.music(null);mark(b,false);},10000);});});
     const sbox=$('#sfx');
-    for(const k of Object.keys(NAMES))if(HA.versions(k))row(sbox,HA.versions(k)>1?k:'',NAMES[k][0],NAMES[k][1],HA.versions(k),(v,b)=>{HA.mode='all';HA.play(k,v);});
+    for(const k of Object.keys(NAMES))if(HA.versions(k))row(sbox,HA.versions(k)>1?k:'',NAMES[k][0],NAMES[k][1],HA.versions(k),(v,b)=>{HA.mode='all';HA.play(k,v);},HA.options(k));
     function paint(){
       document.querySelectorAll('.item').forEach(d=>{const k=d.dataset.key;if(!k)return;d.querySelectorAll('button').forEach(b=>b.classList.toggle('sel',+b.dataset.v===wish[k]));});
-      $('#summary').textContent='我的选择：'+Object.keys(wish).map(k=>`${k}=${'ABCD'[wish[k]]}`).join('，');
+      $('#summary').textContent='我的选择：'+Object.keys(wish).map(k=>`${k}=${(HA.options(k)[wish[k]]||'').replace(/\s/g,'')}`).join('，');
     }
     $('#copy').onclick=()=>{navigator.clipboard?.writeText($('#summary').textContent).then(()=>{$('#copy').textContent='已复制 ✓';setTimeout(()=>$('#copy').textContent='复制我的选择',1500);});};
-    $('#reset').onclick=()=>{Object.assign(wish,HA.PICK);paint();};
+    $('#reset').onclick=()=>{for(const k in wish)wish[k]=HA.PICK[k]||0;paint();};
     paint();
   })();
   </script>

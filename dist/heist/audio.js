@@ -26,6 +26,7 @@
       lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=18000;lp.Q.value=0.7;bus=ac.createGain();bus.gain.value=2.6;bus.connect(lp);lp.connect(out);
       noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
     if(ac.state==='suspended')ac.resume();
+    preload();
   };
   const ok=()=>ac&&ac.state==='running';
 
@@ -119,11 +120,39 @@
     end:[()=>{[784,659,523,392].forEach((f,i)=>tone('triangle',f,i*0.14,0.22,0.08));},
          ()=>{[[0,67],[0.2,66],[0.4,64],[0.7,59]].forEach(([t,n],i)=>vibe(midi(n),t,i===3?0.9:0.3,0.09));tone('triangle',midi(40),0.7,0.9,0.12);}]
   };
-  const pickOf=name=>{const L=SFX[name];return L?L[Math.min(PICK[name]||0,L.length-1)]:null;};
-  A.sfx=name=>{if(mode==='off'||!ok())return;const f=pickOf(name);if(f)try{f();}catch{}};
-  A.play=(name,v=0)=>{A.unlock();if(!ac)return;const go=()=>{try{(SFX[name]?.[v]||SFX[name]?.[0])?.();}catch{}};ac.state==='running'?go():ac.resume().then(go);};
-  A.versions=name=>SFX[name]?.length||0;
-  A.names=Object.keys(SFX);
+  /* ── Codex's sound files (2026-12-03, dist/heist/sound/, list in docs/night-heist-sound.md). Each name's choices are
+     its files first ('Codex 1', 'Codex 2'), then the program's versions; PICK is an index into that list (0 = the first
+     file). A file not loaded yet plays the program's first version instead. ── */
+  const FILES={enter:['enter-1','enter-2'],open:['open-1','open-2'],alarm:['alarm-1','alarm-2'],bank:['bank-1','bank-2'],dash:['dash-1','dash-2'],
+    steal:['steal-1','steal-2'],stolen:['stolen-1','stolen-2'],whistle:['whistle-1','whistle-2'],cuff:['cuff-1','cuff-2'],
+    bigheist:['bigheist'],free:['free'],copslip:['copslip'],siren:['siren'],busted:['busted'],lvl:['lvl'],skill:['skill'],event:['event'],dark:['dark'],
+    tick:['tick'],tock:['tock'],win:['win'],end:['end'],last:['last'],go:['go'],
+    music:['main-1','main-2'],fast:['final']};
+  const MUSIC_FILES=['main-1','main-2','final','chase'],PHONE_FILES=['phone-chase','phone-tick'];
+  const base=(()=>{try{const src=document.currentScript?.src||location.href,u=new URL('./sound/',src),v=new URL(src).searchParams.get('v');return f=>{const x=new URL(f+'.mp3',u);if(v)x.searchParams.set('v',v);return x.href;};}catch{return null;}})();
+  const bufs=new Map(),loading=new Map();
+  function load(file){if(bufs.has(file))return Promise.resolve(bufs.get(file));if(loading.has(file))return loading.get(file);if(!ac||!base)return Promise.resolve(null);
+    const p=fetch(base(file)).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((res,rej)=>ac.decodeAudioData(b,res,rej))).then(b=>{bufs.set(file,b);return b;}).catch(()=>null);
+    loading.set(file,p);return p;}
+  let preloaded=false;
+  function preload(){if(preloaded||!ac)return;preloaded=true;
+    // the effects first (small), then the picked music, then the rest one at a time; phones never load the background music
+    const sfx=Object.entries(FILES).filter(([k])=>k!=='music'&&k!=='fast').map(([k,L])=>L[Math.min(PICK[k]||0,L.length-1)]).filter(Boolean);
+    const list=phone?[...sfx,...PHONE_FILES]:[...sfx,FILES.music[PICK.music]||'main-1','chase',FILES.fast[PICK.fast]||'final'].filter(Boolean);
+    (async()=>{for(const f of [...new Set(list)])await load(f);})();}
+  // the choices for a name: [{label, file} | {label, fn}]
+  function opts(name){const L=[];(FILES[name]||[]).forEach((f,i)=>L.push({label:'Codex '+(i+1),file:f}));
+    if(name==='music'||name==='fast')['程序 A','程序 B'].forEach((l,i)=>L.push({label:l,style:i}));else(SFX[name]||[]).forEach((fn,i)=>L.push({label:SFX[name].length>1?'程序 '+'AB'[i]:'程序版',fn}));return L;}
+  function playFile(file,vol=0.9){const b=bufs.get(file);if(!b)return false;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=vol;s.connect(g);g.connect(out);s.start();return true;}
+  function run(o,name){if(o.file&&playFile(o.file))return;const fn=o.fn||SFX[name]?.[0];if(fn)try{fn();}catch{}}
+  A.sfx=name=>{if(mode==='off'||!ok())return;const L=opts(name);if(!L.length)return;run(L[Math.min(PICK[name]||0,L.length-1)],name);};
+  A.play=(name,v=0)=>{A.unlock();if(!ac)return;const o=opts(name)[v];if(!o)return;
+    const go=()=>{if(o.file&&!bufs.has(o.file))load(o.file).then(()=>run(o,name));else run(o,name);};ac.state==='running'?go():ac.resume().then(go);};
+  A.options=name=>opts(name).map(o=>o.label);
+  A.prepare=(name,v)=>{A.unlock();const o=opts(name)[v];return o?.file?load(o.file):Promise.resolve();};
+  A.loadFile=f=>{A.unlock();return load(f);};
+  A.versions=name=>opts(name).length;
+  A.names=[...new Set([...Object.keys(FILES).filter(k=>k!=='music'&&k!=='fast'),...Object.keys(SFX)])];
 
   /* ── The music: written while it plays, a sixteenth-note step at a time ── */
   let mus=null,moodNow={chase:false,dark:false};
@@ -196,22 +225,39 @@
     if(i%64===0)M.mel=newMelody(M.name==='fast');
     (M.name==='chase'?stepChase:M.name==='tick'?stepTick:STYLES[M.style])(M,i,t);
   }
-  function schedule(){if(!mus)return;
+  function schedule(){if(!mus||mus.file)return;
     const bpm=mus.base*(moodNow.chase&&mus.name==='main'?1.08:1);mus.st=60/bpm/4;
     while(mus.next<ac.currentTime+0.25){step(mus.i,mus.next);mus.next+=mus.st;mus.i++;}}
   const BPM={main:[118,116],fast:[138,140],chase:[148,148],tick:[120,120]};
+  // which file a piece of music would use (null = the program's music)
+  function musicFile(name){
+    if(name==='chase')return 'phone-chase';if(name==='tick')return 'phone-tick';
+    const o=opts(name==='fast'?'fast':'music')[(name==='fast'?PICK.fast:PICK.music)|0];return o?.file||null;}
   A.music=name=>{
     if(!ok()||mode==='off'||(!phone&&mode!=='all'))name=null;
-    if((mus?.name||null)===(name||null))return;
-    if(mus){clearInterval(mus.timer);const g=mus.gain;g.gain.setTargetAtTime(0.0001,ac.currentTime,0.25);setTimeout(()=>g.disconnect(),2000);mus=null;}
+    const file=name?musicFile(name):null;
+    if((mus?.name||null)===(name||null)&&!(mus?.waiting&&bufs.has(file)))return;   // (a file that has just loaded replaces the program's stand-in)
+    if(mus){clearInterval(mus.timer);const g=mus.gain;g.gain.setTargetAtTime(0.0001,ac.currentTime,0.25);setTimeout(()=>{try{mus0?.src?.stop();mus0?.layer?.stop();}catch{}g.disconnect();},1500);const mus0=mus;mus=null;}
     if(!name)return;
+    if(file&&bufs.has(file)){
+      const gain=ac.createGain();gain.gain.value=0.0001;gain.gain.setTargetAtTime(musLevel*(phone?2.2:1.25),ac.currentTime,0.15);gain.connect(lp);
+      const t0=ac.currentTime+0.05,src=ac.createBufferSource();src.buffer=bufs.get(file);src.loop=name!=='tick';src.connect(gain);src.start(t0);
+      mus={name,gain,src,file:true,timer:0};
+      // the chase layer: same tempo and key, started on the same beat, silent until a guard chases someone
+      if(name==='main'&&bufs.has('chase')){const lg=ac.createGain();lg.gain.value=0;lg.connect(gain);const l=ac.createBufferSource();l.buffer=bufs.get('chase');l.loop=true;l.connect(lg);l.start(t0);mus.layer=l;mus.layerG=lg;
+        if(moodNow.chase)lg.gain.setTargetAtTime(0.5,ac.currentTime,0.3);}
+      return;}
+    if(file&&!phone)load(file);
+    if(file&&phone){load(file);mus={name,gain:ac.createGain(),waiting:true,timer:0};return;}   // a phone waits for its file (no program loop)
     const gain=ac.createGain();gain.gain.value=0.0001;gain.gain.setTargetAtTime(musLevel,ac.currentTime,0.15);gain.connect(bus);
-    const style=Math.min((name==='fast'?PICK.fast:PICK.music)|0,STYLES.length-1);
+    const style=opts(name==='fast'?'fast':'music')[(name==='fast'?PICK.fast:PICK.music)|0]?.style??0;
     mus={name,gain,style,i:0,next:ac.currentTime+0.12,base:(BPM[name]||BPM.main)[style],st:0.15,prog:PROGS[0],mel:newMelody(name==='fast'),timer:0};
+    if(file)mus.waiting=true;
     mus.timer=setInterval(schedule,40);schedule();
   };
   // the game's state: a guard chasing someone (strings and toms join), the blackout (the music goes muffled)
-  A.mood=(m={})=>{if(!ac)return;const dark=!!m.dark;moodNow={chase:!!m.chase,dark};
+  A.mood=(m={})=>{if(!ac)return;const dark=!!m.dark;if(mus?.layerG&&!!m.chase!==moodNow.chase)mus.layerG.gain.setTargetAtTime(m.chase?0.5:0,ac.currentTime,m.chase?0.3:0.8);
+    moodNow={chase:!!m.chase,dark};
     lp.frequency.setTargetAtTime(dark?520:18000,ac.currentTime,dark?0.25:0.4);};
   Object.defineProperty(A,'playing',{get:()=>mus?.name||null});
   A.STYLES=['怪盗动作','潜行电子'];
