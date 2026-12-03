@@ -12,7 +12,7 @@
   let ac=null,out=null,bus=null,lp=null,mode='all',key='lumi-heist-sound',noiseBuf=null,musLevel=0.4,phone=false;
   const A={};
   // the versions the game uses (index into each list; the listening page shows them all)
-  const PICK={music:0,open:0,steal:0,stolen:0,bank:0,alarm:0,dash:0,whistle:0,cuff:0,free:0,bigheist:0,win:0,end:0,enter:0,tick:0};
+  const PICK={music:0,fast:0,open:0,steal:0,stolen:0,bank:0,alarm:0,dash:0,whistle:0,cuff:0,free:0,bigheist:0,win:0,end:0,enter:0,tick:0};
   A.PICK=PICK;
   const norm=m=>m==='off'?'off':m==='sfx'?'sfx':'all';   // (old settings said 'on')
   A.setup=(o={})=>{key=o.key||key;phone=!!o.phone;if(o.music!=null)musLevel=o.music;if(phone)musLevel=0.3;try{const m=localStorage.getItem(key);if(m)mode=norm(m);}catch{}};
@@ -20,10 +20,10 @@
   Object.defineProperty(A,'musicLevel',{get:()=>musLevel,set:v=>{musLevel=v;if(mus)mus.gain.gain.setTargetAtTime(v,ac.currentTime,0.1);}});
   A.unlock=()=>{
     if(typeof AudioContext==='undefined'&&typeof webkitAudioContext==='undefined')return;
-    if(!ac){ac=new (root.AudioContext||root.webkitAudioContext)();out=ac.createGain();out.gain.value=0.5;
+    if(!ac){ac=new (root.AudioContext||root.webkitAudioContext)();out=ac.createGain();out.gain.value=0.85;
       const comp=ac.createDynamicsCompressor();out.connect(comp);comp.connect(ac.destination);
       // the music goes through its own low-pass (the blackout muffles it)
-      lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=18000;lp.Q.value=0.7;bus=ac.createGain();bus.connect(lp);lp.connect(out);
+      lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=18000;lp.Q.value=0.7;bus=ac.createGain();bus.gain.value=2.6;bus.connect(lp);lp.connect(out);
       noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
     if(ac.state==='suspended')ac.resume();
   };
@@ -152,15 +152,16 @@
     const s=i%16,D=M.gain,fast=M.name==='fast',chase=moodNow.chase,bar=Math.floor(i/16);
     const root=40+M.prog[Math.floor(i/32)%4];
     // the creeping bass: root, root, the half step up, back (a different shape every other bar)
-    const B=bar%2?{0:0,3:0,6:1,8:1,10:2,12:1,14:0}:{0:0,4:7,6:6,8:5,10:3,12:2,14:1};
-    if(B[s]!=null)pz(D,midi(root+B[s]),t,0.22,0.3);
-    if(fast&&s%2===1&&Math.random()<0.4)pz(D,midi(root+12),t,0.1,0.12);
-    if(s===4||s===12)snap(D,t,0.3);
-    if(s%4===2||(fast&&s%2===0))hat(D,t,0.05,0.06);
-    if(s%8===0)hat(D,t,0.18,0.03);                                                                     // the brushes
-    if((fast||chase)&&(s===0||s===8))kick(D,t,0.45);
+    // a driving eighth-note bass that creeps up by half steps (the heist ostinato)
+    const OST=bar%2?[0,0,3,0,6,5,3,2]:[0,0,1,0,3,2,1,-1];
+    if(s%2===0)pz(D,midi(root+OST[s>>1]),t,0.16,0.34);
+    if(s===0||s===8||(fast&&(s===4||s===12))||(s===14&&bar%2))kick(D,t,0.5);
+    if(s===4||s===12){snap(D,t,0.32);noise(t,0.13,0.2,1900,1500,1.2,D,{abs:1});}
+    hat(D,t,s%4===2?0.05:0.025,s%4===2?0.08:0.045);
+    if(s%4===0)strings(D,midi(root+12+(bar%2&&s===8?1:0)),t,M.st*1.4,0.03,false);                  // staccato strings
+    if(fast&&s%2===1)strings(D,midi(root+19),t,M.st*0.9,0.02,false);
     const n=M.mel[i%32];if(n!=null&&(s%2===0||fast)){const f=midi(root+24+n);tone('sine',f,t,0.45,0.05,D,{abs:1});tone('sine',f*4,t,0.12,0.012,D,{abs:1});}   // the vibraphone
-    if(s===14&&bar%4===3)stab(D,midi(root+12),t,0.18,0.045);                                           // the brass at the end of a phrase
+    if((s===14&&bar%2===1)||(s===0&&bar%4===0))stab(D,midi(root+12),t,0.22,0.06);                   // brass hits
     if(fast&&s===0&&bar%2===0)stab(D,midi(root+12),t,0.3,0.04);
     if(chase){if(s%2===0)strings(D,midi(root+12+(s%8<4?0:1)),t,M.st*1.9,0.022,false);if(s===12||s===14)tom(D,t,s===12?160:120,0.3);}
   }
@@ -198,14 +199,14 @@
   function schedule(){if(!mus)return;
     const bpm=mus.base*(moodNow.chase&&mus.name==='main'?1.08:1);mus.st=60/bpm/4;
     while(mus.next<ac.currentTime+0.25){step(mus.i,mus.next);mus.next+=mus.st;mus.i++;}}
-  const BPM={main:[100,108],fast:[126,132],chase:[148,148],tick:[120,120]};
+  const BPM={main:[118,116],fast:[138,140],chase:[148,148],tick:[120,120]};
   A.music=name=>{
     if(!ok()||mode==='off'||(!phone&&mode!=='all'))name=null;
     if((mus?.name||null)===(name||null))return;
     if(mus){clearInterval(mus.timer);const g=mus.gain;g.gain.setTargetAtTime(0.0001,ac.currentTime,0.25);setTimeout(()=>g.disconnect(),2000);mus=null;}
     if(!name)return;
     const gain=ac.createGain();gain.gain.value=0.0001;gain.gain.setTargetAtTime(musLevel,ac.currentTime,0.15);gain.connect(bus);
-    const style=Math.min(PICK.music|0,STYLES.length-1);
+    const style=Math.min((name==='fast'?PICK.fast:PICK.music)|0,STYLES.length-1);
     mus={name,gain,style,i:0,next:ac.currentTime+0.12,base:(BPM[name]||BPM.main)[style],st:0.15,prog:PROGS[0],mel:newMelody(name==='fast'),timer:0};
     mus.timer=setInterval(schedule,40);schedule();
   };
@@ -213,6 +214,6 @@
   A.mood=(m={})=>{if(!ac)return;const dark=!!m.dark;moodNow={chase:!!m.chase,dark};
     lp.frequency.setTargetAtTime(dark?520:18000,ac.currentTime,dark?0.25:0.4);};
   Object.defineProperty(A,'playing',{get:()=>mus?.name||null});
-  A.STYLES=['怪盗爵士','潜行电子'];
+  A.STYLES=['怪盗动作','潜行电子'];
   root.HeistAudio=A;
 })(globalThis);

@@ -17,9 +17,9 @@
     .item b{font:700 15px "Noto Sans SC",sans-serif}.item small{display:block;color:#6a6f9a;font-size:12px}
     .vers{display:flex;gap:8px;flex-wrap:wrap}
     .vers button{padding:7px 14px;border-radius:999px;border:1.5px solid #c9cdec;background:#f6f7ff;color:#1d2260;font:800 14px "Noto Sans SC",sans-serif;cursor:pointer}
-    .vers button.on{border-color:#6a4fe0;background:#efeaff;color:#3f2aa8}
-    .vers button.wish{border:2px dashed #ff9a3d;background:#fff4e6;color:#9a4a00}
-    .vers button.playing{background:#6a4fe0;color:#fff}
+    .vers button.sel{border-color:#6a4fe0;background:#6a4fe0;color:#fff}
+    .vers button.sel::before{content:'✓ '}
+    .vers button.playing::after{content:' ▶'}
     #summary{font-size:15px;line-height:1.7;background:#f1f3ff;border-radius:12px;padding:10px 14px;word-break:break-all}
     .note{color:#4a4f80;font-size:14px;line-height:1.6;margin:0}
     @media (max-width:560px){.item{grid-template-columns:1fr}}
@@ -28,11 +28,11 @@
 <body class="host">
   <main class="listen">
     <h1>午夜怪盗 · 声音试听</h1>
-    <p class="note">点按钮就会播放。<b>紫色框</b>是游戏现在用的版本；点了别的版本会变成<b>橘色虚线框</b>＝想换的。挑好后按「复制我的选择」，把那一行发给 Claude。这一页只播放，不会改到游戏。</p>
+    <p class="note">点按钮就会播放，<b>点了就是选这个</b>（紫色打勾）。每一行各自选。挑好后按「复制我的选择」，把那一行发给 Claude。这一页只播放，不会改到游戏。</p>
     <section class="card"><h2>背景音乐（老师大屏幕）</h2><div id="music"></div></section>
     <section class="card"><h2>学生手机的短音乐</h2><div id="phone"></div></section>
     <section class="card"><h2>音效</h2><div id="sfx"></div></section>
-    <section class="card"><h2>我的选择</h2><p id="summary"></p><div class="vers"><button id="copy">复制我的选择</button><button id="reset">改回游戏现在的版本</button></div></section>
+    <section class="card"><h2>我的选择</h2><p id="summary"></p><div class="vers"><button id="copy">复制我的选择</button><button id="reset">改回游戏现在用的</button></div></section>
   </main>
   <script src="./engine.js?v=__V__"></script>
   <script src="./audio.js?v=__V__"></script>
@@ -49,7 +49,7 @@
     function row(box,key,label,sub,n,play){
       const d=document.createElement('div');d.className='item';
       d.innerHTML=`<div><b>${label}</b>${sub?`<small>${sub}</small>`:''}</div><div class="vers">${Array.from({length:n},(_,i)=>`<button data-v="${i}">${n>1?'版本 '+'ABCD'[i]:'播放'}</button>`).join('')}</div>`;
-      d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;play(v,b);if(key&&n>1){wish[key]=v;paint();}});
+      d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;if(key&&n>1){wish[key]=v;paint();}play(v,b);});
       d.dataset.key=key||'';box.appendChild(d);
     }
     // music: play for 20 s, or until another button
@@ -57,22 +57,21 @@
     function playMusic(name,style,b){
       HA.unlock();clearTimeout(stopT);HA.music(null);
       setTimeout(()=>{if(b.classList.contains('playing')){HA.music(null);mark(b,false);return;}
-        const old=HA.PICK.music;HA.PICK.music=style;HA.mode='all';HA.mood({});HA.music(name);HA.PICK.music=old;mark(b,true);
+        const k=name==='fast'?'fast':'music',old=HA.PICK[k];HA.PICK[k]=style;HA.mode='all';HA.mood({});HA.music(name);HA.PICK[k]=old;mark(b,true);
         stopT=setTimeout(()=>{HA.music(null);mark(b,false);},20000);},60);
     }
     const mbox=$('#music');
     row(mbox,'music','平常（偷偷摸摸）','点一下听 20 秒，再点停止',2,(v,b)=>playMusic('main',v,b));
-    row(mbox,'music','最后 60 秒','更快更满',2,(v,b)=>playMusic('fast',v,b));
-    const chaseRow=(v,b)=>{playMusic('main',v,b);setTimeout(()=>HA.mood({chase:true}),120);};
-    row(mbox,'music','有人被警卫追','加弦乐和鼓',2,chaseRow);
-    row(mbox,'music','停电','音乐变闷',2,(v,b)=>{playMusic('main',v,b);setTimeout(()=>HA.mood({dark:true}),120);});
+    row(mbox,'fast','最后 60 秒','更快更满',2,(v,b)=>playMusic('fast',v,b));
+    row(mbox,'','有人被警卫追','用上面「平常」选的那首，加弦乐和鼓',1,(v,b)=>{playMusic('main',wish.music,b);setTimeout(()=>HA.mood({chase:true}),120);});
+    row(mbox,'','停电','用「平常」选的那首，音乐变闷',1,(v,b)=>{playMusic('main',wish.music,b);setTimeout(()=>HA.mood({dark:true}),120);});
     const pbox=$('#phone');
     row(pbox,'','被警卫追','只在被追的那部手机',1,(v,b)=>{HA.unlock();HA.music(null);setTimeout(()=>{HA.mode='all';HA.music('chase');mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{HA.music(null);mark(b,false);},12000);},60);});
     row(pbox,'','最后 10 秒','每部手机',1,(v,b)=>{HA.unlock();HA.music(null);setTimeout(()=>{HA.mode='all';HA.music('tick');mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{HA.music(null);mark(b,false);},10000);},60);});
     const sbox=$('#sfx');
     for(const k of Object.keys(NAMES))if(HA.versions(k))row(sbox,HA.versions(k)>1?k:'',NAMES[k][0],NAMES[k][1],HA.versions(k),(v,b)=>{HA.mode='all';HA.play(k,v);});
     function paint(){
-      document.querySelectorAll('.item').forEach(d=>{const k=d.dataset.key;if(!k)return;d.querySelectorAll('button').forEach(b=>{const v=+b.dataset.v;b.classList.toggle('on',v===HA.PICK[k]);b.classList.toggle('wish',v===wish[k]&&v!==HA.PICK[k]);});});
+      document.querySelectorAll('.item').forEach(d=>{const k=d.dataset.key;if(!k)return;d.querySelectorAll('button').forEach(b=>b.classList.toggle('sel',+b.dataset.v===wish[k]));});
       $('#summary').textContent='我的选择：'+Object.keys(wish).map(k=>`${k}=${'ABCD'[wish[k]]}`).join('，');
     }
     $('#copy').onclick=()=>{navigator.clipboard?.writeText($('#summary').textContent).then(()=>{$('#copy').textContent='已复制 ✓';setTimeout(()=>$('#copy').textContent='复制我的选择',1500);});};
