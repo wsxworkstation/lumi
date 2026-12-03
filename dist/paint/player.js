@@ -31,7 +31,8 @@
   const gameNow=()=>!S?0:S.ph==='play'&&off!=null?now()+off:S.ct;
 
   /* ── Screens outside the game (room list, name, lobby, end) ── */
-  const brand=sub=>`<div class="brand"><h1 class="logo">喷漆大作战</h1><p class="logo-en">${sub}</p></div>`;
+    // Codex's logo picture; the text title stays as the fallback (if the picture can't load)
+  const brand=sub=>`<div class="brand"><img class="logo-img" src="./img/logo.png" alt="喷漆大作战 SPRAY WARS" onerror="this.parentNode.classList.add('noimg')"><h1 class="logo">喷漆大作战</h1><p class="logo-en${sub==='SPRAY WARS'?' plain':''}">${sub}</p></div>`;
   // the room list's top: three spray splats with drips (drawn here, nothing to download)
   function splat(cx,cy,r,seed,col){
     const R=P.rng(seed),n=16,pts=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,k=i%2?0.78+R()*0.12:0.98+R()*0.2;pts.push([cx+Math.cos(a)*r*k,cy+Math.sin(a)*r*k]);}
