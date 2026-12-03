@@ -12,7 +12,8 @@
   let ac=null,out=null,bus=null,lp=null,mode='all',key='lumi-heist-sound',noiseBuf=null,musLevel=0.4,phone=false;
   const A={};
   // the versions the game uses (index into each list; the listening page shows them all)
-  const PICK={music:0,fast:0,open:0,steal:0,stolen:0,bank:0,alarm:0,dash:0,whistle:0,cuff:0,free:0,bigheist:0,win:0,end:0,enter:0,tick:0};
+  // (2026-12-03, the user's picks on the listening page: files first — 0 = Codex 1, 1 = Codex 2 — then the program's versions)
+  const PICK={music:2,fast:0,open:0,steal:3,stolen:2,bank:0,alarm:1,dash:2,whistle:1,cuff:3,free:2,bigheist:2,win:0,end:0,enter:1,tick:0,copslip:1,tock:1};
   A.PICK=PICK;
   const norm=m=>m==='off'?'off':m==='sfx'?'sfx':'all';   // (old settings said 'on')
   A.setup=(o={})=>{key=o.key||key;phone=!!o.phone;if(o.music!=null)musLevel=o.music;if(phone)musLevel=0.3;try{const m=localStorage.getItem(key);if(m)mode=norm(m);}catch{}};
@@ -137,8 +138,9 @@
   let preloaded=false;
   function preload(){if(preloaded||!ac)return;preloaded=true;
     // the effects first (small), then the picked music, then the rest one at a time; phones never load the background music
-    const sfx=Object.entries(FILES).filter(([k])=>k!=='music'&&k!=='fast').map(([k,L])=>L[Math.min(PICK[k]||0,L.length-1)]).filter(Boolean);
-    const list=phone?[...sfx,...PHONE_FILES]:[...sfx,FILES.music[PICK.music]||'main-1','chase',FILES.fast[PICK.fast]||'final'].filter(Boolean);
+    const chosen=k=>opts(k)[PICK[k]|0]?.file;
+    const sfx=Object.keys(FILES).filter(k=>k!=='music'&&k!=='fast').map(chosen).filter(Boolean);
+    const list=phone?[...sfx,...PHONE_FILES]:[...sfx,chosen('music'),chosen('music')?'chase':null,chosen('fast')].filter(Boolean);
     (async()=>{for(const f of [...new Set(list)])await load(f);})();}
   // the choices for a name: [{label, file} | {label, fn}]
   function opts(name){const L=[];(FILES[name]||[]).forEach((f,i)=>L.push({label:'Codex '+(i+1),file:f}));
