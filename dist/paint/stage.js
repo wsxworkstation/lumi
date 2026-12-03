@@ -15,7 +15,7 @@
   const BASE=(()=>{try{return new URL('./img/',document.currentScript.src).href;}catch{return './img/';}})();
   const VER=(()=>{try{return (document.currentScript.src.match(/[?&]v=([^&#]+)/)||[])[1]||'';}catch{return '';}})();
   const TEAMKEY=['pink','blue','lime'];
-  const ART_FILES={bg:'bg.webp',container:'container.png',dumpster:'dumpster.png',crates:'crates.png',pad:'pad.png',fill:'fill.png'};
+  const ART_FILES={bg:'bg.webp',container:'container.png',dumpster:'dumpster.png',crates:'crates.png',pad:'pad.png',fill:'fill.png','storm-cloud':'storm-cloud.png','storm-cloud-2':'storm-cloud-2.png','storm-glow':'storm-glow.png','storm-bolt':'storm-bolt.png'};
   for(const t of TEAMKEY)for(const b of ['','b'])for(const d of ['d','u','s'])for(const s of [0,1])ART_FILES[`p-${t}${b}-${d}${s}`]=`p-${t}${b}-${d}${s}.png`;
   // the power orbs and their effects (docs/spray-wars-art-2.md); the white ones are tinted to the team's colour
   for(const k of P.C.POWERS)ART_FILES['orb-'+k]=`orb-${k}.png`;
@@ -453,6 +453,7 @@
     if(ev.k==='storm'&&evT>=ev.s&&evT<ev.e){const q=window.PaintGame.stormAt(ev,evT),R=C.EVENT.STORM.R,x=q.x,y=q.y,cy=y-92,S=1.5;g.save();
       // where it washes: a dark wet patch with a soft edge
       const wet=g.createRadialGradient(x,y,R*0.2,x,y,R*1.1);wet.addColorStop(0,'rgba(20,30,70,.38)');wet.addColorStop(1,'rgba(20,30,70,0)');g.fillStyle=wet;g.beginPath();g.ellipse(x,y,R*1.15,R*0.8,0,0,TAU);g.fill();
+      if(IMG['storm-cloud']){stormPic(g,x,y,R,t,ev);g.restore();}else{
       // slanted rain from the cloud to the ground, splashes where it lands
       g.strokeStyle='rgba(170,215,255,.85)';g.lineWidth=2;g.lineCap='round';g.beginPath();
       for(let i=0;i<26;i++){const ox=((hash(i*7+3)%1000)/1000-0.5)*R*1.7,k=((t/260)+(hash(i*11+1)%1000)/1000)%1,yy=cy+20+k*(y+R*0.5-cy-20);g.moveTo(x+ox-k*10,yy);g.lineTo(x+ox-k*10-5,yy+16);}
@@ -473,11 +474,31 @@
       // little angry eyes, it's a mean cloud
       g.fillStyle='#fff';g.strokeStyle='#1b1830';g.lineWidth=2.5;for(const s of [-1,1]){g.beginPath();g.ellipse(x+s*20,cy+3+bob,9,10,0,0,TAU);g.fill();g.stroke();g.fillStyle='#1b1830';g.beginPath();g.arc(x+s*19,cy+6+bob,4.5,0,TAU);g.fill();g.fillStyle='#fff';
         g.beginPath();g.moveTo(x+s*8,cy-11+bob);g.lineTo(x+s*32,cy-5+bob);g.stroke();}
-      g.restore();}
+      g.restore();}}
     // the countdown (and what is coming) in the middle of the yard
     if(ct<ev.s){const n=Math.ceil((ev.s-ct)/1000),x=OX+C.AW/2,y=OY+C.AH/2;g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
       g.font='900 44px "ZCOOL QingKe HuangYou","Noto Sans SC",system-ui,sans-serif';g.lineWidth=8;g.strokeStyle='#1b1830';g.fillStyle='#fff';g.strokeText(EV_NAME[ev.k],x,y-50);g.fillText(EV_NAME[ev.k],x,y-50);
       g.font='900 90px "Rubik","Noto Sans SC",system-ui,sans-serif';g.fillStyle='#ffd21a';g.lineWidth=10;g.strokeText(String(n),x,y+30);g.fillText(String(n),x,y+30);g.restore();}
+  }
+
+  /* the storm from above (Codex's pictures): two cloud frames turning slowly and fading into each other, rain drops
+     hitting the ground under it, lightning now and then: a bolt, the cloud lit from inside, the whole yard flashing */
+  function stormPic(g,x,y,R,t,ev){
+    const W=R*4.1,a=t/5200,k=0.5+0.5*Math.sin(t/900);
+    // raindrops seen from above: little rings popping on the ground under the cloud
+    g.strokeStyle='rgba(210,230,255,.75)';g.lineWidth=1.4;
+    for(let i=0;i<22;i++){const s=((t/420)+(hash(i*17+5)%1000)/1000)%1,an=(hash(i*5+9)%1000)/1000*TAU,d=Math.sqrt((hash(i*3+4)%1000)/1000)*R*1.25,
+      cyc=Math.floor((t/420)+(hash(i*17+5)%1000)/1000),j=(hash(cyc*31+i)%100)/100*TAU;g.globalAlpha=0.9*(1-s);g.beginPath();
+      g.ellipse(x+Math.cos(an+j)*d,y+Math.sin(an+j)*d*0.8,2+s*7,1+s*3,0,0,TAU);g.stroke();}
+    g.globalAlpha=1;
+    const cyc=Math.floor(t/380),ph=t%380,bolt=hash(cyc+ev.s)%6!==0&&ph<170,fl=bolt?1-ph/170:0;
+    const draw=(key,al,rot)=>{const im=IMG[key];if(!im)return;g.save();g.globalAlpha=al;g.translate(x,y);g.rotate(rot);g.drawImage(im,-W/2,-W/2,W,W);g.restore();};
+    draw('storm-cloud',IMG['storm-cloud-2']?1-k*0.6:1,a);draw('storm-cloud-2',k*0.6+0.0,-a*0.8+1.3);
+    if(fl){draw('storm-glow',fl,a);
+      const bi=IMG['storm-bolt'];if(bi){const nb=hash(cyc*7+1)%2?2:1;for(let j=0;j<nb;j++){const bx=x+((hash(cyc*13+j*97)%100)/100-0.5)*R*1.4,by=y+((hash(cyc*29+j*41)%100)/100-0.5)*R*0.9,h=R*2.2,r=((hash(cyc*3+j)%100)/100-0.5)*0.6;
+        g.save();g.globalAlpha=fl;g.translate(bx,by);g.rotate(r);g.drawImage(bi,-h/6,-h/2,h/3,h);g.restore();}}
+      // the whole yard lights up for a moment
+      g.save();g.globalAlpha=fl*0.28;g.fillStyle='#eef2ff';g.fillRect(OX,OY,C.AW,C.AH);g.restore();}
   }
 
   /* ── One frame. st: {grid, ver, nt, players:[{id,name,team,seq,x,y,fx,fy,mv,paint,painting,away}], fx, ct}
