@@ -1,0 +1,139 @@
+// 海盗金库 PIRATE VAULT: the rules (engine.js), checked without a browser.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const G=require('../dist/pirate/engine.js');
+const Q=require('../dist/quiz-import.js');
+const {C}=G;
+
+const qs=Array.from({length:10},(_,i)=>({no:i+1,text:`Q${i+1}`,type:'mc',options:['a','b','c','d'],answer:[1+(i%4)]}));
+let clock=0;
+function game(seed=7){const g=G.createGame({rng:G.rng(seed),check:Q.check,now:()=>clock});g.setQuestions(qs);return g;}
+function run(g,ms,step=50){for(let t=0;t<ms&&g.ph!=='end';t+=step){g.tick(step);clock+=step;}}
+function started(n=3,seed){const g=game(seed);for(let i=0;i<n;i++)g.join('s'+i,'S'+i);g.start();run(g,C.COUNT+10);assert.equal(g.ph,'play');return g;}
+const P=(g,id)=>g.players.get(id);
+const right=(g,id)=>{const p=P(g,id);return g.input({k:'ans',id,q:p.q,v:qs[p.q].answer});};
+const wrong=(g,id)=>{const p=P(g,id);return g.input({k:'ans',id,q:p.q,v:[9]});};
+// put a card in someone's box and open it
+const give=(g,id,card,to='')=>{const p=P(g,id);p.bx++;p.box={id:p.bx,cards:[card],peek:-1};return g.input({k:'pick',id,b:p.bx,i:0,v:to});};
+
+test('a right answer opens three chests (wood, gold, mystery); a wrong one waits 3 s and the question comes back', () => {
+  const g=started();const p=P(g,'s0'),q0=p.q;
+  assert.ok(right(g,'s0'));assert.equal(p.rk,1);assert.equal(p.box.cards.length,3);
+  assert.deepEqual(p.box.cards.map(c=>c.t).sort(),['g','m','w']);
+  assert.notEqual(p.q,q0,'the next question is ready');
+  const q1=p.q;assert.ok(wrong(g,'s0'));assert.equal(p.rk,0);assert.equal(p.streak,0);assert.ok(p.wait>g.ct);
+  assert.ok(!g.input({k:'ans',id:'s0',q:p.q,v:qs[p.q].answer}),'not before the wait is over');
+  run(g,C.WRONG);assert.ok(p.queue.slice(0,4).includes(q1)||p.q===q1,'the wrong question comes back soon');
+  assert.equal(g.input({k:'ans',id:'s0',q:p.q+1,v:[1]}),null,'only the question it was asked');
+});
+
+test('a streak of 3 gives a fourth chest, every fifth a crown; a corrected answer gets only wood and mystery', () => {
+  const g=started();const p=P(g,'s0');
+  const kinds=[];for(let i=0;i<5;i++){right(g,'s0');kinds.push(p.box.cards.map(c=>c.t));}
+  assert.equal(kinds[1].length,3);assert.equal(kinds[2].length,4);assert.ok(kinds[4].includes('c'),'crown on the 5th');
+  for(const c of kinds[4].filter(t=>t==='c'))assert.ok(['c'].includes(c));
+  // a corrected answer
+  const g2=started(2,3),r=P(g2,'s0'),q=r.q;wrong(g2,'s0');run(g2,C.WRONG+10);
+  while(r.q!==q){right(g2,'s0');}
+  right(g2,'s0');assert.deepEqual(r.box.cards.map(c=>c.t).sort(),['m','w']);
+  // every crown card is good
+  const rnd=G.rng(5);for(let i=0;i<200;i++){const c=G.roll('c',20,rnd,false);assert.ok(G.cardGain(c,0,20,false)>0);}
+  for(let i=0;i<200;i++){const c=G.roll('w',20,rnd,false);assert.ok(G.cardGain(c,500,20,false)>0,'wood never loses');}
+});
+
+test('cards: gold, ×2, losses, the safe and golden time', () => {
+  const g=started();const p=P(g,'s0');
+  give(g,'s0',{t:'w',k:'add',n:40});assert.equal(p.gold,40);
+  give(g,'s0',{t:'g',k:'mul',n:40});assert.equal(p.gold,80);
+  give(g,'s0',{t:'g',k:'lose',n:0.25});assert.equal(p.gold,60);
+  give(g,'s0',{t:'m',k:'safe'});assert.equal(p.safe,30);assert.equal(p.gold,30);assert.equal(g.score(p),60);
+  give(g,'s0',{t:'g',k:'lose',n:0.5});assert.equal(p.gold,15);assert.equal(p.safe,30,'the safe is safe');
+  g.ev={k:'gold',t0:g.ct-1,t1:g.ct+5000,n:0,got:0,help:new Map(),done:false};
+  give(g,'s0',{t:'w',k:'add',n:20});assert.equal(p.gold,55,'golden time doubles a gain');
+  assert.ok(!g.input({k:'pick',id:'s0',b:p.bx,i:0}),'a chest opens once');
+});
+
+test('stealing: the victim gets a quick question — right blocks it, wrong or too slow lets it through; revenge takes twice back', () => {
+  const g=started(3);const a=P(g,'s0'),v=P(g,'s1');v.gold=1000;a.gold=100;
+  right(g,'s1');right(g,'s1');   // s1 has answered some right: the quick question is one of those
+  v.box=null;
+  give(g,'s0',{t:'m',k:'steal'},'s1');
+  assert.ok(v.def,'the victim is asked');assert.ok(v.st.good.has(v.def.q));assert.equal(v.gold,1000,'nothing taken yet');
+  assert.ok(!g.canHit('s2','s1'),'nobody else can attack meanwhile');
+  g.input({k:'def',id:'s1',d:v.def.id,v:qs[v.def.q].answer});
+  assert.equal(v.def,null);assert.equal(v.gold,1000);assert.equal(v.blocks,1);assert.ok(g.fx.some(f=>f.k==='block'));
+  // the same pirate can't try again at once; someone else can after the victim's short protection
+  assert.ok(!g.canHit('s0','s1'));run(g,C.DEF.AFTER+10);assert.ok(g.canHit('s2','s1'));
+  // too slow: it goes through (20 %, 30 % from the leader)
+  const lead=g.leader==='s1';give(g,'s2',{t:'m',k:'steal'},'s1');run(g,C.DEF.T+60);
+  const n=Math.floor(1000*(lead?C.BOUNTY:C.STEAL));assert.equal(v.gold,1000-n);assert.equal(P(g,'s2').gold,n);
+  assert.ok(v.rev&&v.rev.by==='s2'&&v.rev.n===n);
+  g.input({k:'rev',id:'s1'});assert.equal(v.gold,1000-n+Math.min(n,n*2));assert.equal(P(g,'s2').gold,0);assert.equal(v.rev,null);
+  assert.ok(!g.input({k:'rev',id:'s1'}),'revenge once');
+});
+
+test('swapping, traps and the last 30 s without swaps', () => {
+  const g=started(3);const a=P(g,'s0'),v=P(g,'s1');a.gold=50;v.gold=900;
+  give(g,'s0',{t:'m',k:'swap'},'s1');g.input({k:'def',id:'s1',d:v.def.id,v:[9]});
+  assert.equal(a.gold,900);assert.equal(v.gold,50);
+  // a trap: the attacker is robbed instead, no question
+  const t=P(g,'s2');t.trap=true;give(g,'s0',{t:'m',k:'steal'},'s2');
+  assert.equal(t.def,null);assert.equal(t.trap,false);assert.equal(a.gold,900-Math.floor(900*C.TRAP));
+  // the last 30 s: a swap card steals
+  g.ct=G.lenMs(g.len)-C.NOSWAP+10;run(g,50);
+  P(g,'s1').gold=0;P(g,'s1').shield=0;P(g,'s1').pairs.clear();a.pairs.clear();v.shield=0;
+  const before=a.gold;give(g,'s1',{t:'m',k:'swap'},'s0');run(g,C.DEF.T+60);
+  assert.equal(P(g,'s1').gold,Math.floor(before*C.STEAL)+0||Math.floor(before*C.BOUNTY),'stole instead of swapping');
+});
+
+test('events: the giant chest pays everyone who helped; the tax moves gold from the top three to the bottom five', () => {
+  const g=started(8);
+  g.ev={k:'giant',t0:g.ct,t1:g.ct+C.EVENT.GIANT.T,n:3,got:0,help:new Map(),done:false};
+  right(g,'s0');right(g,'s0');right(g,'s1');
+  assert.ok(g.ev.done);assert.ok(g.fx.some(f=>f.k==='giant'));
+  const u=G.unit(g.ct);assert.equal(P(g,'s0').gold,2*C.EVENT.GIANT.PAY*u);assert.equal(P(g,'s1').gold,C.EVENT.GIANT.PAY*u);
+  g.ev=null;
+  [...g.players.values()].forEach((p,i)=>{p.gold=(8-i)*1000;p.safe=0;});
+  g.ev={k:'tax',t0:g.ct,t1:g.ct+1500,n:0,got:0,help:new Map(),done:false};run(g,100);
+  assert.equal(P(g,'s0').gold,7200);assert.equal(P(g,'s7').gold,1000+Math.floor((800+700+600)/5));
+  // events come on their own about every minute, none at the very end
+  const h=started(6,9);const seen=new Set();for(let t=0;t<G.lenMs(h.len)-1000&&h.ph==='play';t+=100){run(h,100);if(h.ev)seen.add(h.ev.k);}
+  assert.ok(seen.size>=2,'several kinds');
+});
+
+test('the last 60 s are hidden; the end ranks by gold + safe with awards; robots play a whole game', () => {
+  const g=game(11);for(let i=0;i<12;i++)g.join('b'+i,'B'+i,{bot:true});g.join('s0','Me');g.len=4;g.start();
+  run(g,C.COUNT+10);run(g,G.lenMs(4)-C.HIDE+100);assert.ok(G.hidden(g.ct,g.len));assert.ok(g.fx.some(f=>f.k==='hide'));
+  run(g,C.HIDE+500);assert.equal(g.ph,'end');
+  const e=g.end;assert.equal(e.outcome,'time');
+  for(let i=1;i<e.players.length;i++)assert.ok(e.players[i-1].score>=e.players[i].score);
+  assert.ok(e.tally.right>40,'robots answered');assert.ok(e.tally.steals+e.tally.blocks+e.tally.swaps>0,'robots attacked');
+  const me=e.players.find(p=>p.id==='s0');assert.equal(me.right,0);
+  const tsv=G.resultTable(e);assert.ok(tsv.startsWith('名字'));assert.equal(tsv.trim().split('\n').length,2,'robots are left out');
+  // the snapshot round trip
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.ph,'end');assert.equal(s.end.r.length,13);
+});
+
+test('snapshots: chests travel closed but rolled; budget for 40 phones', () => {
+  const g=started(3);right(g,'s0');
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot()))),m=s.p.find(p=>p.id==='s0');
+  assert.equal(m.box.cards.length,3);assert.equal(m.rs,1);assert.equal(m.rk,1);
+  assert.ok(!JSON.stringify(g.snapshot()).includes('"answer"'),'no answers in a snapshot');
+  const [min,every]=G.snapGaps(40,24);assert.ok((41*1000/every)+24<=100,'40 phones stay under the cloud limit');assert.ok(min>=150);
+});
+
+test('the pages: the student page loads the guard, the deploy stamps both pages, the QR code is there', () => {
+  const dist=path.join(__dirname,'../dist');
+  for(const f of ['index.html','host.html']){const h=fs.readFileSync(path.join(dist,'pirate',f),'utf8');assert.ok(h.includes('name="pirate-version" content="__V__"'));
+    for(const s of h.matchAll(/src="\.\/([a-z]+\.js)\?v=__V__"/g))assert.ok(fs.existsSync(path.join(dist,'pirate',s[1])),s[1]);}
+  assert.ok(fs.existsSync(path.join(dist,'assets/lumi-pirate-qr.png')));
+  const wf=fs.readFileSync(path.join(__dirname,'../.github/workflows/pages.yml'),'utf8');assert.ok(wf.includes('dist/pirate/host.html'));
+});
+
+test('a phone message names the teacher page as "to", so the victim travels as "v"', () => {
+  const g=started(3);const v=P(g,'s1');v.gold=500;const a=P(g,'s0');a.bx++;a.box={id:a.bx,cards:[{t:'m',k:'steal'}],peek:-1};
+  g.input({k:'pick',id:'s0',b:a.bx,i:0,v:'s1',to:'hostpage'});
+  assert.ok(v.def&&v.def.by==='s0','the attack reached the right student');
+});

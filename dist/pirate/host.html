@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0e6a8a">
+  <meta name="pirate-version" content="__V__">
+  <title>海盗金库 老师控制台</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./pirate.css?v=__V__">
+</head>
+<body class="host">
+  <main class="console" id="setup">
+    <header><span id="logoChest"></span><h1 class="logo">海盗金库</h1><span class="logo-en">PIRATE VAULT · 老师控制台（测试版）</span><span class="ver-tag" id="ver"></span></header>
+    <aside>
+      <section class="panel join-card">
+        <h2>学生扫码加入</h2>
+        <img src="../assets/lumi-pirate-qr.png" alt="QR">
+        <p class="code" id="code">····</p>
+        <p class="url" id="url"></p>
+      </section>
+      <section class="panel">
+        <h2>题目</h2>
+        <div class="row">
+          <label class="btn">上传 Excel<input id="file" type="file" accept=".xlsx" hidden></label>
+          <button class="btn" id="demo">用示范题目</button>
+        </div>
+        <p class="msgs" id="qmsg">还没有题目。Excel 用线上练习同一个模板（Quizizz 格式）。</p>
+      </section>
+      <section class="panel">
+        <h2>设定</h2>
+        <p class="msgs">一局几分钟</p>
+        <div class="seg" id="len"></div>
+        <p class="msgs">声音（这台电脑）</p>
+        <div class="seg" id="sound"><button data-m="all" class="on">音乐＋音效</button><button data-m="sfx">只有音效</button><button data-m="off">静音</button></div>
+        <div class="row" style="margin-top:10px"><span class="msgs" style="margin:0">音乐大小</span><input id="musicVol" type="range" min="0" max="100" value="40" style="flex:1"></div>
+      </section>
+      <section class="panel how">
+        <h2>怎么玩</h2>
+        <ol>
+          <li>个人赛，每个学生用自己的速度答题，<b>手机直拿</b>。</li>
+          <li><b>答对</b>就从宝箱里挑一个开：<b>木箱</b>稳稳小赚；<b>金箱</b>可能大赚、金币 ×2，也可能亏掉 25%–50%；<b>神秘箱</b>可能是偷别人、交换金币、保险箱、陷阱、放大镜……</li>
+          <li><b>连对 3 题</b>多一个宝箱，<b>每连对 5 题</b>出现<b>皇冠箱</b>（一定是好东西）。答错连对就断了，这题等一下会再出现，要等 3 秒。</li>
+          <li>以前答错、现在订正答对的题，只能开木箱或神秘箱：<b>第一次就答对最划算</b>。</li>
+          <li><b>偷别人</b>（手上 20%，第一名有悬赏 30%）或<b>交换金币</b>时，对方手机会跳出一题，<b>8 秒内答对就挡住</b>。被偷的人 30 秒内可以按「报仇」<b>偷回两倍</b>。</li>
+          <li><b>保险箱</b>：手上一半金币锁起来，谁都偷不走、换不走。<b>陷阱</b>：下一个来偷你的人反被你偷 25%。</li>
+          <li>大约每分钟一个事件：✨ <b>黄金时间</b>（15 秒金币 ×2）、🏴‍☠️ <b>巨型宝箱</b>（全班一起答对够多题就打开，答对的人都分到）、⚓ <b>海盗收税</b>（前三名交 10% 给最后五名）。</li>
+          <li><b>最后 60 秒排名隐藏</b>，最后 30 秒不能交换。时间到，大屏幕一个一个揭晓，<b>金币最多的人赢</b>（手上＋保险箱）。</li>
+        </ol>
+      </section>
+    </aside>
+    <section class="panel">
+      <div class="row" style="justify-content:space-between;margin-top:0">
+        <h2 style="margin:0">海盗 <span id="pcount"></span></h2>
+        <div class="row" style="margin:0"><button class="btn" id="bot1">+1 机器人</button><button class="btn" id="bot5">+5 机器人</button><button class="btn" id="nobots">清除机器人</button></div>
+      </div>
+      <div id="players"></div>
+      <button class="big-btn" id="start" disabled>开始 START</button>
+      <p class="msgs" id="startHint"></p>
+      <p class="msgs" id="lastResults"></p>
+    </section>
+  </main>
+  <div id="stage" class="hidden">
+    <div class="sea"><i></i><i></i><i></i></div>
+    <div class="bar">
+      <div class="bar-left"><div class="clock" id="clock"></div><div class="phase" id="phase"></div></div>
+      <div class="bar-mid" id="tally"></div>
+      <div class="ctrl"><span class="rate" id="rate"></span><button class="btn" id="hsound" data-quiet></button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
+    </div>
+    <div class="stage-body">
+      <section class="board-wrap"><h2 class="board-title">金币排行 <small>LEADERBOARD</small></h2><div id="board"></div></section>
+      <section class="right-col"><div id="attacks"></div><div id="feed"></div></section>
+    </div>
+    <div id="banner" class="banner hidden"></div>
+    <div id="eventBig" class="event-big hidden"></div>
+    <div id="count3" class="count-big hidden"></div>
+    <div class="end-panel hidden" id="end"></div>
+  </div>
+  <div id="update" class="update-bar hidden"><span><b>有新版本</b> 等这一局玩完、学生都离开后，按「更新」。</span><button class="btn primary" id="updateBtn">更新</button></div>
+  <div id="netWarn" class="net-warn hidden"><b>连不上云端，学生看不到这个房间</b>请检查这台电脑的网络：把 Wi-Fi 关掉再打开，或改用手机热点。<small>Can't reach the server. Students can't see this room. Check this computer's internet.</small></div>
+  <script src="../vendor/jszip.min.js?v=__V__"></script>
+  <script src="../xlsx-lite.js?v=__V__"></script>
+  <script src="../quiz-import.js?v=__V__"></script>
+  <script src="../cloud-config.js?v=__V__"></script>
+  <script src="./audio.js?v=__V__"></script>
+  <script src="./art.js?v=__V__"></script>
+  <script src="./engine.js?v=__V__"></script>
+  <script src="./host.js?v=__V__"></script>
+</body>
+</html>

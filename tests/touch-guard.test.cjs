@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const dist=path.join(__dirname,'../dist');
-const GAMES=['hook','rescue','heist','paint'];
+const GAMES=['hook','rescue','heist','paint','pirate'];
 const guard=fs.readFileSync(path.join(dist,'touch-guard.js'),'utf8');
 
 test('every game page for students loads the touch guard first (before its styles and scripts)', () => {

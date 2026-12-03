@@ -1,0 +1,430 @@
+/* 海盗金库 PIRATE VAULT — the rules, shared by the teacher's console (host.js) and the students' phones (player.js).
+   Everyone plays alone, each at their own pace. Answer a question; a right answer opens a choice of treasure chests:
+     木箱 wood    — always a little gold, never a loss (the safe choice)
+     金箱 gold    — a lot of gold, gold ×2, or a loss of a quarter or half (the gamble)
+     神秘箱 mystery — a card: steal 20 % from someone, swap gold with someone, lock half your gold in your 保险箱 (safe
+                    for good), set a trap (whoever comes for you next is robbed instead), a magnifier (see inside one chest
+                    next time), some gold, a small loss, nothing
+     皇冠箱 crown — only on a streak: always good
+   Three right answers in a row give a fourth chest; every fifth one in a row, a crown chest. A question answered wrong
+   before and right now (订正) opens only two chests (wood and mystery): a first-try right answer is worth more.
+   A wrong answer: 3 s wait, the streak is gone, the question comes back three questions later.
+   Stealing or swapping is not certain: the victim's phone jumps to a quick question (one they answered right before) and
+   8 s to answer it — right, and the attack is blocked. Robbed: 30 s to take revenge (twice as much back, no blocking).
+   The leader carries a bounty (robbing them takes 30 %). Nobody can be attacked again for 8 s after an attack, nor by the
+   same pirate within 15 s.
+   Events about every minute, announced 3 s ahead: 黄金时间 (15 s of double gold), 巨型宝箱 (the class answers N questions
+   together in 40 s, everyone who helped shares the treasure), 海盗收税 (the top three pay 10 % to the bottom five).
+   The last 60 s: the ranking is hidden; the last 30 s: no more swaps (a swap card steals instead). The most gold
+   (in hand + in the safe) wins.
+   The teacher's computer is the referee: it runs createGame, checks every answer (phones never get the answers), rolls
+   the chests (the phone gets them closed, already rolled, so opening one shows at once) and decides every attack. */
+(root=>{
+  'use strict';
+  const C={
+    COUNT:3000,AWAY:10000,MAX_PLAYERS:45,MINUTES:[4,5,6,7,8,10],LEN:7,
+    WRONG:3000,                             // a wrong answer: wait 3 s
+    STREAK:{MORE:3,CROWN:5},                // 3 right in a row: a fourth chest; every 5th in a row: a crown chest
+    STEAL:0.2,BOUNTY:0.3,TRAP:0.25,SAFE:0.5,
+    DEF:{T:8000,PAIR:15000,AFTER:8000},     // the victim's quick question: 8 s; the same pirate on the same victim: 15 s; anybody on a victim just attacked: 8 s
+    REV:{T:30000,X:2},                      // revenge: 30 s, twice what was taken
+    EVENT:{FIRST:60000,EVERY:[55000,70000],WARN:3000,END:75000,LIST:['gold','giant','tax'],GOLD:15000,GIANT:{T:40000,PER:1.2,MIN:8,PAY:6},TAX:{PART:0.1,TOP:3,BOTTOM:5,MIN:6}},
+    HIDE:60000,NOSWAP:30000,                // the last 60 s: the ranking is hidden; the last 30 s: no swaps
+    COLORS:['#ff5d5d','#2fb5ff','#ffc93c','#4fd67a','#ff8a3d','#b07cff','#ff6fb5','#2ee0c6','#6f8dff','#e0e0e0','#ff9f8a','#b6e04a'],
+    NET:{BUDGET:80},                        // the free cloud: about 100 messages a second, sending and every receiver both count
+    BOT:[4000,9000],BOT_OK:0.72
+  };
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+  function pickRoom(used){for(let n=1;n<10000;n++){const c=String(n).padStart(4,'0');if(!used.has(c))return c;}return '0001';}
+  function lenMs(len){const m=Number(len);return m>=1&&m<=30?Math.round(m*60000):C.LEN*60000;}
+  // the size of a chest's gold grows with the game: 10 at the start, +4 a minute (rounded to 5)
+  const unit=ct=>Math.max(10,Math.round((10+4*ct/60000)/5)*5);
+  const noSwap=(ct,len)=>lenMs(len)-ct<=C.NOSWAP;
+  const hidden=(ct,len)=>lenMs(len)-ct<=C.HIDE;
+
+  /* What a card does to its owner's gold (g: gold in hand). Returns the change (steal/swap/safe/trap/mag: 0 here). */
+  function cardGain(c,g,u,golden){
+    let n=0;
+    if(c.k==='add')n=c.n;
+    else if(c.k==='mul')n=Math.max(g,c.n||4*u);     // ×2 (at least a little gold when you have almost none)
+    else if(c.k==='lose')n=-Math.floor(g*c.n);
+    return golden&&n>0?n*2:n;
+  }
+  /* The words on a card (the phone, the big screen). */
+  function cardText(c,swapOff){
+    switch(c.k){
+      case 'add':return `+${c.n}`;
+      case 'mul':return '金币 ×2';
+      case 'lose':return `失去 ${Math.round(c.n*100)}%`;
+      case 'none':return '空的';
+      case 'steal':return '偷 20%';
+      case 'swap':return swapOff?'偷 20%':'交换金币';
+      case 'safe':return '保险箱';
+      case 'trap':return '陷阱';
+      case 'mag':return '放大镜';
+    }
+    return '';
+  }
+
+  /* Rolling one chest of a kind (w wood, g gold, m mystery, c crown). */
+  function roll(t,u,rnd,swapOff){
+    const r=rnd(),pick=a=>a[Math.floor(rnd()*a.length)];
+    if(t==='w')return {t,k:'add',n:u*pick([2,3,4,5])};
+    if(t==='c')return r<0.5?{t,k:'add',n:u*pick([12,14,16,18,20])}:{t,k:'mul',n:10*u};
+    if(t==='g'){
+      if(r<0.30)return {t,k:'add',n:u*pick([8,10,12,14])};
+      if(r<0.50)return {t,k:'mul',n:4*u};
+      if(r<0.75)return {t,k:'lose',n:0.25};
+      if(r<0.90)return {t,k:'lose',n:0.5};
+      return {t,k:'none'};
+    }
+    // mystery
+    if(r<0.22)return {t,k:'steal'};
+    if(r<0.32)return swapOff?{t,k:'steal'}:{t,k:'swap'};
+    if(r<0.44)return {t,k:'safe'};
+    if(r<0.54)return {t,k:'trap'};
+    if(r<0.62)return {t,k:'mag'};
+    if(r<0.80)return {t,k:'add',n:u*pick([3,4,6,8,10])};
+    if(r<0.90)return {t,k:'lose',n:0.1};
+    return {t,k:'none'};
+  }
+  /* The chests after a right answer: a corrected answer gets wood + mystery; otherwise wood, gold, mystery (in a random
+     order), a fourth (gold or mystery) on a streak of 3+, a crown on every fifth in a row. */
+  function chestKinds(streak,fixed,rnd){
+    if(fixed)return rnd()<0.5?['w','m']:['m','w'];
+    const a=['w','g','m'];
+    if(streak>=C.STREAK.MORE)a.push(streak%C.STREAK.CROWN===0?'c':rnd()<0.5?'g':'m');
+    for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+    return a;
+  }
+  const botValue=(q,ok)=>q.type==='fill'?(ok?(q.accept||[''])[0]:'\u0000'):ok?q.answer:[0];
+
+  function createGame(opt={}){
+    const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
+    const g={ph:'lobby',paused:'',cd:0,ct:0,len:C.LEN,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,leader:'',
+      ev:null,nextEv:1e12,lastEv:'',qStat:[],end:null,tally:{right:0,steals:0,swaps:0,blocks:0,gold:0,revenge:0},defId:1};
+    const here=p=>p.bot||!p.away;
+    const live=()=>g.ph==='play';
+    const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
+    const score=p=>(p.gold||0)+(p.safe||0);
+    g.score=score;
+    function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+    function fx(k,by='',w=''){g.fx.push({id:g.id++,k,at:g.ct,by,w:String(w)});if(g.fx.length>60)g.fx.splice(0,g.fx.length-60);}
+    const golden=()=>g.ev&&g.ev.k==='gold'&&g.ct>=g.ev.t0&&g.ct<g.ev.t1;
+
+    function ready(p){
+      Object.assign(p,{gold:0,safe:0,streak:0,best:0,rs:0,rk:-1,box:null,bx:0,pk:0,wait:0,def:null,att:'',rev:null,trap:false,mag:0,shield:0,
+        stole:0,lost:0,blocks:0,revenged:0,swaps:0,chests:0,give:0,
+        pairs:new Map(),queue:shuffle(g.qs.map((_,k)=>k)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0,good:new Set()},
+        bt:{next:clock()+C.BOT[0]+rnd()*C.BOT[1],act:0,def:0,rev:0}});
+      p.q=p.queue.length?p.queue.shift():-1;
+    }
+    g.setQuestions=list=>{g.qs=list.slice();};
+    g.join=(id,name,o={})=>{
+      id=String(id||'');if(!id)return null;let p=g.players.get(id);
+      if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
+        p={id,name:String(name||'').trim().slice(0,24)||'?',seq,col:seq%C.COLORS.length,bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false};
+        g.players.set(id,p);if(g.ph!=='lobby')ready(p);}
+      else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;p.seen=clock();p.away=false;}
+      g.kicked=g.kicked.filter(k=>k!==id);
+      return p;
+    };
+    g.kick=id=>{const p=g.players.get(id);if(!p)return;cancelAttacks(p);g.players.delete(id);g.kicked.push(id);};
+    g.input=m=>{
+      if(!m||!m.id)return null;
+      if(m.k==='join')return g.join(m.id,m.name,{dev:m.dev,lv:m.lv});
+      const p=g.players.get(m.id);if(!p)return null;
+      p.seen=clock();p.away=false;
+      switch(m.k){
+        case 'hi':return p;
+        case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);return p;
+        case 'ans':if(m.pick)pick(p,m.pick);return answer(p,m)?p:null;
+        case 'pick':return pick(p,m)?p:null;
+        case 'def':return defend(p,m)?p:null;
+        case 'rev':return revenge(p)?p:null;
+      }
+      return null;
+    };
+    g.sweep=()=>{let changed=false;const t=clock();
+      for(const p of [...g.players.values()]){if(p.bot)continue;const away=t-p.seen>C.AWAY;
+        if(away&&g.ph==='lobby'){g.players.delete(p.id);changed=true;}
+        else if(away!==p.away){p.away=away;changed=true;}}
+      return changed;};
+
+    /* ── Answering ── */
+    function answer(p,m){
+      if(!live()||p.q<0||Number(m.q)!==p.q||g.ct<p.wait-300)return false;
+      if(p.box)p.box=null;   // a chest never opened (the phone moved on): gone
+      const i=p.q,ok=!!check(g.qs[i],m.v),S=g.qStat[i];S.tries++;if(!ok)S.wrong++;
+      const wasWrong=p.st.first.get(i)===false&&!p.st.fixed.has(i);
+      if(!p.st.first.has(i)){p.st.first.set(i,ok);S.first++;if(!ok)S.firstWrong++;}
+      else if(ok&&wasWrong)p.st.fixed.add(i);
+      if(ok){p.st.right++;p.st.good.add(i);g.tally.right++;p.streak++;p.best=Math.max(p.best,p.streak);p.queue.push(i);
+        const u=unit(g.ct),sw=noSwap(g.ct,g.len),kinds=chestKinds(p.streak,wasWrong,rnd);
+        p.bx++;p.box={id:p.bx,cards:kinds.map(t=>roll(t,u,rnd,sw)),peek:-1};
+        if(p.mag>0){p.mag--;const gi=p.box.cards.findIndex(c=>c.t==='g'||c.t==='m');p.box.peek=gi>=0?gi:0;}
+        giantHelp(p);}
+      else{p.st.wrong++;p.streak=0;p.wait=g.ct+C.WRONG;p.queue.splice(Math.min(3,p.queue.length),0,i);}
+      p.q=p.queue.length?p.queue.shift():-1;p.rs++;p.rk=ok?1:0;
+      return true;
+    }
+    /* Opening a chest: i, the chest; to, the victim for a steal or a swap. */
+    function pick(p,m){
+      const b=p.box;if(!live()||!b||Number(m.b)!==b.id)return false;
+      const c=b.cards[Number(m.i)];if(!c)return false;
+      p.box=null;p.pk=b.id;p.chests++;
+      const u=unit(g.ct);let k=c.k;if(k==='swap'&&noSwap(g.ct,g.len))k='steal';
+      if(k==='steal'||k==='swap'){attack(p,k,String(m.v||''));return true;}
+      if(k==='safe'){const n=Math.floor(p.gold*C.SAFE);p.gold-=n;p.safe+=n;fx('safe',p.id,n);return true;}
+      if(k==='trap'){p.trap=true;fx('trap',p.id);return true;}
+      if(k==='mag'){p.mag++;fx('mag',p.id);return true;}
+      const n=cardGain({...c,k},p.gold,u,golden());p.gold=Math.max(0,p.gold+n);if(n>0)g.tally.gold+=n;
+      fx(n>0?'gain':n<0?'loss':'none',p.id,`${n}|${c.t}|${k}`);
+      if(c.t==='c'&&n>0)fx('crown',p.id,n);
+      return true;
+    }
+    /* Who can be attacked by p right now (the phone shows the same list). */
+    const canHit=(p,v)=>v&&v!==p&&!(v.def)&&(v.shield||0)<=g.ct&&((p.pairs.get(v.id)||0)<=g.ct);
+    g.canHit=(a,b)=>canHit(g.players.get(a),g.players.get(b));
+    function attack(p,k,to){
+      const v=g.players.get(to);
+      if(!canHit(p,v)){fx('miss',p.id,k);return false;}
+      p.pairs.set(v.id,g.ct+C.DEF.PAIR);
+      if(v.trap){   // a trap: the attacker is robbed instead
+        v.trap=false;const n=Math.floor(p.gold*C.TRAP);p.gold-=n;v.gold+=n;p.lost+=n;v.stole+=n;v.shield=g.ct+C.DEF.AFTER;
+        fx('trapped',v.id,`${p.id}|${n}`);return true;}
+      const qi=defQuestion(v);
+      v.def={id:g.defId++,by:p.id,k,q:qi,t0:g.ct,t1:g.ct+C.DEF.T};p.att=v.id;
+      v.bt.def=clock()+2000+rnd()*3500;
+      fx('try',p.id,`${v.id}|${k}`);
+      return true;
+    }
+    // the quick question: one this student answered right before (a fair, quick one), else any
+    function defQuestion(v){const good=[...v.st.good];const pool=good.length?good:g.qs.map((_,i)=>i);return pool[Math.floor(rnd()*pool.length)];}
+    function defend(p,m){
+      const d=p.def;if(!live()||!d||Number(m.d)!==d.id)return false;
+      const ok=!!check(g.qs[d.q],m.v);resolve(p,ok);return true;
+    }
+    function resolve(v,blocked){
+      const d=v.def;v.def=null;const a=g.players.get(d.by);if(a&&a.att===v.id)a.att='';
+      v.shield=g.ct+C.DEF.AFTER;
+      if(blocked){v.blocks++;g.tally.blocks++;fx('block',v.id,`${d.by}|${d.k}`);return;}
+      if(!a)return;
+      if(d.k==='swap'&&!noSwap(g.ct,g.len)){const x=a.gold;a.gold=v.gold;v.gold=x;a.swaps++;g.tally.swaps++;fx('swap',a.id,`${v.id}|${a.gold-v.gold}`);return;}
+      const rate=v.id===g.leader&&!hidden(g.ct,g.len)?C.BOUNTY:C.STEAL,n=Math.floor(v.gold*rate);
+      v.gold-=n;a.gold+=n;a.stole+=n;v.lost+=n;g.tally.steals++;
+      if(n>0)v.rev={by:a.id,n,t1:g.ct+C.REV.T};
+      v.bt.rev=clock()+1000+rnd()*3000;
+      fx('steal',a.id,`${v.id}|${n}|${rate===C.BOUNTY?1:0}`);
+    }
+    function cancelAttacks(p){
+      if(p.def){const a=g.players.get(p.def.by);if(a)a.att='';p.def=null;}
+      for(const v of g.players.values())if(v.def&&v.def.by===p.id)v.def=null;
+    }
+    function revenge(p){
+      const r=p.rev;if(!live()||!r||g.ct>r.t1)return false;
+      p.rev=null;const t=g.players.get(r.by);if(!t)return false;
+      const n=Math.min(t.gold,r.n*C.REV.X);t.gold-=n;p.gold+=n;p.revenged+=n;t.lost+=n;g.tally.revenge++;
+      fx('revenge',p.id,`${t.id}|${n}`);return true;
+    }
+
+    /* ── Events ── */
+    function startEvent(){
+      const list=C.EVENT.LIST.filter(k=>k!==g.lastEv&&(k!=='tax'||g.players.size>=C.EVENT.TAX.MIN));
+      const k=list[Math.floor(rnd()*list.length)];g.lastEv=k;
+      const t0=g.ct+C.EVENT.WARN,T=k==='gold'?C.EVENT.GOLD:k==='giant'?C.EVENT.GIANT.T:1500;
+      g.ev={k,t0,t1:t0+T,n:k==='giant'?Math.max(C.EVENT.GIANT.MIN,Math.round(g.players.size*C.EVENT.GIANT.PER)):0,got:0,help:new Map(),done:false};
+      fx('ev',k,k);
+    }
+    function giantHelp(p){const e=g.ev;if(!e||e.k!=='giant'||e.done||g.ct<e.t0||g.ct>=e.t1)return;
+      e.got++;e.help.set(p.id,(e.help.get(p.id)||0)+1);if(e.got>=e.n)giantOpen();}
+    function giantOpen(){const e=g.ev;e.done=true;e.t1=g.ct+3000;const u=unit(g.ct);let total=0;
+      for(const [id,n] of e.help){const p=g.players.get(id);if(!p)continue;const add=n*C.EVENT.GIANT.PAY*u;p.gold+=add;total+=add;}
+      g.tally.gold+=total;fx('giant',`${e.help.size}`,total);}
+    function tax(){
+      const T=C.EVENT.TAX,list=[...g.players.values()].sort((a,b)=>score(b)-score(a));if(list.length<T.MIN)return;
+      const top=list.slice(0,T.TOP),bottom=list.slice(-Math.min(T.BOTTOM,list.length-T.TOP));let pot=0;
+      for(const p of top){const n=Math.floor(p.gold*T.PART);p.gold-=n;pot+=n;p.give+=n;}
+      const each=Math.floor(pot/bottom.length);for(const p of bottom)p.gold+=each;
+      fx('tax',top.map(p=>p.id).join(','),`${pot}|${each}|${bottom.map(p=>p.id).join(',')}`);
+    }
+
+    /* ── Robots ── */
+    function botTick(p,t){
+      if(p.def&&t>=p.bt.def){resolve(p,rnd()<0.6);return;}
+      if(p.rev&&t>=p.bt.rev){if(rnd()<0.75)revenge(p);else p.rev=null;}
+      if(t<p.bt.next||g.ct<p.wait)return;
+      if(p.box){const b=p.box,i=b.peek>=0&&b.cards[b.peek].k!=='lose'&&b.cards[b.peek].k!=='none'?b.peek:Math.floor(rnd()*b.cards.length),c=b.cards[i];
+        let to='';if(c.k==='steal'||c.k==='swap'){const list=[...g.players.values()].filter(v=>canHit(p,v)).sort((a,b)=>score(b)-score(a)).slice(0,5);to=list.length?list[Math.floor(rnd()*list.length)].id:'';}
+        pick(p,{b:b.id,i,v:to});p.bt.next=t+600+rnd()*1500;return;}
+      if(p.q<0)return;
+      answer(p,{q:p.q,v:botValue(g.qs[p.q],rnd()<C.BOT_OK)});
+      p.bt.next=t+C.BOT[0]+rnd()*C.BOT[1];
+    }
+
+    /* ── Phases ── */
+    g.start=()=>{
+      if(!g.qs.length)return false;
+      for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);
+      Object.assign(g,{ct:0,fx:[],leader:'',end:null,ev:null,hid:false,ns:false,nextEv:C.EVENT.FIRST,lastEv:'',defId:1,
+        tally:{right:0,steals:0,swaps:0,blocks:0,gold:0,revenge:0},qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
+      order().forEach(p=>ready(p));
+      g.ph='count';g.cd=C.COUNT;return true;
+    };
+    g.tick=dt=>{
+      if(g.ph==='count'){g.cd-=dt;if(g.cd<=0){g.ph='play';g.ct=0;}return;}
+      if(!live())return;
+      g.ct+=dt;const L=lenMs(g.len),t=clock();
+      // the victims' quick questions run out: the attack goes through
+      for(const p of g.players.values())if(p.def&&g.ct>=p.def.t1)resolve(p,false);
+      for(const p of g.players.values())if(p.rev&&g.ct>p.rev.t1)p.rev=null;
+      for(const p of g.players.values())if(p.bot)botTick(p,t);
+      // events
+      if(!g.ev&&g.ct>=g.nextEv&&L-g.ct>C.EVENT.END)startEvent();
+      const e=g.ev;
+      if(e){if(e.k==='tax'&&!e.done&&g.ct>=e.t0){e.done=true;tax();}
+        if(e.k==='giant'&&!e.done&&g.ct>=e.t1){e.done=true;fx('giantfail','',`${e.got}|${e.n}`);}
+        if(g.ct>=e.t1){g.ev=null;g.nextEv=g.ct+C.EVENT.EVERY[0]+rnd()*(C.EVENT.EVERY[1]-C.EVENT.EVERY[0]);}}
+      // the leader (with the bounty)
+      let best=null;for(const p of g.players.values())if(score(p)>0&&(!best||score(p)>score(best)||score(p)===score(best)&&p.seq<best.seq))best=p;
+      g.leader=best?best.id:'';
+      if(!g.hid&&hidden(g.ct,g.len)){g.hid=true;fx('hide');}
+      if(!g.ns&&noSwap(g.ct,g.len)){g.ns=true;fx('noswap');}
+      if(g.ct>=L)finish('time');
+    };
+    function finish(outcome){
+      for(const p of g.players.values())if(p.def)resolve(p,false);
+      const pool=order().map(p=>{
+        let firstOk=0;const still=[];for(const [i,ok] of p.st?.first||[]){if(ok)firstOk++;else if(!p.st.fixed.has(i))still.push(i);}
+        return {id:p.id,name:p.name,col:p.col,bot:p.bot,lv:p.lv,score:score(p),gold:p.gold||0,safe:p.safe||0,stole:p.stole||0,lost:p.lost||0,blocks:p.blocks||0,
+          revenged:p.revenged||0,best:p.best||0,chests:p.chests||0,firstOk,firstN:p.st?.first.size||0,right:p.st?.right||0,wrong:p.st?.wrong||0,fixed:p.st?.fixed.size||0,still};
+      }).sort((a,b)=>b.score-a.score||b.right-a.right||a.name.localeCompare(b.name));
+      pool.forEach((p,i)=>{p.rank=i&&p.score===pool[i-1].score?pool[i-1].rank:i+1;});
+      const real=pool.filter(p=>!p.bot),award=(k,list=real.length?real:pool)=>{const b=list.reduce((a,p)=>!a||p[k]>a[k]?p:a,null);return b&&b[k]>0?b.id:'';};
+      const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
+        .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
+      g.end={outcome,players:pool,hard,tally:{...g.tally},len:g.ct,
+        aw:{thief:award('stole'),victim:award('lost'),revenge:award('revenged'),streak:award('best'),block:award('blocks')}};
+      for(const p of g.players.values()){p.box=null;p.def=null;p.rev=null;p.att='';}
+      g.ev=null;g.ph='end';
+    }
+    g.finish=finish;
+    g.stop=()=>{if(g.ph==='pause')g.ph=g.paused;if(g.ph==='lobby'||g.ph==='end')return;finish('stop');};
+    g.toLobby=()=>{g.ph='lobby';g.fx=[];g.ev=null;g.end=null;g.hid=false;g.ns=false;for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);};
+    g.pause=()=>{if(g.ph==='play'||g.ph==='count'){g.paused=g.ph;g.ph='pause';}};
+    g.resume=()=>{if(g.ph==='pause')g.ph=g.paused;};
+
+    /* ── Snapshot for the phones ── */
+    const encBox=b=>b?[b.id,b.peek,b.cards.map(c=>[c.t,c.k,c.n||0])]:0;
+    g.snapshot=()=>{
+      const e=g.ev;
+      const s={ph:g.ph==='pause'?'pause':g.ph,was:g.paused,ct:Math.round(g.ct),cd:Math.round(g.cd),len:g.len,ld:g.leader,u:unit(g.ct),
+        ev:e?[e.k,Math.round(e.t0),Math.round(e.t1),e.n,e.got,e.done?1:0]:0,
+        p:order().map(p=>[p.id,p.name,p.col,p.gold||0,p.safe||0,p.streak||0,p.q??-1,p.rs||0,p.rk??-1,encBox(p.box),p.pk||0,
+          p.def?[p.def.id,p.def.by,p.def.k,p.def.q,Math.round(p.def.t1)]:0,p.rev?[p.rev.by,p.rev.n,Math.round(p.rev.t1)]:0,p.trap?1:0,p.mag||0,
+          Math.round(p.shield||0),p.away?1:0,p.bot?1:0,p.dev||'',p.att||'',Math.round(p.wait||0),p.best||0,p.blocks||0,p.stole||0,p.lost||0]),
+        fx:g.fx.filter(f=>g.ct-f.at<12000||g.ph!=='play').slice(-30).map(f=>[f.id,f.k,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
+      if(g.end){const x=g.end;s.end={o:x.outcome,aw:x.aw,ta:x.tally,hd:x.hard.map(h=>[h.i,h.wrong,h.n]),
+        r:x.players.map(p=>[p.id,p.rank,p.score,p.gold,p.safe,p.stole,p.lost,p.blocks,p.revenged,p.best,p.firstOk,p.firstN,p.right,p.name,p.col,p.bot?1:0])};}
+      return s;
+    };
+    g.pairsOf=id=>g.players.get(id)?.pairs;
+    return g;
+  }
+  /* Unpack a snapshot into objects (phones). */
+  function unpack(s){
+    return {...s,
+      ev:Array.isArray(s.ev)?{k:s.ev[0],t0:s.ev[1],t1:s.ev[2],n:s.ev[3],got:s.ev[4],done:!!s.ev[5]}:null,
+      p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],gold:a[3],safe:a[4],score:a[3]+a[4],streak:a[5],q:a[6],rs:a[7],rk:a[8],
+        box:a[9]?{id:a[9][0],peek:a[9][1],cards:a[9][2].map(c=>({t:c[0],k:c[1],n:c[2]}))}:null,pk:a[10],
+        def:a[11]?{id:a[11][0],by:a[11][1],k:a[11][2],q:a[11][3],t1:a[11][4]}:null,rev:a[12]?{by:a[12][0],n:a[12][1],t1:a[12][2]}:null,
+        trap:!!a[13],mag:a[14],shield:a[15],away:!!a[16],bot:!!a[17],dev:a[18],att:a[19],wait:a[20],best:a[21],blocks:a[22],stole:a[23],lost:a[24]})),
+      fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],at:a[2],by:a[3],w:a[4]})),
+      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],gold:a[3],safe:a[4],stole:a[5],lost:a[6],blocks:a[7],revenged:a[8],best:a[9],firstOk:a[10],firstN:a[11],right:a[12],name:a[13],col:a[14],bot:!!a[15]}))}:null};
+  }
+  /* Snapshots: every phone that receives one counts against the cloud's ~100 a second, and so do the phones' own
+     messages (twice: sent, and received by the teacher's computer). up: what the phones send a second ×2. */
+  function snapGaps(phones,up=0){const budget=Math.max(20,C.NET.BUDGET-up),min=Math.max(150,Math.round((phones+1)*1000/budget));
+    return [min,Math.max(min,phones<=8?400:Math.round(min*1.5))];}
+
+  /* Results as a table (tab separated, pastes straight into Excel). Robots are left out. */
+  function resultTable(end){
+    const head=['名字 Name','名次 Rank','金币 Gold','第一次就答对 First try','第一次答对率 %','一共答对 Right','答错 Wrong','订正 Fixed','还不会的题 Still wrong','最长连对 Best streak','偷到 Stole','被偷 Lost','挡住 Blocked'];
+    const rows=end.players.filter(p=>!p.bot).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[p.name,p.rank,p.score,`${p.firstOk}/${p.firstN}`,p.firstN?Math.round(p.firstOk/p.firstN*100):'',
+      p.right,p.wrong,p.fixed,p.still.map(i=>i+1).join(' '),p.best,p.stole,p.lost,p.blocks]);
+    return [head,...rows].map(r=>r.join('\t')).join('\n');
+  }
+
+  /* ── Network: Supabase Realtime (Phoenix websocket) for listening and the host's pushes; REST broadcast for phones'
+     messages. (The same small client as the other games, kept separate so they never break each other.) ── */
+  function createNet(cfg){
+    const handlers=new Map(),joinRefs=new Map();let ws=null,ref=0,hb=null,closed=false,open=false,status=()=>{},downSince=Date.now();
+    const raw=(topic,event,payload,jr)=>{if(open)ws.send(JSON.stringify({topic,event,payload,ref:String(++ref),join_ref:jr}));};
+    const joinMsg=topic=>{const jr=String(++ref);joinRefs.set(topic,jr);raw('realtime:'+topic,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},postgres_changes:[],private:false}},jr);};
+    function connect(){
+      ws=new WebSocket(cfg.url.replace(/^http/,'ws')+`/realtime/v1/websocket?apikey=${encodeURIComponent(cfg.key)}&vsn=1.0.0`);
+      ws.onopen=()=>{open=true;for(const t of handlers.keys())joinMsg(t);clearInterval(hb);hb=setInterval(()=>raw('phoenix','heartbeat',{}),25000);status(true);};
+      ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
+        if(m.event==='broadcast'){const h=handlers.get(String(m.topic).replace(/^realtime:/,''));if(h)h(m.payload.event,m.payload.payload);}
+        else if(m.event==='phx_error'||m.event==='phx_close'){const t=String(m.topic).replace(/^realtime:/,'');if(!closed&&handlers.has(t))setTimeout(()=>handlers.has(t)&&joinMsg(t),1000);}};
+      ws.onclose=()=>{if(open)downSince=Date.now();open=false;clearInterval(hb);status(false);setTimeout(()=>{if(!closed)connect();},1000);};
+      ws.onerror=()=>{};
+    }
+    return {
+      join(topic,fn){handlers.set(topic,fn);if(!ws)connect();else if(open)joinMsg(topic);},
+      leave(topic){if(open&&joinRefs.has(topic))raw('realtime:'+topic,'phx_leave',{},joinRefs.get(topic));handlers.delete(topic);joinRefs.delete(topic);},
+      push(topic,event,payload){if(!open)return false;raw('realtime:'+topic,'broadcast',{type:'broadcast',event,payload},joinRefs.get(topic));return true;},
+      post(topic,event,payload){return fetch(cfg.url+'/realtime/v1/api/broadcast',{method:'POST',keepalive:true,headers:{apikey:cfg.key,'Content-Type':'application/json'},body:JSON.stringify({messages:[{topic,event,payload}]})}).then(r=>r.ok,()=>false);},
+      onStatus(fn){status=fn;if(open)fn(true);},
+      downFor(){return open?0:Date.now()-downSince;},
+      close(){closed=true;clearInterval(hb);ws?.close();}
+    };
+  }
+  /* Same interface inside one browser (?local): tabs talk through BroadcastChannel, for testing without the cloud. */
+  function createLocalNet(lag=0){
+    const chans=new Map(),post=(topic,event,payload)=>{const c=new BroadcastChannel('pirate:'+topic);c.postMessage({event,payload});c.close();};
+    const send=(topic,event,payload)=>{if(lag>0)setTimeout(()=>post(topic,event,payload),lag*(0.75+Math.random()*0.5));else post(topic,event,payload);return true;};
+    return {
+      join(topic,fn){const c=new BroadcastChannel('pirate:'+topic);c.onmessage=e=>fn(e.data.event,e.data.payload);chans.set(topic,c);},
+      leave(topic){chans.get(topic)?.close();chans.delete(topic);},
+      push:send,post:(t,e,p)=>Promise.resolve(send(t,e,p)),onStatus:fn=>fn(true),downFor:()=>0,close(){for(const c of chans.values())c.close();}
+    };
+  }
+  /* GitHub Pages lets a browser keep a page for 10 minutes: look for a newer version once at start-up. */
+  function latestVersion(){
+    if(typeof fetch==='undefined'||typeof location==='undefined')return Promise.resolve('');
+    return fetch(location.pathname+'?fresh='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'')
+      .then(t=>(/name="pirate-version" content="([0-9a-f]{7})"/.exec(t)||[])[1]||'').catch(()=>'');
+  }
+  function freshen(busy=()=>false,onNewer){
+    if(typeof document==='undefined')return '';
+    const ver=document.querySelector('meta[name="pirate-version"]')?.content||'';
+    if(!/^[0-9a-f]{7}$/.test(ver)||/[?&]local\b/.test(location.search))return ver;
+    latestVersion().then(v=>{
+      if(!v||v===ver)return;if(busy()){onNewer?.(v);return;}
+      let tried='';try{tried=sessionStorage.getItem('lumi-pirate-upd')||'';}catch{}
+      if(tried===v){onNewer?.(v);return;}
+      try{sessionStorage.setItem('lumi-pirate-upd',v);}catch{}
+      const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q);
+    });
+    return ver;
+  }
+  /* ── Sound lives in audio.js (PirateAudio); without it (the tests) these do nothing. ── */
+  const PA=()=>root.PirateAudio;
+  const sfx=new Proxy({},{get:(_,k)=>k==='unlock'?()=>PA()?.unlock():()=>PA()?.sfx(k)});
+  function pressFeedback(){
+    if(typeof document==='undefined')return;
+    const sel='button,.btn,[role="button"]';let held=null;
+    const off=()=>{if(held){held.classList.remove('pressed');held=null;}};
+    document.addEventListener('pointerdown',e=>{const b=e.target.closest?.(sel);if(!b||b.disabled)return;off();held=b;b.classList.add('pressed');
+      if(b.hasAttribute('data-quiet'))return;sfx.unlock();sfx.tap();if(navigator.vibrate)try{navigator.vibrate(8);}catch{}},true);
+    for(const ev of ['pointerup','pointercancel','dragstart'])document.addEventListener(ev,off,true);
+    document.addEventListener('touchstart',()=>{},{passive:true});
+  }
+
+  const api={C,clamp,rng,pickRoom,lenMs,unit,noSwap,hidden,cardGain,cardText,roll,chestKinds,botValue,createGame,unpack,snapGaps,resultTable,
+    createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;
+  root.PirateGame=api;
+})(globalThis);
