@@ -253,7 +253,8 @@
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
   let lastFx=0,lastCount=-1,bannerAt=-1e9,bannerTxt='';
-  const SND={cuff:'cuff',spot:'whistle',steal:'steal',bank:'bank',open:'open',alarm:'alarm',last:'last',slip:'banana',busted:'busted',skill:'skill',event:'event',super:'gold'};
+  let lastTick=0;
+  const SND={free:'free',copslip:'copslip',cuff:'cuff',spot:'whistle',steal:'steal',bank:'bank',open:'open',alarm:'alarm',last:'last',slip:'banana',busted:'busted',skill:'skill',event:'event',super:'gold'};
   const EVS=window.HeistStage.EVENTS,SN=window.HeistStage.SAFE_NAMES,GO={rain:'rain',super:'gold',sweep:'siren',dark:'dark'};
   // who robbed whom (the last few, at the side of the big screen), and a shake of the picture
   const feed=[];const addFeed=html=>{feed.push({html,at:performance.now()});if(feed.length>4)feed.shift();};
@@ -268,6 +269,9 @@
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph;
     window.HeistStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,vs:g.vaults,ps:[...g.players.values()],cp:g.cops,fx:g.fx,ld:g.leader,bo:g.bounty,tr:g.traps,dr:g.drops,cr:g.cars,ev:g.ev,fs:g.final},now,{top:64,host:true});
     HA?.music(ph==='play'||ph==='count'?(g.final>=0?'fast':'main'):null);
+    // the music follows the game: a guard chasing someone, the blackout; the last 10 s tick
+    HA?.mood({chase:ph==='play'&&g.cops.some(c=>c.st===1&&(c.stun||0)<=g.ct),dark:ph==='play'&&g.ev?.k==='dark'&&g.ct>=g.ev.t0&&g.ct<g.ev.t1});
+    if(g.ph==='play'){const sec=Math.ceil((G.lenMs(g.len)-g.ct)/1000);if(sec<=10&&sec>0&&sec!==lastTick){lastTick=sec;G.sfx[sec<=3?'tock':'tick']();}}
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(SND[f.k])G.sfx[SND[f.k]]();
       if(f.k==='use'){if(f.w==='police'){G.sfx.siren();const p=g.players.get(f.by);bannerTxt=`<b><img class="b-ico" src="./img/sk-police.png" alt="">警车</b> ${esc(p?.name||'')} 叫了警车！看到红线快闪开`;bannerAt=now;}else G.sfx[f.w]?.();}
       if(f.k==='last'){bannerTxt=`<b>最后 60 秒！</b> 只剩${SN[Number(f.w)]}安全屋开着，宝石 ×2，门口不再保护`;bannerAt=now;}

@@ -23,7 +23,7 @@
   // engine.js C.AV): kept on this phone, random the first time, changed on the waiting screen
   let myLook=(()=>{const v=store('lumi-heist-av');if(typeof v==='string'&&G.look(v)===v)return v;const r=G.randomLook();store('lumi-heist-av',r);return r;})();
   G.pressFeedback();
-  const HA=window.HeistAudio;HA?.setup({key:'lumi-heist-sound'});
+  const HA=window.HeistAudio;HA?.setup({key:'lumi-heist-sound',phone:true});
   const buzz=ms=>{if(navigator.vibrate)try{navigator.vibrate(ms);}catch{}};
 
   let room=null,host='',up='',S=null,recvAt=0,off=null,mine=null,joinedAt=0,kicked=false,lastSnapAt=0,lastSend=0,otherDev=false;
@@ -388,7 +388,7 @@
     busyAns=false;qKey='';
     if(m.rk===1){buzz(30);flash={n:m.rs,ok:true,gain:m.gain,until:now()+900};}
     else if(m.rk===0){buzz([90,50,90]);flash={n:m.rs,ok:false,until:now()+1100};}
-    else if(m.rk===11){buzz(30);G.sfx.open();flash={n:m.rs,ok:true,cuff:1,until:now()+800};}
+    else if(m.rk===11){buzz(30);G.sfx.free();flash={n:m.rs,ok:true,cuff:1,until:now()+800};}
     else if(m.rk===10){buzz([90,50,90]);G.sfx.alarm();flash={n:m.rs,ok:false,cuff:1,until:now()+1100};}
     if(flash&&!asking())openAsk();   // (the answer came after the card was closed: show it anyway)
     setTimeout(()=>{if(!mine?.in&&!pending&&!mine?.cuff)closeAsk();else{qKey='';drawAsk();}},flash?flash.until-now()+20:0);
@@ -428,6 +428,8 @@
     setText(et,tag);et.classList.toggle('hidden',!tag);et.classList.toggle('final',!ev&&S.fs>=0);
     if(S.ph==='play'&&(mine?.bag||0)>=C.GLOW&&now()-lastBeat>(S.fs>=0?560:850)){lastBeat=now();G.sfx.beat();}
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
+    // the phone's only music: a short tense loop while a guard chases me, and the ticking last 10 s
+    HA?.music(S.ph!=='play'?null:left<=10000?'tick':(S.cp||[]).some(c=>c.st===1&&c.tg===myId()&&(c.stun||0)<=t)?'chase':null);
   }
 
   /* ── Screens by phase ── */

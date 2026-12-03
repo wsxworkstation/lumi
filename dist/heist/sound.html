@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#232b6e">
+  <title>午夜怪盗 声音试听</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./heist.css?v=__V__">
+  <style>
+    .listen{max-width:900px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:14px;color:#1d2260}
+    .listen h1{margin:0;font:900 26px "Noto Sans SC",sans-serif}
+    .listen .card{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 6px 20px rgba(10,14,60,.18)}
+    .listen h2{margin:0 0 10px;font:900 17px "Noto Sans SC",sans-serif}
+    .item{display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #eef0fb}
+    .item b{font:700 15px "Noto Sans SC",sans-serif}.item small{display:block;color:#6a6f9a;font-size:12px}
+    .vers{display:flex;gap:8px;flex-wrap:wrap}
+    .vers button{padding:7px 14px;border-radius:999px;border:1.5px solid #c9cdec;background:#f6f7ff;color:#1d2260;font:800 14px "Noto Sans SC",sans-serif;cursor:pointer}
+    .vers button.on{border-color:#6a4fe0;background:#efeaff;color:#3f2aa8}
+    .vers button.wish{border:2px dashed #ff9a3d;background:#fff4e6;color:#9a4a00}
+    .vers button.playing{background:#6a4fe0;color:#fff}
+    #summary{font-size:15px;line-height:1.7;background:#f1f3ff;border-radius:12px;padding:10px 14px;word-break:break-all}
+    .note{color:#4a4f80;font-size:14px;line-height:1.6;margin:0}
+    @media (max-width:560px){.item{grid-template-columns:1fr}}
+  </style>
+</head>
+<body class="host">
+  <main class="listen">
+    <h1>午夜怪盗 · 声音试听</h1>
+    <p class="note">点按钮就会播放。<b>紫色框</b>是游戏现在用的版本；点了别的版本会变成<b>橘色虚线框</b>＝想换的。挑好后按「复制我的选择」，把那一行发给 Claude。这一页只播放，不会改到游戏。</p>
+    <section class="card"><h2>背景音乐（老师大屏幕）</h2><div id="music"></div></section>
+    <section class="card"><h2>学生手机的短音乐</h2><div id="phone"></div></section>
+    <section class="card"><h2>音效</h2><div id="sfx"></div></section>
+    <section class="card"><h2>我的选择</h2><p id="summary"></p><div class="vers"><button id="copy">复制我的选择</button><button id="reset">改回游戏现在的版本</button></div></section>
+  </main>
+  <script src="./engine.js?v=__V__"></script>
+  <script src="./audio.js?v=__V__"></script>
+  <script>
+  (()=>{
+    const HA=window.HeistAudio,wish={...HA.PICK},$=s=>document.querySelector(s);
+    const NAMES={enter:['开锁转盘','走进保险箱'],open:['答对开箱','拿到宝石'],alarm:['答错警报',''],dash:['冲刺',''],steal:['抢到宝石',''],stolen:['被抢',''],
+      bank:['存进安全屋',''],bigheist:['大劫案','一次抢 5 颗以上'],whistle:['警卫发现你','哨声'],cuff:['被铐住','手铐'],free:['答对解开手铐','快跑'],
+      copslip:['警卫滑倒／被撞晕',''],tick:['最后 10 秒滴答','大屏幕每秒一下'],tock:['最后 3 秒',''],last:['最后 60 秒开始',''],win:['第一名',''],end:['其他人「收工」',''],
+      go:['开始',''],count:['开场倒数',''],lvl:['升级',''],gold:['超级金库',''],event:['突发事件预告',''],rain:['宝石雨',''],dark:['停电',''],siren:['警车',''],
+      busted:['被警车撞到',''],beat:['心跳','背 6 颗以上'],skill:['拿到技能',''],shield:['保护罩',''],invis:['隐身',''],boots:['加速鞋',''],banana:['香蕉皮',''],slime:['粘液',''],empty:['不能用',''],tap:['按钮','']};
+    let playingBtn=null;
+    const mark=(b,on)=>{if(playingBtn)playingBtn.classList.remove('playing');playingBtn=on?b:null;if(on)b.classList.add('playing');};
+    function row(box,key,label,sub,n,play){
+      const d=document.createElement('div');d.className='item';
+      d.innerHTML=`<div><b>${label}</b>${sub?`<small>${sub}</small>`:''}</div><div class="vers">${Array.from({length:n},(_,i)=>`<button data-v="${i}">${n>1?'版本 '+'ABCD'[i]:'播放'}</button>`).join('')}</div>`;
+      d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;play(v,b);if(key&&n>1){wish[key]=v;paint();}});
+      d.dataset.key=key||'';box.appendChild(d);
+    }
+    // music: play for 20 s, or until another button
+    let stopT=0;
+    function playMusic(name,style,b){
+      HA.unlock();clearTimeout(stopT);HA.music(null);
+      setTimeout(()=>{if(b.classList.contains('playing')){HA.music(null);mark(b,false);return;}
+        const old=HA.PICK.music;HA.PICK.music=style;HA.mode='all';HA.mood({});HA.music(name);HA.PICK.music=old;mark(b,true);
+        stopT=setTimeout(()=>{HA.music(null);mark(b,false);},20000);},60);
+    }
+    const mbox=$('#music');
+    row(mbox,'music','平常（偷偷摸摸）','点一下听 20 秒，再点停止',2,(v,b)=>playMusic('main',v,b));
+    row(mbox,'music','最后 60 秒','更快更满',2,(v,b)=>playMusic('fast',v,b));
+    const chaseRow=(v,b)=>{playMusic('main',v,b);setTimeout(()=>HA.mood({chase:true}),120);};
+    row(mbox,'music','有人被警卫追','加弦乐和鼓',2,chaseRow);
+    row(mbox,'music','停电','音乐变闷',2,(v,b)=>{playMusic('main',v,b);setTimeout(()=>HA.mood({dark:true}),120);});
+    const pbox=$('#phone');
+    row(pbox,'','被警卫追','只在被追的那部手机',1,(v,b)=>{HA.unlock();HA.music(null);setTimeout(()=>{HA.mode='all';HA.music('chase');mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{HA.music(null);mark(b,false);},12000);},60);});
+    row(pbox,'','最后 10 秒','每部手机',1,(v,b)=>{HA.unlock();HA.music(null);setTimeout(()=>{HA.mode='all';HA.music('tick');mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{HA.music(null);mark(b,false);},10000);},60);});
+    const sbox=$('#sfx');
+    for(const k of Object.keys(NAMES))if(HA.versions(k))row(sbox,HA.versions(k)>1?k:'',NAMES[k][0],NAMES[k][1],HA.versions(k),(v,b)=>{HA.mode='all';HA.play(k,v);});
+    function paint(){
+      document.querySelectorAll('.item').forEach(d=>{const k=d.dataset.key;if(!k)return;d.querySelectorAll('button').forEach(b=>{const v=+b.dataset.v;b.classList.toggle('on',v===HA.PICK[k]);b.classList.toggle('wish',v===wish[k]&&v!==HA.PICK[k]);});});
+      $('#summary').textContent='我的选择：'+Object.keys(wish).map(k=>`${k}=${'ABCD'[wish[k]]}`).join('，');
+    }
+    $('#copy').onclick=()=>{navigator.clipboard?.writeText($('#summary').textContent).then(()=>{$('#copy').textContent='已复制 ✓';setTimeout(()=>$('#copy').textContent='复制我的选择',1500);});};
+    $('#reset').onclick=()=>{Object.assign(wish,HA.PICK);paint();};
+    paint();
+  })();
+  </script>
+</body>
+</html>
