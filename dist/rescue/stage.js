@@ -8,11 +8,11 @@
   const R=root.RescueGame,C=R.C,W=C.W,H=C.H,RING=C.RING,TAU=Math.PI*2;
   const FONT='"Orbitron","Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
   // level 1 pink · level 2 orange · level 3 red · split purple · rage dark red · bomb yellow · golden · piece · alien bomb · UFO green · alien lime · King
-  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff',e:'#a6ff3d',h:'#9b4dff',n:'#3dffb5',q:'#4dd2ff',t:'#ff4fd8',o:'#c9d6ff'};
+  const COL={s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff',e:'#a6ff3d',h:'#9b4dff',n:'#3dffb5',q:'#4dd2ff',t:'#ff4fd8',o:'#c9d6ff',i:'#7fe8ff',z:'#ffe94d',v:'#c86bff'};
   // the five skills: name, English, colour (shared by the big screen, the phones and their HUD)
   const SKILL={spread:{name:'散弹',en:'SPREAD',col:'#2ef2ff'},rapid:{name:'连发',en:'RAPID',col:'#ffd23f'},laser:{name:'穿透雷射',en:'LASER',col:'#ff4fd8'},
     homing:{name:'追踪弹',en:'HOMING',col:'#3dff8a'},big:{name:'巨炮',en:'CANNON',col:'#ff8a3d'}};
-  const SPIN={s:1.6,f:2.4,m:0.9,l:0.45,p:1.2,r:1.8,x:1,g:2,d:0,b:0.12,h:0.8,o:0.7};
+  const SPIN={s:1.6,f:2.4,m:0.9,l:0.45,p:1.2,r:1.8,x:1,g:2,d:0,b:0.12,h:0.8,o:0.7,i:0.6,z:2.2};
 
   /* Pictures (Codex): put the files in ./img/ and list them here (key → file). Keys: bg (background), s m l p r x g f b
      (meteors by kind; b = the Meteor King), u (UFO), a0 a1 (alien, two frames), d (alien bomb). Until a picture has
@@ -330,7 +330,94 @@
     c.restore();
     return P;
   }
+
+  /* ── Ice, lightning and the space rift (2026-12-03, the teacher's ideas) ── program-drawn (Codex: art keys i, z, v) */
+  // a jagged lightning line from (x0,y0) to (x1,y1); it crackles (new kinks every 50 ms)
+  function bolt(c,x0,y0,x1,y1,seed,col,w,now,kinks=7){
+    const r=R.rng(seed*7919+Math.floor(now/50)),dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,pts=[[x0,y0]];
+    for(let i=1;i<kinks;i++){const k=i/kinks,o=(r()-0.5)*Math.min(46,len*0.22);pts.push([x0+dx*k+nx*o,y0+dy*k+ny*o]);}pts.push([x1,y1]);
+    const line=()=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
+    c.save();c.globalCompositeOperation='lighter';c.lineJoin='round';c.lineCap='round';glow(c,line,col,w);c.strokeStyle='#fff';c.lineWidth=Math.max(1,w*0.45);c.globalAlpha=0.95;line();c.restore();
+  }
+  // an ice block around something frozen: clear blue crystal, white edges, a glint running over it
+  function iceShell(c,P,r,now,id){
+    const R2=r*1.35+6;c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
+    c.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6+0.3,d=R2*(0.92+((id*13+i*7)%5)*0.03);i?c.lineTo(Math.cos(a)*d,Math.sin(a)*d):c.moveTo(Math.cos(a)*d,Math.sin(a)*d);}c.closePath();
+    const g=c.createLinearGradient(-R2,-R2,R2,R2);g.addColorStop(0,'rgba(220,250,255,.55)');g.addColorStop(0.5,'rgba(120,220,255,.32)');g.addColorStop(1,'rgba(60,170,255,.5)');
+    c.fillStyle=g;c.fill();c.strokeStyle='rgba(235,252,255,.95)';c.lineWidth=2.2;c.stroke();
+    c.clip();const gx=((now/4+id*40)%(R2*5))-R2*2.5;c.globalCompositeOperation='lighter';c.fillStyle='rgba(255,255,255,.35)';c.beginPath();c.moveTo(gx,-R2);c.lineTo(gx+R2*0.5,-R2);c.lineTo(gx-R2*0.2,R2);c.lineTo(gx-R2*0.7,R2);c.closePath();c.fill();
+    c.restore();
+    c.save();c.globalCompositeOperation='lighter';c.fillStyle='#e8fbff';for(let i=0;i<3;i++){const a=now/600+i*2.1+id,d=R2*0.8;const tw=0.5+0.5*Math.sin(now/120+i*2);c.globalAlpha=tw;
+      const x=P.x+Math.cos(a)*d,y=P.y+Math.sin(a)*d;c.fillRect(x-0.8,y-4,1.6,8);c.fillRect(x-4,y-0.8,8,1.6);}c.restore();
+  }
+  // the ice meteor: a turning blue crystal with a frosty trail and white facets
+  function iceRock(c,m,ct,now){
+    const P=R.mPos(m,ct),r=C.KIND.i.r,rot=m.s*TAU+ct/1000*SPIN.i,pic=art('i'),Q=R.mPos(m,ct-240);
+    c.save();c.globalCompositeOperation='lighter';
+    if(!LITE){const tr=c.createLinearGradient(Q.x,Q.y,P.x,P.y);tr.addColorStop(0,'rgba(127,232,255,0)');tr.addColorStop(1,'rgba(180,245,255,.8)');c.strokeStyle=tr;}else c.strokeStyle=COL.i;
+    c.globalAlpha=0.6;c.lineWidth=r*1.1;c.lineCap='round';c.beginPath();c.moveTo(Q.x+(Q.x-P.x)*1.6,Q.y+(Q.y-P.y)*1.6);c.lineTo(P.x,P.y);c.stroke();
+    c.fillStyle='#dffaff';for(let i=0;i<4;i++){const k=((now/700+i/4+m.s)%1),x=P.x+(Q.x-P.x)*k*3+Math.sin(i*5+now/200)*8,y=P.y+(Q.y-P.y)*k*3;c.globalAlpha=1-k;c.fillRect(x-1,y-1,2,2);}
+    c.restore();
+    if(pic){c.save();c.translate(P.x,P.y);c.rotate(rot);c.drawImage(pic,-r*1.35,-r*1.35,r*2.7,r*2.7);c.restore();}
+    else{c.save();c.translate(P.x,P.y);c.rotate(rot);
+      const pts=[];for(let i=0;i<6;i++){const a=i*TAU/6,d=r*(i%2?0.86:1.08);pts.push([Math.cos(a)*d,Math.sin(a)*d]);}
+      const shape=()=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();};
+      const g=c.createLinearGradient(-r,-r,r,r);g.addColorStop(0,'#e9fdff');g.addColorStop(0.45,'#6fd6ff');g.addColorStop(1,'#1d5fd8');shape();c.fillStyle=g;c.fill();
+      c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=1.3;for(const [x,y] of pts){c.beginPath();c.moveTo(0,0);c.lineTo(x,y);c.stroke();}
+      c.fillStyle='rgba(255,255,255,.55)';c.beginPath();c.moveTo(0,0);c.lineTo(pts[4][0],pts[4][1]);c.lineTo(pts[5][0],pts[5][1]);c.closePath();c.fill();
+      c.globalCompositeOperation='lighter';glow(c,()=>{shape();c.stroke();},COL.i,2.2);c.restore();}
+    c.save();c.globalCompositeOperation='lighter';const tw=0.5+0.5*Math.sin(now/90+m.id);c.fillStyle='#fff';c.globalAlpha=tw;c.fillRect(P.x+r*0.5-1,P.y-r*0.7-5,2,10);c.fillRect(P.x+r*0.5-5,P.y-r*0.7-1,10,2);c.restore();
+    c.save();c.globalCompositeOperation='lighter';pips(c,P,r,m,COL.i);
+    if(P.k>0.78){const p=0.5+0.5*Math.sin(now/70);c.strokeStyle='#ff3d5a';c.globalAlpha=0.35+p*0.5;c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,r+16+p*4,0,TAU);c.stroke();}
+    c.restore();return P;
+  }
+  // the lightning meteor: a dark rock split by glowing yellow veins, little bolts crackling around it; a jump leaves an afterimage and a bolt
+  function boltRock(c,m,ct,now){
+    const P=R.mPos(m,ct),r=C.KIND.z.r,rot=m.s*TAU+ct/1000*SPIN.z,pic=art('z'),sh=shapeOf(m);
+    const path=(x,y)=>{c.beginPath();sh.forEach(([a,d],i)=>{const px=x+Math.cos(a+rot)*r*d,py=y+Math.sin(a+rot)*r*d;i?c.lineTo(px,py):c.moveTo(px,py);});c.closePath();};
+    if(P.zj){c.save();c.globalAlpha=0.35;c.globalCompositeOperation='lighter';c.strokeStyle=COL.z;c.lineWidth=2;path(P.zx,P.y);c.stroke();c.restore();bolt(c,P.zx,P.y,P.x,P.y,m.id,COL.z,3,now,5);}
+    const g=c.createRadialGradient(P.x,P.y,0,P.x,P.y,r*2.2);g.addColorStop(0,`rgba(255,233,77,${0.35+0.15*Math.sin(now/45)})`);g.addColorStop(1,'rgba(255,233,77,0)');
+    c.save();c.globalCompositeOperation='lighter';c.fillStyle=g;c.beginPath();c.arc(P.x,P.y,r*2.2,0,TAU);c.fill();c.restore();
+    if(pic){c.save();c.translate(P.x,P.y);c.rotate(rot);c.drawImage(pic,-r*1.35,-r*1.35,r*2.7,r*2.7);c.restore();}
+    else{path(P.x,P.y);c.fillStyle='#231a3a';c.fill();
+      c.save();path(P.x,P.y);c.clip();c.globalCompositeOperation='lighter';c.strokeStyle='#fff6a0';c.lineWidth=2.4;c.lineJoin='round';
+      for(let i=0;i<3;i++){const a=rot*0.5+i*TAU/3;c.beginPath();c.moveTo(P.x,P.y);c.lineTo(P.x+Math.cos(a+0.4)*r*0.45,P.y+Math.sin(a+0.4)*r*0.45);c.lineTo(P.x+Math.cos(a-0.2)*r*0.7,P.y+Math.sin(a-0.2)*r*0.7);c.lineTo(P.x+Math.cos(a+0.15)*r*1.1,P.y+Math.sin(a+0.15)*r*1.1);c.stroke();}
+      c.restore();c.save();c.globalCompositeOperation='lighter';glow(c,()=>{path(P.x,P.y);c.stroke();},COL.z,2.2);c.restore();}
+    if(!LITE&&Math.floor(now/90+m.id)%3===0){const a=(now/97+m.id)%TAU;bolt(c,P.x+Math.cos(a)*r*0.9,P.y+Math.sin(a)*r*0.9,P.x+Math.cos(a+0.7)*r*1.9,P.y+Math.sin(a+0.7)*r*1.9,m.id+3,COL.z,1.4,now,3);}
+    c.save();c.globalCompositeOperation='lighter';pips(c,P,r,m,COL.z);
+    if(P.k>0.78){const p=0.5+0.5*Math.sin(now/70);c.strokeStyle='#ff3d5a';c.globalAlpha=0.35+p*0.5;c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,r+16+p*4,0,TAU);c.stroke();}
+    c.restore();return P;
+  }
+  // the space rift: a jagged tear in the sky, white-hot inside, purple fire around it, stars pulled into it; it grows and
+  // trembles as its countdown runs out; the seconds left above it, its strength below
+  const riftPts=new Map();
+  function riftDraw(c,m,ct,now){
+    const P=R.vPos(m,ct),k=P.k,left=Math.max(0,m.t1-ct),H2=58+k*34,Wd=7+k*16;
+    let pts=riftPts.get(m.id);if(!pts){const r=R.rng(Math.floor(m.s*1e6));pts=[];for(let i=0;i<=9;i++)pts.push([(r()-0.5)*(i%2?26:16),-1+i*2/9]);riftPts.set(m.id,pts);if(riftPts.size>20)riftPts.delete(riftPts.keys().next().value);}
+    const side=(sgn,w)=>pts.map(([ox,v],i)=>{const taper=Math.sin(((v+1)/2)*Math.PI);return [P.x+ox+sgn*w*taper*(0.85+0.15*Math.sin(now/80+i)),P.y+v*H2];});
+    const shape=w=>{const a=side(1,w),b=side(-1,w).reverse();c.beginPath();a.concat(b).forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();};
+    c.save();c.globalCompositeOperation='lighter';
+    const pul=0.5+0.5*Math.sin(now/(k>0.7?70:160)),G=c.createRadialGradient(P.x,P.y,4,P.x,P.y,H2*1.7);G.addColorStop(0,`rgba(200,107,255,${0.45+0.25*pul})`);G.addColorStop(0.5,'rgba(120,40,255,.18)');G.addColorStop(1,'rgba(80,0,200,0)');
+    c.fillStyle=G;c.beginPath();c.arc(P.x,P.y,H2*1.7,0,TAU);c.fill();
+    c.fillStyle='#f3e4ff';for(let i=0;i<(LITE?6:12);i++){const ph=((now/900+i/12+m.s)%1),a=i*2.4+m.s*9,d=(1-ph)*H2*1.5+8;c.globalAlpha=ph;c.beginPath();c.arc(P.x+Math.cos(a)*d,P.y+Math.sin(a)*d*0.8,1.6,0,TAU);c.fill();}
+    c.globalAlpha=1;
+    shape(Wd*1.6);c.fillStyle='rgba(155,60,255,.55)';c.fill();
+    shape(Wd);c.fillStyle='rgba(255,80,220,.85)';c.fill();
+    shape(Wd*0.45);c.fillStyle='#fff';c.fill();
+    c.globalCompositeOperation='source-over';shape(Wd*0.2);c.fillStyle='#120326';c.fill();
+    c.restore();
+    if(!LITE&&Math.floor(now/110+m.id)%2===0){const i=Math.floor(now/110)%pts.length,[ox,v]=pts[i],y=P.y+v*H2,sg=i%2?1:-1;bolt(c,P.x+ox,y,P.x+ox+sg*(30+k*30),y+(i%3-1)*18,m.id+i,COL.v,1.6,now,4);}
+    const sec=Math.ceil(left/1000),hot=sec<=3;
+    text(c,String(sec),P.x,P.y-H2-24,{size:hot?40:32,color:hot?'#ff4d6d':'#fff',weight:900});
+    text(c,'时空裂缝',P.x,P.y+H2+16,{size:15,color:'#f0d9ff'});
+    const bw=90,f=Math.max(0,m.hp)/Math.max(1,m.max);c.save();c.fillStyle='rgba(20,8,50,.7)';rrect(c,P.x-bw/2,P.y+H2+28,bw,8,4);c.fill();
+    c.fillStyle=hot?'#ff4d6d':COL.v;rrect(c,P.x-bw/2,P.y+H2+28,Math.max(1,bw*f),8,4);c.fill();c.restore();
+    return {x:P.x,y:P.y,k};
+  }
   function meteor(c,m,ct,now,who){
+    if(m.k==='i')return iceRock(c,m,ct,now);
+    if(m.k==='z')return boltRock(c,m,ct,now);
+    if(m.k==='v')return riftDraw(c,m,ct,now);
     if(m.k==='n')return snakeSeg(c,m,ct,now);
     if(m.k==='q')return drone(c,m,ct,now);
     if(m.k==='t')return thief(c,m,ct,now,who);
@@ -435,6 +522,27 @@
     const spr=(k,s0,s1,life,{col,sx=1,sy=1,a0=1,rot=true}={})=>{const pic=col?tinted(k,col):art(k);if(!pic)return false;const t=age/life;if(t>=1||t<0)return true;
       const d=s0+(s1-s0)*(1-Math.pow(1-t,2.4));c.save();if(!col&&k!=='fx-spark')c.globalCompositeOperation='source-over';c.translate(f.x,f.y);if(rot)c.rotate((f.id*2.39)%TAU);c.scale(sx,sy);c.globalAlpha=a0*(1-Math.pow(t,1.7));c.drawImage(pic,-d/2,-d/2,d,d);c.restore();c.globalAlpha=1;return true;};
     if(f.k==='hit'){if(!spr('fx-spark',12,34,240))burst(6,18,COL[f.w]||'#fff',260);}
+    else if(f.k==='ice'){const k=age/900;if(k<1){   // a frost wave: a white flash, a ring of ice spreading out, shards flying
+        if(age<120){c.globalAlpha=(1-age/120)*0.8;c.fillStyle='#eafcff';c.beginPath();c.arc(f.x,f.y,50,0,TAU);c.fill();c.globalAlpha=1;}
+        const rad=C.ICE.R*1.1*(1-Math.pow(1-k,3));c.globalAlpha=(1-k)*0.35;c.fillStyle='#9fe9ff';c.beginPath();c.arc(f.x,f.y,rad,0,TAU);c.fill();
+        c.globalAlpha=1-k;c.strokeStyle='#e6fbff';c.lineWidth=4*(1-k)+1;c.beginPath();c.arc(f.x,f.y,rad,0,TAU);c.stroke();
+        c.fillStyle='#dff8ff';for(let i=0;i<12;i++){const a=i*TAU/12+f.id,d=rad*0.9;c.save();c.translate(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d);c.rotate(a);c.fillRect(-7,-2,14,4);c.restore();}
+        c.globalAlpha=1;}
+      if(age<1300)text(c,'冻住了！',f.x,f.y-50-age/40,{size:26,color:'#bff3ff',alpha:1-age/1300});}
+    else if(f.k==='chain'){const pts=String(f.w||'').split(';').filter(Boolean).map(s=>s.split(',').map(Number)),life=520;
+      if(age<life){let x=f.x,y=f.y;pts.forEach(([px,py],i)=>{if(age>i*60){c.globalAlpha=1-age/life;bolt(c,x,y,px,py,f.id+i,COL.z,3.2,now);c.globalAlpha=1-age/life;c.fillStyle='#fffbd0';c.beginPath();c.arc(px,py,10*(1-age/life)+3,0,TAU);c.fill();}x=px;y=py;});c.globalAlpha=1;}
+      if(age<120){c.globalAlpha=(1-age/120)*0.7;c.fillStyle='#fff8b0';c.beginPath();c.arc(f.x,f.y,40,0,TAU);c.fill();c.globalAlpha=1;}
+      if(age<1100&&pts.length)text(c,'连锁闪电 ×'+pts.length,f.x,f.y-44-age/40,{size:24,color:COL.z,alpha:1-age/1100});}
+    else if(f.k==='shock'){if(age<700){const ids=String(f.w||'').split(',');ids.forEach((id,i)=>{const T=who&&who.turret(id);if(T){c.globalAlpha=1-age/700;bolt(c,f.x,f.y-160,T.x,T.y-6,f.id+i,COL.z,3,now);}});c.globalAlpha=1;}}
+    else if(f.k==='rift'){if(age<500){c.globalAlpha=(1-age/500)*0.8;c.fillStyle='#e3c2ff';c.beginPath();c.arc(f.x,f.y,30+age/4,0,TAU);c.fill();c.globalAlpha=1;}
+      if(age<1600)text(c,'时空裂缝！快打碎它',f.x,f.y-110,{size:24,color:'#f0d9ff',alpha:Math.min(1,(1600-age)/400)});}
+    else if(f.k==='riftopen'){const k=age/1100;if(k<1){c.globalAlpha=(1-k)*0.55;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,40+k*360,0,TAU);c.fill();
+        c.globalAlpha=1-k;c.strokeStyle='#ff6bf0';c.lineWidth=6*(1-k)+1;c.beginPath();c.arc(f.x,f.y,30+k*300,0,TAU);c.stroke();
+        for(let i=0;i<6;i++){const a=i*TAU/6+f.id;c.globalAlpha=1-k;bolt(c,f.x,f.y,f.x+Math.cos(a)*(60+k*200),f.y+Math.sin(a)*(60+k*200),f.id+i,COL.v,2.4*(1-k)+0.6,now,5);}c.globalAlpha=1;}
+      if(age<1800)text(c,'裂缝打开了！',f.x,f.y-70-age/50,{size:34,color:'#ff7bf2',alpha:1-age/1800});}
+    else if(f.k==='riftok'){const k=age/800;if(k<1){c.globalAlpha=1-k;c.strokeStyle='#ffe53d';c.lineWidth=5;c.beginPath();c.arc(f.x,f.y,160*(1-k)+6,0,TAU);c.stroke();
+        c.fillStyle='#fff';c.globalAlpha=(1-k)*0.6;c.beginPath();c.arc(f.x,f.y,60*(1-k),0,TAU);c.fill();c.globalAlpha=1;}
+      if(age<1500)text(c,'封印成功！全员 +2 发',f.x,f.y-50-age/30,{size:28,color:'#ffe53d',alpha:1-age/1500});}
     else if(f.k==='boom'){const big={b:5,l:2.2,u:1.8,t:1.7,q:1.6,m:1.5,p:1.3,a:1.2,n:0.8}[f.w]||1,col=COL[f.w]||'#fff';
       if(age<120){c.globalAlpha=(1-age/120)*0.8;c.fillStyle='#fff';c.beginPath();c.arc(f.x,f.y,22*big,0,TAU);c.fill();c.globalAlpha=1;}
       const r=(C.KIND[f.w]||{r:20}).r,pk=f.w==='b'||f.w==='l'?'fx-big':f.w==='u'||f.w==='t'||f.w==='q'?'fx-ufo':f.w==='a'||f.w==='e'||f.w==='d'?'fx-alien':'fx-boom';
@@ -482,7 +590,8 @@
     let shake=0;for(const f of V.fx){const age=V.ct-f.at;if(age<0)continue;
       if(f.k==='ring'&&age<450)shake=Math.max(shake,(1-age/450)*(Number(f.w)>=20?12:Number(f.w)>=10?7:4));
       if(f.k==='boom'&&age<700&&(f.w==='b'||f.w==='l'))shake=Math.max(shake,(1-age/700)*(f.w==='b'?16:6));
-      if(f.k==='blast'&&age<600)shake=Math.max(shake,(1-age/600)*9);}
+      if(f.k==='blast'&&age<600)shake=Math.max(shake,(1-age/600)*9);
+      if(f.k==='riftopen'&&age<800)shake=Math.max(shake,(1-age/800)*12);}
     const draw=sx=>{
       ctx.setTransform(scale,0,0,scale,ox*dpr+sx.x*scale,oy*dpr+sx.y*scale);
       ctx.drawImage(bg,0,0,W,H);
@@ -495,14 +604,17 @@
       // snakes: a head is a segment with nobody in front of it; tails are drawn first
       const alive=new Set(),segs=[];for(const m of V.ms)if(m.k==='n'&&V.ct>=m.t0){alive.add(m.sn+':'+m.i);segs.push(m);}
       heads=new Set(segs.filter(m=>!alive.has(m.sn+':'+(m.i-1))).map(m=>m.id));
-      segs.sort((a,b)=>b.i-a.i);for(const m of segs)snakeSeg(ctx,m,V.ct,now);
-      for(const m of V.ms)if(V.ct>=m.t0&&m.k!=='n'){if(m.k==='k')orb(ctx,m,V.ct,now,taken);else meteor(ctx,m,V.ct,now,who);}
+      const ice=[];segs.sort((a,b)=>b.i-a.i);for(const m of segs){const P=snakeSeg(ctx,m,V.ct,now);if(R.frozen(m,V.ct)&&P&&!P.hid)ice.push([P,C.KIND.n.r,m.id]);}
+      for(const m of V.ms)if(V.ct>=m.t0&&m.k!=='n'){if(m.k==='k')orb(ctx,m,V.ct,now,taken);else{const P=meteor(ctx,m,V.ct,now,who);if(m.fz&&P&&!P.hid&&R.frozen(m,V.ct))ice.push([P,C.KIND[m.k].r,m.id]);}}
+      for(const [P,r,id] of ice)iceShell(ctx,P,r,now,id);
       shields(ctx,V.ms,V.ct,now);
       // who just fired (a flash at the muzzle)
       const shot=new Map();for(const b of V.bs.concat(o.mine||[]))if(b.t0<=V.ct&&V.ct-b.t0<90)shot.set(b.by,Math.max(shot.get(b.by)||0,1-(V.ct-b.t0)/90));
       V.ps.forEach((p,i)=>{const T=R.turretAt(i,n),c=C.COLORS[p.col]||'#fff',me=p.id===o.me;col.set(p.id,c);
         if(p.sk&&V.ct<p.sk.t1)aura(ctx,T,p.sk,p.sk.t1-V.ct,now,size);
         turret(ctx,T,c,me&&o.aim!=null?o.aim:p.aim??-Math.PI/2,me,p.away,now,shot.get(p.id)||0,size);
+        if(p.stun&&V.ct<p.stun){for(let j=0;j<3;j++){const a=-Math.PI/2+(j-1)*0.9+Math.sin(now/90+j)*0.3;bolt(ctx,T.x,T.y-6,T.x+Math.cos(a)*34*size,T.y-6+Math.sin(a)*34*size,i*7+j,COL.z,1.6,now,4);}
+          text(ctx,'电到了',T.x,T.y-44*size,{size:14,color:COL.z});}
         if(me||n<=24||i%2===0)label(ctx,p.name,T.x,Math.min(H-9,T.y+16*size*(me?1.15:1)+(me?12:10)),c,Math.max(34,Math.min(110,spacing*(n>24?2:1)-6)),me);});
       // my aim line
       if(o.aim!=null&&o.me&&col.has(o.me)){const i=V.ps.findIndex(p=>p.id===o.me),T=R.turretAt(i,n),c=col.get(o.me);

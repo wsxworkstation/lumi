@@ -45,7 +45,7 @@
     tap:'按按钮',laser:'开枪',empty:'没子弹了',hit:'打中',boom:'击碎陨石',big:'击碎大陨石／陨石王',ring:'基地被撞',gold:'金色陨石',reload:'答对装弹',
     wrong:'答错',full:'子弹满了',go:'开始',count:'倒数 3、2、1',wave:'新的一波',ufo:'飞碟出现',zap:'飞碟雷射',fleet:'外星舰队出现',
     blast:'炸弹陨石爆炸',rage:'暴走陨石发红',warn:'陨石王警报',king:'陨石王出现',orb:'技能球出现',power:'拿到技能',beam:'穿透雷射',cannon:'巨炮',warp:'黑洞陨石闪现',
-    snake:'太空蛇出现',shield:'护盾机出现',ting:'子弹被护盾弹开',thief:'偷弹飞碟锁定',steal:'子弹被偷走'};
+    snake:'太空蛇出现',shield:'护盾机出现',ting:'子弹被护盾弹开',thief:'偷弹飞碟锁定',steal:'子弹被偷走',ice:'冰冻陨石碎裂',chain:'连锁闪电',shock:'炮台被电到',rift:'时空裂缝出现',riftopen:'时空裂缝打开',riftok:'裂缝封印成功'};
   const BASE=(()=>{try{return new URL('./sound/',document.currentScript.src).href;}catch{return './sound/';}})();
   const VER=(()=>{try{return (document.currentScript.src.match(/[?&]v=([^&#]+)/)||[])[1]||'';}catch{return '';}})();
 
@@ -156,7 +156,15 @@
     shield(){tone(220,0.6,{type:'sawtooth',v:0.04,f2:660,lp:1600});tone(440,0.6,{type:'triangle',v:0.05,f2:1320,send:0.4});[0,7,12].forEach((n,i)=>tone(midi(76+n),0.2,{v:0.04,at:0.5+i*0.05,send:0.4}));},
     ting(){tone(2400,0.12,{v:0.035,f2:2600,send:0.3});tone(3600,0.08,{v:0.02,at:0.01});},
     thief(){for(let i=0;i<4;i++)tone(700,0.2,{type:'triangle',v:0.05,f2:1100,at:i*0.22});},
-    steal(){[1318,1047,784,523].forEach((f,i)=>tone(f,0.14,{type:'triangle',v:0.06,at:i*0.07}));noise(0.2,{f:2000,f2:400,v:0.05});}
+    steal(){[1318,1047,784,523].forEach((f,i)=>tone(f,0.14,{type:'triangle',v:0.06,at:i*0.07}));noise(0.2,{f:2000,f2:400,v:0.05});},
+    // (2026-12-03) ice: a glassy crack and a cold shimmer · chain: crackling zaps · shock: a buzz · rift: a deep rising rumble ·
+    // rift opening: a boom and a falling roar · rift sealed: a bright rising chord
+    ice(){noise(0.12,{f:6000,type:'highpass',v:0.12});[88,95,100,107].forEach((n,i)=>tone(midi(n),0.4,{type:'triangle',v:0.035,at:0.04+i*0.04,send:0.5}));},
+    chain(){for(let i=0;i<5;i++){noise(0.06,{f:4000,q:1.5,v:0.09,at:i*0.06});tone(1800-i*200,0.06,{type:'square',v:0.025,f2:400,at:i*0.06,lp:3500});}},
+    shock(){tone(90,0.4,{type:'sawtooth',v:0.07,lp:900});noise(0.35,{f:2500,q:3,v:0.06});},
+    rift(){tone(55,1.1,{type:'sawtooth',v:0.07,f2:165,lp:700});tone(110,1.1,{type:'triangle',v:0.05,f2:330,send:0.5});noise(0.9,{f:300,f2:2000,q:2,v:0.05});},
+    riftopen(){tone(70,0.8,{v:0.3,f2:35});noise(0.7,{f:1200,f2:150,type:'lowpass',v:0.2});tone(400,0.9,{type:'sawtooth',v:0.05,f2:80,lp:1500,at:0.1});},
+    riftok(){[60,64,67,72,76].forEach((n,i)=>tone(midi(n+12),0.5,{type:'triangle',v:0.06,at:i*0.06,send:0.4}));}
   };
   const JINGLE={
     win(){[[60,0],[64,0.14],[67,0.28],[72,0.42],[76,0.62],[79,0.8]].forEach(([n,at])=>tone(midi(n+12),0.55,{type:'triangle',v:0.1,at,send:0.35}));

@@ -180,6 +180,12 @@
       else if(f.k==='nova'){if(mineFx)buzz(30);}
       // the new enemies
       else if(f.k==='snake'){R.sfx.snake();note('太空蛇来了！一节一节打掉它','bad');}
+      else if(f.k==='ice'){R.sfx.ice();if(mineFx){note('❄ 冻住了 '+(f.w||0)+' 个！快打','gold');buzz(60);}}
+      else if(f.k==='chain'){R.sfx.chain();if(mineFx){note('⚡ 连锁闪电！','gold');buzz([40,30,40]);}}
+      else if(f.k==='shock'){if(String(f.w||'').split(',').includes(myId())){R.sfx.shock();note('⚡ 被闪电陨石电到了！2 秒不能开枪','bad');buzz([100,50,100]);}}
+      else if(f.k==='rift'){R.sfx.rift();note('时空裂缝！10 秒内打碎它','bad');buzz([60,40,60]);}
+      else if(f.k==='riftopen'){R.sfx.riftopen();note('裂缝打开了！怪陨石冲出来了','bad');buzz(250);}
+      else if(f.k==='riftok'){R.sfx.riftok();note('封印成功！全员 +2 发','gold');}
       else if(f.k==='shield'){R.sfx.shield();note('护盾机来了！先打护盾机，陨石才打得动','bad');buzz(60);}
       else if(f.k==='thief'){R.sfx.thief();if(mineFx){note('⚠ 偷弹飞碟锁定你了！快打它','bad');buzz([80,60,80]);}else{const who=S.p.find(p=>p.id===f.by);note('偷弹飞碟锁定 '+(who?who.name:'同学')+'！帮忙打它','bad');}}
       else if(f.k==='steal'){if(mineFx&&Number(f.w)>0){R.sfx.steal();note('被偷走 '+f.w+' 发子弹！','bad');buzz(150);}}
@@ -257,6 +263,7 @@
   let lastPew=0;
   function shoot(a){
     const sk=mySkill();
+    if(mine?.stun&&gameNow()<mine.stun){note('⚡ 被电到了，等一下才能开枪','bad');return false;}
     if(!canShoot()||(!sk&&ammo()<=0)||now()-lastShotAt<(sk?C.SKILL.RATE[sk]:C.SHOT.COOL))return false;
     const T=myTurret();if(!T)return false;lastShotAt=now();
     const t=gameNow();if(!sk)shotN++;   // (skill shots use no bullet: they keep the number, so the count of bullets stays right)
@@ -397,7 +404,7 @@
 
   /* The wave bar (1 · 2 · 3 · King) and the big words in the middle: WAVE N when a wave starts, a countdown in the calm
      seconds before the next one (the same as the big screen, from the game clock). */
-  const WAVE_BIG={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞陨石、太空蛇来袭！'],3:['WAVE 3','外星舰队、护盾机、幽灵陨石来袭！']};
+  const WAVE_BIG={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞、太空蛇、冰冻、闪电、时空裂缝！'],3:['WAVE 3','外星舰队、护盾机、幽灵陨石来袭！']};
   function waveBar(){
     const t=gameNow(),B=R.waveBounds(S.len),wi=R.waveInfo(t,S.len),segs=$('#hWaves').children;
     for(let i=0;i<3;i++){const [s,e]=B[i],f=R.clamp((t-(i?s:0))/((e-(i?s:0))||1),0,1);segs[i].firstChild.style.width=f*100+'%';segs[i].classList.toggle('on',S.st==='main'&&wi.wave===i+1);}

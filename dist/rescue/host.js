@@ -242,10 +242,10 @@
   let lastFx=0,lastCount=-1,lastTick=0,lastBullet=0,laserAt=0,waveAt=-1e9,fleetAt=-1e9,newAt=-1e9,newTxt='';
   // the new enemies say what to do on the big screen when they come
   function newEnemy(f,g){const who=g.players.get(f.by);
-    newTxt=f.k==='snake'?'<b>太空蛇</b> 一节一节打掉它！':f.k==='shield'?'<b>护盾机</b> 先打护盾机，陨石才打得动！':'<b>偷弹飞碟</b> 锁定 '+esc(who?who.name:'同学')+'，快帮忙打它！';newAt=performance.now();}
-  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp',snake:'snake',shield:'shield',thief:'thief',steal:'steal'};
+    newTxt=f.k==='rift'?'<b>时空裂缝</b> 10 秒内打碎它，不然怪陨石会冲出来！':f.k==='snake'?'<b>太空蛇</b> 一节一节打掉它！':f.k==='shield'?'<b>护盾机</b> 先打护盾机，陨石才打得动！':'<b>偷弹飞碟</b> 锁定 '+esc(who?who.name:'同学')+'，快帮忙打它！';newAt=performance.now();}
+  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp',snake:'snake',shield:'shield',thief:'thief',steal:'steal',ice:'ice',chain:'chain',shock:'shock',rift:'rift',riftopen:'riftopen',riftok:'riftok'};
   // what each wave brings (the big words in the middle when it starts)
-  const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞陨石、太空蛇来袭！'],3:['WAVE 3','外星舰队、护盾机、幽灵陨石来袭！']};
+  const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞、太空蛇、冰冻、闪电、时空裂缝！'],3:['WAVE 3','外星舰队、护盾机、幽灵陨石来袭！']};
   /* The wave bar (1 · 2 · 3 · King, each filling up) and the big words: WAVE N when a wave starts, a countdown in the calm
      seconds before the next one. Shared look with the phones (they draw the same from the game clock). */
   function waves(g){
@@ -268,7 +268,7 @@
       {ct:g.ct,hull:g.hull,st:g.stage,ms:g.ms,bs:g.bs,ps:[...g.players.values()].sort((a,b)=>a.seq-b.seq),fx:g.fx},now,{top:64,lite:GOV.lite(g.players.size)});
     const took=performance.now()-now;skipNext=took>16;if(GOV.track(took,now))resize();
     // sounds: bursts and the ring being hit; lasers (at most a few a second, the class shoots a lot)
-    for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;if(f.k==='fleet')fleetAt=now;if(f.k==='snake'||f.k==='shield'||f.k==='thief')newEnemy(f,g);
+    for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;if(f.k==='fleet')fleetAt=now;if(f.k==='snake'||f.k==='shield'||f.k==='thief'||f.k==='rift')newEnemy(f,g);
       if(SND[f.k])R.sfx[SND[f.k]]();else if(f.k==='boom')R.sfx[f.w==='b'||f.w==='l'?'big':'boom']();else if(f.k==='hit'&&Math.random()<0.5)R.sfx.hit();}
     for(const b of g.bs)if(b.id>lastBullet){lastBullet=b.id;if(now-laserAt>(b.lz?380:230)){laserAt=now;R.sfx[b.lz?'beam':'laser']();}}
     // music: the same song gets faster and fuller in waves 2 and 3; the Meteor King has its own

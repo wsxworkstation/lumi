@@ -429,3 +429,42 @@ test('pages: version meta, every script with ?v=__V__, the deploy stamps them, t
   assert.ok(fs.readFileSync(path.join(dir,'host.html'),'utf8').includes('href="./sound.html"'),'the console links to the listening page');
   assert.ok(fs.existsSync(path.join(__dirname,'../dist/assets/lumi-rescue-qr.png')));
 });
+
+// ── ice, lightning, space rift (2026-12-03) ──
+test('ice meteor: broken, everything near it stops for ICE.T (not far ones, not UFOs); the phone sees the same frozen place', () => {
+  const g=started(1,3);calm(g);const ice=rock(g,'i',600,200,1),near=rock(g,'m',660,230),far=rock(g,'s',150,150);
+  run(g,500);const before=R.mPos(near,g.ct),farBefore=R.mPos(far,g.ct);
+  shootAt(g,'s0',ice);run(g,800);assert.ok(!g.ms.includes(ice),'the ice meteor broke');assert.ok(g.fx.some(f=>f.k==='ice'));
+  assert.ok(near.fz&&R.frozen(near,g.ct),'the one nearby is frozen');assert.ok(!far.fz,'the far one is not');
+  const a=R.mPos(near,g.ct);run(g,1500);const b=R.mPos(near,g.ct);assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<0.5,'it does not move while frozen');
+  assert.ok(Math.hypot(before.x-a.x,before.y-a.y)<30);
+  run(g,C.ICE.T);const c=R.mPos(near,g.ct);assert.ok(Math.hypot(c.x-b.x,c.y-b.y)>1,'and moves on after');
+  const ph=R.unpack(JSON.parse(JSON.stringify(g.snapshot()))).m.find(m=>m.id===near.id);
+  const P1=R.mPos(ph,g.ct),P2=R.mPos(near,g.ct);assert.ok(Math.abs(P1.x-P2.x)<1&&Math.abs(P1.y-P2.y)<1,'the phone puts it in the same place');
+  assert.ok(R.mPos(far,g.ct).y>farBefore.y);
+});
+
+test('lightning meteor: jumps sideways now and then; broken, lightning hits the nearest enemies; at the ring it stuns the nearest turrets', () => {
+  const g=started(3,4);calm(g);const z=rock(g,'z',600,150,1);
+  const xs=[];for(let t=g.ct;t<g.ct+C.ZAP.JUMP*4;t+=C.ZAP.JUMP)xs.push(R.mPos(z,t+C.ZAP.JUMP-10).x);assert.ok(new Set(xs.map(x=>Math.round(x))).size>2,'it changes sides');
+  const others=[rock(g,'m',640,170,3),rock(g,'m',700,190,3),rock(g,'m',760,170,3)];
+  shootAt(g,'s1',z);run(g,800);assert.ok(!g.ms.includes(z));const f=g.fx.find(f=>f.k==='chain');assert.ok(f&&String(f.w).split(';').length>=2,'the lightning jumped');
+  assert.ok(others.filter(m=>m.hp<3).length>=2,'and hurt them');
+  // reaching the ring
+  calm(g);const z2=rock(g,'z',R.turretAt(0,3).x,300);z2.t1=g.ct+200;const hull=g.hull;run(g,400);
+  assert.ok(g.hull<hull);const p0=g.players.get('s0');assert.ok(p0.stun>g.ct,'the turret nearest is stunned');
+  p0.ammo=3;p0.lastT=-1e9;g.input({k:'fire',id:'s0',a:-Math.PI/2,t:g.ct,n:5});assert.equal(p0.ammo,3,'it cannot fire');
+  run(g,C.ZAP.STUN+100);p0.lastT=-1e9;g.input({k:'fire',id:'s0',a:-Math.PI/2,t:g.ct,n:6});assert.equal(p0.ammo,2,'then it can');
+  const pp=R.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p;assert.ok('stun' in pp[0]);
+});
+
+test('space rift (wave 2 on): broken in time, everyone gets bullets; not, it opens and lets out special meteors', () => {
+  const g=started(4,5);calm(g);g.wave=2;const v=g.rift();assert.equal(v.k,'v');assert.ok(g.fx.some(f=>f.k==='rift'));
+  const P=R.vPos(v,g.ct);assert.ok(P.x>250&&P.x<950);
+  const n0=g.ms.length;run(g,C.RIFT.T+200);assert.ok(!g.ms.includes(v),'gone after its time');assert.ok(g.fx.some(f=>f.k==='riftopen'));
+  const out=g.ms.filter(m=>C.RIFT.KINDS.includes(m.k));assert.ok(out.length>=C.RIFT.N[0],'special meteors came out');
+  // broken: +AMMO each
+  calm(g);for(const p of g.players.values())p.ammo=1;const v2=g.rift();v2.hp=1;shootAt(g,'s0',v2);run(g,1600);
+  assert.ok(!g.ms.includes(v2));assert.ok(g.fx.some(f=>f.k==='riftok'));for(const p of g.players.values())assert.ok(p.ammo>=1+C.RIFT.AMMO-1);
+  assert.ok(!g.ms.some(m=>C.RIFT.KINDS.includes(m.k)),'nothing came out');
+});
