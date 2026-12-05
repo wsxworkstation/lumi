@@ -268,8 +268,9 @@
     function giantHelp(p){const e=g.ev;if(!e||e.k!=='giant'||e.done||g.ct<e.t0||g.ct>=e.t1)return;
       e.got++;e.help.set(p.id,(e.help.get(p.id)||0)+1);if(e.got>=e.n)giantOpen();}
     function giantOpen(){const e=g.ev;e.done=true;e.t1=g.ct+3000;const u=unit(g.ct);let total=0;
-      for(const [id,n] of e.help){const p=g.players.get(id);if(!p)continue;const add=n*C.EVENT.GIANT.PAY*u;p.gold+=add;total+=add;}
-      g.tally.gold+=total;fx('giant',`${e.help.size}`,total);}
+      const share=[];   // who helped how much and got what: each phone shows its own share ("id~n~gold;…" — ids hold ':')
+      for(const [id,n] of e.help){const p=g.players.get(id);if(!p)continue;const add=n*C.EVENT.GIANT.PAY*u;p.gold+=add;total+=add;share.push(`${id}~${n}~${add}`);}
+      g.tally.gold+=total;fx('giant',`${e.help.size}`,`${total}|${share.join(';')}`);}
     function tax(){
       const T=C.EVENT.TAX,list=[...g.players.values()].sort((a,b)=>score(b)-score(a));if(list.length<T.MIN)return;
       const top=list.slice(0,T.TOP),bottom=list.slice(-Math.min(T.BOTTOM,list.length-T.TOP));let pot=0;

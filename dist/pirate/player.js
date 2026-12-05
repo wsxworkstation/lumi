@@ -156,7 +156,7 @@
   function follow(m){
     if(seenRs<0){seenRs=m.rs;}
     if(m.rs!==seenRs){seenRs=m.rs;checking=false;
-      if(m.rk===1&&m.box){step='chests';boxId=m.box.id;opened=null;G.sfx.right();buzz(30);burst('答对了！','good');}
+      if(m.rk===1&&m.box){step='chests';boxId=m.box.id;opened=null;G.sfx.right();buzz(30);burst('答对了！','good');giantTick();}
       else if(m.rk===0){step='wrong';G.sfx.wrong();buzz([90,50,90]);}
       drawn='';}
     // a pick that hasn't reached the teacher's computer yet: send it again
@@ -386,8 +386,9 @@
       else if(f.k==='miss'&&f.by===me_)toast('那个人现在偷不到（保护中），机会没了','bad');
       else if(f.k==='safe'&&f.by===me_)toast(`锁进保险箱 ${fmt(f.w)} 🔒`,'good');
       else if(f.k==='ev'){const E=EVN[f.w];if(E){G.sfx.event();toast(`${E[0]}：${E[1]}（3 秒后）`,'info');}}
-      else if(f.k==='giant'){G.sfx.big();const mineN=0;toast(`巨型宝箱打开了！答对的人都分到金币`,'good');void mineN;}
-      else if(f.k==='giantfail')toast('巨型宝箱沉下去了……差一点','bad');
+      else if(f.k==='giant'){const mineS=String(w[1]||'').split(';').map(x=>/^(.*)~(\d+)~(\d+)$/.exec(x)).find(x=>x&&x[1]===me_);
+        giantShow(true,mineS?{n:Number(mineS[2]),gold:Number(mineS[3])}:null,Number(f.by)||0);}
+      else if(f.k==='giantfail')giantShow(false,null,0,Math.max(0,Number(w[1])-Number(w[0])));
       else if(f.k==='tax'){const tops=String(f.by).split(','),[pot,each,bots]=w;
         if(tops.includes(me_)){G.sfx.lose();toast(`海盗收税：你交了 10%`,'bad');}
         else if(String(bots).split(',').includes(me_)){G.sfx.coin();burst(`收到税金 +${fmt(each)}`,'good');}}
@@ -471,6 +472,24 @@
   /* ── Little effects ── */
   function toast(text,kind=''){const el=document.createElement('div');el.className='toast '+kind;el.textContent=text;$('#toasts').appendChild(el);
     setTimeout(()=>el.classList.add('out'),3200);setTimeout(()=>el.remove(),3700);while($('#toasts').children.length>3)$('#toasts').firstChild.remove();}
+  /* ── 巨型宝箱: every right answer while it is on says "+1"; the opening fills the screen with each one's own share ── */
+  let gHelp=0,gKey='';
+  function giantTick(){const e=S?.ev,t=gameNow();if(!e||e.k!=='giant'||e.done||t<e.t0||t>=e.t1)return;
+    const key=e.k+e.t0;if(key!==gKey){gKey=key;gHelp=0;}gHelp++;
+    const el=document.createElement('div');el.className='ghelp';el.innerHTML=`${A.chest('c')}<span><b>+1 巨型宝箱</b><small>你帮了 ${gHelp} 题，打开就有份</small></span>`;
+    $('#game').appendChild(el);setTimeout(()=>el.remove(),1900);
+    const bar=$('#evBar');bar.classList.remove('bump');void bar.offsetWidth;bar.classList.add('bump');}
+  function giantShow(ok,share,helpers,short){
+    $('#gwin')?.remove();const el=document.createElement('div');el.id='gwin';el.className='gwin '+(ok?'ok':'no');
+    el.innerHTML=ok?`<div class="gw-card"><div class="gw-chest">${A.chest('c')}</div><h2>🏴‍☠️ 巨型宝箱打开了！</h2>
+        ${share?`<p class="gw-me">你帮了 <b>${share.n}</b> 题</p><p class="gw-gold">${A.coin(34)}+${fmt(share.gold)}</p>`:'<p class="gw-me">你这次没有答对……<br><b>下次答对就有份！</b></p>'}
+        <small>${helpers} 个人一起打开 · 点一下继续</small></div>`
+      :`<div class="gw-card"><div class="gw-chest sink">${A.chest('c')}</div><h2>巨型宝箱沉下去了……</h2><p class="gw-me">${short?`只差 <b>${short}</b> 题！`:'差一点！'}</p><small>点一下继续</small></div>`;
+    $('#game').appendChild(el);el.onclick=()=>el.remove();setTimeout(()=>el.remove(),ok?4200:2600);
+    if(ok){G.sfx.big();if(share){G.sfx.coin?.();buzz([80,40,80,40,200]);}confetti();coinRain(el);}else{G.sfx.lose?.();buzz(120);}}
+  function coinRain(where){const box=document.createElement('div');box.className='coinrain';
+    box.innerHTML=Array.from({length:22},()=>`<i style="left:${Math.random()*96}%;animation-delay:${(Math.random()*0.9).toFixed(2)}s;animation-duration:${(1.3+Math.random()*0.9).toFixed(2)}s">${A.coin(26)}</i>`).join('');
+    where.appendChild(box);}
   function burst(text,kind){const el=document.createElement('div');el.className='burst '+kind;el.textContent=text;$('#game').appendChild(el);setTimeout(()=>el.remove(),1300);}
   function confetti(where=$('#game')){const box=document.createElement('div');box.className='confetti';
     box.innerHTML=Array.from({length:36},(_,i)=>`<i style="left:${Math.random()*100}%;background:${C.COLORS[i%C.COLORS.length]};animation-delay:${Math.random()*0.4}s;animation-duration:${1.4+Math.random()}s"></i>`).join('');

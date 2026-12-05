@@ -92,6 +92,9 @@ test('events: the giant chest pays everyone who helped; the tax moves gold from 
   g.ev={k:'giant',t0:g.ct,t1:g.ct+C.EVENT.GIANT.T,n:3,got:0,help:new Map(),done:false};
   right(g,'s0');right(g,'s0');right(g,'s1');
   assert.ok(g.ev.done);assert.ok(g.fx.some(f=>f.k==='giant'));
+  // each phone finds its own share in the fx (ids hold ':')
+  const gf=g.fx.find(f=>f.k==='giant'),sh=gf.w.split('|')[1].split(';').map(x=>/^(.*)~(\d+)~(\d+)$/.exec(x));
+  assert.deepEqual(sh.map(m=>[m[1],Number(m[2])]).sort(),[['s0',2],['s1',1]]);
   const u=G.unit(g.ct);assert.equal(P(g,'s0').gold,2*C.EVENT.GIANT.PAY*u);assert.equal(P(g,'s1').gold,C.EVENT.GIANT.PAY*u);
   g.ev=null;
   [...g.players.values()].forEach((p,i)=>{p.gold=(8-i)*1000;p.safe=0;});

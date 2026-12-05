@@ -214,7 +214,7 @@
       case 'try':break;
       case 'safe':if(Number(f.w)>=200)addFeed(`🔒 ${who(f.by)} 把 <b class="gold">${fmt(f.w)}</b> 锁进保险箱`,'');break;
       case 'ev':{const E=EVS[f.w];if(E){G.sfx.event();}break;}
-      case 'giant':G.sfx.big();addFeed(`🏴‍☠️ <b>巨型宝箱打开了！</b> ${f.by} 个人分到 <b class="gold">${fmt(f.w)}</b> 金币`,'gold');bigWord('巨型宝箱打开了！');confetti();break;
+      case 'giant':G.sfx.big();addFeed(`🏴‍☠️ <b>巨型宝箱打开了！</b> ${f.by} 个人分到 <b class="gold">${fmt(w[0])}</b> 金币`,'gold');bigWord('巨型宝箱打开了！');confetti();break;
       case 'giantfail':G.sfx.lose();addFeed(`🏴‍☠️ 巨型宝箱沉下去了（${w[0]}/${w[1]}）`,'');break;
       case 'tax':{const tops=String(f.by).split(',').map(who).join('、'),[pot,each]=w;G.sfx.tax();addFeed(`⚓ 海盗收税：${tops} 交出 <b class="gold">${fmt(pot)}</b>，最后五名每人 +${fmt(each)}`,'');bigWord('⚓ 海盗收税！');break;}
       case 'hide':G.sfx.hide();bigWord('最后 60 秒 · 全部是秘密 ❓');break;
