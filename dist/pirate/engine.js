@@ -1,7 +1,7 @@
 /* 海盗金库 PIRATE VAULT — the rules, shared by the teacher's console (host.js) and the students' phones (player.js).
    Everyone plays alone, each at their own pace. Answer a question; a right answer opens a choice of treasure chests:
      木箱 wood / 金箱 gold / 神秘箱 mystery — the same things with the same chances (only the look differs, POOL):
-       some gold, a lot of gold, gold ×2, a loss of 10–50 %, nothing, or a card: steal 20 % from someone, swap gold with
+       some gold, a lot of gold, gold ×2, a loss of 10 or 20 %, nothing, or a card: steal 20 % from someone, swap gold with
        someone, lock half your gold in your 保险箱 (safe for good), set a trap (whoever comes for you next is robbed
        instead), a magnifier (see inside one chest next time)
      皇冠箱 crown — only on a streak: always good
@@ -98,7 +98,7 @@
      otherwise students learn which colour pays and always pick it) — the colour is only the look. Only the crown
      chest (every fifth right answer in a row) is special: always something good. */
   const POOL=[        // [chance %, card]
-    [29,'add'],[11,'big'],[7,'mul'],[9,'lose25'],[4,'lose50'],[3,'lose10'],[8,'none'],
+    [35,'add'],[11,'big'],[7,'mul'],[6,'lose10'],[4,'lose20'],[8,'none'],      // losses: at most 20 % (the user: half was too much)
     [10,'steal'],[4,'swap'],[6,'safe'],[5,'trap'],[4,'mag']];
   function roll(t,u,rnd,swapOff){
     const pick=a=>a[Math.floor(rnd()*a.length)];
@@ -196,7 +196,10 @@
       const b=p.box;if(!live()||!b||Number(m.b)!==b.id)return false;
       const c=b.cards[Number(m.i)];if(!c)return false;
       p.box=null;p.pk=b.id;p.chests++;
-      const u=unit(g.ct);let k=c.k;if(k==='swap'&&noSwap(g.ct,g.len))k='steal';
+      const u=unit(g.ct);let k=c.k;
+      // a swap is only with someone holding more gold in hand (it always helps): nobody richer, the last 30 s, the
+      // phone already showing it as a steal, or the chosen one no longer richer → a steal
+      if(k==='swap'){const v=g.players.get(String(m.v||''));if(noSwap(g.ct,g.len)||m.as==='steal'||!richerThan(p)||(v&&v.gold<=p.gold))k='steal';}
       if(k==='steal'||k==='swap'){attack(p,k,String(m.v||''));return true;}
       if(k==='safe'){const n=Math.floor(p.gold*C.SAFE);p.gold-=n;p.safe+=n;fx('safe',p.id,n);return true;}
       if(k==='trap'){p.trap=true;fx('trap',p.id);return true;}
@@ -206,6 +209,7 @@
       if(c.t==='c'&&n>0)fx('crown',p.id,n);
       return true;
     }
+    const richerThan=p=>[...g.players.values()].some(v=>v!==p&&(v.gold||0)>(p.gold||0));
     /* Who can be attacked by p right now (the phone shows the same list). */
     const canHit=(p,v)=>v&&v!==p&&!(v.def)&&(v.shield||0)<=g.ct&&((p.pairs.get(v.id)||0)<=g.ct);
     g.canHit=(a,b)=>canHit(g.players.get(a),g.players.get(b));
@@ -233,7 +237,8 @@
       v.shield=g.ct+C.DEF.AFTER;
       if(blocked){v.blocks++;g.tally.blocks++;fx('block',v.id,`${d.by}|${d.k}`);return;}
       if(!a)return;
-      if(d.k==='swap'&&!noSwap(g.ct,g.len)){const x=a.gold;a.gold=v.gold;v.gold=x;a.swaps++;g.tally.swaps++;fx('swap',a.id,`${v.id}|${a.gold-v.gold}`);return;}
+      // a swap (the victim no longer richer by now: a steal instead)
+      if(d.k==='swap'&&!noSwap(g.ct,g.len)&&v.gold>a.gold){const x=a.gold;a.gold=v.gold;v.gold=x;a.swaps++;g.tally.swaps++;fx('swap',a.id,`${v.id}|${a.gold-v.gold}`);return;}
       const rate=v.id===g.leader&&!hidden(g.ct,g.len)?C.BOUNTY:C.STEAL,n=Math.floor(v.gold*rate);
       v.gold-=n;a.gold+=n;a.stole+=n;v.lost+=n;g.tally.steals++;
       if(n>0)v.rev={by:a.id,n,t1:g.ct+C.REV.T};
@@ -279,7 +284,7 @@
       if(p.rev&&t>=p.bt.rev){if(rnd()<0.75)revenge(p);else p.rev=null;}
       if(t<p.bt.next||g.ct<p.wait)return;
       if(p.box){const b=p.box,i=b.peek>=0&&b.cards[b.peek].k!=='lose'&&b.cards[b.peek].k!=='none'?b.peek:Math.floor(rnd()*b.cards.length),c=b.cards[i];
-        let to='';if(c.k==='steal'||c.k==='swap'){const list=[...g.players.values()].filter(v=>canHit(p,v)).sort((a,b)=>score(b)-score(a)).slice(0,5);to=list.length?list[Math.floor(rnd()*list.length)].id:'';}
+        let to='';if(c.k==='steal'||c.k==='swap'){const list=[...g.players.values()].filter(v=>canHit(p,v)&&(c.k!=='swap'||v.gold>p.gold||!richerThan(p))).sort((a,b)=>score(b)-score(a)).slice(0,5);to=list.length?list[Math.floor(rnd()*list.length)].id:'';}
         pick(p,{b:b.id,i,v:to});p.bt.next=t+600+rnd()*1500;return;}
       if(p.q<0)return;
       answer(p,{q:p.q,v:botValue(g.qs[p.q],rnd()<C.BOT_OK)});

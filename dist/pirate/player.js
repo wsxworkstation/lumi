@@ -223,7 +223,9 @@
       ${b.peek>=0?'<p class="sub">🔍 放大镜：已经偷看了一个</p>':''}</div>`;
     play.querySelectorAll('.chest-btn').forEach(btn=>btn.onclick=()=>openChest(b,Number(btn.dataset.i),btn));
   }
-  const cardLabel=c=>G.cardText(c,G.noSwap(gameNow(),S.len));
+  const richer=()=>S.p.filter(p=>p.id!==myId()&&(p.gold||0)>(mine.gold||0));
+  const kindOf=c=>c.k==='swap'&&(G.noSwap(gameNow(),S.len)||!richer().length)?'steal':c.k;
+  const cardLabel=c=>G.cardText({...c,k:kindOf(c)},false);
   function openChest(b,i,btn){
     if(opened)return;const c=b.cards[i];opened={box:b,i,c};
     play.querySelectorAll('.chest-btn').forEach(x=>{x.disabled=true;if(x!==btn)x.classList.add('dim');});
@@ -232,7 +234,7 @@
     setTimeout(()=>{step='card';drawn='';draw(true);},900);
   }
   function drawCard(){
-    const {c,box}=opened,k=c.k==='swap'&&G.noSwap(gameNow(),S.len)?'steal':c.k,g=mine.gold,u=S.u;
+    const {c,box}=opened;if(!opened.k)opened.k=kindOf(c);const k=opened.k,g=mine.gold,u=S.u;
     const golden=S.ev?.k==='gold'&&gameNow()>=S.ev.t0&&gameNow()<S.ev.t1;
     const n=G.cardGain({...c,k},g,u,golden);
     const [zh,en]=A.CARD[k]||['',''];
@@ -265,20 +267,21 @@
   const BAGS=[['少'],['中'],['多']];
   const mix=(id,salt)=>{let h=2166136261^salt;for(const ch of String(id))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0;};
   const targets=()=>{const salt=(opened?.box?.id||0)*31+(opened?.i||0);return others().sort((a,b)=>mix(a.id,salt)-mix(b.id,salt));};
-  function targetKey(){const hide=G.hidden(gameNow(),S.len);return (hide?'h':'')+targets().map(p=>p.id+(blockedWhy(p)?'x':'')+(hide?'':bagOf(p)+(p.id===S.ld?'L':''))).join(',');}
+  function targetKey(){const hide=G.hidden(gameNow(),S.len);return (hide?'h':'')+(opened?.k||'')+targets().map(p=>p.id+(blockedWhy(p)?'x':'')+((p.gold||0)>(mine.gold||0)?'r':'')+(hide?'':bagOf(p)+(p.id===S.ld?'L':''))).join(',');}
   function drawTarget(){
-    const {c,box}=opened,k=c.k==='swap'&&G.noSwap(gameNow(),S.len)?'steal':c.k,hide=G.hidden(gameNow(),S.len),list=targets();
+    const {c,box}=opened,k=opened.k||kindOf(c),hide=G.hidden(gameNow(),S.len),list=k==='swap'?targets().filter(p=>(p.gold||0)>(mine.gold||0)):targets();
+    if(k==='swap'&&!list.length){opened.k='steal';return drawTarget();}   // nobody richer any more: it turns into a steal
     const can=list.filter(p=>!blockedWhy(p));
     play.innerHTML=`<div class="target">
       <h2>${k==='swap'?'和谁交换金币？':'偷谁？'} <small>${k==='swap'?'Swap with':'Rob'}</small></h2>
-      <p class="sub">${k==='swap'?'交换手上的金币（保险箱里的不换）':'偷他手上 20%，第一名 30%'}${hide?' · 最后 60 秒，全部是秘密 ❓':' · 只看得到大概的钱袋'}</p>
+      <p class="sub">${k==='swap'?'这些人手上的金币都比你多，选谁都赚（保险箱里的不换）':'偷他手上 20%，第一名 30%'}${hide?' · 最后 60 秒，全部是秘密 ❓':' · 只看得到大概的钱袋'}</p>
       <div class="tlist">${list.map((p,i)=>{const why=blockedWhy(p);
         return `<button class="trow ${why?'off':''} ${p.id===S.ld&&!hide?'lead':''}" data-id="${esc(p.id)}" ${why?'disabled':''}>
           ${A.badge(p.name,C.COLORS[p.col],34)}<span class="tn">${esc(p.name)}${p.id===S.ld&&!hide?`<em>${A.crown()} 悬赏 30%</em>`:''}</span>
           <span class="tg">${why?`<small>${why}</small>`:hide?'<b class="bag q">❓</b>':`<b class="bag b${bagOf(p)}">${A.bag(bagOf(p))}</b><small>${BAGS[bagOf(p)][0]}</small>`}</span></button>`;}).join('')||'<p class="sub">没有别人</p>'}</div>
       ${can.length?'':'<button class="big-btn ghosty" id="skip">没人可以偷，跳过</button>'}</div>`;
     play.querySelectorAll('.trow:not(.off)').forEach(b=>b.onclick=()=>{
-      const to=b.dataset.id,p=S.p.find(x=>x.id===to);sendPick({b:box.id,i:opened.i,v:to});
+      const to=b.dataset.id,p=S.p.find(x=>x.id===to);sendPick({b:box.id,i:opened.i,v:to,...(k==='steal'&&c.k==='swap'?{as:'steal'}:{})});
       G.sfx.sneak();toast(`${k==='swap'?'要和':'偷袭'} ${p?.name||''}${k==='swap'?' 交换…':'…'} 看他挡不挡得住`,'info');nextQ();});
     $('#skip')&&($('#skip').onclick=()=>{sendPick({b:box.id,i:opened.i,v:''});nextQ();});
   }

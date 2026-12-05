@@ -45,7 +45,8 @@ test('a streak of 3 gives a fourth chest, every fifth a crown; a corrected answe
   const W=count('w'),Gd=count('g'),M=count('m');assert.deepEqual(Object.keys(W).sort(),Object.keys(M).sort());
   for(const k of Object.keys(W)){assert.equal(W[k],Gd[k],k);assert.equal(W[k],M[k],k);}
   assert.equal(G.POOL.reduce((a,[w])=>a+w,0),100);
-  assert.ok(W.steal>0&&W.swap>0&&W.mul>0&&W['lose0.5']>0,'any chest can steal, swap, double or lose');
+  assert.ok(W.steal>0&&W.swap>0&&W.mul>0&&W['lose0.2']>0,'any chest can steal, swap, double or lose');
+  assert.ok(!Object.keys(W).some(k=>k.startsWith('lose')&&Number(k.slice(4))>0.2),'never loses more than 20 %');
 });
 
 test('cards: gold, ×2, losses, the safe and golden time', () => {
@@ -90,6 +91,22 @@ test('swapping, traps and the last 30 s without swaps', () => {
   P(g,'s1').gold=0;P(g,'s1').shield=0;P(g,'s1').pairs.clear();a.pairs.clear();v.shield=0;
   const before=a.gold;give(g,'s1',{t:'m',k:'swap'},'s0');run(g,a.def.t1-g.ct+60);
   assert.equal(P(g,'s1').gold,Math.floor(before*C.STEAL)+0||Math.floor(before*C.BOUNTY),'stole instead of swapping');
+});
+
+test('a swap is only with someone richer: the richest, or picking a poorer one, steals instead', () => {
+  const g=started(3);const a=P(g,'s0'),b=P(g,'s1'),c=P(g,'s2');
+  const lose=id=>{const v=P(g,id);run(g,v.def.t1-g.ct+60);};   // the victim doesn't play the little game
+  // the richest in hand: a swap card steals
+  a.gold=1000;b.gold=400;c.gold=100;give(g,'s0',{t:'m',k:'swap'},'s1');assert.equal(b.def.k,'steal');lose('s1');
+  assert.ok(a.gold>1000&&b.gold<400,'stole, not swapped');
+  // someone richer exists but the phone picked a poorer one: a steal on that one
+  a.pairs.clear();b.shield=c.shield=0;a.gold=300;b.gold=900;c.gold=100;give(g,'s0',{t:'m',k:'swap'},'s2');assert.equal(c.def.k,'steal');lose('s2');
+  // richer when picked, poorer by the time the little game is lost: a steal
+  a.pairs.clear();b.shield=c.shield=0;a.gold=300;b.gold=900;give(g,'s0',{t:'m',k:'swap'},'s1');assert.equal(b.def.k,'swap');
+  b.gold=200;lose('s1');assert.ok(a.gold>300&&a.gold<500,'no swap with someone poorer');
+  // the phone already showed it as a steal
+  a.pairs.clear();b.shield=0;a.gold=100;b.gold=900;const p=a;p.bx++;p.box={id:p.bx,cards:[{t:'m',k:'swap'}],peek:-1};
+  g.input({k:'pick',id:'s0',b:p.bx,i:0,v:'s1',as:'steal'});assert.equal(b.def.k,'steal');
 });
 
 test('events: the giant chest pays everyone who helped; the tax moves gold from the top three to the bottom five', () => {
