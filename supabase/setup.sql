@@ -312,3 +312,183 @@ grant execute on function public.lumi_portal() to anon, authenticated;
 grant execute on function public.lumi_student_quizzes(text, text) to anon, authenticated;
 grant execute on function public.lumi_quiz_start(uuid, text) to anon, authenticated;
 grant execute on function public.lumi_quiz_answer(uuid, text, jsonb) to anon, authenticated;
+
+-- ============================================================
+-- 像素冲刺 PIXEL DASH（线上练习的跑酷模式）
+-- 还没做完的练习：跑酷照常用 lumi_quiz_answer，跑完就算交功课。
+-- 已经做完的练习可以重玩：lumi_quiz_check 只检查对错，不改功课、不记答错。
+-- 金币、皮肤、每份练习的最好纪录也存在这里。学生没有密码，所以只靠函数检查：名单里有这个学生、两次跑完之间要隔一段时间、金币有上限。
+-- ============================================================
+create table if not exists public.lumi_run_best (
+  quiz_id uuid not null references public.lumi_quizzes(id) on delete cascade,
+  student_id text not null,
+  best int not null default 0,
+  runs int not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (quiz_id, student_id)
+);
+create table if not exists public.lumi_run_wallet (
+  student_id text primary key,
+  coins int not null default 0,
+  earned int not null default 0,
+  skins jsonb not null default '[0,1]'::jsonb,
+  skin int not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.lumi_run_best enable row level security;
+alter table public.lumi_run_wallet enable row level security;
+revoke all on public.lumi_run_best, public.lumi_run_wallet from anon, authenticated;
+
+-- 老师看得到自己学生的纪录（以后可以在微光里显示）
+grant select on public.lumi_run_best to authenticated;
+drop policy if exists "own run records" on public.lumi_run_best;
+create policy "own run records" on public.lumi_run_best for select to authenticated
+  using (exists (select 1 from public.lumi_quizzes q where q.id = quiz_id and q.owner = (select auth.uid())));
+
+-- 这个学生在名单上吗（开放的练习，或老师上传的年级名单）
+create or replace function public.lumi_run_known(p_student text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.lumi_quizzes q where q.open and q.roster @> jsonb_build_array(jsonb_build_object('id', p_student)))
+      or exists (select 1 from public.lumi_roster r cross join lateral jsonb_array_elements(r.levels) l
+                 where (l.value -> 'students') @> jsonb_build_array(jsonb_build_object('id', p_student)));
+$$;
+
+-- 重玩：检查第 p_step 题的答案，只给已经做完这份练习的学生用。
+create or replace function public.lumi_quiz_check(p_quiz uuid, p_student text, p_step int, p_answer jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  qz public.lumi_quizzes;
+  pr public.lumi_quiz_progress;
+  k jsonb;
+  ok boolean;
+  given jsonb;
+begin
+  select * into qz from public.lumi_quizzes q where q.id = p_quiz and q.open;
+  if qz.id is null or not qz.roster @> jsonb_build_array(jsonb_build_object('id', p_student)) then
+    raise exception 'LUMI_QUIZ_NOT_FOUND';
+  end if;
+  select * into pr from public.lumi_quiz_progress x where x.quiz_id = p_quiz and x.student_id = p_student;
+  if pr.done_at is null then raise exception 'LUMI_QUIZ_NOT_DONE'; end if;
+  if p_step is null or p_step < 0 or p_step >= jsonb_array_length(qz.answers) then raise exception 'LUMI_QUIZ_INVALID'; end if;
+  k := qz.answers -> p_step;
+  if k ->> 'type' = 'fill' then
+    ok := exists (select 1 from jsonb_array_elements_text(k -> 'accept') a(v)
+      where a.v = lower(regexp_replace(trim(coalesce(p_answer #>> '{}', '')), '\s+', ' ', 'g')));
+  else
+    if jsonb_typeof(p_answer) <> 'array' then raise exception 'LUMI_QUIZ_INVALID'; end if;
+    select coalesce(jsonb_agg(s.n order by s.n), '[]'::jsonb) into given
+      from (select distinct e.v::int as n from jsonb_array_elements_text(p_answer) e(v) where e.v ~ '^[0-9]{1,2}$') s;
+    ok := given = (k -> 'answer');
+  end if;
+  return jsonb_build_object('correct', ok);
+end;
+$$;
+
+-- 金币和皮肤
+create or replace function public.lumi_run_wallet(p_student text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare w public.lumi_run_wallet;
+begin
+  if p_student is null or not public.lumi_run_known(p_student) then raise exception 'LUMI_RUN_UNKNOWN'; end if;
+  insert into public.lumi_run_wallet (student_id) values (p_student) on conflict do nothing;
+  select * into w from public.lumi_run_wallet x where x.student_id = p_student;
+  return jsonb_build_object('coins', w.coins, 'earned', w.earned, 'skins', w.skins, 'skin', w.skin);
+end;
+$$;
+
+-- 跑完一次：记最好纪录、加金币。金币有上限；同一份练习两次跑完之间至少隔「题数×2 秒」（最少 10 秒）。
+create or replace function public.lumi_run_finish(p_quiz uuid, p_student text, p_coins int)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  qz public.lumi_quizzes;
+  b public.lumi_run_best;
+  n int;
+  c int;
+  before int;
+  w public.lumi_run_wallet;
+begin
+  select * into qz from public.lumi_quizzes q where q.id = p_quiz and q.open;
+  if qz.id is null or not qz.roster @> jsonb_build_array(jsonb_build_object('id', p_student)) then
+    raise exception 'LUMI_QUIZ_NOT_FOUND';
+  end if;
+  n := jsonb_array_length(qz.questions);
+  c := greatest(0, least(coalesce(p_coins, 0), n * 90 + 150));
+  select * into b from public.lumi_run_best x where x.quiz_id = p_quiz and x.student_id = p_student for update;
+  if b.quiz_id is not null and b.updated_at > now() - make_interval(secs => greatest(10, n * 2)) then
+    raise exception 'LUMI_RUN_TOO_FAST';
+  end if;
+  before := coalesce(b.best, 0);
+  insert into public.lumi_run_best (quiz_id, student_id, best, runs) values (p_quiz, p_student, c, 1)
+    on conflict (quiz_id, student_id) do update set best = greatest(public.lumi_run_best.best, excluded.best),
+      runs = public.lumi_run_best.runs + 1, updated_at = now();
+  insert into public.lumi_run_wallet (student_id, coins, earned) values (p_student, c, c)
+    on conflict (student_id) do update set coins = public.lumi_run_wallet.coins + c,
+      earned = public.lumi_run_wallet.earned + c, updated_at = now();
+  select * into w from public.lumi_run_wallet x where x.student_id = p_student;
+  return jsonb_build_object('best', greatest(before, c), 'before', before, 'added', c, 'coins', w.coins);
+end;
+$$;
+
+-- 这份练习的排行榜（前 10 名＋自己的名次）
+create or replace function public.lumi_run_board(p_quiz uuid, p_student text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  qz public.lumi_quizzes;
+  res jsonb;
+begin
+  select * into qz from public.lumi_quizzes q where q.id = p_quiz and q.open;
+  if qz.id is null or not qz.roster @> jsonb_build_array(jsonb_build_object('id', p_student)) then
+    raise exception 'LUMI_QUIZ_NOT_FOUND';
+  end if;
+  with b as (
+    select r.student_id, r.best, r.updated_at from public.lumi_run_best r where r.quiz_id = p_quiz and r.best > 0
+  ), ranked as (
+    select b.*, rank() over (order by b.best desc) as rk, row_number() over (order by b.best desc, b.updated_at) as rn from b
+  )
+  select jsonb_build_object(
+    'top', coalesce((select jsonb_agg(jsonb_build_object(
+        'name', coalesce((select s.value ->> 'name' from jsonb_array_elements(qz.roster) s where s.value ->> 'id' = x.student_id limit 1), '?'),
+        'best', x.best, 'me', x.student_id = p_student) order by x.rn) from ranked x where x.rn <= 10), '[]'::jsonb),
+    'rank', (select x.rk from ranked x where x.student_id = p_student),
+    'mine', coalesce((select x.best from b x where x.student_id = p_student), 0))
+  into res;
+  return res;
+end;
+$$;
+
+-- 买皮肤或换上已经有的皮肤。价钱要和 dist/run/art.js 的 SKINS 一样（测试会检查）。
+create or replace function public.lumi_run_buy(p_student text, p_skin int)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  prices int[] := array[0,0,80,150,220,320,450,600,850,1500];
+  w public.lumi_run_wallet;
+  price int;
+begin
+  if p_student is null or not public.lumi_run_known(p_student) then raise exception 'LUMI_RUN_UNKNOWN'; end if;
+  if p_skin is null or p_skin < 0 or p_skin >= array_length(prices, 1) then raise exception 'LUMI_RUN_INVALID'; end if;
+  insert into public.lumi_run_wallet (student_id) values (p_student) on conflict do nothing;
+  select * into w from public.lumi_run_wallet x where x.student_id = p_student for update;
+  if not w.skins @> to_jsonb(array[p_skin]) then
+    price := prices[p_skin + 1];
+    if w.coins < price then raise exception 'LUMI_RUN_COINS'; end if;
+    update public.lumi_run_wallet x set coins = x.coins - price, skins = x.skins || to_jsonb(p_skin), skin = p_skin, updated_at = now()
+      where x.student_id = p_student;
+  else
+    update public.lumi_run_wallet x set skin = p_skin, updated_at = now() where x.student_id = p_student;
+  end if;
+  select * into w from public.lumi_run_wallet x where x.student_id = p_student;
+  return jsonb_build_object('coins', w.coins, 'earned', w.earned, 'skins', w.skins, 'skin', w.skin);
+end;
+$$;
+
+revoke all on function public.lumi_run_known(text) from public, anon, authenticated;
+revoke all on function public.lumi_quiz_check(uuid, text, int, jsonb) from public;
+revoke all on function public.lumi_run_wallet(text) from public;
+revoke all on function public.lumi_run_finish(uuid, text, int) from public;
+revoke all on function public.lumi_run_board(uuid, text) from public;
+revoke all on function public.lumi_run_buy(text, int) from public;
+grant execute on function public.lumi_quiz_check(uuid, text, int, jsonb) to anon, authenticated;
+grant execute on function public.lumi_run_wallet(text) to anon, authenticated;
+grant execute on function public.lumi_run_finish(uuid, text, int) to anon, authenticated;
+grant execute on function public.lumi_run_board(uuid, text) to anon, authenticated;
+grant execute on function public.lumi_run_buy(text, int) to anon, authenticated;

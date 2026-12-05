@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <script src="../touch-guard.js?v=__V__"></script>
+  <meta name="theme-color" content="#181425">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="run-version" content="__V__">
+  <title>像素冲刺 PIXEL DASH</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./run.css?v=__V__">
+</head>
+<body>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <header id="hud" class="hidden">
+    <div class="h-coins"><i class="coin-ic"></i><b id="hCoins">0</b><em id="hMult" class="hidden"></em></div>
+    <div class="h-prog"><span id="hProg"></span><div class="h-bar"><i id="hBar"></i></div></div>
+    <span id="hBoost" class="hidden">冲刺!</span>
+    <button class="icon-btn" id="hSnd" data-quiet title="声音 Sound">♪</button>
+    <button class="icon-btn" id="hPause" data-quiet title="暂停 Pause">❚❚</button>
+  </header>
+  <section id="board" class="hidden"></section>
+  <div id="goBox" class="hidden">
+    <button class="pbtn arrow" id="goL" data-quiet aria-label="左 Left">◀</button>
+    <button class="pbtn go-btn" id="goBtn" data-quiet>冲! GO ▲</button>
+    <button class="pbtn arrow" id="goR" data-quiet aria-label="右 Right">▶</button>
+    <p class="go-hint">左右滑选门 · 往上滑冲进去<small>Swipe ← → to pick a door, ↑ to run in</small></p>
+  </div>
+  <section id="card" class="hidden"></section>
+  <div id="count" class="hidden"></div>
+  <div id="pops"></div>
+  <div id="toasts"></div>
+  <div id="hint" class="hidden"></div>
+  <div id="pause" class="hidden"><div class="panel"><h2>暂停 PAUSE</h2><button class="pbtn big" id="resume">继续 Continue</button><button class="pbtn ghost" id="quit">离开 Leave</button><p class="sub">离开的话，已经答对的题会留着<br>Answers you got right are kept.</p></div></div>
+  <div id="ui"></div>
+  <script src="../cloud-config.js?v=__V__"></script>
+  <script src="./engine.js?v=__V__"></script>
+  <script src="./art.js?v=__V__"></script>
+  <script src="./audio.js?v=__V__"></script>
+  <script src="./game.js?v=__V__"></script>
+</body>
+</html>

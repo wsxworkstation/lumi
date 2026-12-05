@@ -47,7 +47,19 @@
     show(`<div class="top"><span>${esc(me.name)} · ${esc(me.level)}</span><button class="link" id="notme">不是我 Not me</button></div><h1>我的练习</h1><p class="sub">My practice</p>
       <div class="list">${list.map(q=>`<button class="card" data-id="${esc(q.id)}"><span><b>${esc(q.title)}</b><small>${q.count} 题${due(q.due)}</small></span><span class="pill ${q.done?'done':''}">${q.done?'✓ 完成':q.step?`${q.step}/${q.count}`:'开始'}</span></button>`).join('')||'<p class="empty">现在没有练习 🎉<br>No practice right now.</p>'}</div>`);
     root.querySelector('#notme').onclick=()=>{save(null);pickLevel();};
-    root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openQuiz(b.dataset.id));
+    root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>chooseMode(list.find(q=>q.id===b.dataset.id)));
+  }
+  /* 普通作答 or 像素冲刺 (the running game in run/): both hand the homework in. A finished practice can be run again for coins. */
+  function chooseMode(q){
+    const v=document.querySelector('meta[name="lumi-version"]')?.content||'';
+    const game=`./run/?quiz=${encodeURIComponent(q.id)}${v&&v!=='__V__'?`&v=${v}`:''}`;
+    show(`<div class="top"><button class="link" id="back">← 我的练习</button></div><h1>${esc(q.title)}</h1><p class="sub">${q.count} 题 · 选一种方式 Choose how to do it</p>
+      <div class="list">
+        <a class="card mode game" href="${game}"><span><b>🏃 像素冲刺 Pixel Dash</b><small>${q.done?'已经交了，再跑一次刷纪录、赚金币':'跑进对的门！跑完就交功课'}</small></span><span class="pill">GO</span></a>
+        ${q.done?'':`<button class="card mode" id="plain"><span><b>📝 普通作答 Normal</b><small>一题一题做${q.step?`（做到 ${q.step}/${q.count}）`:''}</small></span><span class="pill">开始</span></button>`}
+      </div>`);
+    root.querySelector('#back').onclick=quizList;
+    const plain=root.querySelector('#plain');if(plain)plain.onclick=()=>openQuiz(q.id);
   }
   async function openQuiz(id){
     const me=read();let q;
