@@ -156,8 +156,13 @@
   // compare with what was written last (innerHTML comes back re-serialized, and rewriting restarts animations)
   const setHtml=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h;}};
   const ROWH=52,SHOW=12;
+  let frozen=null;   // the last 60 s: the order stops where it was (moving rows would give the ranking away)
   function board(){
-    const g=game,hide=G.hidden(g.ct,g.len)&&g.ph!=='end',list=[...g.players.values()].sort((a,b)=>g.score(b)-g.score(a)||a.seq-b.seq);
+    const g=game,hide=G.hidden(g.ct,g.len)&&g.ph!=='end';
+    let list=[...g.players.values()].sort((a,b)=>g.score(b)-g.score(a)||a.seq-b.seq);
+    if(hide){if(!frozen){frozen=list.map(p=>p.id);for(let i=frozen.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[frozen[i],frozen[j]]=[frozen[j],frozen[i]];}}   // shuffled: the old order would tell who was first
+      const at=id=>{const i=frozen.indexOf(id);return i<0?1e6:i;};list.sort((a,b)=>at(a.id)-at(b.id)||a.seq-b.seq);}
+    else frozen=null;
     document.body.classList.toggle('hiding',hide&&g.ph==='play');
     const box=$('#board');box.style.height=Math.min(SHOW,list.length)*ROWH+'px';
     const keep=new Set();
@@ -173,7 +178,7 @@
       setHtml(el.querySelector('.bn'),nm);
       const extra=(p.safe?`<small>🔒${fmt(p.safe)}</small>`:'')+(p.streak>=3?`<small class="fire">🔥${p.streak}</small>`:'')+(p.trap?'<small>🪤</small>':'');
       setHtml(el.querySelector('.bx'),hide?'':extra);
-      const gtxt=hide?'???':fmt(sc);if(el.querySelector('.bg').textContent!==gtxt){
+      const gtxt=hide?'❓❓❓':fmt(sc);if(el.querySelector('.bg').textContent!==gtxt){
         const old=Number(el.dataset.g);el.querySelector('.bg').textContent=gtxt;el.dataset.g=String(sc);
         if(!hide&&sc!==old){el.classList.remove('up','down');void el.offsetWidth;el.classList.add(sc>old?'up':'down');}}
       el.querySelector('.bbar').style.width=hide?'0':Math.max(2,sc/max*100)+'%';
@@ -212,7 +217,7 @@
       case 'giant':G.sfx.big();addFeed(`🏴‍☠️ <b>巨型宝箱打开了！</b> ${f.by} 个人分到 <b class="gold">${fmt(f.w)}</b> 金币`,'gold');bigWord('巨型宝箱打开了！');confetti();break;
       case 'giantfail':G.sfx.lose();addFeed(`🏴‍☠️ 巨型宝箱沉下去了（${w[0]}/${w[1]}）`,'');break;
       case 'tax':{const tops=String(f.by).split(',').map(who).join('、'),[pot,each]=w;G.sfx.tax();addFeed(`⚓ 海盗收税：${tops} 交出 <b class="gold">${fmt(pot)}</b>，最后五名每人 +${fmt(each)}`,'');bigWord('⚓ 海盗收税！');break;}
-      case 'hide':G.sfx.hide();bigWord('最后 60 秒 · 排名隐藏！');break;
+      case 'hide':G.sfx.hide();bigWord('最后 60 秒 · 全部是秘密 ❓');break;
       case 'noswap':addFeed('⏳ 最后 30 秒：不能再交换','');break;
     }
   }
@@ -230,7 +235,7 @@
     const L=G.lenMs(g.len),left=L-g.ct;
     setHtml($('#clock'),mmss(ph==='count'?L:left));
     $('#clock').classList.toggle('hot',ph==='play'&&left<=C.HIDE);
-    setHtml($('#phase'),g.ph==='pause'?'暂停中':ph==='count'?'准备':ph==='end'?'结束':left<=C.NOSWAP?'最后冲刺 · 不能交换':left<=C.HIDE?'排名隐藏中':'寻宝中');
+    setHtml($('#phase'),g.ph==='pause'?'暂停中':ph==='count'?'准备':ph==='end'?'结束':left<=C.NOSWAP?'最后冲刺 · 不能交换':left<=C.HIDE?'全部是秘密 ❓':'寻宝中');
     const T=g.tally;setHtml($('#tally'),`<span>${A.coin(22)} 全班赚了 <b>${fmt(T.gold)}</b></span><span>答对 <b>${T.right}</b></span><span>🗡️ <b>${T.steals}</b></span><span>🛡️ <b>${T.blocks}</b></span>`);
     $('#pause').textContent=g.ph==='pause'?'继续':'暂停';
     if(ph!=='end'){board();attacks();}
@@ -248,7 +253,7 @@
     if(eb.dataset.h!==big){eb.dataset.h=big;eb.dataset.k=bk;eb.innerHTML=big;eb.classList.toggle('hidden',!big);eb.classList.toggle('side',!!(e&&e.k==='giant'&&g.ct>=e.t0));}
     let show='';
     if(ph==='play'&&e&&e.k==='gold'&&g.ct>=e.t0&&g.ct<e.t1)show=`<b>✨ 黄金时间</b> 所有宝箱金币 ×2 · ${Math.ceil((e.t1-g.ct)/1000)}`;
-    else if(ph==='play'&&left<=C.HIDE)show=`<b>最后 ${Math.ceil(left/1000)} 秒</b> 排名隐藏${left<=C.NOSWAP?' · 不能交换':''}`;
+    else if(ph==='play'&&left<=C.HIDE)show=`<b>最后 ${Math.ceil(left/1000)} 秒</b> 全部是秘密 ❓${left<=C.NOSWAP?' · 不能交换':''}`;
     setHtml($('#banner'),show);$('#banner').classList.toggle('hidden',!show);
     const c3=$('#count3');
     if(g.ph==='count'){const n=Math.max(1,Math.ceil(g.cd/1000));c3.classList.remove('hidden');

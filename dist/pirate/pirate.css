@@ -115,7 +115,10 @@ body.phone.playing{overflow:hidden}
 .go.wide{width:100%;margin-top:10px}.go:disabled{opacity:.45}
 .wrong-panel .big-x{width:84px;height:84px;margin:0 auto;display:grid;place-items:center;border-radius:50%;background:#ff4d5e;color:#fff;font:700 50px var(--num);animation:pop .4s}
 .wrong-panel h2{margin:10px 0 4px;font:900 26px var(--read)}
-.wait-ring{width:64px;height:64px;margin:12px auto 0;display:grid;place-items:center;border-radius:50%;border:5px solid #f0d9a8;font:700 28px var(--num)}
+.wait-ring{--p:100;width:64px;height:64px;margin:12px auto 0;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#ff4d5e calc(var(--p)*1%),#f0d9a8 0);font:700 24px var(--num);position:relative;transition:background .2s linear}
+.wait-ring::before{content:'';position:absolute;inset:7px;border-radius:50%;background:#fffaf0}
+.wait-ring b{position:relative}
+.wrong-panel p #wLeft{font:900 22px var(--num);color:#ff4d5e}
 @keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
 
 /* the chests */
@@ -162,6 +165,7 @@ body.phone.playing{overflow:hidden}
 .trow .tg{display:flex;align-items:center;gap:4px;font:700 18px var(--num);color:#b36b00}.trow .tg small{font:700 12px var(--read);color:var(--muted)}
 .trow.lead{background:linear-gradient(90deg,#fff3c2,var(--paper));box-shadow:0 4px 0 #e0b84a,0 0 0 2px #ffcc33}
 .trow.off{opacity:.45}
+.trow .bag{font-size:22px;font-weight:400;line-height:1}.trow .bag.b0{font-size:18px;opacity:.8}.trow .bag.q{font-size:24px;animation:qwob 1.6s infinite}
 
 /* being attacked: a red alarm over everything */
 .def-box{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(150,10,30,.55);backdrop-filter:blur(2px);animation:alarm .8s infinite alternate}
@@ -305,9 +309,13 @@ body.host{min-height:100vh}
 .brow.lead{background:linear-gradient(90deg,#fff3c2,var(--paper));box-shadow:0 4px 0 #e0b84a,0 0 0 3px #ffcc33,0 0 24px rgba(255,204,51,.5)}
 .brow.up{animation:rowup .8s}.brow.down{animation:rowdown .8s}
 @keyframes rowup{30%{background:#d3ffd9}}@keyframes rowdown{30%{background:#ffd6da}}
-body.hiding #board{filter:blur(9px) saturate(.6)}
-body.hiding .board-wrap{position:relative}
-body.hiding .board-wrap::after{content:'排名隐藏中 ???';position:absolute;left:0;right:0;top:44%;text-align:center;font:900 54px var(--read);color:#ffe066;text-shadow:0 5px 0 #5c3415,0 0 30px rgba(0,0,0,.4);animation:throb 1.4s infinite}
+/* the last 60 s: everything a secret — question marks, no bars, the order frozen */
+body.hiding .board-title{font-size:0}body.hiding .board-title small{display:none}body.hiding .brow .bbar{display:none}
+body.hiding .board-title::before{content:'❓ 最后 60 秒 · 全部是秘密 ❓';display:inline-block;font:900 26px var(--read);color:#ffe066;text-shadow:0 3px 0 #5c3415;animation:throb 1.4s infinite}
+body.hiding .brow{background:linear-gradient(90deg,#3b2a6b,#5a3d8f);color:#fff;box-shadow:0 4px 0 #24184a}
+body.hiding .brow em{color:#ffe066;animation:qwob 1.6s infinite}
+body.hiding .brow .bg{color:#ffe066;letter-spacing:.05em;animation:qwob 1.6s infinite .3s}
+@keyframes qwob{50%{transform:scale(1.15) rotate(-6deg)}}
 .right-col{display:flex;flex-direction:column;gap:12px;min-height:0}
 #attacks{display:grid;gap:8px}
 .atk{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:14px;background:rgba(196,20,42,.88);font-size:17px;animation:pop .35s;box-shadow:0 0 18px rgba(255,60,80,.5)}

@@ -168,10 +168,11 @@
     if(S.ph==='count'){play.innerHTML='';drawn='';return;}
     if(step==='wrong'&&gameNow()>=mine.wait-100){step='ask';drawn='';}
     const key=`${step}:${step==='ask'?mine.q+':'+(qs[mine.q]?1:0)+':'+checking:step==='chests'?boxId:step==='card'?opened?.i:step==='target'?targetKey():''}`;
+    if(step==='wrong'){const ms=Math.max(0,mine.wait-gameNow()),left=Math.ceil(ms/1000),pc=Math.min(100,ms/G.C.WRONG*100);
+      // the countdown is updated every tick (it used to stop at the first number)
+      if(!force&&drawn.startsWith('wrong')){const el=$('#wLeft'),r=$('#wRing');if(el)el.textContent=left;if(r)r.style.setProperty('--p',pc.toFixed(1));return;}
+      drawn=key;play.innerHTML=`<div class="panel wrong-panel"><div class="big-x">✕</div><h2>答错了</h2><p>等 <b id="wLeft">${left}</b> 秒再答下一题<br><small>这题等一下会再出现 · It will come back later</small></p><div class="wait-ring" id="wRing" style="--p:${pc.toFixed(1)}"><b>⏳</b></div></div>`;return;}
     if(!force&&key===drawn)return;
-    if(step==='wrong'){const left=Math.max(0,Math.ceil((mine.wait-gameNow())/1000));
-      if(drawn.startsWith('wrong')){const el=$('#wLeft');if(el)el.textContent=left;return;}
-      drawn=key;play.innerHTML=`<div class="panel wrong-panel"><div class="big-x">✕</div><h2>答错了</h2><p>这题等一下会再出现<br><small>It will come back later</small></p><div class="wait-ring"><b id="wLeft">${left}</b></div></div>`;return;}
     drawn=key;
     if(step==='ask')return drawAsk();
     if(step==='chests')return drawChests();
@@ -256,17 +257,23 @@
   /* Choose whom to rob (or swap with): everyone, richest first. Hidden in the last 60 s. */
   const others=()=>S.p.filter(p=>p.id!==myId()).sort((a,b)=>b.score-a.score);
   function blockedWhy(p){const t=gameNow();if(p.def)return '被攻击中';if(p.shield>t)return '保护中';return '';}
-  function targetKey(){return others().map(p=>p.id+(blockedWhy(p)?'x':'')+(G.hidden(gameNow(),S.len)?'':p.score)).join(',');}
+  /* Whom to rob: no gold numbers and no ranking order — only a rough bag size (少 / 中 / 多, against the richest hand),
+     in an order shuffled once per card. In the last 60 s even the bag is a "?". */
+  const bagOf=p=>{const max=Math.max(0,...S.p.map(x=>x.gold||0));if(!max||!p.gold)return 0;const r=p.gold/max;return r>=0.6?2:r>=0.25?1:0;};
+  const BAGS=[['🪙','少'],['💰','中'],['💰💰','多']];
+  const mix=(id,salt)=>{let h=2166136261^salt;for(const ch of String(id))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0;};
+  const targets=()=>{const salt=(opened?.box?.id||0)*31+(opened?.i||0);return others().sort((a,b)=>mix(a.id,salt)-mix(b.id,salt));};
+  function targetKey(){const hide=G.hidden(gameNow(),S.len);return (hide?'h':'')+targets().map(p=>p.id+(blockedWhy(p)?'x':'')+(hide?'':bagOf(p)+(p.id===S.ld?'L':''))).join(',');}
   function drawTarget(){
-    const {c,box}=opened,k=c.k==='swap'&&G.noSwap(gameNow(),S.len)?'steal':c.k,hide=G.hidden(gameNow(),S.len),list=others();
+    const {c,box}=opened,k=c.k==='swap'&&G.noSwap(gameNow(),S.len)?'steal':c.k,hide=G.hidden(gameNow(),S.len),list=targets();
     const can=list.filter(p=>!blockedWhy(p));
     play.innerHTML=`<div class="target">
       <h2>${k==='swap'?'和谁交换金币？':'偷谁？'} <small>${k==='swap'?'Swap with':'Rob'}</small></h2>
-      <p class="sub">${k==='swap'?'交换手上的金币（保险箱里的不换）':'偷他手上 20%，第一名 30%'}${hide?' · 排名隐藏中，看不到金币':''}</p>
+      <p class="sub">${k==='swap'?'交换手上的金币（保险箱里的不换）':'偷他手上 20%，第一名 30%'}${hide?' · 最后 60 秒，全部是秘密 ❓':' · 只看得到大概的钱袋'}</p>
       <div class="tlist">${list.map((p,i)=>{const why=blockedWhy(p);
         return `<button class="trow ${why?'off':''} ${p.id===S.ld&&!hide?'lead':''}" data-id="${esc(p.id)}" ${why?'disabled':''}>
           ${A.badge(p.name,C.COLORS[p.col],34)}<span class="tn">${esc(p.name)}${p.id===S.ld&&!hide?'<em>👑 悬赏 30%</em>':''}</span>
-          <span class="tg">${why?`<small>${why}</small>`:hide?'???':`${A.coin(16)}${fmt(p.gold)}`}</span></button>`;}).join('')||'<p class="sub">没有别人</p>'}</div>
+          <span class="tg">${why?`<small>${why}</small>`:hide?'<b class="bag q">❓</b>':`<b class="bag b${bagOf(p)}">${BAGS[bagOf(p)][0]}</b><small>${BAGS[bagOf(p)][1]}</small>`}</span></button>`;}).join('')||'<p class="sub">没有别人</p>'}</div>
       ${can.length?'':'<button class="big-btn ghosty" id="skip">没人可以偷，跳过</button>'}</div>`;
     play.querySelectorAll('.trow:not(.off)').forEach(b=>b.onclick=()=>{
       const to=b.dataset.id,p=S.p.find(x=>x.id===to);sendPick({b:box.id,i:opened.i,v:to});
@@ -384,7 +391,7 @@
       else if(f.k==='tax'){const tops=String(f.by).split(','),[pot,each,bots]=w;
         if(tops.includes(me_)){G.sfx.lose();toast(`海盗收税：你交了 10%`,'bad');}
         else if(String(bots).split(',').includes(me_)){G.sfx.coin();burst(`收到税金 +${fmt(each)}`,'good');}}
-      else if(f.k==='hide'){G.sfx.hide();toast('最后 60 秒：排名隐藏！','info');}
+      else if(f.k==='hide'){G.sfx.hide();toast('最后 60 秒：全部是秘密 ❓','info');}
       else if(f.k==='noswap')toast('最后 30 秒：不能再交换','info');}
     lastFx=top;
   }
@@ -423,7 +430,7 @@
     const sf=$('#hSafe');sf.classList.toggle('hidden',!mine.safe);sf.textContent=`🔒 ${fmt(mine.safe)}`;
     const ck=$('#hClock');ck.textContent=mmss(S.ph==='count'?G.lenMs(S.len):left);ck.classList.toggle('hot',S.ph==='play'&&left<=C.HIDE);
     const list=S.p.slice().sort((a,b)=>b.score-a.score),rank=list.findIndex(p=>p.id===myId())+1;
-    $('#hRank').textContent=hide?'排名隐藏 ???':`第 ${rank} 名 / ${list.length}${S.ld===myId()?' 👑':''}`;
+    $('#hRank').textContent=hide?'名次是秘密 ❓':`第 ${rank} 名 / ${list.length}${S.ld===myId()?' 👑':''}`;
     const items=(mine.trap?'<i title="陷阱">🪤</i>':'')+(mine.mag?'<i title="放大镜">🔍</i>':'')+(mine.streak>=2?`<i class="fire">🔥${mine.streak}</i>`:'');
     {const hi=$('#hItems');if(hi._h!==items){hi._h=items;hi.innerHTML=items;}}
   }
@@ -442,7 +449,7 @@
       else if(e.k==='giant')h=e.done?`<b>${E[0]}</b> ${e.got>=e.n?'打开了！':'沉下去了'}`:`<b>${E[0]}</b> 全班答对 ${e.got}/${e.n}<span class="ev-prog"><i style="width:${Math.min(100,e.got/e.n*100)}%"></i></span>${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
       else if(e.k==='tax')h=`<b>${E[0]}</b> ${E[1]}`;
       el.className='ev-bar ev-'+e.k;}
-    if(!h&&S.ph==='play'&&G.hidden(t,S.len))h=G.noSwap(t,S.len)?'<b>最后 30 秒</b> 不能交换 · 排名隐藏':'<b>最后 60 秒</b> 排名隐藏！';
+    if(!h&&S.ph==='play'&&G.hidden(t,S.len))h=G.noSwap(t,S.len)?'<b>最后 30 秒</b> 不能交换 · 全部是秘密 ❓':'<b>最后 60 秒</b> 全部是秘密 ❓';
     if(el._h!==h){el._h=h;el.innerHTML=h;}el.classList.toggle('hidden',!h);
   }
   setInterval(()=>{if(S&&mine&&document.body.classList.contains('playing')&&S.ph==='play'){hud();draw();drawDef();drawRev();evBar();}},250);
