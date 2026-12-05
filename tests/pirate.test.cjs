@@ -184,7 +184,20 @@ test('the events\' big scenes: both pages load scenes.js, it has every scene, th
   for(const f of ['index.html','host.html'])assert.ok(fs.readFileSync(path.join(dir,f),'utf8').includes('./scenes.js?v=__V__'),f);
   const s=fs.readFileSync(path.join(dir,'scenes.js'),'utf8');
   for(const k of ['krakenIn','krakenGrab','krakenOut','giantRise','giantOpen','giantSink','gold','fog','clear'])assert.ok(s.includes(k),k);
-  const a=fs.readFileSync(path.join(dir,'audio.js'),'utf8');for(const k of ['kraken','squeeze','rise','splash','thunder'])assert.ok(a.includes(k+':t=>'),k);
+  require(path.join(dir,'audio.js'));for(const k of ['kraken','squeeze','rise','splash','thunder'])assert.ok(globalThis.PirateAudio.versions(k)>=2,k);
   const css=fs.readFileSync(path.join(dir,'pirate.css'),'utf8');assert.equal((css.match(/@keyframes blink\b/g)||[]).length,1,'one blink animation (the clock and live dot use it)');
   const g=started(4);g.startEvent('tax');assert.equal(g.ev&&g.ev.k,'tax');
+});
+
+test('sound: every effect the game asks for exists, PICK points at a real version, the listening page is deployed', () => {
+  const dir=path.join(__dirname,'../dist/pirate');require(path.join(dir,'audio.js'));const PA=globalThis.PirateAudio;
+  const code=['engine.js','host.js','player.js','scenes.js'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n');
+  const used=new Set([...code.matchAll(/sfx\.([a-z]+)\(/g)].map(m=>m[1]).filter(k=>k!=='unlock'));
+  for(const k of ['kraken','squeeze','rise','splash','thunder','tick','tock','win','reveal','end','big','coin'])used.add(k);
+  for(const k of used)assert.ok(PA.versions(k)>=1,'missing sound '+k);
+  for(const [k,v] of Object.entries(PA.PICK))assert.ok(v<PA.versions(k),k+' pick '+v);
+  assert.ok(PA.versions('music')>=2,'two music styles');
+  assert.ok(fs.readFileSync(path.join(dir,'sound.html'),'utf8').includes('./audio.js?v=__V__'));
+  assert.ok(fs.readFileSync(path.join(dir,'host.html'),'utf8').includes('./sound.html'));
+  assert.ok(fs.readFileSync(path.join(__dirname,'../.github/workflows/pages.yml'),'utf8').includes('dist/pirate/sound.html'));
 });
