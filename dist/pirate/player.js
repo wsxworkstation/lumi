@@ -27,7 +27,9 @@
   const gameNow=()=>!S?0:S.ph==='play'&&off!=null?now()+off:S.ct;
 
   /* ── Screens outside the game ── */
-  const brand=sub=>`<div class="brand">${A.chest('g',true)}<h1 class="logo">海盗金库</h1><p class="logo-en">${sub}</p></div>`;
+  const brand=sub=>{const lg=A.logo();   // Codex's logo; the drawn title stays underneath for when it can't load
+    return `<div class="brand${lg?' has-logo':''}">${lg}${A.chest('g',true)}<h1 class="logo">海盗金库</h1><p class="logo-en${sub==='PIRATE VAULT'?' en-only':''}">${sub}</p></div>`;};
+  const cover=()=>`<div class="cover-wrap"><img src="${A.pic('cover').replace(/\.png$/,'.webp')}" alt="" draggable="false" onerror="this.parentNode.remove()"></div>`;
   function screen(html,key=''){
     if(key&&ui.dataset.key===key)return false;ui.dataset.key=key;
     ui.innerHTML=`<div class="screen"><div class="box">${html}</div></div>`;ui.classList.remove('hidden');setPlaying(false);return true;
@@ -46,7 +48,7 @@
     const best=new Map();for(const r of rooms.values()){if(Date.now()-r.at>=6000||r.ph==='closed')continue;const o=best.get(r.room);if(!o||r.at>o.at)best.set(r.room,r);}
     const list=[...best.values()].sort((a,b)=>a.room<b.room?-1:1),down=net.downFor()>4000;
     const key='rooms:'+(down?'down':list.map(r=>r.room+'/'+r.n+'/'+(r.hid||'')).join(','));
-    if(!screen(`${brand('PIRATE VAULT')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
+    if(!screen(`${cover()}${brand('PIRATE VAULT')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
       :down?`<p class="sub"><b class="warn">连不上网络</b><br>请检查 Wi-Fi 或流量<br><small>Can't connect. Check your internet.</small></p>`
       :`<p class="sub dots">等老师开房间 Waiting for the teacher</p>`}`,key))return;
     ui.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>pickRoom(b.dataset.room,b.dataset.hid));
@@ -238,7 +240,7 @@
     const tip=k==='lose'?`手上的金币少了 ${Math.round(c.n*100)}%`:A.CARD_TIP[k];
     const good=n>0||['steal','swap','safe','trap','mag'].includes(k),bad=n<0;
     play.innerHTML=`<div class="card-reveal ${good?'good':bad?'bad':'meh'} k-${k}">
-      <div class="rays"></div><div class="card-ico">${A.icon(k)}</div>
+      <div class="rays"></div>${good?`<div class="card-burst">${A.fxPic('fx-burst')}</div>`:''}<div class="card-ico">${A.icon(k)}</div>
       <h2>${zh}${golden&&n>0?' <span class="x2">×2</span>':''}</h2><small class="en">${en}</small>
       ${big?`<p class="card-big">${big}</p>`:''}${tip?`<p class="card-tip">${tip}</p>`:''}
       <button class="big-btn" id="next">${k==='steal'||k==='swap'?'选人 Choose →':'下一题 Next →'}</button></div>`;
@@ -260,7 +262,7 @@
   /* Whom to rob: no gold numbers and no ranking order — only a rough bag size (少 / 中 / 多, against the richest hand),
      in an order shuffled once per card. In the last 60 s even the bag is a "?". */
   const bagOf=p=>{const max=Math.max(0,...S.p.map(x=>x.gold||0));if(!max||!p.gold)return 0;const r=p.gold/max;return r>=0.6?2:r>=0.25?1:0;};
-  const BAGS=[['🪙','少'],['💰','中'],['💰💰','多']];
+  const BAGS=[['少'],['中'],['多']];
   const mix=(id,salt)=>{let h=2166136261^salt;for(const ch of String(id))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0;};
   const targets=()=>{const salt=(opened?.box?.id||0)*31+(opened?.i||0);return others().sort((a,b)=>mix(a.id,salt)-mix(b.id,salt));};
   function targetKey(){const hide=G.hidden(gameNow(),S.len);return (hide?'h':'')+targets().map(p=>p.id+(blockedWhy(p)?'x':'')+(hide?'':bagOf(p)+(p.id===S.ld?'L':''))).join(',');}
@@ -272,8 +274,8 @@
       <p class="sub">${k==='swap'?'交换手上的金币（保险箱里的不换）':'偷他手上 20%，第一名 30%'}${hide?' · 最后 60 秒，全部是秘密 ❓':' · 只看得到大概的钱袋'}</p>
       <div class="tlist">${list.map((p,i)=>{const why=blockedWhy(p);
         return `<button class="trow ${why?'off':''} ${p.id===S.ld&&!hide?'lead':''}" data-id="${esc(p.id)}" ${why?'disabled':''}>
-          ${A.badge(p.name,C.COLORS[p.col],34)}<span class="tn">${esc(p.name)}${p.id===S.ld&&!hide?'<em>👑 悬赏 30%</em>':''}</span>
-          <span class="tg">${why?`<small>${why}</small>`:hide?'<b class="bag q">❓</b>':`<b class="bag b${bagOf(p)}">${BAGS[bagOf(p)][0]}</b><small>${BAGS[bagOf(p)][1]}</small>`}</span></button>`;}).join('')||'<p class="sub">没有别人</p>'}</div>
+          ${A.badge(p.name,C.COLORS[p.col],34)}<span class="tn">${esc(p.name)}${p.id===S.ld&&!hide?`<em>${A.crown()} 悬赏 30%</em>`:''}</span>
+          <span class="tg">${why?`<small>${why}</small>`:hide?'<b class="bag q">❓</b>':`<b class="bag b${bagOf(p)}">${A.bag(bagOf(p))}</b><small>${BAGS[bagOf(p)][0]}</small>`}</span></button>`;}).join('')||'<p class="sub">没有别人</p>'}</div>
       ${can.length?'':'<button class="big-btn ghosty" id="skip">没人可以偷，跳过</button>'}</div>`;
     play.querySelectorAll('.trow:not(.off)').forEach(b=>b.onclick=()=>{
       const to=b.dataset.id,p=S.p.find(x=>x.id===to);sendPick({b:box.id,i:opened.i,v:to});
@@ -369,19 +371,19 @@
     const me_=myId();
     for(const f of s.fx){if(f.id<=lastFx)continue;const w=String(f.w).split('|');
       if(f.k==='steal'){const [vid,n,bo]=w;
-        if(f.by===me_){G.sfx.steal();buzz([60,30,120]);burst(`偷到 +${fmt(n)}${bo==='1'?' 👑':''}`,'good');}
+        if(f.by===me_){G.sfx.steal();buzz([60,30,120]);burst(`偷到 +${fmt(n)}${bo==='1'?' 👑':''}`,'good','fx-steal');}
         else if(vid===me_){closeDef();G.sfx.stolen();buzz([150,60,150]);burst(`被偷 −${fmt(n)}`,'bad');toast(`${nameOf(f.by)} 偷走你 ${fmt(n)} 金币！30 秒内可以报仇`,'bad');}}
       else if(f.k==='swap'){const [vid]=w;
         if(f.by===me_){G.sfx.swap();burst('交换成功！','good');}
         else if(vid===me_){closeDef();G.sfx.stolen();buzz([150,60,150]);toast(`${nameOf(f.by)} 和你交换了金币！`,'bad');}}
       else if(f.k==='block'){const [aid]=w;
-        if(f.by===me_){closeDef();G.sfx.block();buzz([40,30,40]);burst('挡住了！🛡️','good');}
+        if(f.by===me_){closeDef();G.sfx.block();buzz([40,30,40]);burst('挡住了！🛡️','good','fx-block');}
         else if(aid===me_){G.sfx.empty();toast(`${nameOf(f.by)} 挡住了你的偷袭！`,'bad');}}
       else if(f.k==='trapped'){const [aid,n]=w;
-        if(f.by===me_){G.sfx.trap();burst(`陷阱抓到 ${nameOf(aid)} +${fmt(n)}`,'good');}
+        if(f.by===me_){G.sfx.trap();burst(`陷阱抓到 ${nameOf(aid)} +${fmt(n)}`,'good','fx-trap');}
         else if(aid===me_){G.sfx.trap();buzz([150,60,150]);toast(`中了 ${nameOf(f.by)} 的陷阱！被反偷 ${fmt(n)}`,'bad');}}
       else if(f.k==='revenge'){const [tid,n]=w;
-        if(f.by===me_){G.sfx.revenge();burst(`报仇成功 +${fmt(n)}`,'good');}
+        if(f.by===me_){G.sfx.revenge();burst(`报仇成功 +${fmt(n)}`,'good','fx-revenge');}
         else if(tid===me_){G.sfx.stolen();buzz([150,60,150]);toast(`${nameOf(f.by)} 报仇！拿回 ${fmt(n)} 金币`,'bad');}}
       else if(f.k==='miss'&&f.by===me_)toast('那个人现在偷不到（保护中），机会没了','bad');
       else if(f.k==='safe'&&f.by===me_)toast(`锁进保险箱 ${fmt(f.w)} 🔒`,'good');
@@ -444,11 +446,11 @@
   }
   function evBar(){
     const e=S.ev,el=$('#evBar'),t=gameNow();let h='';
-    if(e&&S.ph==='play'){const E=EVN[e.k]||['',''];
-      if(t<e.t0)h=`<b>${E[0]}</b> ${Math.ceil((e.t0-t)/1000)} 秒后开始`;
-      else if(e.k==='gold')h=`<b>${E[0]}</b> 金币 ×2 · ${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
-      else if(e.k==='giant')h=e.done?`<b>${E[0]}</b> ${e.got>=e.n?'打开了！':'沉下去了'}`:`<b>${E[0]}</b> 全班答对 ${e.got}/${e.n}<span class="ev-prog"><i style="width:${Math.min(100,e.got/e.n*100)}%"></i></span>${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
-      else if(e.k==='tax')h=`<b>${E[0]}</b> ${E[1]}`;
+    if(e&&S.ph==='play'){const E0=EVN[e.k]||['',''],E=[A.evIcon(e.k)+'<b>'+E0[0].replace(/^\S+\s/,'')+'</b>',E0[1]];
+      if(t<e.t0)h=`${E[0]} ${Math.ceil((e.t0-t)/1000)} 秒后开始`;
+      else if(e.k==='gold')h=`${E[0]} 金币 ×2 · ${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
+      else if(e.k==='giant')h=e.done?`${E[0]} ${e.got>=e.n?'打开了！':'沉下去了'}`:`${E[0]} 全班答对 ${e.got}/${e.n}<span class="ev-prog"><i style="width:${Math.min(100,e.got/e.n*100)}%"></i></span>${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
+      else if(e.k==='tax')h=`${E[0]} ${E[1]}`;
       el.className='ev-bar ev-'+e.k;}
     if(!h&&S.ph==='play'&&G.hidden(t,S.len))h=G.noSwap(t,S.len)?'<b>最后 30 秒</b> 不能交换 · 全部是秘密 ❓':'<b>最后 60 秒</b> 全部是秘密 ❓';
     if(el._h!==h){el._h=h;el.innerHTML=h;}el.classList.toggle('hidden',!h);
@@ -481,7 +483,7 @@
     const bar=$('#evBar');bar.classList.remove('bump');void bar.offsetWidth;bar.classList.add('bump');}
   function giantShow(ok,share,helpers,short){
     $('#gwin')?.remove();const el=document.createElement('div');el.id='gwin';el.className='gwin '+(ok?'ok':'no');
-    el.innerHTML=ok?`<div class="gw-card"><div class="gw-chest">${A.chest('c')}</div><h2>🏴‍☠️ 巨型宝箱打开了！</h2>
+    el.innerHTML=ok?`<div class="gw-card"><div class="gw-chest"><span class="gw-burst">${A.fxPic('fx-burst')}</span>${A.chest('c',true)}</div><h2>🏴‍☠️ 巨型宝箱打开了！</h2>
         ${share?`<p class="gw-me">你帮了 <b>${share.n}</b> 题</p><p class="gw-gold">${A.coin(34)}+${fmt(share.gold)}</p>`:'<p class="gw-me">你这次没有答对……<br><b>下次答对就有份！</b></p>'}
         <small>${helpers} 个人一起打开 · 点一下继续</small></div>`
       :`<div class="gw-card"><div class="gw-chest sink">${A.chest('c')}</div><h2>巨型宝箱沉下去了……</h2><p class="gw-me">${short?`只差 <b>${short}</b> 题！`:'差一点！'}</p><small>点一下继续</small></div>`;
@@ -490,7 +492,7 @@
   function coinRain(where){const box=document.createElement('div');box.className='coinrain';
     box.innerHTML=Array.from({length:22},()=>`<i style="left:${Math.random()*96}%;animation-delay:${(Math.random()*0.9).toFixed(2)}s;animation-duration:${(1.3+Math.random()*0.9).toFixed(2)}s">${A.coin(26)}</i>`).join('');
     where.appendChild(box);}
-  function burst(text,kind){const el=document.createElement('div');el.className='burst '+kind;el.textContent=text;$('#game').appendChild(el);setTimeout(()=>el.remove(),1300);}
+  function burst(text,kind,fx){const el=document.createElement('div');el.className='burst '+kind;el.innerHTML=(fx?A.fxPic(fx):'')+`<span>${esc(text)}</span>`;$('#game').appendChild(el);setTimeout(()=>el.remove(),1300);}
   function confetti(where=$('#game')){const box=document.createElement('div');box.className='confetti';
     box.innerHTML=Array.from({length:36},(_,i)=>`<i style="left:${Math.random()*100}%;background:${C.COLORS[i%C.COLORS.length]};animation-delay:${Math.random()*0.4}s;animation-duration:${1.4+Math.random()}s"></i>`).join('');
     where.appendChild(box);setTimeout(()=>box.remove(),2600);}

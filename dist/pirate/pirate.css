@@ -414,3 +414,36 @@ body.ended .board-wrap::after{display:none}body.ended .right-col,body.ended #ban
 .gw-card small{font:600 12px var(--read);color:var(--muted)}
 .coinrain{position:absolute;inset:0;z-index:1;pointer-events:none}.coinrain i{position:absolute;top:-40px;animation:coinfall linear forwards}
 @keyframes coinfall{to{transform:translateY(110vh) rotate(540deg)}}
+/* ── Codex's pictures (img/). Each has a drawn fallback in art.js. ── */
+/* the body's own background would paint over ::before, so the old sea gradient moves to <html> (still the fallback) */
+html{background:linear-gradient(180deg,var(--sea1),var(--sea2) 45%,var(--sea3)) fixed}
+body.phone,body.host{background:transparent}
+body.phone::before,body.host::before{content:'';position:fixed;inset:0;z-index:-1;background:url(img/bg-phone.webp) center top/cover no-repeat;pointer-events:none}
+body.host::before{background-image:url(img/bg-host.webp)}
+.chest-img{object-fit:contain}
+.chest-img.shut{aspect-ratio:256/150;object-fit:cover;object-position:50% 100%}     /* a shut chest's empty top is cut off */
+.chest-btn .chest-img,.chest-btn .chest-img.shut{aspect-ratio:1;object-fit:contain}  /* …except where it opens in place */
+.coin-img{display:inline-block;vertical-align:middle;object-fit:contain}
+.card-ico .ico-img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(90,50,10,.3))}
+.howto .ico-img{display:block;width:46px;height:46px;margin:0 auto 4px;object-fit:contain}
+.ghelp .chest-img{width:46px;height:auto}
+.gw-chest{position:relative}.gw-chest .chest-img{position:relative;width:100%;height:100%}
+.gw-burst{position:absolute;inset:-35%;display:grid;place-items:center;animation:spin 7s linear infinite;opacity:.9}.gw-burst .fx-img{width:100%}
+.card-burst{position:absolute;left:50%;top:-18px;width:190px;height:190px;margin-left:-95px;display:grid;place-items:center;animation:spin 10s linear infinite;opacity:.4;pointer-events:none}
+.card-burst .fx-img{width:100%}
+.pv{display:inline-block;vertical-align:middle;object-fit:contain}
+.trow .bag .bag-img{width:40px;height:40px}.trow .bag.b0 .bag-img{width:32px;height:32px}
+.trow .tn em .crown-img{width:16px;height:16px;vertical-align:-2px}
+.ev-bar .ev-img{width:26px;height:26px;margin-right:2px}
+.ev-intro i .ev-img{width:130px;height:130px}
+.giant .ev-img{width:120px;height:120px;animation:rattle 1s infinite}
+.burst .fx-img{position:absolute;left:50%;top:50%;width:240px;height:240px;transform:translate(-50%,-50%);z-index:-1;opacity:.95}
+.burst span{position:relative}
+/* logo: shown instead of the drawn title when it loads */
+.logo-img{display:block;width:min(300px,82vw);height:auto;margin:0 auto -4px;filter:drop-shadow(0 8px 14px rgba(0,30,60,.35));animation:bob 2.6s ease-in-out infinite}
+.brand.has-logo>.chest-svg,.brand.has-logo>.logo,.brand.has-logo>.en-only{display:none}
+.cover-wrap{margin:-14px -16px 0;height:min(34vh,240px);overflow:hidden;border-radius:0 0 26px 26px;box-shadow:0 10px 30px rgba(0,30,60,.35)}
+.cover-wrap img{width:100%;height:100%;object-fit:cover;object-position:50% 60%;display:block}
+.cover-wrap+.brand.has-logo{margin-top:-58px;position:relative}
+.console header.has-logo .logo{display:none}
+.console header #logoChest .logo-img{width:190px;margin:0;animation:none}

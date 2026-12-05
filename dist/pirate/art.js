@@ -10,7 +10,7 @@
   };
   let uid=0;
   /* A chest. open: the lid tipped back with light coming out. */
-  function chest(t,open=false){
+  function chestSvg(t,open=false){
     const k=KIND[t]||KIND.w,id='ch'+(++uid);
     const mark=t==='m'?`<text x="60" y="80" text-anchor="middle" font-size="30" font-weight="900" fill="${k.trim}" font-family="Fredoka,sans-serif">?</text>`
       :t==='c'?`<path d="M44 74l5-14 7 8 4-12 4 12 7-8 5 14z" fill="${k.trim}" stroke="${k.band}" stroke-width="1.5"/>`
@@ -33,7 +33,7 @@
       ${mark}</svg>`;
   }
   /* A gold coin (size in px). */
-  const coin=(s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" class="coin-svg" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e8a317"/><circle cx="12" cy="12" r="8.6" fill="#ffd24a"/><circle cx="12" cy="12" r="8.6" fill="none" stroke="#fff3b0" stroke-width="1.2" stroke-dasharray="3 2.2" opacity=".8"/><path d="M12 6.5v11M9.2 9c0-1.3 1.3-1.9 2.8-1.9s2.8.7 2.8 1.9c0 2.8-5.6 1.4-5.6 4.4 0 1.2 1.3 1.9 2.8 1.9s2.8-.6 2.8-1.9" fill="none" stroke="#a8640a" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  const coinSvg=(s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" class="coin-svg" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e8a317"/><circle cx="12" cy="12" r="8.6" fill="#ffd24a"/><circle cx="12" cy="12" r="8.6" fill="none" stroke="#fff3b0" stroke-width="1.2" stroke-dasharray="3 2.2" opacity=".8"/><path d="M12 6.5v11M9.2 9c0-1.3 1.3-1.9 2.8-1.9s2.8.7 2.8 1.9c0 2.8-5.6 1.4-5.6 4.4 0 1.2 1.3 1.9 2.8 1.9s2.8-.6 2.8-1.9" fill="none" stroke="#a8640a" stroke-width="1.6" stroke-linecap="round"/></svg>`;
   /* The picture inside an opened chest (k: the card). */
   const ICON={
     add:'<svg viewBox="0 0 48 48"><g><circle cx="18" cy="28" r="12" fill="#e8a317"/><circle cx="18" cy="28" r="9" fill="#ffd24a"/><circle cx="30" cy="22" r="12" fill="#e8a317"/><circle cx="30" cy="22" r="9" fill="#ffe27a"/><path d="M30 16v12M26 22h8" stroke="#a8640a" stroke-width="2.4" stroke-linecap="round"/></g></svg>',
@@ -46,7 +46,7 @@
     trap:'<svg viewBox="0 0 48 48"><path d="M6 32h36" stroke="#5a4636" stroke-width="4" stroke-linecap="round"/><path d="M8 32l4-12 4 12 4-12 4 12 4-12 4 12 4-12 4 12" fill="none" stroke="#9aa7b5" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="38" r="4" fill="#ff5d5d"/></svg>',
     mag:'<svg viewBox="0 0 48 48"><circle cx="20" cy="20" r="11" fill="#cfefff" stroke="#3b4b66" stroke-width="4"/><path d="M28 28l11 11" stroke="#8d5428" stroke-width="6" stroke-linecap="round"/><path d="M14 16a7 7 0 0 1 6-4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>'
   };
-  const icon=k=>ICON[k]||ICON.none;
+  const iconSvg=k=>ICON[k]||ICON.none;
   /* What a card says, in two languages (the phone shows it big when a chest opens). */
   const CARD={add:['金币','GOLD'],mul:['金币 ×2','DOUBLE'],lose:['被海浪冲走','LOST'],none:['空箱子','EMPTY'],steal:['偷别人','STEAL'],swap:['交换金币','SWAP'],
     safe:['保险箱','SAFE'],trap:['陷阱','TRAP'],mag:['放大镜','PEEK']};
@@ -57,5 +57,31 @@
     const ch=[...String(name||'?').trim()][0]||'?';
     return `<span class="badge" style="--c:${col};width:${size}px;height:${size}px;font-size:${Math.round(size*0.46)}px"><i>${ch.replace(/[&<>"']/g,'')}</i></span>`;
   }
-  root.PirateArt={KIND,chest,coin,icon,CARD,CARD_TIP,badge};
+  /* ── Codex's pictures (img/, 2026-12-05). Each one falls back to the drawing above if it can't load:
+     the <img> says what it is (data-a), and fail() swaps in the drawing; after one failure that picture is
+     drawn straight away. ── */
+  const base=(typeof document!=='undefined'&&document.currentScript&&document.currentScript.src)?new URL('img/',document.currentScript.src).href:'img/';
+  const bad=new Set();
+  const PICS=['chest-w','chest-w-open','chest-g','chest-g-open','chest-m','chest-m-open','chest-c','chest-c-open','coin','bag-1','bag-2','bag-3','crown','shield',
+    'card-add','card-mul','card-lose','card-none','card-steal','card-swap','card-safe','card-trap','card-mag','ev-gold','ev-giant','ev-tax',
+    'fx-steal','fx-block','fx-revenge','fx-trap','fx-burst','logo'];
+  const keep=[];   // preload (and keep them, so they stay decoded)
+  if(typeof Image!=='undefined')for(const n of PICS){const im=new Image();im.onerror=()=>bad.add(n);im.src=base+n+'.png';keep.push(im);}
+  const pic=n=>base+n+'.png';
+  const img=(n,cls,a,extra='')=>bad.has(n)?null:`<img src="${pic(n)}" class="${cls}" data-a="${a}" alt="" draggable="false" ${extra}onerror="PirateArt.fail(this)">`;
+  function fail(el){const [kind,x,y]=String(el.dataset.a||'').split(':');const n=(el.getAttribute('src')||'').split('/').pop().replace(/\.png.*$/,'');bad.add(n);
+    const h=kind==='chest'?chestSvg(x,y==='1'):kind==='coin'?coinSvg(Number(x)||20):kind==='icon'?iconSvg(x):'';
+    if(h){const t=document.createElement('template');t.innerHTML=h;el.replaceWith(t.content.firstElementChild||'');}else el.remove();}
+  const chest=(t,open=false)=>img(`chest-${KIND[t]?t:'w'}${open?'-open':''}`,`chest-svg chest-img c-${t}${open?' open':' shut'}`,`chest:${t}:${open?1:0}`)||chestSvg(t,open);
+  const coin=(s=20)=>img('coin','coin-svg coin-img',`coin:${s}`,`width="${s}" height="${s}" `)||coinSvg(s);
+  const icon=k=>img(`card-${ICON[k]?k:'none'}`,'ico-img',`icon:${ICON[k]?k:'none'}`)||iconSvg(k);
+  /* the rest have no drawing to fall back to: a small emoji (or nothing) instead */
+  const small=(n,emoji,cls='')=>bad.has(n)?emoji:`<img src="${pic(n)}" class="pv ${cls}" alt="${emoji}" draggable="false" onerror="this.replaceWith(this.alt)">`;
+  const bag=i=>small(`bag-${i+1}`,['🪙','💰','💰💰'][i],'bag-img');
+  const crown=()=>small('crown','👑','crown-img');
+  const shield=()=>small('shield','🛡️','shield-img');
+  const evIcon=k=>small(`ev-${k}`,{gold:'✨',giant:'🏴‍☠️',tax:'⚓'}[k]||'','ev-img');
+  const fxPic=n=>bad.has(n)?'':`<img src="${pic(n)}" class="fx-img" alt="" draggable="false" onerror="this.remove()">`;
+  const logo=()=>bad.has('logo')?'':`<img src="${pic('logo')}" class="logo-img" alt="海盗金库 PIRATE VAULT" draggable="false" onerror="this.parentNode&&this.parentNode.classList.remove('has-logo');this.remove()">`;
+  root.PirateArt={KIND,chest,coin,icon,chestSvg,coinSvg,iconSvg,fail,bag,crown,shield,evIcon,fxPic,logo,pic,PICS,CARD,CARD_TIP,badge};
 })(globalThis);

@@ -18,7 +18,7 @@
   try{const m=Number(localStorage.getItem('lumi-pirate-len'));if(C.MINUTES.includes(m))game.len=m;}catch{}
   const joinUrl=/^https?:$/.test(location.protocol)?new URL('./',location.href).href:'https://wsxworkstation.github.io/lumi/pirate/';
   $('#url').textContent=joinUrl.replace(/^https?:\/\//,'')+(local?'?local':'');
-  $('#logoChest').innerHTML=A.chest('g',true);
+  {const lg=A.logo();$('#logoChest').innerHTML=lg||A.chest('g',true);if(lg)$('#logoChest').parentNode.classList.add('has-logo');}
   const colorOf=p=>C.COLORS[p?.col]||'#fff';
 
   /* ── The room ── */
@@ -246,8 +246,8 @@
     const e=g.ev,eb=$('#eventBig');let big='';
     document.body.classList.toggle('golden',!!(e&&e.k==='gold'&&g.ct>=e.t0&&g.ct<e.t1&&ph==='play'));
     if(e&&ph==='play'){const E=EVS[e.k];
-      if(g.ct<e.t0)big=`<div class="ev-intro"><i>${E.ico}</i><b>${E.name}</b><em>${Math.ceil((e.t0-g.ct)/1000)}</em><small>${E.tip}</small></div>`;
-      else if(e.k==='giant'&&!e.done)big=`<div class="giant">${A.chest('c')}<b>巨型宝箱</b><span class="gbar"><i style="width:${Math.min(100,e.got/e.n*100)}%"></i></span><em>全班答对 ${e.got} / ${e.n} · ${Math.max(0,Math.ceil((e.t1-g.ct)/1000))} 秒</em></div>`;}
+      if(g.ct<e.t0)big=`<div class="ev-intro"><i>${A.evIcon(e.k)||E.ico}</i><b>${E.name}</b><em>${Math.ceil((e.t0-g.ct)/1000)}</em><small>${E.tip}</small></div>`;
+      else if(e.k==='giant'&&!e.done)big=`<div class="giant">${A.evIcon('giant')}<b>巨型宝箱</b><span class="gbar"><i style="width:${Math.min(100,e.got/e.n*100)}%"></i></span><em>全班答对 ${e.got} / ${e.n} · ${Math.max(0,Math.ceil((e.t1-g.ct)/1000))} 秒</em></div>`;}
     // only the first draw of an intro / the giant chest pops in (the seconds change every second)
     const bk=big?(g.ct<e.t0?'i':'g')+e.k+e.t0:'';if(big&&bk===eb.dataset.k)big=big.replace(/^<div class="/,'<div class="still ');
     if(eb.dataset.h!==big){eb.dataset.h=big;eb.dataset.k=bk;eb.innerHTML=big;eb.classList.toggle('hidden',!big);eb.classList.toggle('side',!!(e&&e.k==='giant'&&g.ct>=e.t0));}
