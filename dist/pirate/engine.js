@@ -54,7 +54,7 @@
   const MINI={
     code:{zh:'记密码',en:'Remember the code',n:[4,5],show:[1200,1400],T:[4000,4500]},
     order:{zh:'按顺序点',en:'Tap in order',n:[4,6],T:[3000,3800],cols:4,rows:4},
-    odd:{zh:'找不同',en:'Find the odd one',n:[9,16],T:[3200,3200],d:[18,11]},
+    odd:{zh:'找不同',en:'Find the odd one',n:[9,16],T:[3200,3200],d:[34,22],l:[11,7]},   // hue and lightness apart (2026-12-06: 18° hue alone was invisible in greens/blues)
     swipe:{zh:'滑方向',en:'Swipe the arrows',n:[4,5],T:[4000,4500]}
   };
   const MINI_KINDS=Object.keys(MINI);
@@ -64,7 +64,7 @@
     if(k==='code')g.ans=Array.from({length:n},()=>Math.floor(r()*10));
     else if(k==='order'){const cells=[...Array(M.cols*M.rows).keys()];for(let j=cells.length-1;j>0;j--){const x=Math.floor(r()*(j+1));[cells[j],cells[x]]=[cells[x],cells[j]];}
       g.cells=cells.slice(0,n);g.cols=M.cols;g.rows=M.rows;g.ans=Array.from({length:n},(_,j)=>j+1);}
-    else if(k==='odd'){g.n=n;g.hue=Math.floor(r()*360);g.d=M.d[i]*(r()<0.5?-1:1);g.odd=Math.floor(r()*n);g.ans=g.odd;}
+    else if(k==='odd'){g.n=n;g.hue=Math.floor(r()*360);g.d=M.d[i]*(r()<0.5?-1:1);g.l=M.l[i]*(r()<0.5?-1:1);g.odd=Math.floor(r()*n);g.ans=g.odd;}
     else if(k==='swipe'){g.ans=[];let last=-1;for(let j=0;j<n;j++){let a;do a=Math.floor(r()*4);while(a===last&&r()<0.7);g.ans.push(a);last=a;}}
     return g;
   }

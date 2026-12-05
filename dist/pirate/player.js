@@ -343,7 +343,7 @@
         b.classList.add('got');b.disabled=true;next++;if(next>m.ans.length)endMini(tapped,true);});
     },
     odd(m,el){const cols=Math.round(Math.sqrt(m.n));
-      el.innerHTML=`<p class="mini-tip">哪一个宝箱颜色不一样？</p><div class="odd-grid" style="--cols:${cols}">${Array.from({length:m.n},(_,j)=>`<button class="ochest" data-j="${j}" data-quiet>${miniChest(j===m.odd?m.hue+m.d:m.hue)}</button>`).join('')}</div>`;
+      el.innerHTML=`<p class="mini-tip">哪一个宝箱颜色不一样？</p><div class="odd-grid" style="--cols:${cols}">${Array.from({length:m.n},(_,j)=>`<button class="ochest" data-j="${j}" data-quiet>${(j===m.odd?miniChest(m.hue+m.d,m.l||0):miniChest(m.hue))}</button>`).join('')}</div>`;
       el.querySelectorAll('.ochest').forEach(b=>b.onclick=()=>{if(dDone)return;const j=Number(b.dataset.j),ok=j===m.odd;
         b.classList.add(ok?'got':'bad');if(!ok)el.querySelector(`.ochest[data-j="${m.odd}"]`)?.classList.add('was');endMini(j,ok,ok?'':'是发亮的那个');});
     },
