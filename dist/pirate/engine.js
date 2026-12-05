@@ -1,13 +1,12 @@
 /* 海盗金库 PIRATE VAULT — the rules, shared by the teacher's console (host.js) and the students' phones (player.js).
    Everyone plays alone, each at their own pace. Answer a question; a right answer opens a choice of treasure chests:
-     木箱 wood    — always a little gold, never a loss (the safe choice)
-     金箱 gold    — a lot of gold, gold ×2, or a loss of a quarter or half (the gamble)
-     神秘箱 mystery — a card: steal 20 % from someone, swap gold with someone, lock half your gold in your 保险箱 (safe
-                    for good), set a trap (whoever comes for you next is robbed instead), a magnifier (see inside one chest
-                    next time), some gold, a small loss, nothing
+     木箱 wood / 金箱 gold / 神秘箱 mystery — the same things with the same chances (only the look differs, POOL):
+       some gold, a lot of gold, gold ×2, a loss of 10–50 %, nothing, or a card: steal 20 % from someone, swap gold with
+       someone, lock half your gold in your 保险箱 (safe for good), set a trap (whoever comes for you next is robbed
+       instead), a magnifier (see inside one chest next time)
      皇冠箱 crown — only on a streak: always good
    Three right answers in a row give a fourth chest; every fifth one in a row, a crown chest. A question answered wrong
-   before and right now (订正) opens only two chests (wood and mystery): a first-try right answer is worth more.
+   before and right now (订正) opens only two chests: a first-try right answer is worth more.
    A wrong answer: 3 s wait, the streak is gone, the question comes back three questions later.
    Stealing or swapping is not certain: the victim's phone jumps to a little game of a few seconds (记密码 remember a code,
    按顺序点 tap the coins in order, 找不同 find the odd chest, 滑方向 swipe the arrows; one at random, harder for the
@@ -95,35 +94,30 @@
     return '';
   }
 
-  /* Rolling one chest of a kind (w wood, g gold, m mystery, c crown). */
+  /* Rolling one chest. Wood, gold and mystery all hold the same things with the same chances (2026-12-05, the user:
+     otherwise students learn which colour pays and always pick it) — the colour is only the look. Only the crown
+     chest (every fifth right answer in a row) is special: always something good. */
+  const POOL=[        // [chance %, card]
+    [29,'add'],[11,'big'],[7,'mul'],[9,'lose25'],[4,'lose50'],[3,'lose10'],[8,'none'],
+    [10,'steal'],[4,'swap'],[6,'safe'],[5,'trap'],[4,'mag']];
   function roll(t,u,rnd,swapOff){
-    const r=rnd(),pick=a=>a[Math.floor(rnd()*a.length)];
-    if(t==='w')return {t,k:'add',n:u*pick([2,3,4,5])};
-    if(t==='c')return r<0.5?{t,k:'add',n:u*pick([12,14,16,18,20])}:{t,k:'mul',n:10*u};
-    if(t==='g'){
-      if(r<0.30)return {t,k:'add',n:u*pick([8,10,12,14])};
-      if(r<0.50)return {t,k:'mul',n:4*u};
-      if(r<0.75)return {t,k:'lose',n:0.25};
-      if(r<0.90)return {t,k:'lose',n:0.5};
-      return {t,k:'none'};
-    }
-    // mystery
-    if(r<0.22)return {t,k:'steal'};
-    if(r<0.32)return swapOff?{t,k:'steal'}:{t,k:'swap'};
-    if(r<0.44)return {t,k:'safe'};
-    if(r<0.54)return {t,k:'trap'};
-    if(r<0.62)return {t,k:'mag'};
-    if(r<0.80)return {t,k:'add',n:u*pick([3,4,6,8,10])};
-    if(r<0.90)return {t,k:'lose',n:0.1};
-    return {t,k:'none'};
+    const pick=a=>a[Math.floor(rnd()*a.length)];
+    if(t==='c')return rnd()<0.5?{t,k:'add',n:u*pick([12,14,16,18,20])}:{t,k:'mul',n:10*u};
+    let r=rnd()*100,k='none';for(const [w,x] of POOL){if(r<w){k=x;break;}r-=w;}
+    if(k==='add')return {t,k,n:u*pick([2,3,4,5])};
+    if(k==='big')return {t,k:'add',n:u*pick([8,10,12,14])};
+    if(k==='mul')return {t,k,n:4*u};
+    if(k.startsWith('lose'))return {t,k:'lose',n:Number(k.slice(4))/100};
+    if(k==='swap'&&swapOff)return {t,k:'steal'};
+    return {t,k};
   }
-  /* The chests after a right answer: a corrected answer gets wood + mystery; otherwise wood, gold, mystery (in a random
-     order), a fourth (gold or mystery) on a streak of 3+, a crown on every fifth in a row. */
+  /* The chests after a right answer: three (wood, gold, mystery — only their looks differ) in a random order, a fourth
+     on a streak of 3+, a crown on every fifth in a row; a corrected answer (wrong first) gets only two. */
   function chestKinds(streak,fixed,rnd){
-    if(fixed)return rnd()<0.5?['w','m']:['m','w'];
     const a=['w','g','m'];
-    if(streak>=C.STREAK.MORE)a.push(streak%C.STREAK.CROWN===0?'c':rnd()<0.5?'g':'m');
     for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+    if(fixed)return a.slice(0,2);
+    if(streak>=C.STREAK.MORE){const x=streak%C.STREAK.CROWN===0?'c':['w','g','m'][Math.floor(rnd()*3)];a.splice(Math.floor(rnd()*4),0,x);}
     return a;
   }
   const botValue=(q,ok)=>q.type==='fill'?(ok?(q.accept||[''])[0]:'\u0000'):ok?q.answer:[0];
@@ -191,7 +185,7 @@
       if(ok){p.st.right++;p.st.good.add(i);g.tally.right++;p.streak++;p.best=Math.max(p.best,p.streak);p.queue.push(i);
         const u=unit(g.ct),sw=noSwap(g.ct,g.len),kinds=chestKinds(p.streak,wasWrong,rnd);
         p.bx++;p.box={id:p.bx,cards:kinds.map(t=>roll(t,u,rnd,sw)),peek:-1};
-        if(p.mag>0){p.mag--;const gi=p.box.cards.findIndex(c=>c.t==='g'||c.t==='m');p.box.peek=gi>=0?gi:0;}
+        if(p.mag>0){p.mag--;p.box.peek=Math.floor(rnd()*p.box.cards.length);}
         giantHelp(p);}
       else{p.st.wrong++;p.streak=0;p.wait=g.ct+C.WRONG;p.queue.splice(Math.min(3,p.queue.length),0,i);}
       p.q=p.queue.length?p.queue.shift():-1;p.rs++;p.rk=ok?1:0;
@@ -452,7 +446,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,MINI,MINI_KINDS,miniGame,miniCheck,clamp,rng,pickRoom,lenMs,unit,noSwap,hidden,cardGain,cardText,roll,chestKinds,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,POOL,MINI,MINI_KINDS,miniGame,miniCheck,clamp,rng,pickRoom,lenMs,unit,noSwap,hidden,cardGain,cardText,roll,chestKinds,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.PirateGame=api;

@@ -219,7 +219,7 @@
       <h2 class="pick-title">选一个宝箱 <small>Pick a chest</small></h2>
       ${S.ev?.k==='gold'&&gameNow()>=S.ev.t0&&gameNow()<S.ev.t1?'<p class="gold-note">✨ 黄金时间：金币 ×2</p>':''}
       <div class="chests n${n}">${b.cards.map((c,i)=>{const K=A.KIND[c.t],peek=b.peek===i;
-        return `<button class="chest-btn t-${c.t}${peek?' peeked':''}" data-i="${i}" data-quiet>${A.chest(c.t)}<b>${K.name}</b><small>${K.tip}</small>${peek?`<em class="peek-card">${cardLabel(c)}</em>`:''}</button>`;}).join('')}</div>
+        return `<button class="chest-btn t-${c.t}${peek?' peeked':''}" data-i="${i}" data-quiet>${A.chest(c.t)}${c.t==='c'?`<b>${K.name}</b><small>${K.tip}</small>`:''}${peek?`<em class="peek-card">${cardLabel(c)}</em>`:''}</button>`;}).join('')}</div>
       ${b.peek>=0?'<p class="sub">🔍 放大镜：已经偷看了一个</p>':''}</div>`;
     play.querySelectorAll('.chest-btn').forEach(btn=>btn.onclick=()=>openChest(b,Number(btn.dataset.i),btn));
   }

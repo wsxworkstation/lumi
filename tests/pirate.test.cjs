@@ -29,7 +29,7 @@ test('a right answer opens three chests (wood, gold, mystery); a wrong one waits
   assert.equal(g.input({k:'ans',id:'s0',q:p.q+1,v:[1]}),null,'only the question it was asked');
 });
 
-test('a streak of 3 gives a fourth chest, every fifth a crown; a corrected answer gets only wood and mystery', () => {
+test('a streak of 3 gives a fourth chest, every fifth a crown; a corrected answer gets only two chests', () => {
   const g=started();const p=P(g,'s0');
   const kinds=[];for(let i=0;i<5;i++){right(g,'s0');kinds.push(p.box.cards.map(c=>c.t));}
   assert.equal(kinds[1].length,3);assert.equal(kinds[2].length,4);assert.ok(kinds[4].includes('c'),'crown on the 5th');
@@ -37,10 +37,15 @@ test('a streak of 3 gives a fourth chest, every fifth a crown; a corrected answe
   // a corrected answer
   const g2=started(2,3),r=P(g2,'s0'),q=r.q;wrong(g2,'s0');run(g2,C.WRONG+10);
   while(r.q!==q){right(g2,'s0');}
-  right(g2,'s0');assert.deepEqual(r.box.cards.map(c=>c.t).sort(),['m','w']);
+  right(g2,'s0');assert.equal(r.box.cards.length,2);assert.ok(r.box.cards.every(c=>'wgm'.includes(c.t)));
   // every crown card is good
   const rnd=G.rng(5);for(let i=0;i<200;i++){const c=G.roll('c',20,rnd,false);assert.ok(G.cardGain(c,0,20,false)>0);}
-  for(let i=0;i<200;i++){const c=G.roll('w',20,rnd,false);assert.ok(G.cardGain(c,500,20,false)>0,'wood never loses');}
+  // wood, gold and mystery hold the same things with the same chances (only the look differs)
+  const count=t=>{const r=G.rng(11),n={};for(let i=0;i<6000;i++){const c=G.roll(t,20,r,false);const k=c.k+(c.k==='lose'?c.n:c.k==='add'?(c.n>=160?'+':'-'):'');n[k]=(n[k]||0)+1;}return n;};
+  const W=count('w'),Gd=count('g'),M=count('m');assert.deepEqual(Object.keys(W).sort(),Object.keys(M).sort());
+  for(const k of Object.keys(W)){assert.equal(W[k],Gd[k],k);assert.equal(W[k],M[k],k);}
+  assert.equal(G.POOL.reduce((a,[w])=>a+w,0),100);
+  assert.ok(W.steal>0&&W.swap>0&&W.mul>0&&W['lose0.5']>0,'any chest can steal, swap, double or lose');
 });
 
 test('cards: gold, ×2, losses, the safe and golden time', () => {
