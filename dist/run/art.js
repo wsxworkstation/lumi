@@ -225,7 +225,174 @@
     const g=grid(12,30);rect(g,5,4,2,25,'#5a6988');rect(g,2,1,8,3,'#3a4466');rect(g,3,4,6,2,col);rect(g,3,28,6,1,'#3a4466');
     return outline(g);
   }
-  return {SKINS,INK,FONT,DOOR_COLORS,PW,runner,coin,crate,hurdle,bar,door,booth,finish,wall,tree,cactus,lamp,car,tire,drop,boulder,power,text,grid,rect,outline,
+  /* ---------- 霓虹赛博 neon set (2026-12-06, the user chose this look). Sizes match docs/pixel-dash-art-2.md
+     (about 24 px a metre, so things beside the runner are drawn 1:1). Glow is made of solid rings, no transparency. ---------- */
+  const NI='#0d0221';
+  const NC={ink:NI,deep:'#190a3d',d2:'#2b0f54',d3:'#3d1a78',pur:'#7b2ff7',lil:'#b967ff',pink:'#ff2a6d',pink2:'#ff6ec7',pink3:'#ffb3e6',
+    cyan:'#05d9e8',cyan2:'#01c0d6',teal:'#005678',ice:'#d1f7ff',white:'#ffffff',yel:'#f9c80e',ora:'#ff9f1c',grn:'#39ff14',dgrn:'#1a9c3e',red:'#e43b44',grey:'#5a6988'};
+  FONT['2']=['01110','10001','00001','00010','00100','01000','11111'];
+  FONT['>']=['01000','00100','00010','00001','00010','00100','01000'];
+  function ring(g,c){const o=g.d.slice();for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){if(g.d[y*g.w+x])continue;
+    const n=(i,j)=>i>=0&&j>=0&&i<g.w&&j<g.h&&g.d[j*g.w+i];if(n(x-1,y)||n(x+1,y)||n(x,y-1)||n(x,y+1))o[y*g.w+x]=c;}g.d=o;return g;}
+  function line(g,x0,y0,x1,y1,c,t=1){const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);for(let i=0;i<=n;i++){const x=Math.round(x0+(x1-x0)*i/n),y=Math.round(y0+(y1-y0)*i/n);rect(g,x-(t>>1),y-(t>>1),t,t,c);}}
+  function disc(g,cx,cy,r,c){for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++)if((x-cx)**2+(y-cy)**2<=r*r)put(g,x,y,c);}
+  const NEON_DOOR=['#ff2a6d','#05d9e8','#f9c80e','#39ff14','#b967ff'];
+  const NEON_LITE=['#ffb3e6','#d1f7ff','#ffffff','#d1f7ff','#ffb3e6'];
+  const NEON_DARK=['#7b2ff7','#005678','#ff9f1c','#1a9c3e','#3d1a78'];
+  // a neon tube rectangle: dark ring, colour, light core
+  function tube(g,x,y,w,h,col,lite,t=3){rect(g,x,y,w,t,col);rect(g,x,y+h-t,w,t,col);rect(g,x,y,t,h,col);rect(g,x+w-t,y,t,h,col);
+    const m=t>>1;rect(g,x+m,y+m,w-2*m,1,lite);rect(g,x+m,y+h-1-m,w-2*m,1,lite);rect(g,x+m,y+m,1,h-2*m,lite);rect(g,x+w-1-m,y+m,1,h-2*m,lite);}
+  const neon={
+    door(i,off){
+      const g=grid(40,60),col=off?NC.grey:NEON_DOOR[i%5],lite=off?NC.d3:NEON_LITE[i%5],dark=off?NC.deep:NEON_DARK[i%5];
+      rect(g,5,5,30,54,NC.ink);for(let y=6;y<58;y++)for(let x=6+(y&1);x<34;x+=2)put(g,x,y,NC.deep);
+      tube(g,3,3,34,56,col,lite,3);
+      // the letter, with a glow ring
+      const L=grid(40,60);text(L,'ABCDE'[i%5],12,14,off?NC.d3:col,3);if(!off){ring(L,dark);}
+      for(let k=0;k<L.d.length;k++)if(L.d[k])g.d[k]=L.d[k];
+      if(!off){text(g,'ABCDE'[i%5],12,14,col,3);for(let y=0;y<7;y++)for(let x=0;x<5;x++)if(FONT['ABCDE'[i%5]][y][x]==='1')rect(g,12+x*3,14+y*3,1,1,lite);
+        rect(g,8,50,24,2,dark);rect(g,10,52,20,1,col);}
+      else{line(g,9,12,30,44,NC.pink,3);line(g,30,12,9,44,NC.pink,3);line(g,9,12,30,44,NC.pink3,1);line(g,30,12,9,44,NC.pink3,1);}
+      ring(g,dark);return outline(g,NI);
+    },
+    cube(){
+      const g=grid(36,36),D=6,x0=3,y0=11,w=24,h=22;
+      rect(g,x0,y0,w,h,NC.d2);for(let y=y0+2;y<y0+h;y+=3)rect(g,x0+1,y,w-2,1,NC.deep);
+      for(let o=1;o<=D;o++){rect(g,x0+o,y0-o,w,1,NC.d3);rect(g,x0+w-1+o,y0-o,1,h,NC.pur);}
+      line(g,x0,y0,x0+D,y0-D,NC.cyan);line(g,x0+D,y0-D,x0+w-1+D,y0-D,NC.cyan);line(g,x0+w-1,y0,x0+w-1+D,y0-D,NC.ice);
+      line(g,x0+w-1+D,y0-D,x0+w-1+D,y0+h-1-D,NC.cyan);line(g,x0+w-1,y0+h-1,x0+w-1+D,y0+h-1-D,NC.cyan);
+      line(g,x0,y0,x0+w-1,y0,NC.ice);line(g,x0,y0,x0,y0+h-1,NC.cyan);line(g,x0+w-1,y0,x0+w-1,y0+h-1,NC.cyan);line(g,x0,y0+h-1,x0+w-1,y0+h-1,NC.cyan);
+      line(g,x0+6,y0+15,x0+11,y0+8,NC.pink,2);line(g,x0+11,y0+8,x0+16,y0+15,NC.pink,2);put(g,x0+11,y0+8,NC.pink3);
+      ring(g,NC.teal);return outline(g,NI);
+    },
+    laserLow(){
+      const g=grid(44,22);
+      for(const x of [3,37]){rect(g,x,6,4,15,NC.grey);rect(g,x,6,1,15,NC.ice);rect(g,x,5,4,2,NC.pink);rect(g,x-1,20,6,2,NC.d3);}
+      rect(g,7,9,30,1,NC.pink);rect(g,7,10,30,1,NC.pink3);rect(g,7,11,30,1,NC.white);rect(g,7,12,30,1,NC.pink3);rect(g,7,13,30,1,NC.pink);
+      rect(g,7,8,30,1,NC.pur);rect(g,7,14,30,1,NC.pur);
+      return outline(g,NI);
+    },
+    laserHigh(){
+      const g=grid(44,56);
+      for(const x of [3,37]){rect(g,x,2,4,53,NC.grey);rect(g,x,2,1,53,NC.ice);rect(g,x,17,4,2,NC.yel);rect(g,x,27,4,2,NC.yel);rect(g,x-1,54,6,2,NC.d3);}
+      rect(g,7,18,30,1,NC.ora);rect(g,7,19,30,2,NC.yel);rect(g,7,21,30,1,NC.white);rect(g,7,22,30,2,NC.white);rect(g,7,24,30,2,NC.yel);rect(g,7,26,30,1,NC.ora);
+      for(let x=9;x<35;x+=6)rect(g,x,22,2,2,NC.yel);
+      return outline(g,NI);
+    },
+    hover(i,lit){
+      const CC=[[NC.pink,NC.pur,NC.pink3],[NC.cyan,NC.teal,NC.ice],[NC.yel,NC.ora,NC.white]][i%3],[b,d,l]=CC;
+      const g=grid(46,32);
+      // cabin
+      for(let y=2;y<11;y++){const o=Math.max(0,10-y)>>1;rect(g,10+o,y,26-2*o,1,b);}
+      rect(g,13,4,20,6,NC.ice);rect(g,13,4,20,1,NC.white);rect(g,14,5,4,1,NC.white);rect(g,13,9,20,1,NC.teal);
+      // body
+      rect(g,3,11,40,10,b);rect(g,3,19,40,2,d);rect(g,4,12,38,1,l);
+      rect(g,5,14,7,4,lit?NC.white:NC.ice);rect(g,34,14,7,4,lit?NC.white:NC.ice);
+      if(lit){rect(g,6,15,5,2,NC.yel);rect(g,35,15,5,2,NC.yel);}
+      rect(g,16,15,14,3,NC.ink);for(let x=17;x<30;x+=3)rect(g,x,15,1,3,d);
+      // hover pads and the glow under it (it floats)
+      rect(g,5,21,10,3,NC.d3);rect(g,31,21,10,3,NC.d3);
+      rect(g,6,26,34,1,lit?NC.pink3:NC.pink);rect(g,9,27,28,1,NC.pur);
+      return outline(g,NI);
+    },
+    wheel(f){
+      const g=grid(26,26),cx=12.5,cy=12.5;
+      for(let y=0;y<26;y++)for(let x=0;x<26;x++){const r=Math.hypot(x-cx,y-cy);if(r<=11.2)put(g,x,y,r>9.2?NC.cyan:r>8.2?NC.teal:NC.ink);if(r>9.8&&r<10.6)put(g,x,y,NC.ice);}
+      const a=f*Math.PI/8;for(let k=0;k<3;k++){const b=a+k*2*Math.PI/3;line(g,Math.round(cx),Math.round(cy),Math.round(cx+Math.cos(b)*8),Math.round(cy+Math.sin(b)*8),NC.pink2);}
+      disc(g,cx,cy,2.2,NC.pink);put(g,12,12,NC.white);
+      return outline(g,NI);
+    },
+    pod(){
+      const g=grid(36,36);
+      rect(g,3,4,30,29,NC.grey);rect(g,3,4,30,2,NC.ice);rect(g,3,4,2,29,'#8b9bb4');rect(g,31,4,2,29,NC.d3);rect(g,3,31,30,2,NC.d3);
+      for(let y=7;y<31;y++)rect(g,9,y,2,1,(y>>1)%2?NC.ora:NC.ink),rect(g,25,y,2,1,(y>>1)%2?NC.ora:NC.ink);
+      rect(g,14,13,8,8,NC.ink);rect(g,15,14,6,6,NC.cyan);rect(g,16,15,2,2,NC.white);
+      rect(g,13,1,10,3,NC.d3);rect(g,16,0,4,1,NC.ora);
+      return outline(g,NI);
+    },
+    coin(f){
+      const w=[10,8,5,2,5,8][f%6],g=grid(14,14),x=7-(w>>1);
+      if(w<=2){rect(g,6,1,2,12,NC.ora);rect(g,6,1,1,12,NC.yel);return outline(g,NI);}
+      for(let y=1;y<13;y++){const e=y===1||y===12?1:0;rect(g,x+e,y,w-2*e,1,NC.yel);}
+      rect(g,x+w-2,2,1,10,NC.ora);rect(g,x+1,2,1,10,NC.white);
+      if(w>=8){rect(g,6,4,2,6,NC.ora);rect(g,5,4,4,1,NC.ora);}
+      return outline(g,NI);
+    },
+    power(k){
+      const g=grid(24,24),col={magnet:NC.pink,shield:NC.cyan,rocket:NC.ice,x2:NC.yel}[k]||NC.yel;
+      rect(g,2,2,20,20,NC.deep);tube(g,2,2,20,20,col,NC.white,2);
+      if(k==='magnet'){rect(g,6,6,4,9,NC.pink);rect(g,14,6,4,9,NC.cyan);rect(g,6,14,12,4,NC.grey);rect(g,10,13,4,3,NC.deep);rect(g,6,6,4,2,NC.white);rect(g,14,6,4,2,NC.white);}
+      else if(k==='shield'){for(let y=6;y<18;y++){const w=y<12?12:12-2*(y-11);rect(g,12-(w>>1),y,w,1,NC.cyan);}rect(g,11,6,2,11,NC.teal);put(g,8,8,NC.white);put(g,9,8,NC.white);}
+      else if(k==='rocket'){rect(g,10,5,4,11,NC.white);rect(g,11,4,2,1,NC.white);rect(g,10,9,4,2,NC.cyan);rect(g,8,13,2,4,NC.pink);rect(g,14,13,2,4,NC.pink);rect(g,10,16,4,2,NC.ora);rect(g,11,18,2,1,NC.yel);}
+      else{text(g,'X',5,8,NC.yel,1);text(g,'2',12,8,NC.yel,1);rect(g,5,15,13,1,NC.ora);}
+      return outline(g,NI);
+    },
+    boulder(f){
+      const N=48,g=grid(N,N),cx=23.5,cy=24;
+      for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy);if(r>22)continue;
+        const sh=dx*0.45+dy*0.65;put(g,x,y,r>20.6?NC.ink:sh<-10?NC.grey:sh<0?NC.d3:sh<9?NC.d2:NC.deep);}
+      // glowing magma cracks that turn with the frame
+      const a=f*Math.PI/8;
+      for(let k=0;k<4;k++){const b=a+k*1.57;let x=cx+Math.cos(b)*9,y=cy+Math.sin(b)*9;
+        for(let s2=0;s2<10;s2++){const px=Math.round(x),py=Math.round(y);if(Math.hypot(px-cx,py-cy)<19.5){put(g,px,py,NC.pink);put(g,px+1,py,NC.pur);}x+=Math.cos(b+(s2%2?0.6:-0.6))*1.1;y+=Math.sin(b+(s2%2?0.6:-0.6))*1.1;}}
+      // angry glowing eyes and a jagged mouth
+      for(const [ex,d] of [[15,1],[32,-1]]){rect(g,ex-4,18,9,6,NC.pink);rect(g,ex-3,19,7,4,NC.pink3);rect(g,ex-1,20,3,2,NC.white);
+        for(let i=0;i<10;i++){put(g,ex-5+i,13+((d>0?i:9-i)>>1),NC.ink);put(g,ex-5+i,14+((d>0?i:9-i)>>1),NC.ink);}}
+      for(let i=0;i<16;i++)put(g,16+i,32+(i%4<2?0:1),NC.pink),put(g,16+i,33+(i%4<2?0:1),NC.ink);
+      return outline(g,NI);
+    },
+    palm(){
+      const g=grid(24,56);
+      for(let y=16;y<55;y++){const x=Math.round(12+Math.sin((y-16)/12)*2);rect(g,x-1,y,3,1,(y>>1)%2?NC.pur:NC.lil);}
+      rect(g,8,54,9,2,NC.d3);
+      const fr=[[-11,-4],[-9,4],[-5,-10],[5,-10],[9,4],[11,-4]];
+      for(const [dx,dy] of fr){line(g,12,16,12+dx,16+dy,NC.cyan);line(g,12+dx,16+dy,12+dx+Math.sign(dx)*1,16+dy+3,NC.cyan);}
+      ring(g,NC.teal);rect(g,11,14,3,3,NC.pink);return outline(g,NI);
+    },
+    sign(){
+      const g=grid(24,56);
+      rect(g,11,22,2,33,NC.grey);rect(g,11,22,1,33,NC.ice);rect(g,8,54,8,2,NC.d3);
+      rect(g,2,3,20,18,NC.ink);tube(g,2,3,20,18,NC.pink,NC.pink3,2);
+      text(g,'>',6,8,NC.cyan,1);text(g,'>',11,8,NC.cyan,1);
+      ring(g,NC.pur);return outline(g,NI);
+    },
+    pylon(){
+      const g=grid(20,56);
+      line(g,2,55,10,3,NC.grn);line(g,17,55,10,3,NC.grn);
+      for(let y=12;y<55;y+=8){const w=Math.round((y-3)/52*7.5);line(g,10-w,y,10+w,y,NC.dgrn);}
+      for(let y=12;y<47;y+=8){const w=Math.round((y-3)/52*7.5),w2=Math.round((y+5)/52*7.5);line(g,10-w,y,10+w2,y+8,NC.dgrn);}
+      rect(g,9,1,3,3,NC.white);ring(g,NC.dgrn);return outline(g,NI);
+    },
+    wall(){
+      const g=grid(24,24);rect(g,0,0,24,24,NC.deep);rect(g,0,0,24,1,NC.d3);rect(g,0,0,1,24,NC.d3);
+      rect(g,2,2,20,20,NC.d2);for(let y=3;y<21;y+=4)rect(g,3,y,18,1,NC.deep);put(g,2,2,NC.pur);put(g,21,21,NC.ink);
+      rect(g,18,4,2,2,NC.cyan);return g;
+    },
+    wallTop(){const g=grid(24,6);[NI,NC.teal,NC.cyan,NC.ice,NC.cyan,NC.teal].forEach((c,y)=>rect(g,0,y,24,1,c));return g;},
+    gate(){
+      const g=grid(150,90);
+      for(const x of [4,132]){rect(g,x,30,14,59,NC.d2);rect(g,x,30,2,59,NC.cyan);rect(g,x+12,30,2,59,NC.pur);for(let y=36;y<86;y+=8)rect(g,x+4,y,6,2,NC.pink);}
+      rect(g,10,2,130,32,NC.ink);for(let y=4;y<32;y+=2)rect(g,12,y,126,1,NC.deep);
+      tube(g,10,2,130,32,NC.pink,NC.pink3,3);
+      const Q=grid(150,90);text(Q,'?',68,5,NC.yel,3);ring(Q,NC.ora);for(let k=0;k<Q.d.length;k++)if(Q.d[k])g.d[k]=Q.d[k];text(g,'?',68,5,NC.yel,3);
+      for(const x of [22,112]){text(g,'?',x,12,NC.cyan,2);}
+      return outline(g,NI);
+    },
+    finish(){
+      const g=grid(150,40);
+      for(let y=2;y<38;y++)for(let x=2;x<148;x++)put(g,x,y,(Math.floor(x/6)+Math.floor(y/6))%2?NC.ice:NC.ink);
+      rect(g,38,6,74,28,NC.ink);tube(g,38,6,74,28,NC.pink,NC.pink3,2);
+      const T=grid(150,40);text(T,'FINISH',41,10,NC.yel,2);ring(T,NC.ora);for(let k=0;k<T.d.length;k++)if(T.d[k])g.d[k]=T.d[k];text(g,'FINISH',41,10,NC.yel,2);
+      rect(g,2,1,146,1,NC.cyan);rect(g,2,38,146,1,NC.cyan);
+      return outline(g,NI);
+    },
+    heart(on){
+      const g=grid(9,8),c=on?NC.pink:NC.d3,P=['011011000','111111100','111111100','111111100','011111000','001110000','000100000'];
+      P.forEach((r,y)=>[...r].forEach((b,x)=>{if(b==='1')put(g,x,y,c);}));if(on){put(g,1,1,NC.white);put(g,2,1,NC.pink3);}
+      return outline(g,NI);
+    },
+  };
+  return {SKINS,neon,NC,NEON_DOOR,INK,FONT,DOOR_COLORS,PW,runner,coin,crate,hurdle,bar,door,booth,finish,wall,tree,cactus,lamp,car,tire,drop,boulder,power,text,grid,rect,outline,
     /* browser only: a grid → a canvas */
     canvas(g,doc){const cv=(doc||document).createElement('canvas');cv.width=g.w;cv.height=g.h;const x=cv.getContext('2d');
       g.d.forEach((c,i)=>{if(c){x.fillStyle=c;x.fillRect(i%g.w,(i/g.w)|0,1,1);}});return cv;}};

@@ -19,6 +19,7 @@ function drive(r,{answer=(gi)=>ANS[gi],cloud=(gi,choice)=>choice===ANS[gi],maxMs
   const s=r.s;let t=0;
   r.start();
   while(s.ph!=='end'&&t<maxMs){
+    if(s.ph==='over'){if(!r.revive())break;r.start();}
     if(dodge&&s.ph==='run'){
       const ahead=r.T.obs.filter(o=>!o.hit&&o.z>s.z&&o.z<s.z+14);
       const rowZ=ahead.length?ahead[0].z:null;
@@ -226,9 +227,65 @@ test('a late dodge past a crate is a NICE (+2)', () => {
   const n=r.drain().find(e=>e.k==='nice');assert.ok(n);assert.equal(s.hits,0);assert.equal(s.nices,1);
 });
 
-test('Codex pictures: every file the page asks for is there, and the logo too', () => {
+test('pictures: the runners are there, the neon set is listed, and every neon picture is also drawn in code', () => {
   const src=fs.readFileSync(path.join(root,'dist/run/game.js'),'utf8');
-  const names=[...Array(10).keys()].map(i=>'runner-'+i).concat([...Array(5).keys()].flatMap(i=>['door-'+i,`door-${i}-off`]));
-  const m=src.match(/\['wall','wall-top'[^\]]+\]/);assert.ok(m,'list of pictures in game.js');
-  for(const n of names.concat(eval(m[0]),['logo']))assert.ok(fs.existsSync(path.join(root,'dist/run/img',n+'.png')),n);
+  for(let i=0;i<10;i++)assert.ok(fs.existsSync(path.join(root,'dist/run/img',`runner-${i}.png`)),'runner-'+i);
+  const m=src.match(/\['wall','wall-top'[^\]]+\]/);assert.ok(m,'list of neon pictures in game.js');
+  const names=eval(m[0]);
+  for(const n of ['cube','laser-low','laser-high','hover-0','wheel','pod','coin','boulder','gate','finish','sky-0','palm','sign','pylon'])assert.ok(names.includes(n),n);
+  const doc=fs.readFileSync(path.join(root,'docs/pixel-dash-art-2.md'),'utf8');
+  for(const n of names.filter(n=>!/^(hover|sky|pw)-|wall-top|gate-arm/.test(n)))assert.ok(doc.includes(n),n+' is in the brief for Codex');
+  const N=A.neon,sizes={door:[40,60],cube:[36,36],laserLow:[44,22],laserHigh:[44,56],hover:[46,32],wheel:[26,26],pod:[36,36],coin:[14,14],power:[24,24],
+    palm:[24,56],sign:[24,56],pylon:[20,56],wall:[24,24],wallTop:[24,6],gate:[150,90],finish:[150,40],heart:[9,8]};
+  for(const [k,[w,h]] of Object.entries(sizes)){const g=N[k](k==='power'?'magnet':1,0);assert.equal(g.w,w,k);assert.equal(g.h,h,k);assert.ok(g.d.filter(Boolean).length>20,k+' has pixels');}
+  for(let i=0;i<5;i++){assert.ok(N.door(i,false).d.some(Boolean));assert.ok(N.door(i,true).d.some(Boolean));}
+});
+
+test('three hearts: the boulder catching you costs one, bumps do not; homework GAME OVER keeps the answers and goes on from the last gate', () => {
+  const r=E.createRun({questions:LONG,seed:4}),s=r.s;r.start();
+  assert.equal(s.hearts,C.HEARTS);
+  // run to the first door, answer it, then get caught three times
+  let t=0;while(s.ph!=='choose'&&t<60000){r.tick(16);t+=16;}
+  while(s.slot>0)r.input('left');r.input('go');r.result(true);for(let i=0;i<80;i++)r.tick(16);
+  assert.equal(s.gi,1);assert.equal(s.ph,'run');
+  s.coins=50;const hits0=s.hits;
+  for(let k=0;k<2;k++){s.bd=-0.1;r.tick(16);assert.equal(s.hearts,C.HEARTS-1-k);for(let i=0;i<120;i++)r.tick(16);}
+  assert.equal(s.ph,'run','still running with one heart');
+  s.bd=-0.1;r.tick(16);
+  const ev=r.drain();assert.ok(ev.some(e=>e.k==='over'&&!e.hard));
+  assert.equal(s.ph,'over');assert.equal(s.hearts,0);
+  assert.equal(s.hits,hits0,'a crush is not a bump');
+  const z=s.z;for(let i=0;i<100;i++)r.tick(16);assert.equal(s.z,z,'frozen while GAME OVER shows');
+  assert.ok(r.revive());
+  assert.equal(s.ph,'ready');assert.equal(s.coins,0,'this run\'s coins are gone');assert.equal(s.combo,0);assert.equal(s.hearts,C.HEARTS);
+  assert.equal(s.gi,1,'the answered gate stays answered');assert.equal(s.z,r.T.gates[0].z+C.RESTART);
+  assert.ok(r.T.obs.filter(o=>o.z>s.z).every(o=>!o.hit),'the road ahead is fresh');
+  r.start();for(let i=0;i<100;i++)r.tick(16);assert.ok(s.z>r.T.gates[0].z+C.RESTART,'running again');
+  assert.equal(s.overs,1);
+});
+
+test('challenge runs (a finished practice played again) cannot be revived; five first-try answers in a row give a heart back', () => {
+  const r=E.createRun({questions:LONG,seed:4,hard:true}),s=r.s;r.start();r.tick(16);
+  s.hearts=1;s.bd=-0.1;r.tick(16);
+  assert.equal(s.ph,'over');assert.ok(r.drain().some(e=>e.k==='over'&&e.hard));
+  assert.equal(r.revive(),false,'starts over instead');
+  const r2=E.createRun({questions:LONG,seed:4}),s2=r2.s;
+  drive(r2,{answer:()=>0,cloud:(g,c)=>{if(g===0)s2.hearts=1;return c===0;}});
+  assert.equal(s2.ph,'end');
+  assert.ok(s2.hearts>=2,'got a heart back after 5 in a row: '+s2.hearts);
+});
+
+test('a wrong answer makes the boulder angry: much closer, and it keeps closing in for 3 s after the gate', () => {
+  const r=E.createRun({questions:LONG,seed:4}),s=r.s;r.start();
+  let t=0;while(s.ph!=='choose'&&t<60000){r.tick(16);t+=16;}
+  const bd=s.bd;
+  r.input('right');r.input('go');r.drain();r.result(false);for(let i=0;i<60;i++)r.tick(16);
+  assert.ok(Math.abs(s.bd-Math.max(C.BD_DOOR,bd-C.BD_WRONG))<1e-9);assert.ok(s.angry);
+  const w=r.drain().find(e=>e.k==='wrong');assert.ok(w&&w.bd===s.bd);
+  for(let i=0;i<300;i++)r.tick(16);assert.equal(s.ph,'choose','never caught while thinking');
+  while(s.slot>0)r.input('left');r.input('go');r.result(true);for(let i=0;i<40;i++)r.tick(16);
+  assert.equal(s.ph,'run');assert.ok(s.rage>0);const b1=s.bd;
+  for(let i=0;i<60;i++)r.tick(16);
+  assert.ok(s.bd<b1,'still coming after the gate');
+  for(let i=0;i<200;i++)r.tick(16);assert.ok(s.rage<=0,'calms down after 3 s');
 });

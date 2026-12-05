@@ -406,7 +406,9 @@ end;
 $$;
 
 -- 跑完一次：记最好纪录、加金币。金币有上限；同一份练习两次跑完之间至少隔「题数×2 秒」（最少 10 秒）。
-create or replace function public.lumi_run_finish(p_quiz uuid, p_student text, p_coins int)
+-- p_rank：只有「挑战模式」（做完功课后重玩、会真的输）的成绩进排行榜；第一次做功课那一局只加金币（2026-12-06）
+drop function if exists public.lumi_run_finish(uuid, text, int);
+create or replace function public.lumi_run_finish(p_quiz uuid, p_student text, p_coins int, p_rank boolean default true)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   qz public.lumi_quizzes;
@@ -427,14 +429,14 @@ begin
     raise exception 'LUMI_RUN_TOO_FAST';
   end if;
   before := coalesce(b.best, 0);
-  insert into public.lumi_run_best (quiz_id, student_id, best, runs) values (p_quiz, p_student, c, 1)
+  insert into public.lumi_run_best (quiz_id, student_id, best, runs) values (p_quiz, p_student, case when p_rank then c else 0 end, 1)
     on conflict (quiz_id, student_id) do update set best = greatest(public.lumi_run_best.best, excluded.best),
       runs = public.lumi_run_best.runs + 1, updated_at = now();
   insert into public.lumi_run_wallet (student_id, coins, earned) values (p_student, c, c)
     on conflict (student_id) do update set coins = public.lumi_run_wallet.coins + c,
       earned = public.lumi_run_wallet.earned + c, updated_at = now();
   select * into w from public.lumi_run_wallet x where x.student_id = p_student;
-  return jsonb_build_object('best', greatest(before, c), 'before', before, 'added', c, 'coins', w.coins);
+  return jsonb_build_object('best', case when p_rank then greatest(before, c) else before end, 'before', before, 'added', c, 'coins', w.coins);
 end;
 $$;
 
@@ -493,11 +495,11 @@ $$;
 revoke all on function public.lumi_run_known(text) from public, anon, authenticated;
 revoke all on function public.lumi_quiz_check(uuid, text, int, jsonb) from public;
 revoke all on function public.lumi_run_wallet(text) from public;
-revoke all on function public.lumi_run_finish(uuid, text, int) from public;
+revoke all on function public.lumi_run_finish(uuid, text, int, boolean) from public;
 revoke all on function public.lumi_run_board(uuid, text) from public;
 revoke all on function public.lumi_run_buy(text, int) from public;
 grant execute on function public.lumi_quiz_check(uuid, text, int, jsonb) to anon, authenticated;
 grant execute on function public.lumi_run_wallet(text) to anon, authenticated;
-grant execute on function public.lumi_run_finish(uuid, text, int) to anon, authenticated;
+grant execute on function public.lumi_run_finish(uuid, text, int, boolean) to anon, authenticated;
 grant execute on function public.lumi_run_board(uuid, text) to anon, authenticated;
 grant execute on function public.lumi_run_buy(text, int) to anon, authenticated;

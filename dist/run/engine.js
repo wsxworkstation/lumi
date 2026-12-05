@@ -10,7 +10,15 @@
    (2026-12-05, the user: "no excitement") A giant boulder rolls after you: every bump brings it closer, running clean
    pushes it back; if it catches you it squashes you and takes 20 % of your coins (then you bounce on — still no dying).
    It waits while you think at a door. Also: cars driving at you, tires rolling across, boxes dropping from the sky
-   (their shadow shows first), power-ups (magnet, shield, rocket, ×2), faster after every gate, NICE! for close dodges. */
+   (their shadow shows first), power-ups (magnet, shield, rocket, ×2), faster after every gate, NICE! for close dodges.
+   (2026-12-06, the user: "still not exciting — should you lose?") Three hearts. Being caught by the boulder costs one
+   (bumps do not). A wrong answer makes it angry: it comes much closer and keeps coming for 3 s after the gate.
+   No hearts left = GAME OVER:
+   - homework run (opts.hard false): the coins and the streak of this run are gone, you go again from the last gate you
+     passed with 3 hearts — the answers already right stay handed in, so a slow pair of thumbs never blocks the homework.
+   - challenge run (opts.hard, a finished practice played again): the whole run starts over; only these count on the
+     leaderboard.
+   Five first-try answers in a row give a heart back. */
 (function(root,factory){const G=factory();if(typeof module==='object'&&module.exports)module.exports=G;else root.RunEngine=G;})(this,function(){
   'use strict';
   const C={
@@ -26,13 +34,16 @@
     LANE_V:8,                        // how fast the runner slides sideways (road-width units per second)
     PICK:1.0,                        // a coin is picked up this close (metres along the road)
     BONUS_FIRST:10,BONUS_LATER:3,
-    BD0:7,BD_MAX:12,BD_REC:0.3,BD_HIT:2.6,BD_WRONG:2,BD_DOOR:1.2,   // the boulder: metres behind you; back off per second; closer per bump / wrong door
+    BD0:7,BD_MAX:12,BD_REC:0.3,BD_HIT:2.6,BD_WRONG:2.5,BD_DOOR:1.2,   // the boulder: metres behind you; back off per second; closer per bump / wrong door
     CRUSH:0.2,CRUSH_MS:900,          // caught: lose 20 % of the coins, squashed for 0.9 s
     CAR_K:0.55,CAR_PARK:30,          // a car waits 30 m past its row, then drives at you at 0.55 × your speed (it reaches its row when you do)
     DROP_SEE:22,DROP_LAND:7,DROP_H:9,// a box falls from 9 m when you are 22 m away and lands when you are 7 m away
     TIRE_HZ:0.42,TIRE_W:0.3,         // a tire rolls across the road and back about every 2.4 s; jump over it
     PW_MS:{magnet:6000,rocket:4000,x2:8000},FLY_Y:3,FLY_K:1.3,
     NICE:2,NICE_MS:420,              // a dodge this late is a NICE (+2)
+    HEARTS:3,HEART_COMBO:5,          // three hearts; every 5 first-try answers in a row give one back
+    RAGE_MS:3000,RAGE_V:0.45,        // after a wrong answer the boulder keeps closing in (m/s) for 3 s once you leave the gate
+    RESTART:4,                       // GAME OVER in a homework run: go again from this far past the last gate passed
   };
   const POWERS=['magnet','shield','rocket','x2'];
   const tireX=(o,t)=>{const u=(t/1000*C.TIRE_HZ+o.ph)%1;return (1-Math.abs(2*u-1))*1.8-0.9;};
@@ -99,13 +110,14 @@
 
   /* One run. opts: {questions, seed}. The game asks for answers through events; the page calls result(correct). */
   function createRun(opts){
-    const qs=opts.questions||[];
+    const qs=opts.questions||[],hard=!!opts.hard;
     const T=buildTrack(qs,opts.seed==null?1:opts.seed);
     const s={
       ph:'ready',t:0,z:0,x:0,lane:1,y:0,vy:0,slide:0,hit:0,safe:0,boost:0,v:0,
       gi:0,slot:0,coins:0,combo:0,maxCombo:0,first:0,wrongs:0,hits:0,lost:0,picked:0,
       bounce:0,from:0,pending:null,result:undefined,   // result undefined = the cloud has not answered yet
       bd:C.BD0,crush:0,crushes:0,mag:0,fly:0,x2:0,shield:0,nices:0,powers:0,seen:[-1e9,-1e9,-1e9],niceZ:-1,
+      hearts:C.HEARTS,overs:0,angry:false,rage:0,hard,
     };
     const ev=[];
     const emit=(k,o={})=>ev.push({k,...o});
@@ -116,6 +128,18 @@
     let oi=0,ci=0,pi=0;   // first obstacle / coin / power-up not yet passed
 
     function start(){if(s.ph==='ready'){s.ph='run';s.v=speed();emit('go');}}
+    /* GAME OVER in a homework run: this run's coins and streak are gone, go again from just past the last gate passed. */
+    function revive(){
+      if(s.ph!=='over'||hard)return false;
+      const z=s.gi>0?T.gates[s.gi-1].z+C.RESTART:0;
+      for(const o of T.obs)if(o.z>z)o.hit=false;
+      T.coins=T.coins.filter(c=>!c.air);for(const c of T.coins)if(c.z>z)c.got=false;
+      for(const p of T.pws)if(p.z>z)p.got=false;
+      oi=ci=pi=0;
+      Object.assign(s,{ph:'ready',z,x:laneX(1),lane:1,y:0,vy:0,slide:0,hit:0,safe:0,boost:0,v:0,coins:0,combo:0,
+        bd:C.BD0,crush:0,mag:0,fly:0,x2:0,shield:0,hearts:C.HEARTS,angry:false,rage:0,niceZ:-1});
+      emit('revive',{z});return true;
+    }
     function input(k,arg){
       const g=gate();
       if(s.ph==='run'||s.ph==='stop'){
@@ -152,27 +176,30 @@
       const g=gate();if(!g)return;
       if(s.ph==='booth'){
         if(ok===true)pass(g);
-        else if(ok===false){g.wrong++;s.wrongs++;s.combo=0;s.bd=Math.max(C.BD_DOOR,s.bd-C.BD_WRONG);emit('wrong',{gate:g.i,booth:true});}
+        else if(ok===false){g.wrong++;s.wrongs++;s.combo=0;anger();emit('wrong',{gate:g.i,booth:true,bd:s.bd});}
         return;
       }
       if(s.ph==='dash'||s.ph==='wait'){s.result=ok===true||ok===false?ok:null;if(s.ph==='wait')resolve();}
     }
+    function anger(){s.bd=Math.max(C.BD_DOOR,s.bd-C.BD_WRONG);s.angry=true;}
     function pass(g){
       g.open=true;g.at=s.slot;
-      if(g.wrong===0){s.first++;s.combo++;s.maxCombo=Math.max(s.maxCombo,s.combo);const b=C.BONUS_FIRST*mult();s.coins+=b;s.boost=C.BOOST_MS;emit('right',{gate:g.i,first:true,bonus:b,combo:s.combo});}
+      if(s.angry){s.angry=false;s.rage=C.RAGE_MS;}
+      if(g.wrong===0){s.first++;s.combo++;s.maxCombo=Math.max(s.maxCombo,s.combo);const b=C.BONUS_FIRST*mult();s.coins+=b;s.boost=C.BOOST_MS;emit('right',{gate:g.i,first:true,bonus:b,combo:s.combo});
+        if(s.combo%C.HEART_COMBO===0&&s.hearts<C.HEARTS){s.hearts++;emit('heart',{hearts:s.hearts});}}
       else{s.combo=0;s.coins+=C.BONUS_LATER;emit('right',{gate:g.i,first:false,bonus:C.BONUS_LATER,combo:0});}
       s.gi++;s.ph='run';s.lane=nearLane(s.x);s.pending=null;
     }
     function resolve(){
       const g=gate(),ok=s.result;s.result=undefined;
       if(ok===true){pass(g);return;}
-      if(ok===false){g.off.push(s.pending);g.wrong++;s.wrongs++;s.combo=0;s.bd=Math.max(C.BD_DOOR,s.bd-C.BD_WRONG);emit('wrong',{gate:g.i,choice:s.pending});}
+      if(ok===false){g.off.push(s.pending);g.wrong++;s.wrongs++;s.combo=0;anger();emit('wrong',{gate:g.i,choice:s.pending,bd:s.bd});}
       else emit('neterr',{gate:g.i});
       s.ph='bounce';s.bounce=C.BOUNCE_MS;s.from=s.z;
     }
     function tick(ms){
       const dt=Math.min(ms,50)/1000;s.t+=ms;
-      if(s.ph==='ready'||s.ph==='end')return;
+      if(s.ph==='ready'||s.ph==='end'||s.ph==='over')return;
       s.boost=Math.max(0,s.boost-ms);s.hit=Math.max(0,s.hit-ms);s.safe=Math.max(0,s.safe-ms);s.slide=Math.max(0,s.slide-ms);
       s.crush=Math.max(0,s.crush-ms);s.x2=Math.max(0,s.x2-ms);if(s.ph==='run')s.mag=Math.max(0,s.mag-ms);
       if(s.fly>0&&s.ph==='run'){s.fly-=ms;if(s.fly<=0){s.fly=0;s.vy=0;s.safe=Math.max(s.safe,900);emit('fall');}}
@@ -189,8 +216,9 @@
         let v=speed()*(s.boost>0?C.BOOST:1)*(s.fly>0?C.FLY_K:1)*(s.hit>0?0.5:1)*(s.crush>0?0.55:1);
         s.v+=(v-s.v)*Math.min(1,dt*6);s.z+=s.v*dt;
         // the boulder: backs off while you run clean, catches you if it gets to 0
-        if(s.hit<=0&&s.crush<=0)s.bd=Math.min(C.BD_MAX,s.bd+C.BD_REC*dt);
-        if(s.bd<=0)crush();
+        if(s.rage>0&&s.crush<=0){s.rage-=ms;s.bd-=C.RAGE_V*dt;}
+        else if(s.hit<=0&&s.crush<=0)s.bd=Math.min(C.BD_MAX,s.bd+C.BD_REC*dt);
+        if(s.bd<=0){crush();if(s.ph==='over')return;}
         if(g&&s.z>=g.z-C.LINE-C.SLOW){if(s.fly){s.fly=0;s.vy=0;}s.ph='stop';s.top=s.v;emit('board',{gate:g.i});}
         else if(!g&&s.z>=T.finish){s.z=T.finish;s.ph='end';emit('finish',summary());}
       }else if(s.ph==='stop'){
@@ -213,9 +241,10 @@
       if(s.z>z0)sweep(z0,s.z);
     }
     function crush(){
-      const lose=Math.round(s.coins*C.CRUSH);s.coins-=lose;s.lost+=lose;s.crushes++;
-      s.crush=C.CRUSH_MS;s.safe=Math.max(s.safe,C.CRUSH_MS+900);s.bd=C.BD0;s.slide=0;s.boost=0;
-      emit('crush',{lose});
+      const lose=Math.round(s.coins*C.CRUSH);s.coins-=lose;s.lost+=lose;s.crushes++;s.hearts=Math.max(0,s.hearts-1);
+      s.crush=C.CRUSH_MS;s.safe=Math.max(s.safe,C.CRUSH_MS+900);s.bd=C.BD0;s.slide=0;s.boost=0;s.rage=0;
+      emit('crush',{lose,hearts:s.hearts});
+      if(s.hearts<=0){s.overs++;emit('over',{coins:s.coins,hard,gi:s.gi});s.ph='over';s.v=0;}
     }
     function power(p){
       p.got=true;s.powers++;
@@ -268,8 +297,8 @@
     function nice(o){
       if(o.z===s.niceZ)return;s.niceZ=o.z;s.nices++;s.coins+=C.NICE;emit('nice',{v:C.NICE,what:o.k});
     }
-    function summary(){return {coins:s.coins,first:s.first,gates:T.gates.length,wrongs:s.wrongs,hits:s.hits,lost:s.lost,picked:s.picked,maxCombo:s.maxCombo,ms:s.t,crushes:s.crushes,nices:s.nices,powers:s.powers};}
-    return {C,T,s,ev,start,input,result,tick,summary,gate,mult,speed,enabled,
+    function summary(){return {coins:s.coins,first:s.first,gates:T.gates.length,wrongs:s.wrongs,hits:s.hits,lost:s.lost,picked:s.picked,maxCombo:s.maxCombo,ms:s.t,crushes:s.crushes,nices:s.nices,powers:s.powers,hearts:s.hearts,overs:s.overs,hard};}
+    return {C,T,s,ev,start,revive,input,result,tick,summary,gate,mult,speed,enabled,
       drain(){return ev.splice(0,ev.length);}};
   }
   return {C,rng,hash,laneX,slotX,nearLane,tireX,carZ,dropY,SOLID,POWERS,buildTrack,createRun};
