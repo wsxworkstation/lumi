@@ -31,6 +31,7 @@
     g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
     s.connect(fl);fl.connect(g);g.connect(bus);s.start(t);s.stop(t+d+0.05);}
   const N=n=>440*Math.pow(2,(n-69)/12);
+  const rand=(a,b)=>a+Math.random()*(b-a);
   const coinDing=(t,v=0.22,f=1760)=>{tone(f,t,0.09,{type:'square',v:v*0.5,q:5000});tone(f*1.5,t+0.06,0.28,{type:'square',v:v*0.45,q:6000});};
 
   const FX={
@@ -62,7 +63,14 @@
     reveal:t=>{tone(60,t,0.3,{type:'sine',v:0.4,f2:40});noise(t,0.5,{v:0.22,f:6000,type:'highpass'});tone(N(76),t+0.02,0.4,{type:'square',v:0.08,q:4000});},
     win:t=>{const m=[[67,0],[72,0.15],[76,0.3],[79,0.45],[84,0.6],[79,0.85],[84,1.0]];m.forEach(([n,d])=>tone(N(n),t+d,0.4,{type:'square',v:0.11,q:4000}));
       [48,55,60].forEach(n=>tone(N(n),t+0.6,1.2,{type:'triangle',v:0.15}));for(let i=0;i<8;i++)coinDing(t+0.6+i*0.08,0.09,1800+i*100);noise(t+0.6,1,{v:0.18,f:7000,type:'highpass'});},
-    end:t=>{[72,67,64,60].forEach((n,i)=>tone(N(n),t+i*0.18,0.4,{type:'triangle',v:0.18}));}
+    end:t=>{[72,67,64,60].forEach((n,i)=>tone(N(n),t+i*0.18,0.4,{type:'triangle',v:0.18}));},
+    // the events' big moments (scenes.js)
+    kraken:t=>{tone(N(28),t,2.2,{type:'sawtooth',v:0.32,q:220,f2:N(24)});tone(N(35),t+0.1,2,{type:'sawtooth',v:0.18,q:300});noise(t,2.4,{v:0.22,f:180,type:'lowpass'});
+      for(let i=0;i<9;i++)tone(rand(180,420),t+0.4+i*0.17,0.12,{type:'sine',v:0.12,f2:rand(500,900)});},
+    squeeze:t=>{tone(N(31),t,0.7,{type:'sawtooth',v:0.25,q:260,f2:N(26)});noise(t,0.5,{v:0.25,f:300,f2:120,type:'lowpass'});tone(N(40),t+0.35,0.5,{type:'square',v:0.1,q:400,f2:N(34)});},
+    rise:t=>{noise(t,2.6,{v:0.16,f:300,f2:900,type:'lowpass'});for(let i=0;i<14;i++)tone(rand(220,600),t+i*0.16,0.1,{type:'sine',v:0.1,f2:rand(700,1300)});tone(N(43),t+0.2,2.4,{type:'triangle',v:0.12,f2:N(55)});},
+    splash:t=>{noise(t,0.7,{v:0.4,f:2500,f2:500,type:'lowpass'});noise(t+0.05,0.4,{v:0.2,f:6000,type:'highpass'});tone(N(36),t,0.4,{type:'sine',v:0.25,f2:N(30)});},
+    thunder:t=>{noise(t,0.12,{v:0.45,f:5000,type:'highpass'});noise(t+0.05,2.4,{v:0.4,f:260,f2:70,type:'lowpass'});noise(t+0.5,1.6,{v:0.25,f:160,f2:60,type:'lowpass'});},
   };
   const last={};
   function sfx(name){if(!ctx||!sfxOn())return;const f=FX[name];if(!f)return;const now=ctx.currentTime;if(last[name]&&now-last[name]<0.05)return;last[name]=now;try{f(now+0.01);}catch{}}

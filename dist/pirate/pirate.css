@@ -447,3 +447,73 @@ body.host::before{background-image:url(img/bg-host.webp)}
 .cover-wrap+.brand.has-logo{margin-top:-58px;position:relative}
 .console header.has-logo .logo{display:none}
 .console header #logoChest .logo-img{width:190px;margin:0;animation:none}
+
+/* ── The events' big moments (scenes.js): over everything, never catching a tap ── */
+#scene{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}   /* big screen: inside #stage, over the board, under the event card and big words */
+#scene.sc-phone{z-index:27}   /* phones: under the gold-chest card (28) and the red attack screen (30) */
+#scene *{pointer-events:none}
+.sc-out{opacity:0!important;transition:opacity .7s}
+.sc-dark{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 60%,rgba(20,0,40,.15),rgba(10,0,25,.6));animation:scfade .9s both}
+.sc-phone .sc-dark{background:radial-gradient(ellipse at 50% 50%,rgba(20,0,40,0) 40%,rgba(10,0,25,.5))}
+@keyframes scfade{from{opacity:0}}
+body.sc-rough .stage-body,body.sc-rough #play{animation:rough 1.6s ease-in-out infinite}
+@keyframes rough{25%{transform:translate(-3px,2px) rotate(-.25deg)}75%{transform:translate(3px,-2px) rotate(.25deg)}}
+/* tentacles: placed at their base and turned (.tent), sliding out of the frame (.tent-slide), wriggling (.tent-wig) */
+.tent{position:absolute;width:0;height:0;transform-origin:0 0}
+.tent-slide{position:absolute;left:0;top:0;transition:transform .9s cubic-bezier(.25,1.3,.45,1)}
+.tent-wig{position:absolute;left:0;top:0;transform-origin:0 0;animation:wig 2.4s ease-in-out infinite}
+.tent.grab .tent-wig{animation:wig 0.8s ease-in-out infinite}
+@keyframes wig{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
+.tent-svg{position:absolute;overflow:visible;filter:drop-shadow(0 10px 14px rgba(20,0,30,.45))}
+.sc-phone .tent-svg{filter:none}
+.kr-eye{position:absolute;left:50%;bottom:0;transform:translate(-50%,110%);transition:transform 1.4s cubic-bezier(.3,1.2,.5,1);filter:drop-shadow(0 0 30px rgba(255,170,40,.55))}
+.kr-eye.up{transform:translate(-50%,38%)}
+.sc-phone .kr-eye.up{transform:translate(-50%,52%)}
+.kr-eye .kr-lid{transform-origin:100px 0;animation:krblink 3.2s infinite}
+@keyframes krblink{0%,86%,100%{transform:scaleY(0);opacity:0}88%{opacity:1}90%,94%{transform:scaleY(1);opacity:1}}
+.kr-eye .kr-pupil{transform-origin:100px 78px;animation:look 2.6s ease-in-out infinite}
+@keyframes look{0%,100%{transform:translateX(-14px) scaleX(1)}50%{transform:translateX(14px) scaleX(.8)}}
+.sc-squeeze{animation:squeeze .5s ease-in-out 4!important;box-shadow:0 0 0 4px #c2456e,0 0 30px rgba(194,69,110,.8)!important;z-index:5}
+@keyframes squeeze{50%{scale:1.03 0.8}}
+.sc-coin{position:absolute;left:0;top:0;will-change:transform}.sc-coin img{display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+/* the giant chest */
+.sc-bubbles{position:absolute;inset:0}
+.sc-bubbles i{position:absolute;bottom:-40px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.7),rgba(255,255,255,.08) 60%);animation:bubble linear infinite}
+@keyframes bubble{to{transform:translate(30px,-115vh)}}
+.gc-dark{background:linear-gradient(0deg,rgba(0,30,70,.65),rgba(0,30,70,.1))}
+.gc-chest{position:absolute;left:50%;bottom:0;width:min(420px,46vw);transform:translate(-50%,110%) rotate(-6deg);transition:transform 2.4s cubic-bezier(.2,.9,.3,1),opacity .8s}
+.sc-phone .gc-chest{width:min(240px,62vw)}
+.gc-chest img,.gc-chest svg{width:100%;height:auto;display:block;filter:drop-shadow(0 0 40px rgba(255,210,80,.6))}
+.gc-chest.up{transform:translate(-50%,-38vh) rotate(0);animation:gcbob 1.2s ease-in-out 2.2s infinite}
+@keyframes gcbob{50%{margin-bottom:12px}}
+.gc-chest.away{transform:translate(-50%,-38vh) scale(.2);opacity:0;transition:transform .8s ease-in,opacity .8s}
+.gc-chest.sink{transition:transform 2s ease-in;transform:translate(-50%,120%) rotate(14deg)!important;animation:none}
+.sc-flash{position:absolute;inset:0;animation:flash .9s ease-out forwards}
+.sc-flash.gold{background:radial-gradient(circle,rgba(255,250,200,.95),rgba(255,200,60,.6) 50%,rgba(255,170,0,0))}
+.sc-flash.white{background:rgba(235,245,255,.75);animation-duration:.6s}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+.gc-open{position:absolute;left:50%;top:46%;width:min(440px,50vw);transform:translate(-50%,-50%);animation:gcpop .8s cubic-bezier(.3,1.6,.5,1)}
+.sc-phone .gc-open{width:min(260px,66vw)}
+.gc-open .chest-svg{position:relative;width:100%;height:auto;display:block;filter:drop-shadow(0 0 50px rgba(255,210,80,.8))}
+.gc-burst{position:absolute;inset:-45%;display:grid;place-items:center;animation:spin 6s linear infinite}.gc-burst .fx-img{width:100%}
+@keyframes gcpop{from{transform:translate(-50%,-50%) scale(.2) rotate(-20deg)}}
+/* 黄金时间 */
+.sc-gold{position:absolute;inset:0;animation:scfade 1.2s both}
+.gl-rays{position:absolute;left:50%;top:-60%;width:200vmax;height:200vmax;margin-left:-100vmax;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,226,120,.22) 0 7deg,transparent 7deg 18deg);animation:spin 40s linear infinite;mix-blend-mode:screen;
+  -webkit-mask:radial-gradient(circle,#000 10%,transparent 55%);mask:radial-gradient(circle,#000 10%,transparent 55%)}
+.gl-tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,214,90,.28),rgba(255,170,30,.12) 50%,rgba(255,200,60,.22));mix-blend-mode:overlay}
+.sc-gold i{position:absolute;top:-50px;animation:coinfall2 linear infinite}.sc-gold i img{width:34px;height:34px;filter:drop-shadow(0 0 10px rgba(255,220,100,.9))}
+.sc-phone .sc-gold i img{width:22px;height:22px}
+@keyframes coinfall2{to{transform:translateY(calc(100vh + 100px)) rotate(720deg)}}
+/* the fog of the last 60 s */
+.sc-fog{position:absolute;inset:0;animation:scfade 2.5s both;transition:opacity 1.5s}
+.sc-fog.sc-clear{opacity:0}
+.fg{position:absolute;top:-10%;height:120%;width:70%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(225,232,245,.8),rgba(225,232,245,.4) 45%,transparent 70%)}
+.fg.a{left:-35%;animation:fogL 14s ease-in-out infinite alternate}.fg.b{right:-35%;animation:fogR 17s ease-in-out infinite alternate}
+.fg.c{left:-25%;top:30%;height:80%;animation:fogL 21s ease-in-out infinite alternate-reverse;opacity:.7}.fg.d{right:-25%;top:-20%;height:80%;animation:fogR 12s ease-in-out infinite alternate-reverse;opacity:.6}
+@keyframes fogL{from{transform:translateX(-8%)}to{transform:translateX(22%)}}
+@keyframes fogR{from{transform:translateX(8%)}to{transform:translateX(-22%)}}
+.sc-phone .fg{width:56%;opacity:.75}.sc-phone .fg.a{left:-44%}.sc-phone .fg.b{right:-44%}.sc-phone .fg.c,.sc-phone .fg.d{display:none}
+.fg-dark{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 25%,rgba(5,15,40,.7))}
+.sc-bolt{position:absolute;inset:0;animation:flash .5s steps(3) forwards}
+@media (prefers-reduced-motion:reduce){.tent-wig,.kr-eye .kr-lid,.kr-eye .kr-pupil,body.sc-rough .stage-body,body.sc-rough #play,.gl-rays,.fg{animation:none!important}}

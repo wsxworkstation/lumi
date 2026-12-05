@@ -257,13 +257,14 @@
     }
 
     /* ── Events ── */
-    function startEvent(){
+    function startEvent(force){
       const list=C.EVENT.LIST.filter(k=>k!==g.lastEv&&(k!=='tax'||g.players.size>=C.EVENT.TAX.MIN));
-      const k=list[Math.floor(rnd()*list.length)];g.lastEv=k;
+      const k=C.EVENT.LIST.includes(force)?force:list[Math.floor(rnd()*list.length)];g.lastEv=k;
       const t0=g.ct+C.EVENT.WARN,T=k==='gold'?C.EVENT.GOLD:k==='giant'?C.EVENT.GIANT.T:1500;
       g.ev={k,t0,t1:t0+T,n:k==='giant'?Math.max(C.EVENT.GIANT.MIN,Math.round(g.players.size*C.EVENT.GIANT.PER)):0,got:0,help:new Map(),done:false};
       fx('ev',k,k);
     }
+    g.startEvent=k=>{if(g.ph==='play')startEvent(k);};   // (tests and trying the scenes)
     function giantHelp(p){const e=g.ev;if(!e||e.k!=='giant'||e.done||g.ct<e.t0||g.ct>=e.t1)return;
       e.got++;e.help.set(p.id,(e.help.get(p.id)||0)+1);if(e.got>=e.n)giantOpen();}
     function giantOpen(){const e=g.ev;e.done=true;e.t1=g.ct+3000;const u=unit(g.ct);let total=0;

@@ -178,3 +178,13 @@ test('the four little games: the same seed gives the same game, only the right a
   const m=G.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(p=>p.id==='s1');
   assert.deepEqual([m.def.g,m.def.s,m.def.h],[v.def.g,v.def.s,true]);
 });
+
+test('the events\' big scenes: both pages load scenes.js, it has every scene, the new sounds exist, the teacher can start an event', () => {
+  const dir=path.join(__dirname,'../dist/pirate');
+  for(const f of ['index.html','host.html'])assert.ok(fs.readFileSync(path.join(dir,f),'utf8').includes('./scenes.js?v=__V__'),f);
+  const s=fs.readFileSync(path.join(dir,'scenes.js'),'utf8');
+  for(const k of ['krakenIn','krakenGrab','krakenOut','giantRise','giantOpen','giantSink','gold','fog','clear'])assert.ok(s.includes(k),k);
+  const a=fs.readFileSync(path.join(dir,'audio.js'),'utf8');for(const k of ['kraken','squeeze','rise','splash','thunder'])assert.ok(a.includes(k+':t=>'),k);
+  const css=fs.readFileSync(path.join(dir,'pirate.css'),'utf8');assert.equal((css.match(/@keyframes blink\b/g)||[]).length,1,'one blink animation (the clock and live dot use it)');
+  const g=started(4);g.startEvent('tax');assert.equal(g.ev&&g.ev.k,'tax');
+});

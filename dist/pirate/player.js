@@ -18,6 +18,7 @@
   const myId=()=>me?(me.guest?'g:':'s:')+me.id:'';
   G.pressFeedback();
   const PA=window.PirateAudio;PA?.setup({key:'lumi-pirate-sound',phone:true});
+  const SC=window.PirateScenes;SC?.setup({phone:true,parent:document.getElementById('game'),sfx:k=>G.sfx[k]()});
   const buzz=ms=>{if(navigator.vibrate)try{navigator.vibrate(ms);}catch{}};
   const fmt=n=>Math.round(n).toLocaleString('en-US');
 
@@ -144,6 +145,7 @@
     if(ph==='play'&&was==='count')G.sfx.go();
     if(ph==='end'){reset();if(S.end&&S.end.o!=='stop'){const r=S.end.r.find(x=>x.id===myId());G.sfx[r&&r.rank===1?'win':'end']();}}
     if(ph==='lobby')reset();
+    if(ph==='end'||ph==='lobby')SC?.clear();
   }
 
   /* ── My turn, step by step ──
@@ -390,11 +392,14 @@
         else if(tid===me_){G.sfx.stolen();buzz([150,60,150]);toast(`${nameOf(f.by)} 报仇！拿回 ${fmt(n)} 金币`,'bad');}}
       else if(f.k==='miss'&&f.by===me_)toast('那个人现在偷不到（保护中），机会没了','bad');
       else if(f.k==='safe'&&f.by===me_)toast(`锁进保险箱 ${fmt(f.w)} 🔒`,'good');
-      else if(f.k==='ev'){const E=EVN[f.w];if(E){G.sfx.event();toast(`${E[0]}：${E[1]}（3 秒后）`,'info');}}
+      else if(f.k==='ev'){const E=EVN[f.w];if(E){G.sfx.event();toast(`${E[0]}：${E[1]}（3 秒后）`,'info');}
+        if(f.w==='tax'){SC?.krakenIn();buzz([200,80,200]);}else if(f.w==='giant')SC?.giantRise();}
       else if(f.k==='giant'){const mineS=String(w[1]||'').split(';').map(x=>/^(.*)~(\d+)~(\d+)$/.exec(x)).find(x=>x&&x[1]===me_);
         giantShow(true,mineS?{n:Number(mineS[2]),gold:Number(mineS[3])}:null,Number(f.by)||0);}
       else if(f.k==='giantfail')giantShow(false,null,0,Math.max(0,Number(w[1])-Number(w[0])));
       else if(f.k==='tax'){const tops=String(f.by).split(','),[pot,each,bots]=w;
+        {const gold=$('.h-gold'),sky={getBoundingClientRect:()=>({left:innerWidth/2-20,top:-30,width:40,height:10})};   // the kraken takes from the top three, gives to the bottom five
+         if(tops.includes(me_))SC?.krakenGrab({rows:[gold]});else if(String(bots).split(',').includes(me_))SC?.krakenGrab({rows:[],from:sky,to:[gold]});else SC?.krakenGrab({});}
         if(tops.includes(me_)){G.sfx.lose();toast(`海盗收税：你交了 10%`,'bad');}
         else if(String(bots).split(',').includes(me_)){G.sfx.coin();burst(`收到税金 +${fmt(each)}`,'good');}}
       else if(f.k==='hide'){G.sfx.hide();toast('最后 60 秒：全部是秘密 ❓','info');}
@@ -449,6 +454,7 @@
   }
   function evBar(){
     const e=S.ev,el=$('#evBar'),t=gameNow();let h='';
+    SC?.gold(!!(e&&e.k==='gold'&&t>=e.t0&&t<e.t1&&S.ph==='play'));SC?.fog(S.ph==='play'&&G.hidden(t,S.len));
     if(e&&S.ph==='play'){const E0=EVN[e.k]||['',''],E=[A.evIcon(e.k)+'<b>'+E0[0].replace(/^\S+\s/,'')+'</b>',E0[1]];
       if(t<e.t0)h=`${E[0]} ${Math.ceil((e.t0-t)/1000)} 秒后开始`;
       else if(e.k==='gold')h=`${E[0]} 金币 ×2 · ${Math.max(0,Math.ceil((e.t1-t)/1000))}`;

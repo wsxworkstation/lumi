@@ -12,6 +12,8 @@
   const VER=document.querySelector('meta[name="pirate-version"]')?.content||'';
   G.pressFeedback();
   const PA=window.PirateAudio;let musicVol=0.4;
+  const SC=window.PirateScenes;   // the events' big moments
+  SC?.setup({phone:false,parent:document.getElementById('stage'),sfx:k=>G.sfx[k]()});
   try{const v=localStorage.getItem('lumi-pirate-music-vol');if(v!==null&&Number(v)>=0&&Number(v)<=1)musicVol=Number(v);}catch{}
   PA?.setup({key:'lumi-pirate-host-sound',music:musicVol});
   const game=G.createGame({check:(q,v)=>window.LumiQuiz.check(q,v)});
@@ -213,10 +215,11 @@
       case 'loss':{const [n]=w;if(-Number(n)>=G.unit(game.ct)*8)addFeed(`🌊 ${who(f.by)} 的金币被海浪冲走 <b>${fmt(-n)}</b>`,'');break;}
       case 'try':break;
       case 'safe':if(Number(f.w)>=200)addFeed(`🔒 ${who(f.by)} 把 <b class="gold">${fmt(f.w)}</b> 锁进保险箱`,'');break;
-      case 'ev':{const E=EVS[f.w];if(E){G.sfx.event();}break;}
-      case 'giant':G.sfx.big();addFeed(`🏴‍☠️ <b>巨型宝箱打开了！</b> ${f.by} 个人分到 <b class="gold">${fmt(w[0])}</b> 金币`,'gold');bigWord('巨型宝箱打开了！');confetti();break;
-      case 'giantfail':G.sfx.lose();addFeed(`🏴‍☠️ 巨型宝箱沉下去了（${w[0]}/${w[1]}）`,'');break;
-      case 'tax':{const tops=String(f.by).split(',').map(who).join('、'),[pot,each]=w;G.sfx.tax();addFeed(`⚓ 海盗收税：${tops} 交出 <b class="gold">${fmt(pot)}</b>，最后五名每人 +${fmt(each)}`,'');bigWord('⚓ 海盗收税！');break;}
+      case 'ev':{const E=EVS[f.w];if(E){G.sfx.event();}if(f.w==='tax')SC?.krakenIn();else if(f.w==='giant')SC?.giantRise();break;}
+      case 'giant':G.sfx.big();addFeed(`🏴‍☠️ <b>巨型宝箱打开了！</b> ${f.by} 个人分到 <b class="gold">${fmt(w[0])}</b> 金币`,'gold');bigWord('巨型宝箱打开了！');confetti();SC?.giantOpen();break;
+      case 'giantfail':G.sfx.lose();SC?.giantSink();addFeed(`🏴‍☠️ 巨型宝箱沉下去了（${w[0]}/${w[1]}）`,'');break;
+      case 'tax':{const tops=String(f.by).split(',').map(who).join('、'),[pot,each]=w;G.sfx.tax();addFeed(`⚓ 海盗收税：${tops} 交出 <b class="gold">${fmt(pot)}</b>，最后五名每人 +${fmt(each)}`,'');bigWord('⚓ 海盗收税！');
+        const el=id=>rows.get(id);SC?.krakenGrab({rows:String(f.by).split(',').map(el).filter(Boolean),to:String(w[2]||'').split(',').map(el).filter(Boolean)});break;}
       case 'hide':G.sfx.hide();bigWord('最后 60 秒 · 全部是秘密 ❓');break;
       case 'noswap':addFeed('⏳ 最后 30 秒：不能再交换','');break;
     }
@@ -229,7 +232,7 @@
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   function frame(){
     requestAnimationFrame(frame);
-    if($('#stage').classList.contains('hidden'))return;
+    if($('#stage').classList.contains('hidden')){SC?.clear();return;}
     const g=game,ph=g.ph==='pause'?g.paused:g.ph;
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;onFx(f);}
     const L=G.lenMs(g.len),left=L-g.ct;
@@ -244,7 +247,9 @@
     if(g.ph==='play'){const sec=Math.ceil(left/1000);if(sec<=10&&sec>0&&sec!==lastTick){lastTick=sec;G.sfx[sec<=3?'tock':'tick']();}}
     // events: a countdown, then the event itself
     const e=g.ev,eb=$('#eventBig');let big='';
-    document.body.classList.toggle('golden',!!(e&&e.k==='gold'&&g.ct>=e.t0&&g.ct<e.t1&&ph==='play'));
+    const golden=!!(e&&e.k==='gold'&&g.ct>=e.t0&&g.ct<e.t1&&ph==='play');document.body.classList.toggle('golden',golden);
+    SC?.gold(golden);SC?.fog((g.ph==='play'||g.ph==='pause')&&left<=C.HIDE);
+    if(g.ph==='end'||g.ph==='lobby')SC?.clear();
     if(e&&ph==='play'){const E=EVS[e.k];
       if(g.ct<e.t0)big=`<div class="ev-intro"><i>${A.evIcon(e.k)||E.ico}</i><b>${E.name}</b><em>${Math.ceil((e.t0-g.ct)/1000)}</em><small>${E.tip}</small></div>`;
       else if(e.k==='giant'&&!e.done)big=`<div class="giant">${A.evIcon('giant')}<b>巨型宝箱</b><span class="gbar"><i style="width:${Math.min(100,e.got/e.n*100)}%"></i></span><em>全班答对 ${e.got} / ${e.n} · ${Math.max(0,Math.ceil((e.t1-g.ct)/1000))} 秒</em></div>`;}
