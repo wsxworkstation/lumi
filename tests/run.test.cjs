@@ -1,4 +1,4 @@
-// 像素冲刺 PIXEL DASH: the rules (engine.js), the pictures (art.js) and the cloud functions' prices, without a browser.
+// 霓虹冲刺 NEON DASH (was 像素冲刺): the rules (engine.js), the pictures (art.js) and the cloud functions' prices, without a browser.
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -141,13 +141,27 @@ test('bumps cost 5 coins and slow you down; the dash after a first-try answer ca
   const r3=E.createRun({questions:QS,seed:5});r3.s.combo=2;assert.equal(r3.mult(),1);r3.s.combo=3;assert.equal(r3.mult(),2);r3.s.combo=6;assert.equal(r3.mult(),3);
 });
 
-test('pixel art: every skin draws every frame; the shop prices match the cloud', () => {
+/* a canvas 2D context that accepts every call (the drawings run in Node; it counts what was drawn and checks numbers) */
+function fakeCtx(){
+  const st={calls:0,bad:0};
+  const grad={addColorStop(o,c){if(!(o>=0&&o<=1))st.bad++;}};
+  const ctx=new Proxy({},{get(t,k){if(k==='st')return st;if(k in t)return t[k];
+    if(/^create(Linear|Radial)Gradient$/.test(k))return (...a)=>{if(a.some(v=>!Number.isFinite(v)))st.bad++;return grad;};
+    return (...a)=>{st.calls++;if(a.some(v=>typeof v==='number'&&!Number.isFinite(v)))st.bad++;};},
+    set(t,k,v){t[k]=v;return true;}});
+  return ctx;
+}
+test('smooth neon drawings: every skin in every pose, every thing on the road, the boulder and coins; the shop prices match the cloud', () => {
   assert.equal(A.SKINS.length,10);
-  for(const k of A.SKINS)for(const f of ['a','b','jump','slide']){
-    const g=A.runner(k.id,f);assert.equal(g.w,18);assert.equal(g.h,27);
-    assert.ok(g.d.filter(Boolean).length>150,`skin ${k.id} ${f} has a body`);
+  for(const k of A.SKINS)for(const pose of ['run','jump','fall','slide','flat'])for(const ph of [0,1,2.5,4]){
+    const g=fakeCtx();A.runner(g,k.id,{x:100,y:200,k:60,pose,ph,lean:ph>2?0.7:-0.5,t:ph*500});
+    assert.ok(g.st.calls>40,`skin ${k.id} ${pose} draws a body`);assert.equal(g.st.bad,0,`skin ${k.id} ${pose}: no NaN`);
   }
-  for(let i=0;i<5;i++){assert.ok(A.door(i,false).d.some(Boolean));assert.ok(A.door(i,true).d.some(Boolean));}
+  const args={door:[[0,0],[1,0],[2,0],[3,0],[4,0],[2,1]],hover:[[0,0],[1,1],[2,0]],power:[['magnet'],['shield'],['rocket'],['x2']]};
+  assert.deepEqual(Object.keys(A.BOX).sort(),Object.keys(A.P).sort(),'every thing has a box and a drawing');
+  for(const name of Object.keys(A.P))for(const a of args[name]||[[]]){const g=fakeCtx();A.P[name](g,40,...a);assert.ok(g.st.calls>5,name+' draws');assert.equal(g.st.bad,0,name+': no NaN');}
+  for(const hot of [false,true]){const g=fakeCtx();A.boulder(g,200,600,150,1.3,500,hot);assert.ok(g.st.calls>50);assert.equal(g.st.bad,0);}
+  for(const sp of [0,1.57,3]){const g=fakeCtx();A.coin(g,10,10,8,sp);assert.equal(g.st.bad,0);}
   const sql=fs.readFileSync(path.join(root,'supabase/setup.sql'),'utf8');
   const m=sql.match(/prices int\[\] := array\[([\d,]+)\]/);assert.ok(m,'price list in setup.sql');
   assert.deepEqual(m[1].split(',').map(Number),A.SKINS.map(k=>k.price));
@@ -227,18 +241,15 @@ test('a late dodge past a crate is a NICE (+2)', () => {
   const n=r.drain().find(e=>e.k==='nice');assert.ok(n);assert.equal(s.hits,0);assert.equal(s.nices,1);
 });
 
-test('pictures: the runners are there, the neon set is listed, and every neon picture is also drawn in code', () => {
+test('pictures: the optional Codex pictures listed in game.js are all in the brief, and each has a drawing in code', () => {
   const src=fs.readFileSync(path.join(root,'dist/run/game.js'),'utf8');
-  for(let i=0;i<10;i++)assert.ok(fs.existsSync(path.join(root,'dist/run/img',`runner-${i}.png`)),'runner-'+i);
-  const m=src.match(/\['wall','wall-top'[^\]]+\]/);assert.ok(m,'list of neon pictures in game.js');
-  const names=eval(m[0]);
-  for(const n of ['cube','laser-low','laser-high','hover-0','wheel','pod','coin','boulder','gate','finish','sky-0','palm','sign','pylon'])assert.ok(names.includes(n),n);
-  const doc=fs.readFileSync(path.join(root,'docs/pixel-dash-art-2.md'),'utf8');
-  for(const n of names.filter(n=>!/^(hover|sky|pw)-|wall-top|gate-arm/.test(n)))assert.ok(doc.includes(n),n+' is in the brief for Codex');
-  const N=A.neon,sizes={door:[40,60],cube:[36,36],laserLow:[44,22],laserHigh:[44,56],hover:[46,32],wheel:[26,26],pod:[36,36],coin:[14,14],power:[24,24],
-    palm:[24,56],sign:[24,56],pylon:[20,56],wall:[24,24],wallTop:[24,6],gate:[150,90],finish:[150,40],heart:[9,8]};
-  for(const [k,[w,h]] of Object.entries(sizes)){const g=N[k](k==='power'?'magnet':1,0);assert.equal(g.w,w,k);assert.equal(g.h,h,k);assert.ok(g.d.filter(Boolean).length>20,k+' has pixels');}
-  for(let i=0;i<5;i++){assert.ok(N.door(i,false).d.some(Boolean));assert.ok(N.door(i,true).d.some(Boolean));}
+  const m=src.match(/HD_FILES=(\[[^\]]+\])/);assert.ok(m,'list of pictures in game.js');
+  const names=eval(m[1]);
+  const doc=fs.readFileSync(path.join(root,'docs/neon-dash-art.md'),'utf8');
+  for(const n of names)assert.ok(doc.includes(n),n+' is in the brief for Codex');
+  const draws={'laser-low':'laserLow','laser-high':'laserHigh'};
+  for(const n of names.filter(n=>!/^sky-/.test(n))){const k=draws[n]||n.replace(/^pw-.*/,'power').replace(/^hover-\d/,'hover');assert.ok(A.P[k],n+' is drawn in code too');}
+  assert.ok(!/Press\+Start/.test(fs.readFileSync(path.join(root,'dist/run/index.html'),'utf8')),'no pixel font');
 });
 
 test('three hearts: the boulder catching you costs one, bumps do not; homework GAME OVER keeps the answers and goes on from the last gate', () => {

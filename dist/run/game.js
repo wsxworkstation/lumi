@@ -1,4 +1,4 @@
-/* 像素冲刺 PIXEL DASH: the student's page. Opened from 线上练习 (quiz.html) as run/?quiz=ID; run/?demo plays sample
+/* 霓虹冲刺 NEON DASH (was 像素冲刺 PIXEL DASH): the student's page. Opened from 线上练习 (quiz.html) as run/?quiz=ID; run/?demo plays sample
    questions without the cloud (for the teacher to try).
    - Homework mode (not finished yet): every door / booth answer goes to lumi_quiz_answer, exactly like the normal page,
      so finishing the run hands the homework in (the teacher's app marks it 已交 / 迟交 and sees the wrong counts).
@@ -83,97 +83,110 @@
     },
   };
 
-  /* ---------------- pictures ---------------- */
-  const pic={};
-  /* 霓虹赛博 neon look (2026-12-06, the user picked it after "画面有点丑"). The runners are Codex's first set (img/runner-N,
-     12 frames of 32×48, feet at 16,46). Everything else is Codex's neon set in img/neon/ (docs/pixel-dash-art-2.md) when
-     it arrives; until then (or if a file does not load) art.js draws the neon version. Sheets are a row of frames. */
-  const NEON_FILES=[...Array(5).keys()].flatMap(i=>['door-'+i,`door-${i}-off`]).concat(
-    ['wall','wall-top','gate','gate-arm','finish','cube','laser-low','laser-high','hover-0','hover-1','hover-2','wheel','pod','coin','boulder',
-     'pw-magnet','pw-shield','pw-rocket','pw-x2','rocket-pack','shield-bubble','sky-0','sky-1','sky-2','palm','sign','pylon']);
-  const ART_FILES=[...Array(10).keys()].map(i=>'runner-'+i).concat(['rocket-pack','shield-bubble'],NEON_FILES.map(n=>'neon/'+n));
-  const ART={},VER=document.querySelector('meta[name="run-version"]')?.content||'';
-  for(const n of ART_FILES){const im=new Image();im.onload=()=>{ART[n]=im;for(const k in pic)delete pic[k];if(n.startsWith('neon/sky-'))skyPic=null;};im.src=`./img/${n}.png?v=${VER}`;}
-  const NA=n=>ART['neon/'+n]||null;                   // a neon picture, if it is there
-  /* Pixels stay square and even: a picture beside the runner is drawn 1:1 (or 2×, 3×…); only far things are shrunk. */
-  function snapW(w,nat,down){const k=w/nat;if(k<0.8)return w;return nat*Math.max(1,down?Math.floor(k+0.05):Math.round(k));}
-  // draw frame i of a sheet whose frames are fw wide, wm metres wide, standing on p (anchor: the row of the feet)
-  function sheetFrame(img,i,fw,p,wm,foot){const fh=img.height,w=Math.max(1,Math.round(snapW(wm*p.s,fw))),h=Math.round(w*fh/fw);if(w>W*3)return null;
-    g2.drawImage(img,i*fw,0,fw,fh,Math.round(p.x-w/2),Math.round(p.y-h*(foot??fh)/fh),w,h);return {w,h};}
-  const FILE={cube:'cube',laserLow:'laser-low',laserHigh:'laser-high',pod:'pod',finish:'finish',wall:'wall',wallTop:'wall-top',gate:'gate',
-    'deco-palm':'palm','deco-sign':'sign','deco-pylon':'pylon'};
-  const fileFor=k=>FILE[k]||(/^door(\d)(x?)$/.test(k)?`door-${k[4]}${k[5]?'-off':''}`:/^pw-/.test(k)?k:null);
-  const sprite=(k,make)=>pic[k]||(pic[k]=NA(fileFor(k))||A.canvas(make()));
-  const N=A.neon;
-  const runnerPic=(skin,f)=>sprite(`r${skin}${f}`,()=>A.runner(skin,f));
-  const RUN_FRAME={a:0,m:1,b:3,jump:6,fall:7,slide:8,L:9,R:10,flat:11};   // frame numbers in Codex's runner sheet
-  const RW=1.35;   // a runner frame (32 px) is 1.35 m wide on the road
-  const PWC={magnet:'#ff2a6d',shield:'#05d9e8',rocket:'#d1f7ff',x2:'#f9c80e'};
-  /* three neon sceneries, fixed per practice: ground, grid lines (near / far), road, road edge (+ glow), lane marks
-     (Codex's colours from design-samples/pixel-dash-neon-2026-12-06/notes.txt, to match the sky pictures) */
+  /* ---------------- pictures ----------------
+     平滑霓虹 smooth neon (2026-12-06, the user: "can it be not pixel?"). Everything is drawn in code (art.js). A thing on
+     the road is painted once at the size it is needed (sizes go up in steps of 12 %) and that picture is reused.
+     Pictures from Codex (img/hd/, docs/neon-dash-art.md) are used instead when they are there. */
+  const VER=document.querySelector('meta[name="run-version"]')?.content||'';
+  const HD_FILES=['sky-0','sky-1','sky-2','cube','laser-low','laser-high','hover-0','hover-1','hover-2','wheel','pod',
+    'pw-magnet','pw-shield','pw-rocket','pw-x2','palm','sign','pylon','gate','finish'];
+  const HD_HAVE=[];   // the ones Codex has delivered into img/hd/ (only these are downloaded)
+  const HD={};
+  for(const n of HD_HAVE){const im=new Image();im.onload=()=>{HD[n]=im;pic.clear();if(n.startsWith('sky-'))skyPic=null;};im.src=`./img/hd/${n}.png?v=${VER}`;}
+  const HD_NAME={cube:'cube',laserLow:'laser-low',laserHigh:'laser-high',hover:a=>'hover-'+a[0],wheel:'wheel',pod:'pod',power:a=>'pw-'+a[0],palm:'palm',sign:'sign',pylon:'pylon',gate:'gate',finish:'finish'};
+  const hdFor=(name,args)=>{const f=HD_NAME[name];if(!f)return null;if(name==='hover'&&args[1])return null;return HD[typeof f==='function'?f(args):f]||null;};
+  const pic=new Map();
+  /* the picture of thing `name` (art.js P[name], with args) for k CSS pixels per metre */
+  function spr(name,args,k){
+    let b=Math.round(Math.log(Math.max(0.05,k))/Math.log(1.12));
+    const [bw,bh]=A.BOX[name],pad=A.PAD;
+    while(b>0&&(bw+2*pad)*Math.pow(1.12,b)*dpr>2048)b--;
+    const key=name+'|'+args.join()+'|'+b+'|'+dpr;let c=pic.get(key);if(c)return c;
+    const u=Math.pow(1.12,b)*dpr;
+    c=document.createElement('canvas');c.width=Math.max(1,Math.ceil((bw+2*pad)*u));c.height=Math.max(1,Math.ceil((bh+2*pad)*u));
+    const g=c.getContext('2d');g.scale(c.width/(bw+2*pad),c.height/(bh+2*pad));g.translate(pad,pad);
+    A.P[name](g,u,...args);
+    if(pic.size>1200)pic.clear();pic.set(key,c);return c;
+  }
+  /* draw thing `name` standing on p (anchor: 1 = its bottom on p, 0.5 = its middle), sc × its box size; returns its box */
+  function put(name,args,p,sc=1,anchor=1){
+    const [bw,bh]=A.BOX[name],k=p.s*sc,w=bw*k,h=bh*k;if(w>W*4||w<0.5)return null;
+    const x=p.x-w/2,y=p.y-bh*anchor*k,pd=A.PAD*k;   // a Codex picture has the same margin around it as ours
+    g2.drawImage(hdFor(name,args)||spr(name,args,k),x-pd,y-pd,w+2*pd,h+2*pd);
+    return {x,y,w,h};
+  }
+  const PWC=A.PWC;
+  const rgba=(hex,a)=>{const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`;};
+  /* three neon sceneries, fixed per practice: sky colours (top → horizon), ground (far → near), grid lines, road,
+     road edge, lane marks, horizon glow, roadside thing */
   const THEMES=[
-    {name:'sunset',sky:['#0d0221','#190a3d','#2b0f54','#3d1a78','#7b2ff7','#b967ff','#ff6ec7'],ground:'#190a3d',grid:'#ff2a6d',gridFar:'#7b2ff7',road:['#0d0221','#120430'],edge:'#05d9e8',edgeGlow:'#005678',lane:'#ff6ec7',horizon:'#ff6ec7',deco:'palm',speed:'#ff6ec7'},
-    {name:'city',sky:['#0d0221','#0d0221','#190a3d','#2b0f54','#3d1a78','#7b2ff7'],ground:'#2b0f54',grid:'#01c0d6',gridFar:'#005678',road:['#0d0221','#120430'],edge:'#ff6ec7',edgeGlow:'#7b2ff7',lane:'#05d9e8',horizon:'#05d9e8',deco:'sign',speed:'#05d9e8'},
-    {name:'grid',sky:['#0d0221','#0d0221','#190a3d','#190a3d','#2b0f54','#3d1a78'],ground:'#190a3d',grid:'#1a9c3e',gridFar:'#2b0f54',road:['#2b0f54','#301160'],edge:'#39ff14',edgeGlow:'#1a9c3e',lane:'#05d9e8',horizon:'#39ff14',deco:'pylon',speed:'#39ff14'},
+    {name:'sunset',sky:['#0d0221','#2b0f54','#7b2ff7','#ff6ec7','#ffb3a6'],ground:['#3d1a78','#120430'],grid:'#ff2a6d',road:['#0d0221','#1a0838'],edge:'#05d9e8',lane:'#ff6ec7',horizon:'#ff6ec7',deco:'palm',speed:'#ff6ec7'},
+    {name:'city',sky:['#05010f','#0d0221','#2b0f54','#5b2aa8','#b967ff'],ground:['#2b0f54','#0d0221'],grid:'#01c0d6',road:['#0a0119','#170735'],edge:'#ff6ec7',lane:'#05d9e8',horizon:'#05d9e8',deco:'sign',speed:'#05d9e8'},
+    {name:'grid',sky:['#05010f','#0d0221','#190a3d','#2b0f54','#1a6b5a'],ground:['#0f3a3a','#05010f'],grid:'#39ff14',road:['#0d0221','#1c0b3a'],edge:'#39ff14',lane:'#05d9e8',horizon:'#39ff14',deco:'pylon',speed:'#39ff14'},
   ];
   let theme=THEMES[0];
+  document.fonts?.load?.('900 100px Orbitron').then(()=>pic.clear()).catch(()=>{});
 
   /* ---------------- screen size ----------------
-     About 144 game pixels across, and each one is a whole number of the phone's real pixels (2.625× phones too), so
-     every pixel is the same size. F is fixed: 1 m beside the runner ≈ 24 px, the size the pictures are drawn at. */
-  let W=144,H=300,PX=2,HY0=90,F=100,CH0=6,skyPic=null,cssW=0,cssH=0;
-  const CAMD=4.2;
+     Drawn at the phone's real resolution (at most 2×; lower if the phone is slow). Lengths are in CSS pixels;
+     U = CSS pixels per 1/144 of the column, so F (1 m beside the runner) stays the same share of the screen. */
+  let W=400,H=700,U=2.7,F=270,HY0=210,CH0=6,dpr=1,qual=1,skyPic=null;
+  const PX=1,CAMD=4.2;
   function resize(){
-    const vw=innerWidth,vh=innerHeight,dpr=window.devicePixelRatio||1;
-    const colW=Math.min(vw,Math.round(vh*0.75)),P=Math.max(1,Math.floor(colW*dpr/144));
-    W=Math.round(colW*dpr/P);H=Math.ceil(vh*dpr/P);PX=P/dpr;
-    cv.width=W;cv.height=H;cv.style.width=W*PX+'px';cv.style.height=H*PX+'px';
-    cssW=W*PX;cssH=H*PX;
-    HY0=Math.round(H*0.30);F=100;CH0=(H*0.86-HY0)*CAMD/F;
-    g2.imageSmoothingEnabled=false;
-    skyPic=null;gcCache=null;
+    const vw=innerWidth,vh=innerHeight;dpr=Math.max(0.75,Math.min(2,window.devicePixelRatio||1)*qual);
+    W=Math.min(vw,Math.round(vh*0.75));H=vh;U=W/144;
+    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+'px';cv.style.height=H+'px';
+    HY0=Math.round(H*0.30);F=100*U;CH0=(H*0.86-HY0)*CAMD/F;
+    skyPic=null;gcCache=null;pic.clear();
   }
+  /* the sky: drawn once per screen size */
   function makeSky(){
-    const h=Math.round(H*0.62),c=document.createElement('canvas');c.width=W;c.height=h;const x=c.getContext('2d');
-    const r=E.rng(7),R=(a,b)=>a+Math.floor(r()*(b-a+1)),fill=(col,X,Y,w,hh)=>{x.fillStyle=col;x.fillRect(X,Y,w,hh);};
-    const sky=NA('sky-'+THEMES.indexOf(theme));
-    if(sky){const t=document.createElement('canvas').getContext('2d');t.canvas.width=1;t.canvas.height=1;t.drawImage(sky,0,0,1,1,0,0,1,1);const d=t.getImageData(0,0,1,1).data;
-      fill(`rgb(${d[0]},${d[1]},${d[2]})`,0,0,W,h);const x0=Math.round((W-sky.width)/2);for(let px=x0-Math.ceil(Math.max(0,x0)/sky.width)*sky.width;px<W;px+=sky.width)x.drawImage(sky,px,h-sky.height);skyPic=c;return;}   // centred: the sun / planet is in the middle
-    // colour bands, dithered where they meet
-    const band=h/theme.sky.length;
-    theme.sky.forEach((col,i)=>{const y0=Math.floor(i*band);fill(col,0,y0,W,Math.ceil(band)+1);
-      if(i){x.fillStyle=theme.sky[i-1];for(let px=0;px<W;px+=2){x.fillRect(px+(y0%2),y0,1,1);x.fillRect(px+1-(y0%2),y0+2,1,1);}}});
+    const h=Math.round(H*0.62),c=document.createElement('canvas');c.width=Math.round(W*dpr);c.height=Math.round(h*dpr);
+    const x=c.getContext('2d');x.scale(dpr,dpr);
+    const r=E.rng(7),ti=THEMES.indexOf(theme),hd=HD['sky-'+ti];
+    x.fillStyle=A.lin(x,0,0,0,h,theme.sky);x.fillRect(0,0,W,h);
+    if(hd){const k=Math.max(W/hd.width,h/hd.height);x.drawImage(hd,(W-hd.width*k)/2,h-hd.height*k,hd.width*k,hd.height*k);skyPic=c;return;}
     // stars
-    for(let i=0;i<(theme.name==='sunset'?26:60);i++){const sx=R(0,W-1),sy=R(Math.floor(h*0.3),Math.floor(h*(theme.name==='sunset'?0.6:0.85)));fill(r()<0.2?'#05d9e8':'#ffffff',sx,sy,1,1);if(r()<0.08){fill('#d1f7ff',sx-1,sy,3,1);fill('#d1f7ff',sx,sy-1,1,3);}}
-    const ridge=(base,amp,step,col,edge,wire)=>{   // a wireframe mountain range standing on the horizon
-      let px=-step,py=h-base,pts=[];for(;px<=W+step;px+=step){pts.push([px,h-base-R(0,amp)]);}
-      for(let i=0;i<pts.length-1;i++){const [x0,y0]=pts[i],[x1,y1]=pts[i+1];
-        for(let X=x0;X<x1;X++){const Y=Math.round(y0+(y1-y0)*(X-x0)/(x1-x0));fill(col,X,Y,1,h-Y);fill(edge,X,Y,1,1);}
-        if(wire){x.fillStyle=wire;for(let Y=y0+3;Y<h;Y+=3)x.fillRect(x0,Y,1,1);}}};
+    for(let i=0;i<(theme.name==='sunset'?40:90);i++){const sx=r()*W,sy=h*(0.3+r()*(theme.name==='sunset'?0.35:0.6)),s=r()<0.1?1.6:0.5+r()*0.8;
+      x.globalAlpha=0.35+r()*0.65;x.fillStyle=r()<0.2?'#05d9e8':'#ffffff';x.beginPath();x.arc(sx,sy,s,0,Math.PI*2);x.fill();}
+    x.globalAlpha=1;
+    const ridge=(base,amp,step,fill,edge,wire)=>{   // a mountain range standing on the horizon, glowing along the top
+      const pts=[];for(let px=-step;px<=W+step;px+=step*(0.7+r()*0.6))pts.push([px,h-base-r()*amp]);
+      x.beginPath();x.moveTo(-10,h);pts.forEach(p=>x.lineTo(p[0],p[1]));x.lineTo(W+10,h);x.closePath();x.fillStyle=fill;x.fill();
+      if(wire){x.save();x.clip();x.strokeStyle=rgba(wire,0.35);x.lineWidth=0.7;x.beginPath();for(let y=h-2;y>h-base-amp;y-=4)x.moveTo(0,y),x.lineTo(W,y);for(const p of pts){x.moveTo(p[0],p[1]);x.lineTo(p[0]+(p[0]-W/2)*0.3,h);}x.stroke();x.restore();}
+      x.save();x.shadowColor=edge;x.shadowBlur=8;x.strokeStyle=edge;x.lineWidth=1.4;x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();x.restore();};
     if(theme.name==='sunset'){
       // a striped synthwave sun sinking behind the hills
-      const sr=Math.round(W*0.2),cx=Math.round(W/2),cy=h-Math.round(sr*0.35),cols=['#f9c80e','#ff9f1c','#ff6ec7','#ff2a6d'];
-      for(let j=-sr;j<=sr;j++){const y=cy+j;if(y>=h)break;const t=(j+sr)/(2*sr);
-        if(t>0.45){const k=(t-0.45)/0.55,gap=1+Math.floor(k*4),per=6;if(((y-cy)%per+per)%per<gap*0.7)continue;}
-        const w=Math.round(Math.sqrt(sr*sr-j*j));fill(cols[Math.min(3,Math.floor(t*4))],cx-w,y,w*2,1);}
-      ridge(4,Math.round(h*0.16),9,'#190a3d','#ff2a6d','#7b2ff7');
+      const sr=W*0.25,cx=W/2,cy=h-sr*0.32;
+      const gl=x.createRadialGradient(cx,cy,sr*0.6,cx,cy,sr*2.2);gl.addColorStop(0,'rgba(255,110,199,.55)');gl.addColorStop(1,'rgba(255,110,199,0)');x.fillStyle=gl;x.fillRect(0,0,W,h);
+      x.save();x.beginPath();x.arc(cx,cy,sr,0,Math.PI*2);x.clip();x.fillStyle=A.lin(x,0,cy-sr,0,cy+sr*0.4,['#fff4b8','#f9c80e','#ff9f1c','#ff2a6d']);
+      let y=cy-sr;x.fillRect(cx-sr,y,sr*2,sr*0.9);y+=sr*0.9;for(let k=0;y<h;k++){const gap=sr*(0.03+k*0.025),bar=sr*0.13;y+=gap;x.fillRect(cx-sr,y,sr*2,bar);y+=bar;}
+      x.restore();
+      ridge(h*0.02,h*0.12,W*0.09,'#190a3d','#ff2a6d','#7b2ff7');
     }else if(theme.name==='city'){
       // a moon, then two rows of skyscrapers with lit windows and neon signs
-      const mx=Math.round(W*0.22),my=Math.round(h*0.6),mr=Math.round(W*0.06);for(let j=-mr;j<=mr;j++){const w=Math.round(Math.sqrt(mr*mr-j*j));fill('#ffb3e6',mx-w,my+j,w*2,1);}fill(theme.sky[1],mx+2,my-mr,mr,mr*2);
-      for(const [col,lo,hi,lit] of [['#2b0f54',0.25,0.55,0.08],['#0d0221',0.12,0.42,0.18]]){
-        for(let px=-2;px<W;){const bw=R(6,14),bh=Math.round(h*(lo+r()*(hi-lo)));fill(col,px,h-bh,bw,bh);fill(col==='#0d0221'?'#190a3d':'#3d1a78',px,h-bh,bw,1);
-          if(r()<0.3)fill(col,px+(bw>>1),h-bh-R(3,8),1,8);
-          for(let wy=h-bh+3;wy<h-2;wy+=3)for(let wx=px+2;wx<px+bw-1;wx+=2)if(r()<lit)fill(['#05d9e8','#ff6ec7','#f9c80e'][R(0,2)],wx,wy,1,1);
-          if(lit>0.1&&r()<0.35){const sc=['#ff2a6d','#05d9e8','#39ff14','#f9c80e'][R(0,3)],sy=h-bh+R(3,Math.max(4,bh-8));fill(sc,px+1,sy,bw-2,2);}
-          px+=bw+R(0,2);}
+      const mx=W*0.24,my=h*0.66,mr=W*0.08;
+      x.save();x.shadowColor='#ffb3e6';x.shadowBlur=30;x.fillStyle='#ffd6ec';x.beginPath();x.arc(mx,my,mr,0,Math.PI*2);x.fill();x.restore();
+      x.save();x.beginPath();x.arc(mx,my,mr+0.5,0,Math.PI*2);x.clip();x.fillStyle='rgba(43,15,84,.92)';x.beginPath();x.arc(mx+mr*0.5,my-mr*0.25,mr*0.92,0,Math.PI*2);x.fill();x.restore();
+      for(const [col,lo,hi,lit] of [['#2b0f54',0.12,0.3,0.12],['#120430',0.05,0.2,0.22]]){
+        for(let px=-4;px<W;){const bw=W*(0.05+r()*0.07),bh=h*(lo+r()*(hi-lo));
+          x.fillStyle=col;x.fillRect(px,h-bh,bw,bh);x.fillStyle=rgba('#b967ff',0.35);x.fillRect(px,h-bh,bw,1);
+          if(r()<0.3){x.fillStyle=col;x.fillRect(px+bw/2-1,h-bh-8,2,8);x.fillStyle='#ff2a6d';x.beginPath();x.arc(px+bw/2,h-bh-8,1.5,0,7);x.fill();}
+          for(let wy=h-bh+5;wy<h-3;wy+=5)for(let wx=px+3;wx<px+bw-3;wx+=4)if(r()<lit){x.fillStyle=['#05d9e8','#ff6ec7','#f9c80e'][Math.floor(r()*3)];x.globalAlpha=0.5+r()*0.5;x.fillRect(wx,wy,2,2.5);x.globalAlpha=1;}
+          if(lit>0.15&&r()<0.4){const sc=['#ff2a6d','#05d9e8','#39ff14','#f9c80e'][Math.floor(r()*4)],sy=h-bh+6+r()*Math.max(4,bh-20);x.save();x.shadowColor=sc;x.shadowBlur=8;x.fillStyle=sc;x.fillRect(px+3,sy,bw-6,3);x.restore();}
+          px+=bw+r()*3;}
       }
     }else{
       // a huge striped planet with a ring, and green wireframe mountains
-      const pr=Math.round(W*0.15),px0=Math.round(W*0.68),py0=Math.round(h*0.7);
-      for(let j=-pr;j<=pr;j++){const w=Math.round(Math.sqrt(pr*pr-j*j)),t=(j+pr)/(2*pr);fill(t<0.25?'#b967ff':t<0.5?'#7b2ff7':t<0.75?'#3d1a78':'#2b0f54',px0-w,py0+j,w*2,1);if(j%4===0)fill('#ff6ec7',px0-w,py0+j,w*2,1);}
-      for(let a=0;a<Math.PI*2;a+=0.01){const X=Math.round(px0+Math.cos(a)*pr*1.7),Y=Math.round(py0+Math.sin(a)*pr*0.32);if(Math.sin(a)>0||Math.hypot(X-px0,(Y-py0))>pr)fill('#05d9e8',X,Y,1,1);}
-      ridge(3,Math.round(h*0.2),11,'#0d0221','#39ff14','#1a9c3e');
+      const pr=W*0.15,cx=W*0.66,cy=h*0.7;
+      x.save();x.strokeStyle='#05d9e8';x.lineWidth=2;x.shadowColor='#05d9e8';x.shadowBlur=10;x.beginPath();x.ellipse(cx,cy,pr*1.75,pr*0.33,-0.18,Math.PI,Math.PI*2);x.stroke();x.restore();
+      x.save();x.beginPath();x.arc(cx,cy,pr,0,Math.PI*2);x.shadowColor='#b967ff';x.shadowBlur=30;x.fillStyle=A.lin(x,cx-pr,cy-pr,cx+pr,cy+pr,['#efdcff','#b967ff','#5418c4','#190a3d']);x.fill();
+      x.clip();x.shadowBlur=0;x.fillStyle='rgba(255,110,199,.25)';for(let k=-4;k<5;k++)x.fillRect(cx-pr,cy+k*pr*0.22,pr*2,pr*0.07);x.restore();
+      x.save();x.strokeStyle='#05d9e8';x.lineWidth=2;x.shadowColor='#05d9e8';x.shadowBlur=10;x.beginPath();x.ellipse(cx,cy,pr*1.75,pr*0.33,-0.18,0,Math.PI);x.stroke();x.restore();
+      ridge(h*0.02,h*0.17,W*0.12,'#05010f','#39ff14','#1a9c3e');
     }
+    // haze at the horizon
+    const hz=x.createLinearGradient(0,h*0.8,0,h);hz.addColorStop(0,rgba(theme.horizon,0));hz.addColorStop(1,rgba(theme.horizon,0.45));x.fillStyle=hz;x.fillRect(0,h*0.8,W,h*0.2);
     skyPic=c;
   }
 
@@ -245,7 +258,7 @@
     S.play('right');if(e.combo>=3)S.play('combo');S.setTempo(Math.min(176,144+run.s.gi*4));
     hideBoard();showGo(false);closeCard();S.music('run');
     const g=run.T.gates[e.gate];
-    if(g.kind==='door'){const col=A.NEON_DOOR[(g.at??run.s.slot)%5];burst(g.z,run.s.x*C.ROAD,1.4,col,26,2.2);burst(g.z,run.s.x*C.ROAD,1.6,'#3d1a78',12,2);shake=200;}
+    if(g.kind==='door'){const col=A.DOOR[(g.at??run.s.slot)%5];burst(g.z,run.s.x*C.ROAD,1.4,col,26,2.2);burst(g.z,run.s.x*C.ROAD,1.6,'#3d1a78',12,2);shake=200;}
     else burst(g.z,run.s.x*C.ROAD,1,'#f9c80e',16);
     flash=120;
     pop(e.first?`+${e.bonus}${run.mult()>1?'':''}`:`+${e.bonus}`,'good');
@@ -306,7 +319,7 @@
   function hud(){
     if(!run)return;
     if(run.s.hearts!==shownHearts){const box=$('#hHearts'),was=shownHearts;shownHearts=run.s.hearts;box.innerHTML='';
-      for(let i=0;i<C.HEARTS;i++){const c=A.canvas(N.heart(i<shownHearts));if(i===shownHearts&&was>shownHearts)c.className='lost';box.appendChild(c);}}
+      for(let i=0;i<C.HEARTS;i++){const c=document.createElement('i');c.textContent='♥';c.className=i<shownHearts?'on':'';if(i===shownHearts&&was>shownHearts)c.className='lost';box.appendChild(c);}}
     const sl=run.s.ph+run.s.slot;if(sl!==shownSlot){shownSlot=sl;markSlot();}
     $('#hCoins').textContent=run.s.coins;
     const m=run.mult();$('#hMult').textContent=m>1?`×${m}`:'';$('#hMult').classList.toggle('hidden',m<2);
@@ -315,7 +328,7 @@
     $('#hBoost').classList.toggle('hidden',!(run.s.boost>0));
     const s=run.s,P=[['shield',s.shield?1:0,1],['magnet',s.mag,C.PW_MS.magnet],['rocket',s.fly,C.PW_MS.rocket],['x2',s.x2,C.PW_MS.x2]].filter(p=>p[1]>0);
     const box=$('#hPow'),sig=P.map(p=>p[0]).join();
-    if(box.dataset.sig!==sig){box.dataset.sig=sig;box.innerHTML='';for(const [k] of P){const d=document.createElement('div');d.className='pw';d.style.setProperty('--c',PWC[k]);const c=document.createElement('canvas');c.width=24;c.height=24;c.getContext('2d').drawImage(sprite('pw-'+k,()=>N.power(k)),0,0,24,24);d.append(c,document.createElement('i'));box.appendChild(d);}}
+    if(box.dataset.sig!==sig){box.dataset.sig=sig;box.innerHTML='';for(const [k] of P){const d=document.createElement('div');d.className='pw';d.style.setProperty('--c',PWC[k]);d.append(powerIcon(k,24),document.createElement('i'));box.appendChild(d);}}
     [...box.children].forEach((d,i)=>{const p=P[i];d.querySelector('i').style.transform=`scaleX(${p[0]==='shield'?1:Math.max(0,p[1]/p[2])})`;});
   }
   function pop(t,cls){const el=document.createElement('div');el.className='pop '+cls;el.textContent=t;$('#pops').appendChild(el);setTimeout(()=>el.remove(),900);}
@@ -326,13 +339,12 @@
 
   /* ---------------- drawing ---------------- */
   function proj(X,Y,z,cam){const d=z-cam.z;if(d<=0.3)return null;const s=cam.F/d;return {x:W/2+(X-cam.x)*s,y:cam.hy+(cam.ch-Y)*s,s,d};}
-  function blit(img,p,wm,anchorY=1,down){  // draw img centred at p, wm metres wide (pixels kept even when big enough)
-    const w=Math.max(1,Math.round(snapW(wm*p.s,img.width,down))),h=Math.max(1,Math.round(w*img.height/img.width));
-    if(w>W*3)return;
-    g2.drawImage(img,Math.round(p.x-w/2),Math.round(p.y-h*anchorY),w,h);return {w,h};
-  }
+  const TAU=Math.PI*2;
+  let bRot=0,slowMs=0,slowN=0;
   function draw(ms){
+    const t0=performance.now();
     const s=run?run.s:null;
+    g2.setTransform(dpr,0,0,dpr,0,0);
     // camera: comes closer and lower while standing at a gate
     const want=s&&['stop','choose','dash','wait','bounce'].includes(s.ph)&&run.gate()?.kind==='door'?1:s&&s.ph==='booth'?0.3:0;
     zoom+=(want-zoom)*Math.min(1,ms/1000*3.2);
@@ -343,35 +355,18 @@
     const lerp=(a,b)=>a+(b-a)*zoom;
     const camD=gc?lerp(CAMD,gc.camD):CAMD-1.6*zoom+flyLift*1.2;
     const cam={z:(s&&mode!=='title'&&mode!=='shop'?s.z:performance.now()/1000*9)-camD,x:(s?s.x:0)*C.ROAD*(0.5+0.5*zoom),F,
-      hy:gc?lerp(HY0,gc.hy):HY0+Math.round(H*0.12*zoom),ch:gc?lerp(CH0,gc.ch):CH0*(1-0.47*zoom)+flyLift*2.4};
-    let sx=0,sy=0;if(shake>0){shake-=ms;const a=Math.min(1,shake/300);sx=Math.round((Math.random()-.5)*6*a);sy=Math.round((Math.random()-.5)*4*a);}
+      hy:gc?lerp(HY0,gc.hy):HY0+H*0.12*zoom,ch:gc?lerp(CH0,gc.ch):CH0*(1-0.47*zoom)+flyLift*2.4};
+    let sx=0,sy=0;if(shake>0){shake-=ms;const a=Math.min(1,shake/300);sx=(Math.random()-.5)*6*U*a;sy=(Math.random()-.5)*4*U*a;}
     g2.save();g2.translate(sx,sy);
     // sky
     if(!skyPic)makeSky();
-    const skyTop=cam.hy-skyPic.height;
-    g2.fillStyle=theme.sky[0];g2.fillRect(-4,-4,W+8,Math.max(0,skyTop)+5);
-    g2.drawImage(skyPic,0,skyTop);
-    // the neon floor, row by row: a glowing grid, the road with glowing edges and lane marks
-    const R=C.ROAD;g2.fillStyle=theme.ground;g2.fillRect(-4,cam.hy,W+8,H-cam.hy+8);
-    let zPrev=null,lineY=-99;
-    for(let y=cam.hy+1;y<H+4;y++){
-      const d=cam.F*cam.ch/(y-cam.hy),z=cam.z+d,k=cam.F/d,cx=W/2-cam.x*k,hw=R*k,far=d>70;
-      const gz=Math.floor(z/4);
-      if(zPrev!==null&&gz!==zPrev&&d<260&&y-lineY>=3){g2.fillStyle=far?theme.gridFar:theme.grid;g2.fillRect(-4,y,W+8,1);lineY=y;}
-      zPrev=gz;
-      if(d<260){g2.fillStyle=far?theme.gridFar:theme.grid;for(let j=1;j<16;j++){const off=(R+j*2.6)*k;if(off>W)break;g2.fillRect(Math.round(cx-off),y,1,1);g2.fillRect(Math.round(cx+off),y,1,1);}}
-      if(d>220)continue;
-      g2.fillStyle=theme.road[Math.floor(z/5)&1];g2.fillRect(Math.round(cx-hw),y,Math.round(hw*2),1);
-      const ew=Math.max(1,Math.round(0.12*k)),gw=Math.max(1,Math.round(ew*0.7));
-      g2.fillStyle=theme.edgeGlow;g2.fillRect(Math.round(cx-hw-ew-gw),y,ew+2*gw,1);g2.fillRect(Math.round(cx+hw-gw),y,ew+2*gw,1);
-      g2.fillStyle=theme.edge;g2.fillRect(Math.round(cx-hw-ew),y,ew,1);g2.fillRect(Math.round(cx+hw),y,ew,1);
-      if(Math.floor(z/2.4)%2===0){const lw=Math.max(1,Math.round(0.09*k));g2.fillStyle=theme.lane;g2.fillRect(Math.round(cx-hw/3-lw/2),y,lw,1);g2.fillRect(Math.round(cx+hw/3-lw/2),y,lw,1);}
-    }
-    // the horizon glows
-    g2.fillStyle=theme.horizon;g2.fillRect(-4,cam.hy,W+8,1);g2.fillStyle=theme.gridFar;g2.fillRect(-4,cam.hy+1,W+8,1);
+    const skyH=skyPic.height/dpr,skyTop=cam.hy-skyH;
+    g2.fillStyle=theme.sky[0];g2.fillRect(-20,-20,W+40,Math.max(0,skyTop)+21);
+    g2.drawImage(skyPic,0,skyTop,W,skyH);
+    drawFloor(cam);
     if(!run||mode==='title'||mode==='shop'){g2.restore();return;}
     // things on the road, far to near
-    const list=[],T=run.T,far=cam.z+110;
+    const list=[],T=run.T,far=cam.z+110,R=C.ROAD;
     for(const o of T.obs){if(o.z>far)break;const z=o.k==='car'?E.carZ(o,s.z):o.z;if(z<cam.z+0.6||z>far)continue;list.push({z,o,t:'obs'});
       if(o.k==='car'&&!o.hit&&!honked.has(o)&&z<o.z+C.CAR_PARK-0.5&&z-s.z<45){honked.add(o);S.play('honk');}
       if(o.k==='drop'&&!honked.has(o)&&o.z-s.z<C.DROP_SEE){honked.add(o);S.play('whistle');}}
@@ -385,35 +380,78 @@
     for(const p of parts)list.push({z:p.coin?s.z+0.1:p.z,t:'part',p});
     list.sort((a,b)=>b.z-a.z);
     doorRects=[];
-    const now=performance.now(),frameCoin=Math.floor(now/100)%6;
+    const now=performance.now();
     for(const it of list){
-      if(it.t==='deco'){const p=proj(it.side*(R+2.2+(it.z%3)*0.3),0,it.z,cam);if(!p)continue;const img=sprite('deco-'+theme.deco,()=>N[theme.deco]());blit(img,p,theme.deco==='pylon'?1.67:2);continue;}
-      if(it.t==='obs'){drawObs(it.o,it.z,cam);continue;}
+      if(it.t==='deco'){const p=proj(it.side*(R+2.4+(it.z%3)*0.3),0,it.z,cam);if(!p)continue;fade(p.d,()=>put(theme.deco,[],p));continue;}
+      if(it.t==='obs'){fade(it.z-cam.z,()=>drawObs(it.o,it.z,cam));continue;}
       if(it.t==='pw'){const q=it.p,p=proj(E.laneX(q.lane)*R,0.9+Math.sin(now/180+q.z)*0.15,q.z,cam);if(!p)continue;
-        const g0=proj(E.laneX(q.lane)*R,0,q.z,cam);if(g0){const w=Math.max(2,Math.round(0.8*g0.s));g2.fillStyle=PWC[q.k];g2.globalAlpha=0.35;g2.fillRect(Math.round(g0.x-w/2),Math.round(g0.y-1),w,Math.max(1,Math.round(w/5)));g2.globalAlpha=1;}
-        // a pulsing glow square behind the block
-        const gw=Math.round(1.25*p.s*(1+0.12*Math.sin(now/120)));g2.fillStyle=PWC[q.k];g2.globalAlpha=0.3;g2.fillRect(Math.round(p.x-gw/2),Math.round(p.y-gw/2),gw,gw);g2.globalAlpha=1;
-        blit(sprite('pw-'+q.k,()=>N.power(q.k)),p,0.95,0.5);continue;}
-      if(it.t==='coin'){const c=it.c,p=proj(E.laneX(c.lane)*R,c.y+0.45+Math.sin(performance.now()/200+c.z)*0.08,c.z,cam);if(!p)continue;
-        drawCoin(p,frameCoin);continue;}
+        glowDot(p.x,p.y,0.9*p.s*(1+0.12*Math.sin(now/120)),PWC[q.k],0.55);
+        const g0=proj(E.laneX(q.lane)*R,0,q.z,cam);if(g0)ellShadow(g0.x,g0.y,0.45*g0.s,PWC[q.k],0.35);
+        put('power',[q.k],p,1,0.5);continue;}
+      if(it.t==='coin'){const c=it.c,p=proj(E.laneX(c.lane)*R,c.y+0.45+Math.sin(now/200+c.z)*0.08,c.z,cam);if(!p)continue;
+        drawCoin(p,now/160+c.z);continue;}
       if(it.t==='gate'){drawGate(it.g,cam);continue;}
       if(it.t==='finish'){const p=proj(0,3.2,T.finish,cam);if(!p)continue;const l=proj(-R,0,T.finish,cam),r=proj(R,0,T.finish,cam);
-        const pw=Math.max(1,Math.round(0.2*p.s));g2.fillStyle=theme.edgeGlow;g2.fillRect(Math.round(l.x-pw)-1,Math.round(p.y),pw+2,Math.round(l.y-p.y));g2.fillRect(Math.round(r.x)-1,Math.round(p.y),pw+2,Math.round(r.y-p.y));
-        g2.fillStyle=theme.edge;g2.fillRect(Math.round(l.x-pw),Math.round(p.y),pw,Math.round(l.y-p.y));g2.fillRect(Math.round(r.x),Math.round(p.y),pw,Math.round(r.y-p.y));
-        blit(sprite('finish',N.finish),p,R*2+0.4,0.5);continue;}
+        for(const b of [l,r])glowBar(b.x,p.y,b.y,0.16*p.s,theme.edge);
+        put('finish',[],p,1,0.5);continue;}
       if(it.t==='part'){const q=it.p;
-        if(q.coin){const k=1-q.life/q.max,me=proj(s.x*R,s.y+1,s.z,cam),a=proj(q.x,q.y,q.z,cam);if(!me||!a)continue;drawCoin({x:a.x+(me.x-a.x)*k,y:a.y+(me.y-a.y)*k,s:a.s+(me.s-a.s)*k},0);continue;}
-        const p=proj(q.x,q.y,q.z,cam);if(!p||p.d<2)continue;const sz=Math.max(1,Math.min(5,Math.round(0.14*(q.sz||1)*p.s)));g2.fillStyle=q.col;g2.fillRect(Math.round(p.x-sz/2),Math.round(p.y-sz/2),sz,sz);continue;}
-      if(it.t==='me')drawMe(cam);
+        if(q.coin){const k=1-q.life/q.max,me=proj(s.x*R,s.y+1,s.z,cam),a=proj(q.x,q.y,q.z,cam);if(!me||!a)continue;drawCoin({x:a.x+(me.x-a.x)*k,y:a.y+(me.y-a.y)*k,s:a.s+(me.s-a.s)*k},now/100);continue;}
+        const p=proj(q.x,q.y,q.z,cam);if(!p||p.d<2)continue;const r=Math.max(0.6,Math.min(6*U,0.08*(q.sz||1)*p.s));
+        g2.globalCompositeOperation='lighter';g2.globalAlpha=Math.min(1,q.life/300);g2.fillStyle=q.col;g2.beginPath();g2.arc(p.x,p.y,r,0,TAU);g2.fill();
+        g2.globalAlpha=1;g2.globalCompositeOperation='source-over';continue;}
+      if(it.t==='me')drawMe(cam,now);
     }
     // speed lines: when dashing or flying, and a few when running fast
-    const fast=s.ph==='run'?(s.boost>0||s.fly>0?10:Math.max(0,Math.round((s.v-13)*0.8))):0;
-    if(fast){g2.fillStyle=theme.speed;for(let i=0;i<fast;i++){const y=Math.floor(Math.random()*H),x=Math.random()<.5?Math.floor(Math.random()*W*0.22):W-Math.floor(Math.random()*W*0.22);g2.fillRect(x,y,1,4+Math.floor(Math.random()*8));}}
+    const fast=s.ph==='run'?(s.boost>0||s.fly>0?12:Math.max(0,Math.round((s.v-13)*0.8))):0;
+    if(fast){g2.strokeStyle=rgba(theme.speed,0.55);g2.lineWidth=Math.max(1,0.6*U);g2.beginPath();
+      for(let i=0;i<fast;i++){const y=Math.random()*H,x=Math.random()<.5?Math.random()*W*0.2:W-Math.random()*W*0.2,l=(6+Math.random()*14)*U;g2.moveTo(x,y);g2.lineTo(x,y+l);}g2.stroke();}
     drawBoulder(ms,now);
     g2.restore();
     if(flash>0){flash-=ms;g2.fillStyle=`rgba(255,255,255,${Math.max(0,flash/400)})`;g2.fillRect(0,0,W,H);}
+    // a slow phone draws at a lower resolution
+    const took=performance.now()-t0;slowMs+=took;slowN++;
+    if(slowN>=90){const avg=slowMs/slowN;slowMs=0;slowN=0;if(avg>14&&qual>0.5){qual*=0.8;resize();}}
   }
-  function drawCoin(p,f){const sh=NA('coin');if(sh)sheetFrame(sh,f,14,p,0.6,7);else blit(sprite('coin'+f,()=>N.coin(f)),p,0.6,0.5);}
+  /* far things fade in out of the dark (no popping up at the horizon) */
+  function fade(d,fn){const a=Math.max(0,Math.min(1,(110-d)/25));if(a<=0)return;if(a<1)g2.globalAlpha=a;fn();g2.globalAlpha=1;}
+  function glowDot(x,y,r,col,a){const gr=g2.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,rgba(col,a));gr.addColorStop(1,rgba(col,0));g2.globalCompositeOperation='lighter';g2.fillStyle=gr;g2.fillRect(x-r,y-r,r*2,r*2);g2.globalCompositeOperation='source-over';}
+  function ellShadow(x,y,rx,col,a){g2.fillStyle=col.startsWith('#')?rgba(col,a):col;g2.beginPath();g2.ellipse(x,y,Math.max(0.5,rx),Math.max(0.3,rx*0.28),0,0,TAU);g2.fill();}
+  function glowBar(x,y0,y1,w,col){g2.globalCompositeOperation='lighter';g2.fillStyle=rgba(col,0.25);g2.fillRect(x-w*1.6,y0,w*3.2,y1-y0);g2.fillStyle=col;g2.fillRect(x-w/2,y0,w,y1-y0);g2.fillStyle='rgba(255,255,255,.7)';g2.fillRect(x-w/6,y0,w/3,y1-y0);g2.globalCompositeOperation='source-over';}
+  /* the neon floor: glowing grid, the road with glowing edges and lane marks. Straight lines on flat ground stay
+     straight on screen, so it is a handful of shapes, not a row-by-row loop. */
+  function drawFloor(cam){
+    const R=C.ROAD,hy=cam.hy,yAt=d=>hy+cam.ch*cam.F/d,xAt=(X,y)=>W/2+(X-cam.x)*(y-hy)/cam.ch;
+    g2.fillStyle=A.lin(g2,0,hy,0,H,theme.ground);g2.fillRect(-20,hy,W+40,H-hy+20);
+    g2.globalCompositeOperation='lighter';
+    // grid lines across, moving towards you
+    const z0=Math.ceil((cam.z+0.5)/4)*4;
+    for(let z=z0;z<cam.z+240;z+=4){const d=z-cam.z,y=yAt(d);if(y>H+2)continue;const a=Math.max(0,Math.min(0.85,1.15*(1-d/240)));if(a<=0.02)continue;
+      g2.fillStyle=rgba(theme.grid,a);const lw=Math.max(0.6,Math.min(3*U,0.05*cam.F/d));g2.fillRect(-20,y-lw/2,W+40,lw);}
+    // grid lines along the road, out to the sides
+    const yB=H+20;g2.fillStyle=A.lin(g2,0,hy,0,yB,[rgba(theme.grid,0),rgba(theme.grid,0.75)]);g2.beginPath();
+    for(let j=1;j<18;j++)for(const sd of [-1,1]){const X=sd*(R+j*2.6),xb=xAt(X,yB),hw=Math.max(0.4,0.05*(yB-hy)/cam.ch);g2.moveTo(W/2-cam.x*0,hy);g2.lineTo(xb-hw,yB);g2.lineTo(xb+hw,yB);g2.closePath();}
+    g2.fill();
+    g2.globalCompositeOperation='source-over';
+    // the road
+    const yF=yAt(220),band=(X0,X1,ya,yb)=>{g2.moveTo(xAt(X0,ya),ya);g2.lineTo(xAt(X1,ya),ya);g2.lineTo(xAt(X1,yb),yb);g2.lineTo(xAt(X0,yb),yb);g2.closePath();};
+    g2.fillStyle=A.lin(g2,0,yF,0,H,[theme.road[1],theme.road[0]]);g2.beginPath();band(-R,R,yF,yB);g2.fill();
+    g2.fillStyle='rgba(255,255,255,.025)';g2.beginPath();for(let z=Math.ceil(cam.z/10)*10;z<cam.z+200;z+=10){const a=yAt(Math.max(0.4,z-cam.z)),b=yAt(Math.max(0.4,z+5-cam.z));if(a<=yF)continue;band(-R,R,b,Math.min(a,yB));}g2.fill();
+    g2.globalCompositeOperation='lighter';
+    // lane marks
+    g2.fillStyle=rgba(theme.lane,0.85);g2.beginPath();
+    for(let z=Math.ceil(cam.z/4.8)*4.8;z<cam.z+200;z+=4.8){const ya=yAt(Math.max(0.35,z-cam.z)),yb=yAt(Math.max(0.35,z+2.4-cam.z));if(ya<=yF)continue;
+      for(const X of [-R/3,R/3])band(X-0.05,X+0.05,yb,Math.min(ya,yB));}
+    g2.fill();
+    // glowing road edges
+    for(const [w,a] of [[0.9,0.12],[0.4,0.25],[0.12,1]]){g2.fillStyle=a<1?rgba(theme.edge,a):theme.edge;g2.beginPath();for(const X of [-R,R])band(X-w/2,X+w/2,yF,yB);g2.fill();}
+    g2.fillStyle='rgba(255,255,255,.75)';g2.beginPath();for(const X of [-R,R])band(X-0.025,X+0.025,yF,yB);g2.fill();
+    g2.globalCompositeOperation='source-over';
+    // the horizon glows, and far away fades into it
+    const hz=g2.createLinearGradient(0,hy,0,hy+(H-hy)*0.22);hz.addColorStop(0,rgba(theme.horizon,0.55));hz.addColorStop(0.15,rgba(theme.sky[3],0.35));hz.addColorStop(1,rgba(theme.sky[3],0));
+    g2.fillStyle=hz;g2.fillRect(-20,hy,W+40,(H-hy)*0.22);
+    g2.globalCompositeOperation='lighter';g2.fillStyle=theme.horizon;g2.fillRect(-20,hy-0.75,W+40,1.5);g2.globalCompositeOperation='source-over';
+  }
+  function drawCoin(p,spin){const r=0.3*p.s;if(r<0.4)return;glowDot(p.x,p.y,r*2.2,'#f9c80e',0.35);A.coin(g2,p.x,p.y,r,spin);}
   /* The camera at a row of doors: the wall just below the question board, the runner standing below the doors (not in
      front of them) and above the GO buttons, so the picked door is always in sight straight above the runner. */
   let gcCache=null,gcAt=0;
@@ -422,9 +460,9 @@
     const top=cv.getBoundingClientRect().top,bd=$('#board'),gb=$('#goBox');
     if(gcCache&&bd.classList.contains('hidden'))return gcCache;   // leaving the gate: keep the same camera while it eases back
     gcAt=now;
-    const yT=(bd.classList.contains('hidden')?H*0.08*PX:bd.getBoundingClientRect().bottom-top)/PX+3;
-    const yF=(gb.classList.contains('hidden')?innerHeight-110:gb.getBoundingClientRect().top-top)/PX-3;
-    const span=Math.max(H*0.25,yF-yT),gap=3,TOP=3.4,TALL=1.95,LINE=C.LINE;
+    const yT=(bd.classList.contains('hidden')?H*0.08*PX:bd.getBoundingClientRect().bottom-top)/PX+3*U;
+    const yF=(gb.classList.contains('hidden')?innerHeight-110:gb.getBoundingClientRect().top-top)/PX-3*U;
+    const span=Math.max(H*0.25,yF-yT),gap=3*U,TOP=3.4,TALL=1.95,LINE=C.LINE;
     const f=d=>TALL*F/d+TOP*F/(d+LINE)+gap;   // screen height from the wall top to the runner's feet
     let lo=CAMD,hi=30;for(let i=0;i<30;i++){const m=(lo+hi)/2;if(f(m)>span)lo=m;else hi=m;}
     const camD=hi,a=F/camD,b=F/(camD+LINE),ch=(TALL*a+gap)/(a-b);
@@ -432,112 +470,105 @@
   }
   function drawGate(g,cam){
     const R=C.ROAD,top=proj(0,3.4,g.z,cam);if(!top)return;
-    const L=proj(-R-0.9,0,g.z,cam),Rr=proj(R+0.9,0,g.z,cam);
+    const L=proj(-R-0.9,0,g.z,cam),Rr=proj(R+0.9,0,g.z,cam),now=performance.now();
     if(g.kind==='booth'){
-      const p=proj(0,0,g.z,cam);if(!p)return;const r=blit(sprite('gate',N.gate),p,2*R+1.4);if(!r)return;
+      const p=proj(0,0,g.z,cam);if(!p)return;const r=put('gate',[],p);if(!r)return;
       // the laser arm between the pillars lifts once answered
-      const a=proj(0,g.open?3.1:1.15,g.z-0.05,cam),arm=NA('gate-arm');if(!a)return;
-      if(arm)blit(arm,a,2*R+0.4,0.5);
-      else{const half=Math.round(r.w*0.42),th=Math.max(2,Math.round(0.16*a.s)),x0=Math.round(a.x-half),y0=Math.round(a.y-th/2),fl=Math.floor(performance.now()/90)%2;
-        g2.fillStyle='#7b2ff7';g2.fillRect(x0,y0-1,half*2,th+2);g2.fillStyle=g.open?'#39ff14':'#ff2a6d';g2.fillRect(x0,y0,half*2,th);g2.fillStyle=fl?'#ffffff':'#ffb3e6';g2.fillRect(x0,y0+(th>>1),half*2,1);}
+      const a=proj(0,g.open?3.1:1.15,g.z-0.05,cam);if(!a)return;
+      const half=r.w*0.42,th=Math.max(1.5,0.14*a.s),col=g.open?'#39ff14':'#ff2a6d',fl=0.75+0.25*Math.sin(now/60);
+      g2.globalCompositeOperation='lighter';g2.fillStyle=rgba(col,0.3*fl);g2.fillRect(a.x-half,a.y-th*1.6,half*2,th*3.2);
+      g2.fillStyle=col;g2.fillRect(a.x-half,a.y-th/2,half*2,th);g2.fillStyle='rgba(255,255,255,.85)';g2.fillRect(a.x-half,a.y-th/6,half*2,th/3);g2.globalCompositeOperation='source-over';
       return;
     }
     if(g.open&&g.z-cam.z<5)return;   // the camera is about to pass it: gone (the pieces fly from the burst)
-    // a wall of dark neon panels with doors (once broken through, a dark hole where the right door was)
-    const wallImg=sprite('wall',N.wall);
-    const wTop=Math.round(top.y),wBot=Math.round(L.y),wl=Math.round(L.x),wr=Math.round(Rr.x);
-    const tile=Math.max(3,Math.round(snapW(top.s,wallImg.width))),th=Math.round(tile*wallImg.height/wallImg.width);
-    const sw0=2*R/g.n;let hole=null;
-    const dk=60/40;
-    if(g.open){const X=-R+sw0*(g.at+0.5),p=proj(X,0,g.z,cam),wm=Math.min(sw0*0.86,2.1),w=Math.round(snapW(wm*p.s,40,true)),h=Math.round(w*dk);hole={x:Math.round(p.x-w/2),y:Math.round(p.y-h),w,h};}
+    // an energy wall of dark panels with glowing seams, doors set in it (once broken through, a hole where the door was)
+    const wTop=top.y,wBot=L.y,wl=L.x,wr=Rr.x,sw=2*R/g.n;
+    let hole=null;
+    if(g.open){const X=-R+sw*(g.at+0.5),p=proj(X,0,g.z,cam),wm=Math.min(sw*0.86,2.1),w=wm*p.s,h=w*1.5;hole={x:p.x-w/2,y:p.y-h,w,h};}
     g2.save();g2.beginPath();g2.rect(wl,wTop,wr-wl,wBot-wTop);if(hole)g2.rect(hole.x,hole.y,hole.w,hole.h);g2.clip('evenodd');
-    for(let y=wTop;y<wBot;y+=th)for(let x=wl;x<wr;x+=tile)g2.drawImage(wallImg,x,y,tile,th);
-    g2.restore();
-    const cap=sprite('wallTop',N.wallTop),chh=Math.max(2,Math.round(tile*cap.height/cap.width));for(let x=wl;x<wr;x+=tile)g2.drawImage(cap,0,0,Math.min(cap.width,Math.ceil(cap.width*(wr-x)/tile)),cap.height,x,wTop-chh+1,Math.min(tile,wr-x),chh);
+    g2.fillStyle=A.lin(g2,0,wTop,0,wBot,['#2b0f54','#190a3d','#0d0221']);g2.fillRect(wl,wTop,wr-wl,wBot-wTop);
+    // panel seams every metre, a slow light running along them
+    const k=top.s;g2.globalCompositeOperation='lighter';g2.strokeStyle='rgba(185,103,255,.35)';g2.lineWidth=Math.max(0.5,0.03*k);g2.beginPath();
+    for(let X=-R-0.9+0.95;X<R+0.9;X+=0.95){const x=W/2+(X-cam.x)*k;g2.moveTo(x,wTop);g2.lineTo(x,wBot);}
+    for(let Y=0.85;Y<3.4;Y+=0.85){const y=wBot-Y*k;g2.moveTo(wl,y);g2.lineTo(wr,y);}g2.stroke();
+    const run1=((now/1400)%1)*(wr-wl);const gr=g2.createLinearGradient(wl+run1-60*U,0,wl+run1+60*U,0);gr.addColorStop(0,'rgba(5,217,232,0)');gr.addColorStop(0.5,'rgba(5,217,232,.25)');gr.addColorStop(1,'rgba(5,217,232,0)');
+    g2.fillStyle=gr;g2.fillRect(wl,wTop,wr-wl,wBot-wTop);
+    g2.globalCompositeOperation='source-over';g2.restore();
     if(hole&&g.z>run.s.z){g2.fillStyle='#0d0221';g2.fillRect(hole.x,hole.y,hole.w,hole.h);}
-    const sw=2*R/g.n;
+    // the glowing top edge
+    const th=Math.max(1.5,0.12*k);g2.globalCompositeOperation='lighter';g2.fillStyle=rgba('#ff2a6d',0.3);g2.fillRect(wl,wTop-th*2,wr-wl,th*4);g2.fillStyle='#ff6ec7';g2.fillRect(wl,wTop-th/2,wr-wl,th);g2.fillStyle='rgba(255,255,255,.8)';g2.fillRect(wl,wTop-th/6,wr-wl,th/3);g2.globalCompositeOperation='source-over';
     for(let i=0;i<g.n;i++){
       if(g.open&&i===g.at)continue;
       const X=-R+sw*(i+0.5),p=proj(X,0,g.z-0.02,cam);if(!p)continue;
-      const off=g.off.includes(i),img=sprite(`door${i}${off?'x':''}`,()=>N.door(i,off));
-      const wm=Math.min(sw*0.86,2.1),r=blit(img,p,wm,1,true);
+      const off=g.off.includes(i),wm=Math.min(sw*0.86,2.1),r=put('door',[i,off?1:0],p,wm/2);
       if(!r)continue;
-      const rx=Math.round(p.x-r.w/2),ry=Math.round(p.y-r.h);
-      doorRects.push({i,x:rx*PX,y:ry*PX,w:r.w*PX,h:r.h*PX});
+      doorRects.push({i,x:r.x*PX,y:r.y*PX,w:r.w*PX,h:r.h*PX});
       if(g===run.gate()&&run.s.ph!=='stop'&&run.s.slot===i&&!off&&['choose','dash','wait','bounce'].includes(run.s.ph)){
-        const blink=Math.floor(performance.now()/180)%2;g2.fillStyle=blink?'#ffffff':A.NEON_DOOR[i%5];
-        g2.fillRect(rx-2,ry-2,r.w+4,2);g2.fillRect(rx-2,ry+r.h,r.w+4,2);g2.fillRect(rx-2,ry-2,2,r.h+4);g2.fillRect(rx+r.w,ry-2,2,r.h+4);
-        // arrow above
-        const ax=Math.round(p.x),ay=ry-4-(blink?1:0);g2.fillStyle='#f9c80e';for(let k=0;k<4;k++)g2.fillRect(ax-k,ay-k,k*2+1,1);
+        const pulse=0.5+0.5*Math.sin(now/110),col=A.DOOR[i%5],m=2*U+pulse*2*U;
+        g2.save();g2.shadowColor=col;g2.shadowBlur=12*U;g2.strokeStyle=pulse>0.5?'#ffffff':col;g2.lineWidth=2*U;g2.beginPath();A.rr(g2,r.x-m,r.y-m,r.w+2*m,r.h+2*m,6*U);g2.stroke();
+        // the arrow above it
+        const ax=p.x,ay=r.y-m-5*U-pulse*3*U,aw=6*U;g2.fillStyle='#f9c80e';g2.shadowColor='#f9c80e';g2.beginPath();g2.moveTo(ax-aw,ay-aw);g2.lineTo(ax+aw,ay-aw);g2.lineTo(ax,ay+aw*0.3);g2.closePath();g2.fill();g2.restore();
       }
     }
   }
-  function shadowAt(X,z,wm,cam,a=0.45,col='13,2,33'){const g0=proj(X,0,z,cam);if(!g0)return;const w=Math.max(2,Math.round(wm*g0.s)),h=Math.max(1,Math.round(w/4));g2.fillStyle=`rgba(${col},${a})`;g2.fillRect(Math.round(g0.x-w/2),Math.round(g0.y-h/2),w,h);}
+  function shadowAt(X,z,wm,cam,a=0.45,col='13,2,33'){const g0=proj(X,0,z,cam);if(!g0)return;g2.fillStyle=`rgba(${col},${a})`;g2.beginPath();g2.ellipse(g0.x,g0.y,Math.max(1,wm*g0.s/2),Math.max(0.5,wm*g0.s/8),0,0,TAU);g2.fill();}
   function drawObs(o,z,cam){
     const R=C.ROAD,s=run.s,now=performance.now();
     if(o.k==='tire'){
-      const X=E.tireX(o,s.t)*R,p=proj(X,0,z,cam);if(!p)return;shadowAt(X,z,1,cam,0.35);
-      const f=Math.floor(s.t/70)%4,b=Math.abs(Math.sin(s.t/1000*Math.PI*C.TIRE_HZ*4))*0.25;
-      const ts=NA('wheel'),q={x:p.x,y:proj(X,b,z,cam).y,s:p.s};const right=(s.t/1000*C.TIRE_HZ+o.ph)%1<0.5,ff=right?f:3-f;if(ts)sheetFrame(ts,ff,26,q,1.1);else blit(sprite('wheel'+ff,()=>N.wheel(ff)),q,1.1);return;
+      const X=E.tireX(o,s.t)*R,p=proj(X,0,z,cam);if(!p)return;shadowAt(X,z,1,cam,0.4);
+      const b=Math.abs(Math.sin(s.t/1000*Math.PI*C.TIRE_HZ*4))*0.25,c=proj(X,b+0.55,z,cam);
+      const right=(s.t/1000*C.TIRE_HZ+o.ph)%1<0.5,ang=(right?1:-1)*s.t/1000*9;
+      const k=c.s,size=(1.1+2*A.PAD)*k,img=hdFor('wheel',[])||spr('wheel',[],k);
+      g2.save();g2.translate(c.x,c.y);g2.rotate(ang);g2.drawImage(img,-size/2,-size/2,size,size);g2.restore();return;
     }
     const X=E.laneX(o.lane)*R,p=proj(X,0,z,cam);if(!p)return;
     if(o.hit&&(s.boost>0||s.safe>0)&&(o.k==='block'||o.k==='drop'))return;
     if(o.k==='car'){
-      shadowAt(X,z,1.9,cam,0.45,'255,42,109');
-      const moving=!o.hit&&z<o.z+C.CAR_PARK-0.3,bob=moving&&Math.floor(now/90)%2?1:0,lit=moving&&Math.floor(now/200)%2;
-      const cs=NA('hover-'+o.c),r=cs?sheetFrame(cs,lit?1:0,46,{x:p.x,y:p.y-bob,s:p.s},1.9):blit(sprite(`hover${o.c}${lit?1:0}`,()=>N.hover(o.c,lit)),{x:p.x,y:p.y-bob,s:p.s},1.9);
+      const moving=!o.hit&&z<o.z+C.CAR_PARK-0.3,bob=Math.sin(now/160+o.z)*0.06,lit=moving&&Math.floor(now/200)%2;
+      shadowAt(X,z,1.7,cam,0.4,'255,42,109');
+      const r=put('hover',[o.c%3,lit?1:0],{x:p.x,y:p.y-(0.12+bob)*p.s,s:p.s});
       // headlight beams on the road in front of it
-      if(moving&&r){const n=proj(X,0,z-2.5,cam);if(n){g2.fillStyle='rgba(254,231,97,.18)';g2.beginPath();g2.moveTo(p.x-r.w*0.42,p.y-r.h*0.35);g2.lineTo(p.x+r.w*0.42,p.y-r.h*0.35);g2.lineTo(n.x+r.w*0.9,n.y);g2.lineTo(n.x-r.w*0.9,n.y);g2.fill();}}
+      if(moving&&r){const n=proj(X,0,z-3,cam);if(n){const gr=g2.createLinearGradient(0,p.y,0,n.y);gr.addColorStop(0,'rgba(255,244,184,.3)');gr.addColorStop(1,'rgba(255,244,184,0)');
+        g2.globalCompositeOperation='lighter';g2.fillStyle=gr;g2.beginPath();g2.moveTo(p.x-r.w*0.4,r.y+r.h*0.55);g2.lineTo(p.x+r.w*0.4,r.y+r.h*0.55);g2.lineTo(n.x+r.w*0.9,n.y);g2.lineTo(n.x-r.w*0.9,n.y);g2.fill();g2.globalCompositeOperation='source-over';}}
       return;
     }
     if(o.k==='drop'){
       const y=E.dropY(o,s.z),k=1-y/C.DROP_H;
-      // the shadow shows where it will land (darker as it comes down)
+      // the shadow shows where it will land (darker as it comes down), with a warning ring
       shadowAt(X,z,1.2+0.6*k,cam,0.15+0.4*k);
+      if(k<1){const g0=proj(X,0,z,cam);if(g0){g2.strokeStyle=rgba('#ff2a6d',0.5+0.4*Math.sin(now/80));g2.lineWidth=Math.max(1,0.06*g0.s);g2.beginPath();g2.ellipse(g0.x,g0.y,0.8*g0.s,0.22*g0.s,0,0,TAU);g2.stroke();}}
       if(s.z<o.z-C.DROP_SEE-6)return;   // still up in the sky
       const q=proj(X,y,z,cam);if(!q)return;
-      blit(sprite('pod',N.pod),q,1.5);return;
+      put('pod',[],q);return;
     }
-    const img=o.k==='block'?sprite('cube',N.cube):o.k==='low'?sprite('laserLow',N.laserLow):sprite('laserHigh',N.laserHigh);
-    blit(img,p,o.k==='block'?1.5:1.8);
+    shadowAt(X,z,o.k==='block'?1.5:1.8,cam,0.35);
+    put(o.k==='block'?'cube':o.k==='low'?'laserLow':'laserHigh',[],p);
   }
-  function drawMe(cam){
+  function drawMe(cam,now){
     const s=run.s,X=s.x*C.ROAD,p=proj(X,s.y,s.z,cam),g0=proj(X,0,s.z,cam);if(!p||!g0)return;
-    const now=performance.now();
-    // shadow
-    const sw=Math.max(2,Math.round(0.9*g0.s*(1-Math.min(0.6,s.y/3)))),shh=Math.max(1,Math.round(sw/4));
-    g2.fillStyle='rgba(13,2,33,.55)';g2.fillRect(Math.round(g0.x-sw/2),Math.round(g0.y-shh/2),sw,shh);
+    // shadow and a soft neon glow on the road
+    const sw=0.9*g0.s*(1-Math.min(0.6,s.y/3));
+    glowDot(g0.x,g0.y,sw*1.2,'#05d9e8',0.22);ellShadow(g0.x,g0.y,sw*0.55,'rgba(13,2,33,.6)');
     if(s.hit>0&&Math.floor(now/80)%2)return;
-    // which frame: leaning while moving sideways, a 4-step run cycle, jump up / fall, slide, squashed
-    const vx=lean;
-    const cyc=['a','m','b','m'][Math.floor(s.z/0.75)%4];
-    const f=s.crush>0?'flat':s.slide>0?'slide':s.y>0.05||s.fly>0?(s.vy<0&&!s.fly?'fall':'jump'):s.v<0.5?'b':Math.abs(vx)>0.6&&s.ph==='run'?(vx<0?'L':'R'):cyc;
-    const bob=(f==='m'&&s.v>0.5)?-0.06:0;
-    const skin=wallet?.skin||0,sheet=ART['runner-'+skin];
-    const put=(q,alpha)=>{
-      if(alpha)g2.globalAlpha=alpha;
-      if(sheet){const fr=['a','m','b'].includes(f)?Math.floor(s.z/0.55)%6:RUN_FRAME[f]??0;sheetFrame(sheet,fr,32,q,RW,46);}
-      else blit(runnerPic(skin,f==='fall'?'jump':f),q,f==='flat'?1.3*24/18:1.3);
-      g2.globalAlpha=1;
-    };
-    const pack=NA('rocket-pack')||ART['rocket-pack'];
-    if(s.fly>0&&!pack){ // rocket pack flame under the runner
-      const fl=proj(X,s.y-0.2,s.z+0.05,cam);if(fl){const fw=Math.max(2,Math.round(0.35*fl.s)),fh=Math.round(fw*(1.6+Math.random()));g2.fillStyle='#feae34';g2.fillRect(Math.round(fl.x-fw/2),Math.round(fl.y),fw,fh);g2.fillStyle='#fee761';g2.fillRect(Math.round(fl.x-fw/4),Math.round(fl.y),Math.max(1,Math.round(fw/2)),Math.round(fh*0.6));}
-    }
-    if(s.boost>0||s.fly>0){const q=proj(X,s.y,s.z-0.6,cam);if(q)put(q,0.35);}
-    put(s.fly>0||sheet?p:{x:p.x,y:proj(X,s.y+bob,s.z,cam).y,s:p.s});
-    if(s.fly>0&&pack)sheetFrame(pack,Math.floor(now/90)%2,32,p,RW,46);
-    else if(s.fly>0){ // the rocket pack on the back
-      const q=proj(X,s.y+1.2,s.z+0.05,cam);if(q){const w=Math.max(2,Math.round(0.28*q.s)),h=Math.round(w*1.4);g2.fillStyle='#181425';g2.fillRect(Math.round(q.x-w/2)-1,Math.round(q.y-h/2)-1,w+2,h+2);g2.fillStyle='#e43b44';g2.fillRect(Math.round(q.x-w/2),Math.round(q.y-h/2),w,h);g2.fillStyle='#ffffff';g2.fillRect(Math.round(q.x-w/2),Math.round(q.y-h/2),w,Math.max(1,Math.round(h/4)));}
-    }
-    const bub=NA('shield-bubble')||ART['shield-bubble'];
-    if(s.shield&&bub){const c=proj(X,s.y-0.15,s.z,cam);if(c){g2.globalAlpha=Math.floor(now/150)%2?1:0.75;blit(bub,c,RW*40/32);g2.globalAlpha=1;}}
-    else if(s.shield){ // a ring of cyan pixels around the runner
-      const c=proj(X,s.y+1,s.z,cam);if(c){const r=Math.round(1.25*c.s),n=Math.max(16,Math.round(r*1.4));g2.fillStyle=Math.floor(now/150)%2?'#2ce8f5':'#ffffff';for(let i=0;i<n;i++){const a=i/n*Math.PI*2+now/600;g2.fillRect(Math.round(c.x+Math.cos(a)*r*0.8),Math.round(c.y+Math.sin(a)*r),1,1);}}
-    }
-    if(s.mag>0&&s.ph==='run'){const c=proj(X,s.y+2.35,s.z,cam);if(c)blit(sprite('pw-magnet',()=>N.power('magnet')),c,0.55,0.5);}
+    const pose=s.crush>0?'flat':s.slide>0?'slide':s.y>0.05||s.fly>0?(s.vy<0&&!s.fly?'fall':'jump'):'run';
+    const ph=s.v<0.5?0:s.z*1.9,ln=s.ph==='run'?Math.max(-1,Math.min(1,lean/3)):0;
+    const skin=wallet?.skin||0,o={x:p.x,y:p.y,k:p.s,pose,ph,lean:ln,t:now};
+    if(s.boost>0||s.fly>0){const q=proj(X,s.y,s.z-0.7,cam);if(q){g2.globalAlpha=0.3;A.runner(g2,skin,{...o,x:q.x,y:q.y,k:q.s});g2.globalAlpha=1;}}
+    if(s.fly>0){ // rocket pack flames
+      const f=proj(X,s.y+0.9,s.z+0.05,cam);if(f){const fl=0.7+Math.random()*0.5;
+        for(const i of [-1,1]){const fx=f.x+i*0.1*f.s,gr=g2.createLinearGradient(0,f.y,0,f.y+0.9*f.s*fl);gr.addColorStop(0,'#ffffff');gr.addColorStop(0.3,'#f9c80e');gr.addColorStop(1,'rgba(255,42,109,0)');
+          g2.fillStyle=gr;g2.beginPath();g2.moveTo(fx-0.08*f.s,f.y);g2.lineTo(fx+0.08*f.s,f.y);g2.lineTo(fx,f.y+0.9*f.s*fl);g2.closePath();g2.fill();}}}
+    A.runner(g2,skin,o);
+    if(s.fly>0){const q=proj(X,s.y+1.15,s.z+0.04,cam);if(q){for(const i of [-1,1]){g2.fillStyle=A.lin(g2,q.x+i*0.1*q.s-0.07*q.s,0,q.x+i*0.1*q.s+0.07*q.s,0,['#ffffff','#c9d1e6']);g2.beginPath();A.rr(g2,q.x+i*0.1*q.s-0.075*q.s,q.y-0.22*q.s,0.15*q.s,0.42*q.s,0.06*q.s);g2.fill();g2.strokeStyle=A.INK;g2.lineWidth=0.03*q.s;g2.stroke();
+      g2.fillStyle='#ff2a6d';g2.fillRect(q.x+i*0.1*q.s-0.075*q.s,q.y-0.22*q.s,0.15*q.s,0.08*q.s);}}}
+    if(s.shield){const c=proj(X,s.y+0.95,s.z,cam);if(c){const rx=0.75*c.s,ry=1.1*c.s,a=0.75+0.25*Math.sin(now/150);
+      const gr=g2.createRadialGradient(c.x,c.y,rx*0.5,c.x,c.y,ry);gr.addColorStop(0,'rgba(5,217,232,0)');gr.addColorStop(0.85,`rgba(5,217,232,${0.18*a})`);gr.addColorStop(1,`rgba(209,247,255,${0.5*a})`);
+      g2.fillStyle=gr;g2.beginPath();g2.ellipse(c.x,c.y,rx,ry,0,0,TAU);g2.fill();g2.strokeStyle=`rgba(5,217,232,${0.8*a})`;g2.lineWidth=Math.max(1,0.04*c.s);g2.stroke();
+      g2.fillStyle='rgba(255,255,255,.7)';g2.beginPath();g2.ellipse(c.x-rx*0.45,c.y-ry*0.5,rx*0.12,ry*0.07,-0.6,0,TAU);g2.fill();}}
+    if(s.mag>0&&s.ph==='run'){const c=proj(X,s.y+2.35,s.z,cam);if(c)put('power',['magnet'],c,0.55,0.5);}
     if(s.crush>0||s.hit>0){ // stars around the head
-      const c=proj(X,s.y+(s.crush>0?0.9:1.9),s.z,cam);if(c){g2.fillStyle='#fee761';for(let i=0;i<3;i++){const a=now/180+i*2.1,x=Math.round(c.x+Math.cos(a)*0.6*c.s),y=Math.round(c.y+Math.sin(a)*0.2*c.s);g2.fillRect(x-1,y,3,1);g2.fillRect(x,y-1,1,3);}}
+      const c=proj(X,s.y+(s.crush>0?0.9:1.95),s.z,cam);if(c){g2.fillStyle='#f9c80e';for(let i=0;i<3;i++){const a=now/180+i*2.1,x=c.x+Math.cos(a)*0.55*c.s,y=c.y+Math.sin(a)*0.18*c.s,r=0.09*c.s;
+        g2.beginPath();for(let j=0;j<10;j++){const rr=j%2?r*0.45:r,b=j/10*TAU-Math.PI/2;g2.lineTo(x+Math.cos(b)*rr,y+Math.sin(b)*rr);}g2.closePath();g2.fill();}}
     }
   }
   /* The boulder rolls behind you, at the bottom of the screen: the closer it is, the more of it you see. */
@@ -547,17 +578,18 @@
     let close=Math.max(0,Math.min(1,1-bdShow/C.BD_MAX));
     if(crushAnim>0){crushAnim-=ms;const k=crushAnim/1200;close=Math.max(close,k>0.6?1:k/0.6);}   // rolls right over you, then back
     const atGate=s.ph!=='run';
-    const size=Math.round(W*(0.42+0.5*close)),show=size*(0.1+0.75*close*close)*(1-zoom*0.6);
-    const rolling=!atGate||crushAnim>0;
-    const f=rolling?Math.floor(now/(150-90*close))%4:0;
-    const sheet=NA('boulder'),x=Math.round(W/2-size/2+(rolling?Math.sin(now/90)*close*2:0)),y=Math.round(H-show+(rolling?Math.abs(Math.sin(now/110))*2:0));
+    const size=W*(0.46+0.5*close),show=size*(0.1+0.75*close*close)*(1-zoom*0.6);
+    const rolling=!atGate||crushAnim>0,angry=s.angry||s.rage>0;
+    if(rolling)bRot+=ms/1000*(3+4*close);
+    const x=W/2+(rolling?Math.sin(now/90)*close*2*U:0),y=H-show+(rolling?Math.abs(Math.sin(now/110))*2*U:0);
     // a pink glow on the road ahead of it, stronger when close (and when it is angry after a wrong answer)
-    const glow=Math.min(0.5,0.12+close*0.4+(s.angry||s.rage>0?0.15:0));g2.fillStyle=`rgba(255,42,109,${glow*(0.7+0.3*Math.sin(now/120))})`;g2.fillRect(0,Math.round(H-show-4),W,Math.round(show)+4);
-    if(sheet)g2.drawImage(sheet,f*96,0,96,96,x,y,size,size);else g2.drawImage(sprite('boulder'+f,()=>N.boulder(f)),x,y,size,size);
+    const glow=Math.min(0.6,0.15+close*0.45+(angry?0.15:0))*(0.75+0.25*Math.sin(now/120));
+    const gr=g2.createLinearGradient(0,y-size*0.25,0,H);gr.addColorStop(0,'rgba(255,42,109,0)');gr.addColorStop(1,`rgba(255,42,109,${glow})`);g2.fillStyle=gr;g2.fillRect(0,y-size*0.25,W,H-y+size*0.25);
+    A.boulder(g2,x,y+size/2,size/2,bRot,now,angry);
     // sparks kicked up at its sides
-    if(rolling&&close>0.2){g2.fillStyle=Math.random()<.5?'#ff2a6d':'#f9c80e';for(let i=0;i<3;i++){const sd=i%2?1:-1;g2.fillRect(Math.round(W/2+sd*size*(0.42+Math.random()*0.12)),Math.round(H-show*0.4*Math.random()),2,2);}}
+    if(rolling&&close>0.2){g2.globalCompositeOperation='lighter';for(let i=0;i<4;i++){const sd=i%2?1:-1;g2.fillStyle=Math.random()<.5?'#ff2a6d':'#f9c80e';g2.beginPath();g2.arc(W/2+sd*size*(0.42+Math.random()*0.12),H-show*0.4*Math.random(),(1+Math.random()*1.5)*U,0,TAU);g2.fill();}g2.globalCompositeOperation='source-over';}
     S.rumble(rolling&&!paused?0.15+0.85*close*close:0);
-    if(!atGate&&close>0.72&&Math.floor(now/250)%2){g2.fillStyle='rgba(255,42,109,.22)';g2.fillRect(0,0,W,H);}
+    if(!atGate&&close>0.72){const a=0.18*(0.5+0.5*Math.sin(now/120));const v=g2.createRadialGradient(W/2,H/2,Math.min(W,H)*0.3,W/2,H/2,Math.max(W,H)*0.75);v.addColorStop(0,'rgba(255,42,109,0)');v.addColorStop(1,`rgba(255,42,109,${a*2.5})`);g2.fillStyle=v;g2.fillRect(0,0,W,H);}
   }
   function tickParts(ms){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=ms;if(p.life<=0){parts.splice(i,1);continue;}if(p.coin)continue;const t=ms/1000;p.z+=p.vz*t;p.x+=p.vx*t;p.vy-=14*t;p.y=Math.max(0,p.y+p.vy*t);}}
 
@@ -606,13 +638,17 @@
 
   /* ---------------- screens ---------------- */
   const coinIcon=()=>`<i class="coin-ic"></i>`;
-  function previewCanvas(skin,big){const c=document.createElement('canvas');c.className='pv'+(big?' big':'');c.width=32;c.height=48;c.dataset.skin=skin;return c;}
+  /* the runner on the title and shop screens (drawn in code, smooth) */
+  function previewCanvas(skin,big){const c=document.createElement('canvas'),w=big?128:64,h=big?192:96,d=Math.min(2,devicePixelRatio||1);
+    c.className='pv'+(big?' big':'');c.width=w*d;c.height=h*d;c.style.width=w+'px';c.style.height=h+'px';c.dataset.skin=skin;return c;}
+  function powerIcon(k,size){const c=document.createElement('canvas'),d=Math.min(2,devicePixelRatio||1);c.width=c.height=size*d;c.style.width=c.style.height=size+'px';
+    const g=c.getContext('2d'),u=size*d/0.95;g.scale(u,u);A.P.power(g,u,k);return c;}
   let pvTimer=null;
   function animatePreviews(){
-    clearInterval(pvTimer);let f=0;
-    const paint=()=>{f++;document.querySelectorAll('canvas.pv').forEach(c=>{const x=c.getContext('2d'),k=+c.dataset.skin,sh=ART['runner-'+k];x.clearRect(0,0,32,48);
-      if(sh)x.drawImage(sh,(f%6)*32,0,32,48,0,0,32,48);else x.drawImage(runnerPic(k,f%2?'a':'b'),7,20);});};
-    paint();pvTimer=setInterval(paint,130);
+    clearInterval(pvTimer);const t0=performance.now();
+    const paint=()=>{const t=performance.now()-t0;document.querySelectorAll('canvas.pv').forEach(c=>{const x=c.getContext('2d'),k=+c.dataset.skin;
+      x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);A.runner(x,k,{x:c.width/2,y:c.height*0.97,k:c.height/2.15,pose:'run',ph:t/1000*9,t});});};
+    paint();pvTimer=setInterval(paint,40);
   }
   function soundBtn(){const m=S.mode;return `<button class="icon-btn" id="snd" data-quiet title="声音 Sound">${['♪','🔈','🔇'][m]}</button>`;}
   function bindSound(){const b=$('#snd');if(b)b.onclick=()=>{S.init();S.setMode((S.mode+1)%3);b.textContent=['♪','🔈','🔇'][S.mode];$('#hSnd')&&($('#hSnd').textContent=['♪','🔈','🔇'][S.mode]);};}
@@ -622,7 +658,7 @@
     const how=hard?`<p class="tag practice">挑战模式 · 功课已经交了 · 心用完就从头来</p>`:startStep>0?`<p class="tag">从第 ${startStep+1} 题继续 · 跑完就交功课</p>`:`<p class="tag">跑完 ${n} 道门就交功课 · Finish to hand in</p>`;
     ui.innerHTML=`<div class="screen title-screen">
       <div class="topbar">${DEMO?'<span></span>':'<a class="link" href="../quiz.html">← 我的练习</a>'}<span class="wallet">${coinIcon()}<b>${wallet.coins}</b></span>${soundBtn()}</div>
-      <h1 class="logo"><img src="./img/neon/logo.png?v=${VER}" alt="像素冲刺 PIXEL DASH" onerror="this.remove()"><span>像素冲刺</span><small>PIXEL DASH</small></h1>
+      <h1 class="logo"><span>霓虹冲刺</span><small>NEON DASH</small></h1>
       <p class="qt">${esc(quiz.title)}</p>${how}
       <div class="hero"><div class="pv-wrap" id="pvMe"></div><div class="best">挑战纪录 Best<b>${coinIcon()}${bestBefore}</b><span class="hearts-row">♥♥♥</span></div></div>
       <button class="pbtn big" id="startBtn">开始 START</button>
@@ -712,7 +748,7 @@
   $('#hSnd').onclick=()=>{S.init();S.setMode((S.mode+1)%3);$('#hSnd').textContent=['♪','🔈','🔇'][S.mode];if(S.mode===0&&mode==='play'&&!paused)S.music(run.s.ph==='run'?'run':'think');};
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'&&!paused)pauseGame(true);});
 
-  function message(t,en,back=true){ui.innerHTML=`<div class="screen"><h1 class="logo"><img src="./img/neon/logo.png?v=${VER}" alt="像素冲刺 PIXEL DASH" onerror="this.remove()"><span>像素冲刺</span><small>PIXEL DASH</small></h1><p class="sub big-sub">${t}<br><small>${en}</small></p>${back?'<a class="pbtn" href="../quiz.html">回到我的练习 Back</a>':''}</div>`;}
+  function message(t,en,back=true){ui.innerHTML=`<div class="screen"><h1 class="logo"><span>霓虹冲刺</span><small>NEON DASH</small></h1><p class="sub big-sub">${t}<br><small>${en}</small></p>${back?'<a class="pbtn" href="../quiz.html">回到我的练习 Back</a>':''}</div>`;}
   async function boot(){
     resize();addEventListener('resize',()=>{resize();});
     $('#hSnd').textContent=['♪','🔈','🔇'][S.mode];
