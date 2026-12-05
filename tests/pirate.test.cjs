@@ -197,6 +197,9 @@ test('sound: every effect the game asks for exists, PICK points at a real versio
   for(const k of used)assert.ok(PA.versions(k)>=1,'missing sound '+k);
   for(const [k,v] of Object.entries(PA.PICK))assert.ok(v<PA.versions(k),k+' pick '+v);
   assert.ok(PA.versions('music')>=2,'two music styles');
+  for(const fs_ of Object.values(PA.FILES))for(const f of fs_)assert.ok(fs.existsSync(path.join(dir,'sound',f+'.mp3')),'sound file '+f);
+  const sc=fs.readFileSync(path.join(dir,'scenes.js'),'utf8').match(/for\(const n of (\[[^\]]+\])/);assert.ok(sc,'scenes picture list');
+  for(const n of JSON.parse(sc[1].replace(/'/g,'"')))assert.ok(fs.existsSync(path.join(dir,'img',n+'.png')),'scene picture '+n);
   assert.ok(fs.readFileSync(path.join(dir,'sound.html'),'utf8').includes('./audio.js?v=__V__'));
   assert.ok(fs.readFileSync(path.join(dir,'host.html'),'utf8').includes('./sound.html'));
   assert.ok(fs.readFileSync(path.join(__dirname,'../.github/workflows/pages.yml'),'utf8').includes('dist/pirate/sound.html'));

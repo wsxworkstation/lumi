@@ -17,6 +17,11 @@
   function ensure(){if(layer&&layer.isConnected)return layer;layer=document.createElement('div');layer.id='scene';layer.className=phone?'sc-phone':'sc-host';(home||document.body).appendChild(layer);return layer;}
   const el=(cls,html='',parent)=>{const e=document.createElement('div');e.className=cls;e.innerHTML=html;(parent||ensure()).appendChild(e);return e;};
   const later=(ms,fn)=>setTimeout(fn,ms);
+  /* Codex's pictures (2026-12-06, docs/pirate-vault-art-2.md): each used once it has loaded, otherwise the drawing above */
+  const IMG=(()=>{try{return new URL('img/',document.currentScript.src).href;}catch{return 'img/';}})(),ok=new Set(),keep=[];
+  if(typeof Image!=='undefined')for(const n of ['tentacle-1','tentacle-2','kraken-eye','kraken-eye-shut','chain-break','bubble','splash','fog-1','fog-2','bolt-1','bolt-2','sun-rays','sparkle']){
+    const im=new Image();im.onload=()=>ok.add(n);im.src=IMG+n+'.png';keep.push(im);}
+  const src=n=>IMG+n+'.png',has=n=>ok.has(n);
   const fadeOut=(e,ms=600)=>{if(!e)return;e.classList.add('sc-out');later(ms,()=>e.remove());};
 
   /* ── A tentacle, drawn as a tapering curve with suckers. Its base is at (0,0), it points along +x and curls at the tip.
@@ -43,8 +48,11 @@
   }
   /* A tentacle placed with its base at (bx,by) on the frame, aimed at (tx,ty). reach(f): 0 hidden behind the frame,
      1 the tip at the target. */
+  function tentaclePic(L,Wd,seed){   // the picture: lying along +x, base cut at the left, the tip curling at the right
+    const n=seed%2<1?'tentacle-1':'tentacle-2',h=Wd*2.6,flip=seed%3<1.5?-1:1;
+    return {svg:`<img class="tent-img" src="${src(n)}" alt="" style="width:${L.toFixed(0)}px;height:${h.toFixed(0)}px;top:${(-h/2).toFixed(0)}px;transform:scaleY(${flip})">`,tip:[L*0.97,0],len:L};}
   function tentacle(bx,by,tx,ty,{w=60,len=null,seed=Math.random()*9,delay=0}={}){
-    const d=Math.hypot(tx-bx,ty-by),L=len||d*1.08;const T=tentacleSvg(L,w,seed);
+    const d=Math.hypot(tx-bx,ty-by),L=len||d*1.08;const T=(has('tentacle-1')&&has('tentacle-2')?tentaclePic:tentacleSvg)(L,w,seed);
     const tipA=Math.atan2(T.tip[1],T.tip[0]),tipD=Math.hypot(T.tip[0],T.tip[1]);
     const rot=Math.atan2(ty-by,tx-bx)-tipA;
     const box=el('tent');box.style.left=bx+'px';box.style.top=by+'px';box.style.transform=`rotate(${rot}rad)`;
@@ -56,6 +64,8 @@
   }
   /* The kraken's eye rising from the bottom edge. */
   function eye(size){
+    if(has('kraken-eye')&&has('kraken-eye-shut')){const wd=phone?Math.min(230,W()*0.56):Math.min(460,W()*0.32);
+      return el('kr-eye pic',`<img src="${src('kraken-eye')}" alt="" style="width:${wd.toFixed(0)}px"><img class="kr-shut" src="${src('kraken-eye-shut')}" alt="" style="width:${wd.toFixed(0)}px">`);}
     const e=el('kr-eye',`<svg viewBox="0 0 200 140" width="${size}" height="${size*0.7}">
       <ellipse cx="100" cy="80" rx="96" ry="60" fill="#6b1f5e" stroke="#2c0a2a" stroke-width="5"/>
       <ellipse cx="100" cy="78" rx="62" ry="40" fill="#ffe37a" stroke="#3a0f38" stroke-width="4"/>
@@ -117,19 +127,19 @@
   /* ── 巨型宝箱 ── */
   let gc=null;
   function bubbles(parent,n){let h='';for(let i=0;i<n;i++){const s=rnd(8,phone?18:30);h+=`<i style="left:${rnd(2,98)}%;width:${s}px;height:${s}px;animation-delay:${rnd(0,2.4).toFixed(2)}s;animation-duration:${rnd(2.2,4).toFixed(2)}s"></i>`;}
-    return el('sc-bubbles',h,parent);}
+    return el('sc-bubbles'+(has('bubble')?' pic':''),h,parent);}
   function giantRise(){
     giantClear();const pic=A()?.pic?A().pic('ev-giant'):'';sfx('rise');
     gc={dark:el('sc-dark gc-dark'),bub:bubbles(null,phone?14:34)};
     gc.chest=el('gc-chest',pic?`<img src="${pic}" alt="">`:(A()?.chest('c')||''));
     later(80,()=>gc&&gc.chest.classList.add('up'));
-    later(phone?2400:3000,()=>{if(!gc)return;gc.chest.classList.add('away');sfx('splash');fadeOut(gc.dark,800);fadeOut(gc.bub,1200);later(900,()=>{gc?.chest.remove();gc=null;});});
+    later(phone?2400:3000,()=>{if(!gc)return;gc.chest.classList.add('away');sfx('splash');splashAt(50,phone?62:58,0.7);fadeOut(gc.dark,800);fadeOut(gc.bub,1200);later(900,()=>{gc?.chest.remove();gc=null;});});
   }
   function giantClear(){if(!gc)return;gc.chest?.remove();gc.dark?.remove();gc.bub?.remove();gc=null;}
   function giantOpen(){
     giantClear();const a=A();
     const flash=el('sc-flash gold');later(900,()=>flash.remove());
-    const box=el('gc-open',`<span class="gc-burst">${a?.fxPic?a.fxPic('fx-burst'):''}</span>${a?a.chest('c',true):''}`);
+    const box=el('gc-open',`<span class="gc-burst">${a?.fxPic?a.fxPic('fx-burst'):''}</span>${a?a.chest('c',true):''}${has('chain-break')?`<img class="gc-chain" src="${src('chain-break')}" alt="">`:''}`);
     later(phone?2000:3600,()=>fadeOut(box,700));
     if(!phone){const c=box.getBoundingClientRect();const src={getBoundingClientRect:()=>({left:c.left+c.width/2-10,top:c.top+c.height*0.45,width:20,height:20})};
       const dst=Array.from({length:12},(_,i)=>({getBoundingClientRect:()=>({left:W()*(i+0.5)/12,top:H()+40,width:0,height:0})}));coinsFly([src],dst,48);}
@@ -137,25 +147,30 @@
   function giantSink(){
     giantClear();const pic=A()?.pic?A().pic('ev-giant'):'';
     const d=el('sc-dark gc-dark'),b=bubbles(null,phone?8:18),c=el('gc-chest up sink',pic?`<img src="${pic}" alt="">`:'');
-    later(2200,()=>{fadeOut(d);fadeOut(b);c.remove();});
+    later(1500,()=>splashAt(50,96,1.2));later(2200,()=>{fadeOut(d);fadeOut(b);c.remove();});
   }
+  function splashAt(xp,yp,k=1){if(!has('splash'))return;const wd=(phone?260:520)*k,e=el('sc-splash',`<img src="${src('splash')}" alt="" style="width:${wd.toFixed(0)}px">`);
+    e.style.left=xp+'%';e.style.top=yp+'%';later(1300,()=>e.remove());}
 
   /* ── 黄金时间 and the fog: on while they last (called every frame / tick, so they only change on a change) ── */
   let goldEl=null;
   function gold(on){
-    if(on&&!goldEl){const pic=A()?.pic?A().pic('coin'):'';let h='<div class="gl-rays"></div><div class="gl-tint"></div>';
+    if(on&&!goldEl){const pic=A()?.pic?A().pic('coin'):'';let h=(has('sun-rays')?`<img class="gl-rays pic" src="${src('sun-rays')}" alt="">`:'<div class="gl-rays"></div>')+'<div class="gl-tint"></div>';
+      if(has('sparkle'))for(let i=0;i<(phone?6:14);i++){const z=rnd(18,phone?34:52);h+=`<img class="gl-spark" src="${src('sparkle')}" alt="" style="left:${rnd(3,97)}%;top:${rnd(5,92)}%;width:${z|0}px;animation-delay:${rnd(0,2.4).toFixed(2)}s;animation-duration:${rnd(1.6,2.8).toFixed(2)}s">`;}
       for(let i=0;i<(phone?6:16);i++)h+=`<i style="left:${rnd(2,98)}%;animation-delay:${rnd(0,5).toFixed(2)}s;animation-duration:${rnd(3.5,6).toFixed(2)}s">${pic?`<img src="${pic}" alt="">`:''}</i>`;
       goldEl=el('sc-gold',h);}
     else if(!on&&goldEl){fadeOut(goldEl,900);goldEl=null;}
   }
   let fogEl=null,boltT=0;
   function fog(on){
-    if(on&&!fogEl){fogEl=el('sc-fog','<b class="fg a"></b><b class="fg b"></b><b class="fg c"></b><b class="fg d"></b><div class="fg-dark"></div>');boltT=setTimeout(bolt,rnd(2500,5000));}
+    if(on&&!fogEl){const pic=has('fog-1')&&has('fog-2');
+      fogEl=el('sc-fog'+(pic?' pic':''),['a','b','c','d'].map((k,i)=>`<b class="fg ${k}"${pic?` style="background-image:url('${src(i%2?'fog-2':'fog-1')}')"`:''}></b>`).join('')+'<div class="fg-dark"></div>');boltT=setTimeout(bolt,rnd(2500,5000));}
     else if(!on&&fogEl){fogEl.classList.add('sc-clear');const f=fogEl;fogEl=null;clearTimeout(boltT);later(1600,()=>f.remove());}
   }
   function bolt(){
     if(!fogEl)return;const fl=el('sc-flash white',' ',fogEl);later(700,()=>fl.remove());sfx('thunder');
-    if(!phone){let x=rnd(0.15,0.85)*W(),y=0,p=`M${x} 0`;while(y<H()*0.55){x+=rnd(-50,50);y+=rnd(30,70);p+=` L${x.toFixed(0)} ${y.toFixed(0)}`;}
+    if(has('bolt-1')&&has('bolt-2')){const h=H()*(phone?0.5:rnd(0.55,0.75)),b=el('sc-bolt pic',`<img src="${src(Math.random()<0.5?'bolt-1':'bolt-2')}" alt="" style="height:${h.toFixed(0)}px;left:${(rnd(0.12,0.88)*W()).toFixed(0)}px;transform:translateX(-50%) scaleX(${Math.random()<0.5?-1:1})">`,fogEl);later(650,()=>b.remove());}
+    else if(!phone){let x=rnd(0.15,0.85)*W(),y=0,p=`M${x} 0`;while(y<H()*0.55){x+=rnd(-50,50);y+=rnd(30,70);p+=` L${x.toFixed(0)} ${y.toFixed(0)}`;}
       const b=el('sc-bolt',`<svg width="${W()}" height="${H()}"><path d="${p}" stroke="#fff" stroke-width="5" fill="none" stroke-linejoin="bevel"/><path d="${p}" stroke="#b9d4ff" stroke-width="14" fill="none" opacity=".35"/></svg>`,fogEl);later(500,()=>b.remove());}
     boltT=setTimeout(bolt,rnd(phone?7000:5000,phone?12000:9000));
   }

@@ -133,11 +133,12 @@
              t=>{crack(t,0.6);crack(t+0.12,0.5);boom(t+0.1,0.6,70,25,2);noise(t+0.2,3.2,{v:0.4,type:'lowpass',f:320,fpts:[[1,140],[3.2,60]],w:0.5});noise(t,3.5,{v:0.06,type:'highpass',f:5000,a:0.5,hold:2,w:0.2});}],
   };
   // which version the game uses (index into the choices: Codex's files first, then the program's versions)
-  const PICK={music:0,wrong:0,chest:0,lose:0,sneak:0,steal:0,stolen:0,block:0,trap:0,alarm:0,revenge:0,event:0,hide:0,kraken:0,squeeze:0,rise:0,splash:0,thunder:1};
+  const PICK={music:0,fast:0};   // 0 = Codex 1 wherever Codex made the sound (2026-12-06; the user hasn't picked yet)
 
-  /* ── Codex's sound files (dist/pirate/sound/NAME.mp3, list in docs/pirate-vault-sound.md). Empty until they come:
-     add them here as name: ['name-1','name-2'] and they appear first in that name's choices. ── */
-  const FILES={};
+  /* ── Codex's sound files (2026-12-06, dist/pirate/sound/NAME.mp3, list in docs/pirate-vault-sound.md): they come first
+     in each name's choices ('Codex 1', 'Codex 2'), then the program's versions. ── */
+  const FILES={music:['main-1','main-2'],fast:['final']};
+  for(const k of ['kraken','squeeze','rise','splash','thunder','hide','event','alarm','stolen','steal','block','trap','revenge','sneak','wrong','lose','right','chest','coin','big','go','win'])FILES[k]=[k+'-1',k+'-2'];
   const base=(()=>{try{const src=document.currentScript?.src||location.href,u=new URL('./sound/',src),v=new URL(src).searchParams.get('v');return f=>{const x=new URL(f+'.mp3',u);if(v)x.searchParams.set('v',v);return x.href;};}catch{return null;}})();
   const bufs=new Map(),loading=new Map();
   function load(file){if(bufs.has(file))return Promise.resolve(bufs.get(file));if(loading.has(file))return loading.get(file);if(!ctx||!base)return Promise.resolve(null);
@@ -152,8 +153,9 @@
   function preload(){if(preloaded||!ctx)return;preloaded=true;   // only the chosen files; phones never the music
     const list=Object.keys(FILES).filter(k=>k!=='music'&&k!=='fast').map(k=>chosen(k)?.file);if(!phone)list.push(chosen('music')?.file,chosen('fast')?.file);
     (async()=>{for(const f of [...new Set(list.filter(Boolean))])await load(f);})();}
-  function playFile(file,vol=0.9){const b=bufs.get(file);if(!b)return false;const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;g.gain.value=vol;s.connect(g);g.connect(sfxBus);s.start();return true;}
-  function run(o,name){if(o.file&&playFile(o.file))return;const fn=o.fn||SFX[name]?.[0];if(fn)try{fn(ctx.currentTime+0.01);}catch{}}
+  const FILE_VOL={coin:0.32,right:0.42};   // Codex's effects are ~6 dB louder than the program's (measured 2026-12-06); coin plays often
+  function playFile(file,vol=0.5){const b=bufs.get(file);if(!b)return false;const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;g.gain.value=vol;s.connect(g);g.connect(sfxBus);s.start();return true;}
+  function run(o,name){if(o.file&&playFile(o.file,FILE_VOL[name]??0.5))return;const fn=o.fn||SFX[name]?.[0];if(fn)try{fn(ctx.currentTime+0.01);}catch{}}
   const last={};
   function sfx(name){if(!ctx||!sfxOn())return;const o=chosen(name);if(!o)return;const now=ctx.currentTime;if(last[name]&&now-last[name]<0.05)return;last[name]=now;run(o,name);}
 
