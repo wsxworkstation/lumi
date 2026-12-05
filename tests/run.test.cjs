@@ -26,11 +26,12 @@ function drive(r,{answer=(gi)=>ANS[gi],cloud=(gi,choice)=>choice===ANS[gi],maxMs
         const row=ahead.filter(o=>Math.abs(o.z-rowZ)<0.01);
         const at=l=>row.find(o=>o.lane===l);
         // pick a lane: free > low/high > block
-        const cost=l=>!at(l)?0:at(l).k==='block'?9:1;
+        const cost=l=>!at(l)?0:E.SOLID[at(l).k]?9:1;
         const best=[0,1,2].sort((a,b)=>cost(a)-cost(b)||Math.abs(a-s.lane)-Math.abs(b-s.lane))[0];
         if(cost(best)<cost(s.lane)||(cost(s.lane)>0&&best!==s.lane&&cost(best)===0)){if(best<s.lane)r.input('left');else if(best>s.lane)r.input('right');}
         const o=at(s.lane),d=rowZ-s.z;
         if(o&&o.k==='low'&&d<s.v*0.32&&s.y===0)r.input('up');
+        if(row.some(x=>x.k==='tire')&&d<s.v*0.3&&s.y===0)r.input('up');
         if(o&&o.k==='high'&&d<s.v*0.3&&s.slide===0)r.input('down');
       }
     }
@@ -110,8 +111,9 @@ test('a wrong door bounces you back and turns grey; you cannot pick it again; a 
   r.input('go');r.result(null);for(let i=0;i<80;i++)r.tick(16);
   assert.equal(s.ph,'choose');assert.deepEqual(r.gate().off,[0]);assert.equal(s.wrongs,1);
   assert.ok(r.drain().some(e=>e.k==='neterr'));
-  // tap a door to choose it, tap again to run in; right this time but not first try
-  r.input('door',1);assert.equal(s.slot,1);r.input('door',1);assert.equal(s.ph,'dash');
+  // tapping a door only picks it (tapping again does nothing); ↑ runs in; right this time but not first try
+  r.input('door',1);assert.equal(s.slot,1);r.input('door',1);assert.equal(s.ph,'choose');
+  r.input('up');assert.equal(s.ph,'dash');
   r.result(true);for(let i=0;i<60;i++)r.tick(16);
   assert.equal(s.ph,'run');assert.equal(s.gi,1);assert.equal(s.combo,0);
   const right=r.drain().find(e=>e.k==='right');assert.equal(right.first,false);assert.equal(right.bonus,C.BONUS_LATER);
@@ -129,7 +131,7 @@ test('bumps cost 5 coins and slow you down; the dash after a first-try answer ca
   const r=E.createRun({questions:QS,seed:5}),s=r.s;
   // run without dodging: some bumps
   drive(r,{dodge:false});
-  assert.ok(s.hits>0,'ran into things');assert.ok(s.lost>0&&s.lost<=s.hits*C.HIT_LOSE);
+  assert.ok(s.hits>0,'ran into things');assert.ok(s.lost>0);
   // a bump during the dash smashes through
   const r2=E.createRun({questions:QS,seed:5});r2.start();r2.s.boost=99999;
   for(let i=0;i<300;i++){r2.tick(16);for(const e of r2.drain())if(e.k==='answer')r2.result(true);}
@@ -160,4 +162,73 @@ test('the page: loads the zoom guard first, is stamped on deploy, and the practi
   const yml=fs.readFileSync(path.join(root,'.github/workflows/pages.yml'),'utf8');assert.ok(yml.includes('dist/run/index.html'));
   const quiz=fs.readFileSync(path.join(root,'dist/quiz-app.js'),'utf8');assert.ok(quiz.includes('./run/?quiz='));
   assert.ok(fs.readFileSync(path.join(root,'dist/quiz.html'),'utf8').includes('name="lumi-version" content="__V__"'));
+});
+
+const LONG=Array.from({length:10},(_,i)=>({type:'mc',options:['a','b','c']}));
+test('later stretches have cars, falling boxes and rolling tires; every row still has a way through', () => {
+  const T=E.buildTrack(LONG,7);
+  const kinds=new Set(T.obs.map(o=>o.k));
+  for(const k of ['car','drop','tire'])assert.ok(kinds.has(k),k);
+  const firstStretch=T.obs.filter(o=>o.z<T.gates[0].z);
+  assert.ok(firstStretch.every(o=>['block','low','high'].includes(o.k)),'the first stretch is plain');
+  const rows=new Map();for(const o of T.obs)(rows.get(o.z)||rows.set(o.z,[]).get(o.z)).push(o);
+  for(const row of rows.values())assert.ok(row.filter(o=>E.SOLID[o.k]).length<=2);
+  // a car drives at you and reaches its row exactly when you do; a box lands before you get there
+  const car=T.obs.find(o=>o.k==='car');
+  assert.equal(E.carZ(car,car.z-200),car.z+C.CAR_PARK);assert.equal(E.carZ(car,car.z),car.z);
+  assert.ok(E.carZ(car,car.z-20)>E.carZ(car,car.z-10));
+  const box=T.obs.find(o=>o.k==='drop');
+  assert.equal(E.dropY(box,box.z-40),C.DROP_H);assert.equal(E.dropY(box,box.z-C.DROP_LAND),0);
+  assert.ok(T.pws.length>=5,'power-ups on the road');
+  for(const p of T.pws)assert.ok(!T.obs.some(o=>o.lane===p.lane&&Math.abs(o.z-p.z)<2&&E.SOLID[o.k]),'power-up not inside a crate');
+  // the careful bot still finishes with no bumps
+  for(const seed of [7,8]){const r=E.createRun({questions:LONG,seed});drive(r,{answer:()=>0,cloud:(g,c)=>c===0});assert.equal(r.s.ph,'end');assert.equal(r.s.hits,0,'seed '+seed);assert.equal(r.s.crushes,0);}
+});
+
+test('the boulder: bumps bring it closer, clean running pushes it back, it catches you for 20 % of your coins; it waits at doors', () => {
+  const r=E.createRun({questions:LONG,seed:4}),s=r.s;
+  assert.equal(s.bd,C.BD0);
+  drive(r,{dodge:false,answer:()=>0,cloud:(g,c)=>c===0});
+  assert.ok(s.hits>3);assert.ok(s.crushes>=1,'ran into enough things to get caught');
+  const ev=[];const r2=E.createRun({questions:LONG,seed:4});r2.start();r2.s.coins=100;r2.s.bd=-0.1;
+  r2.tick(16);const crush=r2.drain().find(e=>e.k==='crush');
+  assert.ok(crush);assert.equal(crush.lose,20);assert.equal(r2.s.coins,80);assert.equal(r2.s.bd,C.BD0);assert.ok(r2.s.safe>0);
+  // at a door it does not move, and a wrong door brings it closer but never to you
+  const r3=E.createRun({questions:LONG,seed:4}),s3=r3.s;r3.start();
+  let t=0;while(s3.ph!=='choose'&&t<60000){r3.tick(16);t+=16;}
+  const bd=s3.bd;for(let i=0;i<500;i++)r3.tick(16);assert.equal(s3.bd,bd);
+  for(let k=0;k<2;k++){r3.input(k?'left':'right');r3.input('go');r3.drain();r3.result(false);for(let i=0;i<60;i++)r3.tick(16);}
+  assert.ok(s3.bd>=C.BD_DOOR&&s3.bd<bd);assert.equal(s3.crushes,0);
+});
+
+test('power-ups: shield takes one bump, ×2 doubles coins, magnet pulls coins from every lane, rocket flies over everything', () => {
+  const r=E.createRun({questions:LONG,seed:4}),s=r.s;r.start();
+  s.shield=1;s.lane=1;s.x=0;
+  const o={k:'block',lane:1,z:s.z+0.5,hit:false};r.T.obs.unshift(o);
+  r.tick(100);const ev=r.drain();
+  assert.ok(ev.some(e=>e.k==='shield'));assert.equal(s.hits,0);assert.equal(s.shield,0);
+  s.x2=5000;s.combo=0;const c0=s.coins;r.T.coins.unshift({z:s.z+0.3,lane:1,y:0,got:false});r.T.coins.sort((a,b)=>a.z-b.z);r.tick(50);
+  assert.equal(s.coins-c0,2);
+  s.x2=0;s.mag=5000;s.x=-2/3;s.lane=0;const c1=s.coins;r.T.coins.push({z:s.z+0.4,lane:2,y:0,got:false});r.T.coins.sort((a,b)=>a.z-b.z);r.tick(50);
+  assert.ok(s.coins>c1,'magnet');
+  // rocket
+  const r2=E.createRun({questions:LONG,seed:4}),s2=r2.s;r2.start();
+  const p=r2.T.pws.find(p=>p.k==='rocket')||{k:'rocket',lane:1,z:30};p.z=s2.z+0.3;p.lane=s2.lane;r2.T.pws=[p];
+  r2.tick(50);assert.ok(r2.drain().some(e=>e.k==='power'&&e.what==='rocket'));assert.ok(s2.fly>0);assert.equal(s2.bd,C.BD_MAX);
+  const z=s2.z;for(let i=0;i<80;i++)r2.tick(16);assert.ok(s2.y>2.5,'up in the air');assert.equal(s2.hits,0);
+  for(let i=0;i<400;i++)r2.tick(16);assert.equal(s2.fly,0);assert.equal(s2.y,0,'landed');
+});
+
+test('a late dodge past a crate is a NICE (+2)', () => {
+  const r=E.createRun({questions:LONG,seed:4}),s=r.s;r.start();
+  r.T.obs=[{k:'block',lane:1,z:s.z+1.5,hit:false}];s.lane=1;s.x=0;
+  r.tick(30);r.input('right');for(let i=0;i<20;i++)r.tick(16);
+  const n=r.drain().find(e=>e.k==='nice');assert.ok(n);assert.equal(s.hits,0);assert.equal(s.nices,1);
+});
+
+test('Codex pictures: every file the page asks for is there, and the logo too', () => {
+  const src=fs.readFileSync(path.join(root,'dist/run/game.js'),'utf8');
+  const names=[...Array(10).keys()].map(i=>'runner-'+i).concat([...Array(5).keys()].flatMap(i=>['door-'+i,`door-${i}-off`]));
+  const m=src.match(/\['wall','wall-top'[^\]]+\]/);assert.ok(m,'list of pictures in game.js');
+  for(const n of names.concat(eval(m[0]),['logo']))assert.ok(fs.existsSync(path.join(root,'dist/run/img',n+'.png')),n);
 });

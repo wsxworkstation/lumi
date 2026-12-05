@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .h-bar i{display:block;height:100%;background:var(--green);transition:width .3s steps(6)}
 #hBoost{font-family:var(--pix),var(--zh);font-size:11px;color:var(--ink);background:var(--gold);padding:5px 6px;box-shadow:0 0 0 3px var(--ink);animation:blink .3s steps(2) infinite}
 /* question board */
-#board{position:fixed;left:12px;right:12px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);max-width:520px;margin:0 auto;max-height:42vh;overflow:auto;padding:10px 12px 12px;z-index:4;touch-action:pan-y;animation:drop .25s steps(4)}
+#board{position:fixed;left:12px;right:12px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);margin:0 auto;max-height:42vh;overflow:auto;padding:10px 12px 12px;z-index:4;width:auto;max-width:min(520px,calc(75vh - 24px));touch-action:pan-y;animation:drop .25s steps(4)}
 .b-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--pix),var(--zh);font-size:10px;color:var(--purple);margin-bottom:6px}
 .b-top small{font-family:var(--zh);font-size:11px;color:var(--mid)}
 #board .q,#card .q{font-size:17px;font-weight:700;line-height:1.45;margin:0 0 8px;white-space:pre-wrap}
@@ -49,7 +49,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .opt.off{opacity:.45;text-decoration:line-through}
 .opt.off .k{background:var(--mid)}
 /* GO controls */
-#goBox{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:64px 1fr 64px;gap:12px;padding:0 16px max(14px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto;z-index:4}
+#goBox{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:64px 1fr 64px;gap:12px;padding:0 16px max(14px,env(safe-area-inset-bottom));max-width:min(520px,75vh);margin:0 auto;z-index:4}
 #goBox .pbtn{margin:0}
 .go-btn{font-size:18px!important;background:var(--green)!important;color:var(--white)!important;text-shadow:2px 2px 0 var(--ink);
   box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),inset 0 -6px 0 0 #3e8948,inset 0 4px 0 0 #9ee07f!important;animation:bounce 1s steps(2) infinite}
@@ -57,7 +57,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .go-hint{grid-column:1/-1;margin:2px 0 0;text-align:center;color:var(--white);font-size:12px;text-shadow:1px 1px 0 var(--ink)}
 .go-hint small{display:block;opacity:.75;font-size:10px}
 /* booth card */
-#card{position:fixed;left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto;padding:12px;z-index:6;max-height:50vh;overflow:auto;animation:rise .25s steps(4)}
+#card{position:fixed;left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom));max-width:min(520px,calc(75vh - 24px));margin:0 auto;padding:12px;z-index:6;max-height:50vh;overflow:auto;animation:rise .25s steps(4)}
 #card .opt{border:0;cursor:pointer}
 #card .opt.sel{background:#d7f5c9}
 .fill{width:100%;padding:12px;font:inherit;font-size:17px;border:0;background:var(--paper);box-shadow:inset 0 0 0 3px var(--ink);outline:none}
@@ -91,8 +91,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .tag{display:inline-block;margin:6px 0 0;padding:5px 9px;background:var(--green);color:var(--ink);font-size:13px;font-weight:700;box-shadow:0 0 0 3px var(--ink)}
 .tag.practice{background:var(--cyan)}
 .hero{display:flex;align-items:flex-end;justify-content:center;gap:18px;margin:18px 0 4px}
-canvas.pv{image-rendering:pixelated;width:54px;height:81px}
-canvas.pv.big{width:96px;height:144px;filter:drop-shadow(4px 4px 0 rgba(0,0,0,.5))}
+canvas.pv{image-rendering:pixelated;width:64px;height:96px}
+canvas.pv.big{width:112px;height:168px;filter:drop-shadow(4px 4px 0 rgba(0,0,0,.5))}
 .best{font-size:12px;text-align:left;line-height:1.6}
 .best b{display:flex;align-items:center;font-family:var(--pix),var(--zh);font-size:16px;color:var(--gold)}
 .how{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:20px;font-size:12px;line-height:1.5}
@@ -135,3 +135,16 @@ h2,h3{margin:8px 0}
 @keyframes up{to{transform:translateY(-60px);opacity:0}}
 @keyframes toast{0%{transform:translateY(10px);opacity:0}10%,80%{transform:none;opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* power-ups in the HUD (2026-12-05) */
+#hPow{display:flex;gap:4px}
+#hPow .pw{position:relative;width:30px;height:30px;background:#262b44;box-shadow:0 0 0 2px #181425,inset 0 0 0 2px var(--c,#fee761);display:grid;place-items:center}
+#hPow .pw canvas{width:20px;height:20px;image-rendering:pixelated}
+#hPow .pw i{position:absolute;left:3px;right:3px;bottom:2px;height:3px;background:var(--c,#fee761);transform-origin:left}
+.pop.nice{color:#2ce8f5;font-size:22px}
+.pop.power{color:#fee761;font-size:18px}
+.pop.crush{color:#e43b44;font-size:24px}
+.go-hint kbd{display:inline-block;min-width:1.6em;padding:1px 4px;margin:0 1px;background:#fff;color:#181425;box-shadow:0 2px 0 #181425;font:inherit;font-size:.85em}
+/* Codex's logo picture; the text logo shows only if the picture does not load */
+.logo img{display:block;width:min(300px,80vw);height:auto;margin:0 auto;image-rendering:pixelated}
+.logo img~span,.logo img~small{display:none}

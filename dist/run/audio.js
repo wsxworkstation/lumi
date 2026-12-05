@@ -70,7 +70,29 @@
     finish(t){const m=[[72,0],[76,.12],[79,.24],[84,.36],[79,.6],[84,.72]];m.forEach(([n,d])=>{tone(t+d,f(n),0.11,{wave:'sq50',vol:0.14});tone(t+d,f(n-12),0.11,{wave:'tri',vol:0.2});});tone(t+0.84,f(88),0.6,{wave:'sq25',vol:0.14,decay:0.2});tone(t+0.84,f(60),0.6,{wave:'tri',vol:0.22,decay:0.3});},
     buy(t){[84,88,91,96].forEach((n,i)=>tone(t+i*0.05,f(n),0.07,{wave:'sq25',vol:0.12}));noise(t,0.15,{freq:6000,vol:0.08});},
     tap(t){tone(t,f(81),0.03,{wave:'sq12',vol:0.08});},
+    nice(t){[79,86].forEach((n,i)=>tone(t+i*0.05,f(n),0.06,{wave:'sq25',vol:0.12}));noise(t,0.1,{freq:5000,vol:0.06});},
+    power(t){[72,76,79,84,88].forEach((n,i)=>tone(t+i*0.035,f(n),0.05,{wave:'sq50',vol:0.11}));tone(t+0.18,f(91),0.2,{wave:'sq25',vol:0.1,decay:0.2});},
+    rocket(t){noise(t,0.9,{freq:300,to:3000,type:'bandpass',vol:0.3});tone(t,f(48),0.6,{wave:'sq12',vol:0.12,to:f(84)});},
+    fall(t){tone(t,f(84),0.4,{wave:'sq25',vol:0.08,to:f(60)});},
+    shield(t){tone(t,f(88),0.05,{wave:'sq12',vol:0.12});tone(t+0.05,f(95),0.18,{wave:'sq25',vol:0.12,decay:0.2});noise(t,0.2,{freq:6000,vol:0.1});},
+    crush(t){noise(t,0.6,{freq:900,to:80,type:'lowpass',vol:0.6});tone(t,f(40),0.5,{wave:'sq50',vol:0.2,to:f(24),decay:0.3});tone(t+0.35,f(76),0.1,{wave:'sq12',vol:0.1});tone(t+0.45,f(71),0.1,{wave:'sq12',vol:0.1});tone(t+0.55,f(67),0.2,{wave:'sq12',vol:0.1});},
+    honk(t){[0,0.16].forEach(d=>{tone(t+d,f(64),0.11,{wave:'sq50',vol:0.1});tone(t+d,f(67),0.11,{wave:'sq50',vol:0.08});});},
+    whistle(t){tone(t,f(96),0.55,{wave:'sq12',vol:0.07,to:f(72)});},
   };
+  /* the boulder: a low rumble, louder the closer it is (0…1) */
+  let rum=null,rumV=0;
+  function rumble(v){
+    if(!ctx||mode===2){if(rum&&rumV){rum.g.gain.setTargetAtTime(0,ctx.currentTime,0.1);rumV=0;}return;}
+    if(!rum&&v>0){
+      const src=ctx.createBufferSource(),flt=ctx.createBiquadFilter(),g=ctx.createGain(),lfo=ctx.createOscillator(),lg=ctx.createGain();
+      src.buffer=noiseBuf;src.loop=true;flt.type='lowpass';flt.frequency.value=110;g.gain.value=0;
+      lfo.frequency.value=7;lg.gain.value=40;lfo.connect(lg);lg.connect(flt.frequency);
+      src.connect(flt);flt.connect(g);g.connect(sfxBus);src.start();lfo.start();rum={g,flt};
+    }
+    if(!rum)return;
+    v=Math.round(v*20)/20;if(v===rumV)return;rumV=v;
+    rum.g.gain.setTargetAtTime(v*0.9,ctx.currentTime,0.15);rum.flt.frequency.setTargetAtTime(90+v*160,ctx.currentTime,0.2);
+  }
   function play(name){if(!ctx||mode===2)return;const fn=SFX[name];if(fn)fn(ctx.currentTime+0.005);}
 
   /* ---------- music ---------- */
@@ -135,5 +157,5 @@
   }
   function setMode(m){mode=m;try{localStorage.setItem(KEY,m);}catch{}applyMode();}
   document.addEventListener('visibilitychange',()=>{if(!ctx)return;if(document.hidden)ctx.suspend();else ctx.resume();});
-  window.RunAudio={init,play,music,setMode,get mode(){return mode;},setTempo(b){bpm=b;}};
+  window.RunAudio={init,play,music,setMode,rumble,get mode(){return mode;},setTempo(b){bpm=b;}};
 })();

@@ -21,6 +21,7 @@
     <div class="h-coins"><i class="coin-ic"></i><b id="hCoins">0</b><em id="hMult" class="hidden"></em></div>
     <div class="h-prog"><span id="hProg"></span><div class="h-bar"><i id="hBar"></i></div></div>
     <span id="hBoost" class="hidden">冲刺!</span>
+    <div id="hPow"></div>
     <button class="icon-btn" id="hSnd" data-quiet title="声音 Sound">♪</button>
     <button class="icon-btn" id="hPause" data-quiet title="暂停 Pause">❚❚</button>
   </header>
@@ -29,7 +30,7 @@
     <button class="pbtn arrow" id="goL" data-quiet aria-label="左 Left">◀</button>
     <button class="pbtn go-btn" id="goBtn" data-quiet>冲! GO ▲</button>
     <button class="pbtn arrow" id="goR" data-quiet aria-label="右 Right">▶</button>
-    <p class="go-hint">左右滑选门 · 往上滑冲进去<small>Swipe ← → to pick a door, ↑ to run in</small></p>
+    <p class="go-hint" id="goHint">点门或左右滑选门 · 按「冲!」或往上滑冲进去<small>Tap or swipe ← → to pick a door, then GO or swipe ↑</small></p>
   </div>
   <section id="card" class="hidden"></section>
   <div id="count" class="hidden"></div>

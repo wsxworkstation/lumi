@@ -258,6 +258,15 @@ begin
 end;
 $$;
 
+-- 填空题比对（2026-12-05：学生打 H20（零）被算错）：不分大小写、不管空格、数字 0 和字母 O 当作一样，
+-- 全形字母数字（Ｈ２Ｏ）、下标上标数字（H₂O、CO²）当作普通的。
+create or replace function public.lumi_fill_norm(t text)
+returns text language sql immutable set search_path = '' as $$
+  select translate(
+    regexp_replace(lower(translate(coalesce(t, ''), '０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹', '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01234567890123456789')), '[[:space:]　]+', '', 'g'),
+    '0', 'o');
+$$;
+
 -- 回答当前这一题：答对到下一题；答错记一次。全部答对就算交。
 create or replace function public.lumi_quiz_answer(p_quiz uuid, p_student text, p_answer jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -281,7 +290,7 @@ begin
   k := qz.answers -> pr.step;
   if k ->> 'type' = 'fill' then
     ok := exists (select 1 from jsonb_array_elements_text(k -> 'accept') a(v)
-      where a.v = lower(regexp_replace(trim(coalesce(p_answer #>> '{}', '')), '\s+', ' ', 'g')));
+      where public.lumi_fill_norm(a.v) = public.lumi_fill_norm(p_answer #>> '{}'));
   else
     if jsonb_typeof(p_answer) <> 'array' then raise exception 'LUMI_QUIZ_INVALID'; end if;
     select coalesce(jsonb_agg(s.n order by s.n), '[]'::jsonb) into given
@@ -373,7 +382,7 @@ begin
   k := qz.answers -> p_step;
   if k ->> 'type' = 'fill' then
     ok := exists (select 1 from jsonb_array_elements_text(k -> 'accept') a(v)
-      where a.v = lower(regexp_replace(trim(coalesce(p_answer #>> '{}', '')), '\s+', ' ', 'g')));
+      where public.lumi_fill_norm(a.v) = public.lumi_fill_norm(p_answer #>> '{}'));
   else
     if jsonb_typeof(p_answer) <> 'array' then raise exception 'LUMI_QUIZ_INVALID'; end if;
     select coalesce(jsonb_agg(s.n order by s.n), '[]'::jsonb) into given

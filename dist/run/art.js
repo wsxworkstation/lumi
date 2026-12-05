@@ -30,16 +30,28 @@
     }
     g.d=o;return g;
   }
-  /* frame: 'a','b' (running), 'jump', 'slide' */
+  /* frame: 'a','m','b' (running: left foot, both under, right foot), 'jump', 'slide',
+     'L' / 'R' (leaning while changing lanes), 'flat' (squashed by the boulder) */
   function runner(skin,frame){
+    if(frame==='L'||frame==='R'){         // the running frame with the upper body shifted sideways
+      const g=runner(skin,'m'),o=grid(FW,FH),d=frame==='L'?-1:1;
+      for(let y=0;y<FH;y++)for(let x=0;x<FW;x++){const sh=y<10?2*d:y<17?d:0,v=g.d[y*FW+x];if(v&&x+sh>=0&&x+sh<FW)o.d[y*FW+x+sh]=v;}
+      return o;
+    }
+    if(frame==='flat'){                   // squashed: half as tall, wider
+      const g=runner(skin,'b'),o=grid(FW+6,FH);
+      for(let y=FH-14;y<FH;y++)for(let x=0;x<FW+6;x++){const sy=(y-(FH-14))*2,sx=Math.floor(x*FW/(FW+6)),v=g.d[sy*FW+sx];if(v)o.d[y*(FW+6)+x]=v;}
+      return o;
+    }
     const k=SKINS[skin]||SKINS[0],c=k.c,g=grid(FW,FH);
     const P=(x,y,w,h,col)=>rect(g,x+OX,y+OY,w,h,col);
-    const slide=frame==='slide',jump=frame==='jump',A=frame==='a';
+    const slide=frame==='slide',jump=frame==='jump',A=frame==='a',M=frame==='m';
     const dy=slide?6:0;                       // crouch: everything above the hips moves down
     // cape (behind everything else, drawn first, then the body over it… seen from behind it covers the back)
     // legs and shoes
     if(slide){P(3,20,4,2,c.p);P(9,20,4,2,c.p);P(2,22,4,2,c.o);P(10,22,4,2,c.o);}
     else if(jump){P(5,16,2,4,c.p);P(9,16,2,4,c.p);P(4,19,3,2,c.o);P(9,19,3,2,c.o);}
+    else if(M){P(5,16,2,5,c.p);P(9,16,2,5,c.p);P(5,21,2,2,c.o);P(9,21,2,2,c.o);}
     else{
       const l=A?[5,16,2,6]:[5,16,2,3],r=A?[9,16,2,3]:[9,16,2,6];
       P(...l,c.p);P(...r,c.p);
@@ -52,6 +64,7 @@
     // arms
     if(jump){P(2,5,2,5,c.t);P(12,5,2,5,c.t);P(2,4,2,1,c.s);P(12,4,2,1,c.s);}
     else if(slide){P(2,10+dy-2,2,3,c.t);P(12,10+dy-2,2,3,c.t);P(1,12+dy-2,2,1,c.s);P(13,12+dy-2,2,1,c.s);}
+    else if(M){P(2,10,2,4,c.t);P(12,10,2,4,c.t);P(2,14,2,1,c.s);P(12,14,2,1,c.s);}
     else{
       const la=A?[2,10,2,5]:[2,10,2,3],ra=A?[12,10,2,3]:[12,10,2,5];
       P(...la,c.t);P(...ra,c.t);P(la[0],la[1]+la[3],2,1,c.s);P(ra[0],ra[1]+ra[3],2,1,c.s);
@@ -162,11 +175,57 @@
     rect(g,6,3,1,17,'#63c74d');rect(g,5,1,4,1,'#f6757a');
     return outline(g);
   }
+  const CAR=[['#e43b44','#a22633'],['#0099db','#124e89'],['#feae34','#f77622']];
+  function car(i,lit){            // a small car seen from the front (world 1.7 m wide)
+    const g=grid(24,20),[b,d]=CAR[i%3];
+    rect(g,4,1,16,7,b);rect(g,6,2,12,5,'#2ce8f5');rect(g,6,2,12,1,'#ffffff');rect(g,7,3,2,1,'#ffffff');
+    rect(g,1,8,22,8,b);rect(g,1,14,22,2,d);rect(g,2,9,20,1,'#ffffff');
+    rect(g,2,10,4,3,lit?'#ffffff':'#fee761');rect(g,18,10,4,3,lit?'#ffffff':'#fee761');
+    rect(g,8,11,8,3,'#3a4466');for(let x=9;x<16;x+=2)rect(g,x,11,1,3,'#8b9bb4');
+    rect(g,2,16,5,3,'#181425');rect(g,17,16,5,3,'#181425');rect(g,8,16,8,1,'#5a6988');
+    return outline(g);
+  }
+  function tire(f){                // a tire rolling sideways (4 frames)
+    const g=grid(14,14),R2=36;
+    for(let y=0;y<14;y++)for(let x=0;x<14;x++){const dx=x-6.5,dy=y-6.5,r=dx*dx+dy*dy;if(r<R2+6)put(g,x,y,r<9?'#8b9bb4':r<14?'#3a4466':'#262b44');}
+    const a=f*Math.PI/4;for(let k=0;k<4;k++){const b=a+k*Math.PI/2;put(g,Math.round(6.5+Math.cos(b)*5.2),Math.round(6.5+Math.sin(b)*5.2),'#5a6988');}
+    put(g,6,6,'#c0cbdc');put(g,7,7,'#c0cbdc');
+    return outline(g);
+  }
+  function drop(){                 // a metal crate that falls from the sky
+    const g=grid(18,18);rect(g,1,1,16,16,'#5a6988');rect(g,1,1,16,2,'#8b9bb4');rect(g,1,1,2,16,'#8b9bb4');rect(g,15,1,2,16,'#3a4466');rect(g,1,15,16,2,'#3a4466');
+    rect(g,5,1,2,16,'#feae34');rect(g,11,1,2,16,'#feae34');rect(g,7,7,4,4,'#c0cbdc');put(g,8,8,'#ffffff');
+    return outline(g);
+  }
+  function boulder(f){             // the giant boulder, front view, rolling (4 frames)
+    const N=40,g=grid(N,N),cx=19.5,cy=20.5;
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=x-cx,dy=y-cy,r=Math.sqrt(dx*dx+dy*dy);if(r>18.5)continue;
+      const sh=dx*0.5+dy*0.7;put(g,x,y,r>17?'#3e2731':sh<-8?'#c28569':sh<2?'#b86f50':sh<10?'#733e39':'#3e2731');}
+    // cracks and moss that turn with the frame
+    const a=f*Math.PI/8;
+    for(let k=0;k<3;k++){const b=a+k*2.1;let x=cx+Math.cos(b)*6,y=cy+Math.sin(b)*6;for(let s=0;s<9;s++){put(g,Math.round(x),Math.round(y),'#3e2731');x+=Math.cos(b+(s%2?0.5:-0.5));y+=Math.sin(b+(s%2?0.5:-0.5));}}
+    for(let k=0;k<2;k++){const b=a*1.3+k*3.3,x=Math.round(cx+Math.cos(b)*13),y=Math.round(cy+Math.sin(b)*13);rect(g,x-1,y,3,2,'#3e8948');put(g,x,y-1,'#63c74d');}
+    // angry eyes
+    rect(g,10,15,7,5,'#ffffff');rect(g,23,15,7,5,'#ffffff');rect(g,13,16,3,3,'#181425');rect(g,24,16,3,3,'#181425');
+    for(let i=0;i<8;i++){put(g,9+i,11+(i>>1),'#181425');put(g,9+i,12+(i>>1),'#181425');put(g,30-i,11+(i>>1),'#181425');put(g,30-i,12+(i>>1),'#181425');}
+    rect(g,15,26,10,2,'#181425');rect(g,14,27,1,2,'#181425');rect(g,25,27,1,2,'#181425');
+    return outline(g);
+  }
+  const PW={magnet:['#e43b44','#0099db'],shield:['#2ce8f5','#0099db'],rocket:['#ffffff','#e43b44'],x2:['#fee761','#f77622']};
+  function power(k){              // a glowing power-up block
+    const g=grid(16,16),[a,b]=PW[k]||PW.x2;
+    rect(g,1,1,14,14,'#262b44');rect(g,1,1,14,1,b);rect(g,1,14,14,1,b);rect(g,1,1,1,14,b);rect(g,14,1,1,14,b);
+    if(k==='magnet'){rect(g,4,4,3,7,a);rect(g,9,4,3,7,b);rect(g,4,10,8,2,'#c0cbdc');rect(g,6,10,4,2,'#262b44');rect(g,4,4,3,2,'#ffffff');rect(g,9,4,3,2,'#ffffff');rect(g,7,11,2,1,'#c0cbdc');}
+    else if(k==='shield'){rect(g,4,4,8,5,a);rect(g,5,9,6,2,a);rect(g,6,11,4,1,a);rect(g,7,12,2,1,a);rect(g,7,4,2,8,b);put(g,5,5,'#ffffff');}
+    else if(k==='rocket'){rect(g,7,3,2,8,a);rect(g,6,5,4,6,a);rect(g,7,2,2,1,b);rect(g,7,7,2,2,'#2ce8f5');rect(g,5,9,1,3,b);rect(g,10,9,1,3,b);rect(g,7,11,2,2,'#feae34');put(g,7,13,'#e43b44');put(g,8,13,'#fee761');}
+    else{text(g,'X',3,4,a,1);rect(g,10,4,4,1,a);rect(g,13,5,1,2,a);rect(g,10,7,4,1,a);rect(g,10,8,1,2,a);rect(g,10,10,4,1,a);}
+    return outline(g);
+  }
   function lamp(col){
     const g=grid(12,30);rect(g,5,4,2,25,'#5a6988');rect(g,2,1,8,3,'#3a4466');rect(g,3,4,6,2,col);rect(g,3,28,6,1,'#3a4466');
     return outline(g);
   }
-  return {SKINS,INK,FONT,DOOR_COLORS,runner,coin,crate,hurdle,bar,door,booth,finish,wall,tree,cactus,lamp,text,grid,rect,outline,
+  return {SKINS,INK,FONT,DOOR_COLORS,PW,runner,coin,crate,hurdle,bar,door,booth,finish,wall,tree,cactus,lamp,car,tire,drop,boulder,power,text,grid,rect,outline,
     /* browser only: a grid → a canvas */
     canvas(g,doc){const cv=(doc||document).createElement('canvas');cv.width=g.w;cv.height=g.h;const x=cv.getContext('2d');
       g.d.forEach((c,i)=>{if(c){x.fillStyle=c;x.fillRect(i%g.w,(i/g.w)|0,1,1);}});return cv;}};
