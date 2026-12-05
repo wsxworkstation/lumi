@@ -274,21 +274,84 @@
     $('#skip')&&($('#skip').onclick=()=>{sendPick({b:box.id,i:opened.i,v:''});nextQ();});
   }
 
-  /* ── Being attacked: a red screen with a quick question ── */
-  let defId=0;
+  /* ── Being attacked: a red screen with a little game (记密码 / 按顺序点 / 找不同 / 滑方向) ──
+     The phone keeps its own clock from the moment the game shows up, and says at once whether it was won; the teacher's
+     computer checks the answer with the same seed. */
+  let defId=0,dg=null,dEnd=0,dDone=false,dSent=null,dDoneAt=0;
   function drawDef(){
     const d=mine?.def,box=$('#defBox');
     if(!d||S.ph!=='play'){closeDef();return;}
-    const left=Math.max(0,(d.t1-gameNow())/C.DEF.T);
-    if(defId===d.id){const bar=$('#defBar');if(bar)bar.style.width=left*100+'%';const n=$('#defN');if(n)n.textContent=Math.ceil(left*C.DEF.T/1000);return;}
-    const q=qs[d.q];if(!q)return;
-    defId=d.id;const who=S.p.find(p=>p.id===d.by);
-    box.innerHTML=`<div class="def-card"><div class="def-head"><b>⚠️ ${esc(who?.name||'有人')} ${d.k==='swap'?'要和你交换金币！':'要偷你的金币！'}</b><span>答对就挡住 Answer to block! <em id="defN">${Math.ceil(left*C.DEF.T/1000)}</em></span><div class="def-bar"><i id="defBar" style="width:${left*100}%"></i></div></div>
-      <div class="qcard">${questionHtml(q,'small')}</div></div>`;
+    if(defId===d.id){tickDef();if(dSent&&now()-dSent.at>1500){dSent.at=now();send(dSent.m);}return;}
+    clearTimeout(closeDef.t);defId=d.id;dDone=false;dSent=null;
+    const M=G.MINI[d.g];if(!M)return;
+    dg={...G.miniGame(d.g,d.s,d.h),id:d.id};dEnd=now()+dg.T;
+    const who=S.p.find(p=>p.id===d.by);
+    box.innerHTML=`<div class="def-card"><div class="def-head"><b>⚠️ ${esc(who?.name||'有人')} ${d.k==='swap'?'要和你交换金币！':'要偷你的金币！'}</b>
+      <span>挡住他：<strong>${M.zh}</strong> ${M.en}${d.h?' · 👑 第一名，难一点':''} <em id="defN"></em></span><div class="def-bar"><i id="defBar"></i></div></div>
+      <div class="mini mini-${d.g}" id="mini"></div></div>`;
     box.classList.remove('hidden');G.sfx.alarm();buzz([200,80,200,80,200]);
-    wireQuestion(q,v=>{send({k:'def',d:d.id,v});const h=box.querySelector('.def-head span');if(h)h.textContent='检查中…';},'#defBox');
+    MINI_DRAW[d.g](dg,$('#mini'));tickDef();
   }
-  function closeDef(){if(!defId)return;defId=0;$('#defBox').classList.add('hidden');$('#defBox').innerHTML='';}
+  function tickDef(){
+    if(!dg||dDone)return;const left=Math.max(0,dEnd-now());
+    const bar=$('#defBar');if(bar)bar.style.width=left/dg.T*100+'%';
+    const n=$('#defN');if(n)n.textContent=Math.ceil(left/1000);
+    if(left<=0)endMini(null,false,'时间到！');
+  }
+  setInterval(()=>{if(dg&&!dDone)tickDef();},100);
+  // the game is over on this phone: tell the teacher's computer (again until the attack is settled)
+  function endMini(v,ok,why){
+    if(dDone||!dg)return;dDone=true;dDoneAt=now();
+    const m={k:'def',d:dg.id,v};dSent={m,at:now()};send(m);
+    const el=$('#mini');if(el)el.insertAdjacentHTML('beforeend',`<div class="mini-done ${ok?'ok':'no'}"><b>${ok?'✓ 挡住了！':'✗ 没挡住…'}</b>${why?`<small>${why}</small>`:''}</div>`);
+    if(ok){G.sfx.right();buzz(30);}else{G.sfx.wrong();buzz([90,50,90]);}
+  }
+  const ARROW=['↑','→','↓','←'];
+  const miniChest=(h,dl=0)=>`<svg viewBox="0 0 60 50" aria-hidden="true"><path d="M5 22Q5 6 30 6Q55 6 55 22Z" fill="hsl(${h},70%,${42+dl}%)"/><rect x="5" y="20" width="50" height="26" rx="5" fill="hsl(${h},70%,${55+dl}%)"/><rect x="5" y="20" width="50" height="5" fill="rgba(0,0,0,.18)"/><rect x="25" y="19" width="10" height="13" rx="2" fill="#ffd76a" stroke="#8a5a12" stroke-width="1.5"/></svg>`;
+  const MINI_DRAW={
+    code(m,el){
+      el.innerHTML=`<p class="mini-tip">记住这个密码！</p><div class="code-show">${m.ans.map(x=>`<b>${x}</b>`).join('')}</div>`;
+      setTimeout(()=>{if(dg!==m||dDone)return;const typed=[];
+        el.innerHTML=`<p class="mini-tip">把密码打回去</p><div class="code-slots">${m.ans.map((_,j)=>`<i data-j="${j}"></i>`).join('')}</div>
+          <div class="keypad">${[1,2,3,4,5,6,7,8,9,'⌫',0].map(k=>`<button class="key${k==='⌫'?' del':''}" data-k="${k}">${k}</button>`).join('')}</div>`;
+        const show=()=>el.querySelectorAll('.code-slots i').forEach((s,j)=>{s.textContent=typed[j]??'';s.classList.toggle('on',j<typed.length);});
+        el.querySelectorAll('.key').forEach(b=>b.onclick=()=>{if(dDone)return;const k=b.dataset.k;
+          if(k==='⌫'){typed.pop();show();return;}
+          typed.push(Number(k));show();
+          if(typed.length===m.ans.length){const ok=typed.every((x,j)=>x===m.ans[j]);endMini(typed,ok,ok?'':`密码是 ${m.ans.join('')}`);}});
+      },m.show);
+    },
+    order(m,el){let next=1;const tapped=[];
+      const at=new Map(m.cells.map((c,j)=>[c,j+1]));
+      el.innerHTML=`<p class="mini-tip">照 1 → ${m.ans.length} 的顺序点金币</p><div class="coin-grid" style="--cols:${m.cols}">${Array.from({length:m.cols*m.rows},(_,c)=>at.has(c)?`<button class="mcoin" data-n="${at.get(c)}">${at.get(c)}</button>`:'<span></span>').join('')}</div>`;
+      el.querySelectorAll('.mcoin').forEach(b=>b.onclick=()=>{if(dDone)return;const n=Number(b.dataset.n);tapped.push(n);
+        if(n!==next){b.classList.add('bad');endMini(tapped,false,`要先点 ${next}`);return;}
+        b.classList.add('got');b.disabled=true;next++;if(next>m.ans.length)endMini(tapped,true);});
+    },
+    odd(m,el){const cols=Math.round(Math.sqrt(m.n));
+      el.innerHTML=`<p class="mini-tip">哪一个宝箱颜色不一样？</p><div class="odd-grid" style="--cols:${cols}">${Array.from({length:m.n},(_,j)=>`<button class="ochest" data-j="${j}" data-quiet>${miniChest(j===m.odd?m.hue+m.d:m.hue)}</button>`).join('')}</div>`;
+      el.querySelectorAll('.ochest').forEach(b=>b.onclick=()=>{if(dDone)return;const j=Number(b.dataset.j),ok=j===m.odd;
+        b.classList.add(ok?'got':'bad');if(!ok)el.querySelector(`.ochest[data-j="${m.odd}"]`)?.classList.add('was');endMini(j,ok,ok?'':'是发亮的那个');});
+    },
+    swipe(m,el){let i=0;const done=[];
+      el.innerHTML=`<p class="mini-tip">照箭头滑 ${m.ans.length} 下</p><div class="arrows">${m.ans.map((a,j)=>`<b data-j="${j}">${ARROW[a]}</b>`).join('')}</div><div class="swipe-pad" id="pad"><span>在这里滑 Swipe here</span></div>`;
+      const mark=()=>el.querySelectorAll('.arrows b').forEach((b,j)=>{b.classList.toggle('now',j===i);b.classList.toggle('got',j<i);});mark();
+      const go=a=>{if(dDone)return;done.push(a);
+        if(a!==m.ans[i]){el.querySelector(`.arrows b[data-j="${i}"]`)?.classList.add('bad');endMini(done,false,`要滑 ${ARROW[m.ans[i]]}`);return;}
+        i++;G.sfx.tap();buzz(10);mark();if(i>=m.ans.length)endMini(done,true);};
+      const pad=$('#pad');let sx=0,sy=0,on=false;
+      pad.onpointerdown=e=>{on=true;sx=e.clientX;sy=e.clientY;try{pad.setPointerCapture(e.pointerId);}catch{}};
+      const up=e=>{if(!on)return;on=false;let dx=e.clientX-sx,dy=e.clientY-sy;
+        if(Math.hypot(dx,dy)<28)return;go(Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0));};
+      pad.onpointerup=up;pad.onpointercancel=()=>{on=false;};
+      const key=e=>{if(!dg||dg!==m||dDone){removeEventListener('keydown',key);return;}const a={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3}[e.key];if(a!=null){e.preventDefault();go(a);}};
+      addEventListener('keydown',key);
+    }
+  };
+  function closeDef(){if(!defId)return;
+    // the result stays a moment (to see the right code / the odd chest), then the screen goes back
+    const wait=dDone?1300-(now()-dDoneAt):0;if(wait>0){clearTimeout(closeDef.t);closeDef.t=setTimeout(closeDef,wait);return;}
+    defId=0;dg=null;dSent=null;$('#defBox').classList.add('hidden');$('#defBox').innerHTML='';}
 
   /* ── What happened (from the teacher's computer) ── */
   let lastFx=-1;

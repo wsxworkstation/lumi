@@ -55,19 +55,18 @@ test('cards: gold, ×2, losses, the safe and golden time', () => {
   assert.ok(!g.input({k:'pick',id:'s0',b:p.bx,i:0}),'a chest opens once');
 });
 
-test('stealing: the victim gets a quick question — right blocks it, wrong or too slow lets it through; revenge takes twice back', () => {
+const solve=d=>G.miniGame(d.g,d.s,d.h).ans;
+test('stealing: the victim gets a little game — won blocks it, lost or too slow lets it through; revenge takes twice back', () => {
   const g=started(3);const a=P(g,'s0'),v=P(g,'s1');v.gold=1000;a.gold=100;
-  right(g,'s1');right(g,'s1');   // s1 has answered some right: the quick question is one of those
-  v.box=null;
   give(g,'s0',{t:'m',k:'steal'},'s1');
-  assert.ok(v.def,'the victim is asked');assert.ok(v.st.good.has(v.def.q));assert.equal(v.gold,1000,'nothing taken yet');
+  assert.ok(v.def,'the victim plays');assert.ok(G.MINI_KINDS.includes(v.def.g));assert.equal(v.gold,1000,'nothing taken yet');
   assert.ok(!g.canHit('s2','s1'),'nobody else can attack meanwhile');
-  g.input({k:'def',id:'s1',d:v.def.id,v:qs[v.def.q].answer});
+  g.input({k:'def',id:'s1',d:v.def.id,v:solve(v.def)});
   assert.equal(v.def,null);assert.equal(v.gold,1000);assert.equal(v.blocks,1);assert.ok(g.fx.some(f=>f.k==='block'));
   // the same pirate can't try again at once; someone else can after the victim's short protection
   assert.ok(!g.canHit('s0','s1'));run(g,C.DEF.AFTER+10);assert.ok(g.canHit('s2','s1'));
   // too slow: it goes through (20 %, 30 % from the leader)
-  const lead=g.leader==='s1';give(g,'s2',{t:'m',k:'steal'},'s1');run(g,C.DEF.T+60);
+  const lead=g.leader==='s1';give(g,'s2',{t:'m',k:'steal'},'s1');run(g,v.def.t1-g.ct+60);
   const n=Math.floor(1000*(lead?C.BOUNTY:C.STEAL));assert.equal(v.gold,1000-n);assert.equal(P(g,'s2').gold,n);
   assert.ok(v.rev&&v.rev.by==='s2'&&v.rev.n===n);
   g.input({k:'rev',id:'s1'});assert.equal(v.gold,1000-n+Math.min(n,n*2));assert.equal(P(g,'s2').gold,0);assert.equal(v.rev,null);
@@ -84,7 +83,7 @@ test('swapping, traps and the last 30 s without swaps', () => {
   // the last 30 s: a swap card steals
   g.ct=G.lenMs(g.len)-C.NOSWAP+10;run(g,50);
   P(g,'s1').gold=0;P(g,'s1').shield=0;P(g,'s1').pairs.clear();a.pairs.clear();v.shield=0;
-  const before=a.gold;give(g,'s1',{t:'m',k:'swap'},'s0');run(g,C.DEF.T+60);
+  const before=a.gold;give(g,'s1',{t:'m',k:'swap'},'s0');run(g,a.def.t1-g.ct+60);
   assert.equal(P(g,'s1').gold,Math.floor(before*C.STEAL)+0||Math.floor(before*C.BOUNTY),'stole instead of swapping');
 });
 
@@ -136,4 +135,21 @@ test('a phone message names the teacher page as "to", so the victim travels as "
   const g=started(3);const v=P(g,'s1');v.gold=500;const a=P(g,'s0');a.bx++;a.box={id:a.bx,cards:[{t:'m',k:'steal'}],peek:-1};
   g.input({k:'pick',id:'s0',b:a.bx,i:0,v:'s1',to:'hostpage'});
   assert.ok(v.def&&v.def.by==='s0','the attack reached the right student');
+});
+
+test('the four little games: the same seed gives the same game, only the right answer blocks, the leader gets a harder one', () => {
+  for(const k of G.MINI_KINDS){const a=G.miniGame(k,123,false),b=G.miniGame(k,123,false),h=G.miniGame(k,123,true);
+    assert.deepEqual(a,b);assert.ok(a.T>=3000&&a.T<=6000,k+' takes a few seconds');
+    assert.ok(G.miniCheck(k,123,false,a.ans),k+' right');assert.ok(!G.miniCheck(k,123,false,null),k+' nothing');
+    if(Array.isArray(a.ans)){assert.ok(h.ans.length>a.ans.length,k+' hard is longer');const w=a.ans.slice();w[0]=(w[0]+1)%(k==='swipe'?4:10);assert.ok(!G.miniCheck(k,123,false,w));}
+    else{assert.ok(h.n>a.n&&Math.abs(h.d)<Math.abs(a.d),'odd: more chests, closer colour');assert.ok(!G.miniCheck(k,123,false,(a.ans+1)%a.n));}}
+  const o=G.miniGame('order',9,false);assert.equal(new Set(o.cells).size,o.cells.length,'coins on different cells');
+  // the leader gets the hard one; a victim never gets the same game twice in a row
+  const g=started(3);const a=P(g,'s0'),v=P(g,'s1');v.gold=900;run(g,100);assert.equal(g.leader,'s1');
+  let last='';for(let i=0;i<6;i++){a.pairs.clear();v.shield=0;give(g,'s0',{t:'m',k:'steal'},'s1');assert.ok(v.def.h,'harder for the leader');
+    assert.notEqual(v.def.g,last);last=v.def.g;g.input({k:'def',id:'s1',d:v.def.id,v:solve(v.def)});v.gold=900;run(g,100);}
+  // the phone sees the game in the snapshot
+  a.pairs.clear();v.shield=0;give(g,'s0',{t:'m',k:'steal'},'s1');
+  const m=G.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(p=>p.id==='s1');
+  assert.deepEqual([m.def.g,m.def.s,m.def.h],[v.def.g,v.def.s,true]);
 });

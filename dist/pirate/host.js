@@ -187,11 +187,11 @@
     const g=game,list=[...g.players.values()].filter(p=>p.def);
     // one card per attack, made once (so it pops in once); only the bar and the seconds change
     const box=$('#attacks'),keep=new Set();
-    for(const v of list){const d=v.def,left=Math.max(0,(d.t1-g.ct)/C.DEF.T),key=String(d.id);keep.add(key);
+    for(const v of list){const d=v.def,T=Math.max(1,d.t1-d.t0),left=Math.max(0,(d.t1-g.ct)/T),key=String(d.id);keep.add(key);
       let el=box.querySelector(`[data-k="${key}"]`);
       if(!el){el=document.createElement('div');el.className='atk';el.dataset.k=key;
-        el.innerHTML=`${who(d.by)} <span class="atk-k">${d.k==='swap'?'⇄ 要交换':'🗡️ 偷袭'}</span> ${who(v.id)}<i class="atk-bar"><b></b></i><em></em>`;box.appendChild(el);}
-      el.querySelector('.atk-bar b').style.width=left*100+'%';const s=String(Math.ceil(left*C.DEF.T/1000)),em=el.querySelector('em');if(em.textContent!==s)em.textContent=s;}
+        el.innerHTML=`${who(d.by)} <span class="atk-k">${d.k==='swap'?'⇄ 要交换':'🗡️ 偷袭'}</span> ${who(v.id)}<span class="atk-g">在挡：${G.MINI[d.g]?.zh||''}${d.h?' <b class="atk-h">难</b>':''}</span><i class="atk-bar"><b></b></i><em></em>`;box.appendChild(el);}
+      el.querySelector('.atk-bar b').style.width=left*100+'%';const s=String(Math.ceil(left*T/1000)),em=el.querySelector('em');if(em.textContent!==s)em.textContent=s;}
     for(const el of [...box.children])if(!keep.has(el.dataset.k))el.remove();
   }
   const EVS={gold:{ico:'✨',name:'黄金时间',tip:'15 秒内所有宝箱金币 ×2！'},giant:{ico:'🏴‍☠️',name:'巨型宝箱',tip:'全班一起答对题目，打开就大家分宝藏！'},tax:{ico:'⚓',name:'海盗收税',tip:'前三名交 10% 给最后五名'}};

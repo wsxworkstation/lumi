@@ -9,8 +9,9 @@
    Three right answers in a row give a fourth chest; every fifth one in a row, a crown chest. A question answered wrong
    before and right now (订正) opens only two chests (wood and mystery): a first-try right answer is worth more.
    A wrong answer: 3 s wait, the streak is gone, the question comes back three questions later.
-   Stealing or swapping is not certain: the victim's phone jumps to a quick question (one they answered right before) and
-   8 s to answer it — right, and the attack is blocked. Robbed: 30 s to take revenge (twice as much back, no blocking).
+   Stealing or swapping is not certain: the victim's phone jumps to a little game of a few seconds (记密码 remember a code,
+   按顺序点 tap the coins in order, 找不同 find the odd chest, 滑方向 swipe the arrows; one at random, harder for the
+   leader) — win it, and the attack is blocked. Robbed: 30 s to take revenge (twice as much back, no blocking).
    The leader carries a bounty (robbing them takes 30 %). Nobody can be attacked again for 8 s after an attack, nor by the
    same pirate within 15 s.
    Events about every minute, announced 3 s ahead: 黄金时间 (15 s of double gold), 巨型宝箱 (the class answers N questions
@@ -26,7 +27,8 @@
     WRONG:3000,                             // a wrong answer: wait 3 s
     STREAK:{MORE:3,CROWN:5},                // 3 right in a row: a fourth chest; every 5th in a row: a crown chest
     STEAL:0.2,BOUNTY:0.3,TRAP:0.25,SAFE:0.5,
-    DEF:{T:8000,PAIR:15000,AFTER:8000},     // the victim's quick question: 8 s; the same pirate on the same victim: 15 s; anybody on a victim just attacked: 8 s
+    DEF:{GRACE:1500,PAIR:15000,AFTER:8000}, // the victim's little game (its own time + 1.5 s for the network); the same pirate on the same victim: 15 s; anybody on a victim just attacked: 8 s
+    BOT_BLOCK:[0.5,0.35],                   // robots win the little game half the time (the leader's harder one: 35 %)
     REV:{T:30000,X:2},                      // revenge: 30 s, twice what was taken
     EVENT:{FIRST:60000,EVERY:[55000,70000],WARN:3000,END:75000,LIST:['gold','giant','tax'],GOLD:15000,GIANT:{T:40000,PER:1.2,MIN:8,PAY:6},TAX:{PART:0.1,TOP:3,BOTTOM:5,MIN:6}},
     HIDE:60000,NOSWAP:30000,                // the last 60 s: the ranking is hidden; the last 30 s: no swaps
@@ -42,6 +44,32 @@
   const unit=ct=>Math.max(10,Math.round((10+4*ct/60000)/5)*5);
   const noSwap=(ct,len)=>lenMs(len)-ct<=C.NOSWAP;
   const hidden=(ct,len)=>lenMs(len)-ct<=C.HIDE;
+
+  /* The little games that block an attack. Each is built from a seed, so the phone draws it and the teacher's computer
+     checks the answer the same way. h: hard (the victim is the leader, with the bounty). Times in ms; the phone keeps its
+     own clock from the moment the game shows up (fair whatever the network), the teacher's computer allows GRACE more.
+       code  — 4 digits (hard 5) shown for a moment, then typed back on a keypad
+       order — coins numbered 1..4 (hard 6) scattered on a grid, tapped in order
+       odd   — 9 chests (hard 16), one a slightly different colour (hard: closer), tap it
+       swipe — 4 arrows (hard 5), swiped one by one */
+  const MINI={
+    code:{zh:'记密码',en:'Remember the code',n:[4,5],show:[1200,1400],T:[4000,4500]},
+    order:{zh:'按顺序点',en:'Tap in order',n:[4,6],T:[3000,3800],cols:4,rows:4},
+    odd:{zh:'找不同',en:'Find the odd one',n:[9,16],T:[3200,3200],d:[18,11]},
+    swipe:{zh:'滑方向',en:'Swipe the arrows',n:[4,5],T:[4000,4500]}
+  };
+  const MINI_KINDS=Object.keys(MINI);
+  function miniGame(k,seed,h){
+    const M=MINI[k],i=h?1:0,r=rng(seed),n=M.n[i];
+    const g={k,h:!!h,T:(M.show?M.show[i]:0)+M.T[i],show:M.show?M.show[i]:0};
+    if(k==='code')g.ans=Array.from({length:n},()=>Math.floor(r()*10));
+    else if(k==='order'){const cells=[...Array(M.cols*M.rows).keys()];for(let j=cells.length-1;j>0;j--){const x=Math.floor(r()*(j+1));[cells[j],cells[x]]=[cells[x],cells[j]];}
+      g.cells=cells.slice(0,n);g.cols=M.cols;g.rows=M.rows;g.ans=Array.from({length:n},(_,j)=>j+1);}
+    else if(k==='odd'){g.n=n;g.hue=Math.floor(r()*360);g.d=M.d[i]*(r()<0.5?-1:1);g.odd=Math.floor(r()*n);g.ans=g.odd;}
+    else if(k==='swipe'){g.ans=[];let last=-1;for(let j=0;j<n;j++){let a;do a=Math.floor(r()*4);while(a===last&&r()<0.7);g.ans.push(a);last=a;}}
+    return g;
+  }
+  function miniCheck(k,seed,h,v){const a=miniGame(k,seed,h).ans;return Array.isArray(a)?Array.isArray(v)&&v.length===a.length&&a.every((x,j)=>Number(v[j])===x):Number(v)===a&&v!==null&&v!=='';}
 
   /* What a card does to its owner's gold (g: gold in hand). Returns the change (steal/swap/safe/trap/mag: 0 here). */
   function cardGain(c,g,u,golden){
@@ -194,17 +222,17 @@
       if(v.trap){   // a trap: the attacker is robbed instead
         v.trap=false;const n=Math.floor(p.gold*C.TRAP);p.gold-=n;v.gold+=n;p.lost+=n;v.stole+=n;v.shield=g.ct+C.DEF.AFTER;
         fx('trapped',v.id,`${p.id}|${n}`);return true;}
-      const qi=defQuestion(v);
-      v.def={id:g.defId++,by:p.id,k,q:qi,t0:g.ct,t1:g.ct+C.DEF.T};p.att=v.id;
-      v.bt.def=clock()+2000+rnd()*3500;
+      // the victim's little game: a different one from last time, harder for the leader
+      const kinds=MINI_KINDS.filter(m=>m!==v.lastMini),gk=kinds[Math.floor(rnd()*kinds.length)],h=v.id===g.leader&&!hidden(g.ct,g.len),seed=1+Math.floor(rnd()*2e9);
+      v.lastMini=gk;
+      v.def={id:g.defId++,by:p.id,k,g:gk,s:seed,h,t0:g.ct,t1:g.ct+miniGame(gk,seed,h).T+C.DEF.GRACE};p.att=v.id;
+      v.bt.def=clock()+1500+rnd()*2500;
       fx('try',p.id,`${v.id}|${k}`);
       return true;
     }
-    // the quick question: one this student answered right before (a fair, quick one), else any
-    function defQuestion(v){const good=[...v.st.good];const pool=good.length?good:g.qs.map((_,i)=>i);return pool[Math.floor(rnd()*pool.length)];}
     function defend(p,m){
       const d=p.def;if(!live()||!d||Number(m.d)!==d.id)return false;
-      const ok=!!check(g.qs[d.q],m.v);resolve(p,ok);return true;
+      resolve(p,miniCheck(d.g,d.s,d.h,m.v));return true;
     }
     function resolve(v,blocked){
       const d=v.def;v.def=null;const a=g.players.get(d.by);if(a&&a.att===v.id)a.att='';
@@ -252,7 +280,7 @@
 
     /* ── Robots ── */
     function botTick(p,t){
-      if(p.def&&t>=p.bt.def){resolve(p,rnd()<0.6);return;}
+      if(p.def&&t>=p.bt.def){resolve(p,rnd()<C.BOT_BLOCK[p.def.h?1:0]);return;}
       if(p.rev&&t>=p.bt.rev){if(rnd()<0.75)revenge(p);else p.rev=null;}
       if(t<p.bt.next||g.ct<p.wait)return;
       if(p.box){const b=p.box,i=b.peek>=0&&b.cards[b.peek].k!=='lose'&&b.cards[b.peek].k!=='none'?b.peek:Math.floor(rnd()*b.cards.length),c=b.cards[i];
@@ -276,7 +304,7 @@
       if(g.ph==='count'){g.cd-=dt;if(g.cd<=0){g.ph='play';g.ct=0;}return;}
       if(!live())return;
       g.ct+=dt;const L=lenMs(g.len),t=clock();
-      // the victims' quick questions run out: the attack goes through
+      // the victims' little games run out: the attack goes through
       for(const p of g.players.values())if(p.def&&g.ct>=p.def.t1)resolve(p,false);
       for(const p of g.players.values())if(p.rev&&g.ct>p.rev.t1)p.rev=null;
       for(const p of g.players.values())if(p.bot)botTick(p,t);
@@ -322,7 +350,7 @@
       const s={ph:g.ph==='pause'?'pause':g.ph,was:g.paused,ct:Math.round(g.ct),cd:Math.round(g.cd),len:g.len,ld:g.leader,u:unit(g.ct),
         ev:e?[e.k,Math.round(e.t0),Math.round(e.t1),e.n,e.got,e.done?1:0]:0,
         p:order().map(p=>[p.id,p.name,p.col,p.gold||0,p.safe||0,p.streak||0,p.q??-1,p.rs||0,p.rk??-1,encBox(p.box),p.pk||0,
-          p.def?[p.def.id,p.def.by,p.def.k,p.def.q,Math.round(p.def.t1)]:0,p.rev?[p.rev.by,p.rev.n,Math.round(p.rev.t1)]:0,p.trap?1:0,p.mag||0,
+          p.def?[p.def.id,p.def.by,p.def.k,p.def.g,p.def.s,p.def.h?1:0,Math.round(p.def.t1)]:0,p.rev?[p.rev.by,p.rev.n,Math.round(p.rev.t1)]:0,p.trap?1:0,p.mag||0,
           Math.round(p.shield||0),p.away?1:0,p.bot?1:0,p.dev||'',p.att||'',Math.round(p.wait||0),p.best||0,p.blocks||0,p.stole||0,p.lost||0]),
         fx:g.fx.filter(f=>g.ct-f.at<12000||g.ph!=='play').slice(-30).map(f=>[f.id,f.k,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
       if(g.end){const x=g.end;s.end={o:x.outcome,aw:x.aw,ta:x.tally,hd:x.hard.map(h=>[h.i,h.wrong,h.n]),
@@ -338,7 +366,7 @@
       ev:Array.isArray(s.ev)?{k:s.ev[0],t0:s.ev[1],t1:s.ev[2],n:s.ev[3],got:s.ev[4],done:!!s.ev[5]}:null,
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],gold:a[3],safe:a[4],score:a[3]+a[4],streak:a[5],q:a[6],rs:a[7],rk:a[8],
         box:a[9]?{id:a[9][0],peek:a[9][1],cards:a[9][2].map(c=>({t:c[0],k:c[1],n:c[2]}))}:null,pk:a[10],
-        def:a[11]?{id:a[11][0],by:a[11][1],k:a[11][2],q:a[11][3],t1:a[11][4]}:null,rev:a[12]?{by:a[12][0],n:a[12][1],t1:a[12][2]}:null,
+        def:a[11]?{id:a[11][0],by:a[11][1],k:a[11][2],g:a[11][3],s:a[11][4],h:!!a[11][5],t1:a[11][6]}:null,rev:a[12]?{by:a[12][0],n:a[12][1],t1:a[12][2]}:null,
         trap:!!a[13],mag:a[14],shield:a[15],away:!!a[16],bot:!!a[17],dev:a[18],att:a[19],wait:a[20],best:a[21],blocks:a[22],stole:a[23],lost:a[24]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],at:a[2],by:a[3],w:a[4]})),
       end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],gold:a[3],safe:a[4],stole:a[5],lost:a[6],blocks:a[7],revenged:a[8],best:a[9],firstOk:a[10],firstN:a[11],right:a[12],name:a[13],col:a[14],bot:!!a[15]}))}:null};
@@ -423,7 +451,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,clamp,rng,pickRoom,lenMs,unit,noSwap,hidden,cardGain,cardText,roll,chestKinds,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,MINI,MINI_KINDS,miniGame,miniCheck,clamp,rng,pickRoom,lenMs,unit,noSwap,hidden,cardGain,cardText,roll,chestKinds,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.PirateGame=api;

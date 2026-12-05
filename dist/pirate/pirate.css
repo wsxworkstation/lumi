@@ -172,6 +172,35 @@ body.phone.playing{overflow:hidden}
 .def-head em{display:inline-block;margin-left:6px;padding:0 8px;border-radius:8px;background:#fff;color:#c4142a;font:700 18px var(--num);font-style:normal}
 .def-bar{height:8px;margin-top:8px;border-radius:8px;background:rgba(0,0,0,.25);overflow:hidden}.def-bar i{display:block;height:100%;background:#ffe066;transition:width .25s linear}
 .def-card .qcard{margin:0}
+.def-head strong{color:#ffe066;font-weight:900}
+/* the little games that block an attack */
+.mini{position:relative;margin:0;padding:16px 14px;border-radius:22px;background:#fff8e6;color:#3b230f;text-align:center;box-shadow:0 6px 0 #d8b77a;animation:pop .3s}
+.mini-tip{margin:0 0 12px;font:800 20px var(--read)}
+.code-show{display:flex;justify-content:center;gap:10px;padding:8px 0 14px}
+.code-show b{width:54px;height:70px;display:grid;place-items:center;border-radius:14px;background:#3b230f;color:#ffe066;font:700 42px var(--num);box-shadow:0 4px 0 #1d1007;animation:pop .3s}
+.code-slots{display:flex;justify-content:center;gap:8px;margin-bottom:12px}
+.code-slots i{width:46px;height:56px;display:grid;place-items:center;border-radius:12px;border:3px dashed #c9a46a;font:700 30px var(--num);font-style:normal}
+.code-slots i.on{border-style:solid;border-color:#3b230f;background:#fff}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.key{height:56px;border:0;border-radius:14px;background:#f0d9a8;box-shadow:0 4px 0 #c9a46a;color:#3b230f;font:700 28px var(--num)}
+.key.del{background:#f7c6c6;box-shadow:0 4px 0 #d99}
+.coin-grid,.odd-grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:8px}
+.coin-grid>span{aspect-ratio:1}
+.mcoin{aspect-ratio:1;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a8,#ffc93c 55%,#d99a10);box-shadow:0 4px 0 #a8730a;color:#6b4300;font:700 30px var(--num);transition:transform .15s,opacity .15s}
+.mcoin.got{opacity:.2;transform:scale(.6)}
+.mcoin.bad,.ochest.bad,.arrows b.bad{animation:shake .35s}
+.mcoin.bad{background:#ff5d5d;box-shadow:0 4px 0 #a3101f;color:#fff}
+.ochest{padding:6px;border:0;border-radius:14px;background:#fff;box-shadow:0 3px 0 #d8b77a}
+.ochest svg{display:block;width:100%}
+.ochest.got,.ochest.was{outline:4px solid #22b356}.ochest.bad{outline:4px solid #ff3b4e}
+.ochest.was{animation:pop .4s}
+.arrows{display:flex;justify-content:center;gap:8px;margin-bottom:12px}
+.arrows b{width:54px;height:54px;display:grid;place-items:center;border-radius:12px;background:#f0d9a8;font:900 34px var(--num);opacity:.5;transition:transform .12s}
+.arrows b.now{opacity:1;background:#ffc93c;transform:scale(1.15)}
+.arrows b.got{opacity:1;background:#7fe39a}.arrows b.bad{opacity:1;background:#ff5d5d;color:#fff}
+.swipe-pad{height:200px;display:grid;place-items:center;border-radius:18px;background:repeating-linear-gradient(45deg,#ead1a0 0 14px,#f3dfb6 14px 28px);color:#7a5326;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none}
+.mini-done{position:absolute;inset:0;display:grid;place-content:center;gap:6px;border-radius:22px;background:rgba(255,248,230,.8);animation:pop .3s}
+.mini-done b{font:900 34px var(--read)}.mini-done.ok b{color:#1f9d4a}.mini-done.no b{color:#d3192f}.mini-done small{font-size:18px;font-weight:700}
 
 /* revenge */
 .rev-btn{position:fixed;right:12px;bottom:max(16px,env(safe-area-inset-bottom));z-index:25;display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 16px;border:0;border-radius:18px;
@@ -284,6 +313,7 @@ body.hiding .board-wrap::after{content:'排名隐藏中 ???';position:absolute;l
 .atk{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:14px;background:rgba(196,20,42,.88);font-size:17px;animation:pop .35s;box-shadow:0 0 18px rgba(255,60,80,.5)}
 .atk b{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .atk-k{padding:1px 8px;border-radius:99px;background:rgba(0,0,0,.25);font-size:13px}
+.atk-g{font-size:13px;opacity:.9;white-space:nowrap}.atk-h{padding:0 5px;border-radius:6px;background:#ffe066;color:#7a1020!important;text-shadow:none!important}
 .atk-bar{flex:1;height:8px;border-radius:8px;background:rgba(0,0,0,.25);overflow:hidden;min-width:40px}.atk-bar b{display:block;height:100%;background:#ffe066}
 .atk em{font:700 18px var(--num);font-style:normal}
 #feed{display:grid;gap:8px;align-content:start;overflow:hidden}
