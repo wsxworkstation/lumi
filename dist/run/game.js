@@ -49,7 +49,9 @@
     async answer(i,ans,replay){
       if(DEMO){const q=DEMO_Q[i];const ok=q.type==='fill'?q.accept.some(a=>fillNorm(a)===fillNorm(ans)):JSON.stringify([...ans].sort())===JSON.stringify(q.a);return {correct:ok};}
       if(replay)return rpc('lumi_quiz_check',{p_quiz:QUIZ,p_student:me.id,p_step:i,p_answer:ans});
-      return rpc('lumi_quiz_answer',{p_quiz:QUIZ,p_student:me.id,p_answer:ans});
+      const r=await rpc('lumi_quiz_answer',{p_quiz:QUIZ,p_student:me.id,p_answer:ans});
+      if(!this.via){this.via=true;rpc('lumi_quiz_via',{p_quiz:QUIZ,p_student:me.id,p_via:'run'}).catch(()=>{});}   // the teacher sees 🏃
+      return r;
     },
     async canReplay(){
       if(DEMO)return true;
@@ -780,6 +782,7 @@
     ui.innerHTML='<div class="screen"><p class="sub">载入中… Loading…</p></div>';
     try{quiz=await api.start();}catch(e){message('找不到这份练习，或者连不上网络','Practice not found, or no connection');return;}
     if(!quiz.questions?.length){message('这份练习没有题目','No questions');return;}
+    if(quiz.run===false&&!DEMO){ui.innerHTML=`<div class="screen"><h1 class="logo"><span>霓虹冲刺</span><small>NEON DASH</small></h1><p class="sub big-sub">这份练习老师只开了普通作答<br><small>Your teacher wants this one answered the normal way.</small></p><a class="pbtn" href="../quiz.html">去普通作答 Go</a></div>`;return;}
     theme=THEMES[qs.has('theme')?(+qs.get('theme')||0)%THEMES.length:E.hash(QUIZ||'demo')%THEMES.length];skyPic=null;   // ?theme=0/1/2 to look at a scenery
     replay=!!(quiz.done||quiz.step>=quiz.questions.length);hard=replay;startStep=replay?0:quiz.step||0;
     try{wallet=await api.wallet();}catch{wallet={coins:0,skins:[0,1],skin:0};}

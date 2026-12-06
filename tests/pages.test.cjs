@@ -19,7 +19,7 @@ function boot(saved,view,cloud){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist/core.js'),'utf8'),ctx);
   const source=fs.readFileSync(path.join(__dirname,'../dist/app.js'),'utf8').replace(
     '  persist();render();\n})();',
-    '  globalThis.testApp={state,render,selectClass,onClick,validateBackup,recordDate,studentNameLines,applyResults,undoLast,stat,parentMessage,applyQuizProgress,quizBar,quizTag,rosterLevels,tidyQuizzes,classless,getData:()=>data};persist();render();\n})();'
+    '  globalThis.testApp={state,render,selectClass,onClick,validateBackup,recordDate,studentNameLines,applyResults,undoLast,stat,parentMessage,applyQuizProgress,quizBar,quizTag,rosterLevels,tidyQuizzes,classless,quizDetailHtml,getData:()=>data};persist();render();\n})();'
   );
   vm.runInContext(source,ctx);
   return {ctx,elements,stored,api:ctx.testApp};
@@ -245,6 +245,37 @@ test('finished online practice marks homework 已交, or 迟交 after the due da
   assert.ok(!api.applyQuizProgress([{quiz_id:'q1',student_id:s1,step:3,wrong:[1,0,2],done_at:'2027-03-10T15:00:00Z'}]),'second sync changes nothing');
   assert.match(api.quizTag(a,s1),/错 3 次/);assert.ok(api.quizTag(a,s5).includes('1/3'));
   assert.match(api.quizBar(a),/4 人完成 · 1 人在做/);
+});
+test('每题统计: who got each question wrong, the hardest ones, which way they answered, the Neon Dash switch and leaderboard',()=>{
+  const {api}=boot(),a=api.getData().activities.find(a=>a.kind==='homework');
+  const [s1,s2,s3,s4]=a.students;
+  a.students.forEach(id=>{a.results[id]={status:'unrecorded',score:null,note:''};});
+  a.quiz={id:'q1',count:3,open:true};
+  const changed=api.applyQuizProgress([
+    {quiz_id:'q1',student_id:s1,step:3,wrong:[2,0,1],done_at:'2027-03-01T00:00:00Z',via:['run']},
+    {quiz_id:'q1',student_id:s2,step:3,wrong:[1],done_at:'2027-03-01T00:00:00Z',via:['quiz']},
+    {quiz_id:'q1',student_id:s3,step:1,wrong:[0,3],done_at:null,via:['run','quiz']},
+    {quiz_id:'q1',student_id:s4,step:0,wrong:[],done_at:null}]);   // old cloud: no via column
+  assert.ok(changed);
+  assert.deepEqual(a.results[s1].quiz.via,['run']);assert.ok(!('via' in a.results[s4]),'nothing stored for an unfinished one');
+  assert.match(api.quizTag(a,s1),/🏃/);assert.match(api.quizTag(a,s2),/📝/);assert.match(api.quizTag(a,s3),/🏃 · 📝/);assert.ok(!/🏃|📝/.test(api.quizTag(a,s4)));
+  const detail={questions:[{text:'Q one',type:'mc',options:['x','y']},{text:'Q <two>',type:'multi',options:['a','b','c']},{text:'Q three',type:'fill',options:[]}],
+    answers:[{type:'mc',answer:[2]},{type:'multi',answer:[1,3]},{type:'fill',accept:['h2o','H₂O']}]};
+  let html=api.quizDetailHtml(a,detail,[{quiz_id:'q1',student_id:s1,best:520,runs:3},{quiz_id:'q1',student_id:s3,best:0,runs:1},{quiz_id:'q1',student_id:'stranger',best:999,runs:1}]);
+  assert.match(html,/2\/4 人答错过（共错 3 次）/,'q1: s1 twice, s2 once, out of everyone who reached it');
+  assert.match(html,/1\/3 人答错过（共错 3 次） · 1 人卡在这题/,'q2: s3 got it wrong 3 times and is still on it');
+  assert.match(html,/1\/2 人答错过（共错 1 次）/,'q3');
+  assert.match(html,/答案：y/);assert.match(html,/答案：a、c/);assert.match(html,/答案：h2o \/ H₂O/);
+  assert.ok(html.includes('Q &lt;two&gt;'),'question text escaped');
+  assert.equal((html.match(/class="quiz-hard"/g)||[]).length,1,'3 questions: only the hardest one is marked (half got it wrong, 3 wrong tries)');
+  assert.match(html,/<li class="hard"><div class="quiz-stat-q"><span>Q one/);
+  assert.match(html,/🏃 霓虹冲刺 2 人 · 📝 普通作答 2 人/);
+  assert.match(html,/520/);assert.ok(!html.includes('999'),'other classes left out');assert.match(html,/一共跑了 4 次/);
+  assert.match(html,/开着/);a.quiz.run=false;
+  html=api.quizDetailHtml(a,null,null);
+  assert.match(html,/关着/);assert.match(html,/运行最新的 setup.sql/);assert.match(html,/第 1 题/,'without the questions it still counts');
+  assert.ok(!html.includes('undefined')&&!html.includes('NaN'));
+  assert.match(api.quizBar(a),/只开普通作答/);
 });
 test('student page name list: levels of the latest year, each student once, archived left out',()=>{
   const {api}=boot(),d=api.getData();

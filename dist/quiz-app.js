@@ -17,6 +17,7 @@
   const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。<br>Cannot connect. Please try again.</p><button class="go" id="retry">再试一次 Try again</button>`);root.querySelector('#retry').onclick=retry;};
   const sortLevels=(a,b)=>a.level.localeCompare(b.level,undefined,{numeric:true});
   let portal=[];
+  const viaSent=new Set();   // tell the teacher this student answered the normal way (once per practice per visit)
 
   async function start(){
     if(!cfg.url||!cfg.key){show('<p class="empty">还没有设置云端。</p>');return;}
@@ -51,6 +52,7 @@
   }
   /* 普通作答 or 霓虹冲刺 (the running game in run/): both hand the homework in. A finished practice can be run again for coins. */
   function chooseMode(q){
+    if(q.run===false){if(q.done)return finished(q.title,true);return openQuiz(q.id);}   // the teacher turned the game off for this one
     const v=document.querySelector('meta[name="lumi-version"]')?.content||'';
     const game=`./run/?quiz=${encodeURIComponent(q.id)}${v&&v!=='__V__'?`&v=${v}`:''}`;
     show(`<div class="top"><button class="link" id="back">← 我的练习</button></div><h1>${esc(q.title)}</h1><p class="sub">${q.count} 题 · 选一种方式 Choose how to do it</p>
@@ -77,9 +79,11 @@
       <p class="q">${esc(item.text)}</p>${item.image?`<img class="q-img" src="${esc(item.image)}" alt="">`:''}${item.type==='multi'?'<p class="sub">选出全部正确答案 Choose all correct answers</p>':''}${body}<p class="msg" id="msg"></p>`);
     root.querySelector('#back').onclick=quizList;
     const msg=root.querySelector('#msg');let busy=false;
+    const via=()=>{if(viaSent.has(id))return;viaSent.add(id);rpc('lumi_quiz_via',{p_quiz:id,p_student:me.id,p_via:'quiz'}).catch(()=>{});};
     async function submit(answer,els){
       if(busy)return;busy=true;msg.textContent='';msg.className='msg';
       let r;try{r=await rpc('lumi_quiz_answer',{p_quiz:id,p_student:me.id,p_answer:answer});}catch{busy=false;msg.textContent='连不上，请再按一次。';msg.className='msg no';return;}
+      via();
       if(r.correct){
         els.forEach(e=>e.classList.add('right'));msg.textContent='答对了！Correct!';msg.className='msg yes';
         root.querySelectorAll('.opt,.fill,#send').forEach(e=>e.disabled=true);

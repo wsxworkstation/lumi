@@ -217,7 +217,13 @@
     quizList:()=>request('/rest/v1/lumi_quizzes?select=id,activity_id,title,level,open,created_at&order=created_at.desc'),
     quizSetRoster:(id,roster)=>request(`/rest/v1/lumi_quizzes?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({roster})}),
     quizSetOpen:(id,open)=>request(`/rest/v1/lumi_quizzes?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({open:!!open})}),
-    quizProgress:ids=>request(`/rest/v1/lumi_quiz_progress?select=quiz_id,student_id,step,wrong,done_at&quiz_id=in.(${ids.map(encodeURIComponent).join(',')})`),
+    /* via (which way the student answered) needs the 2026-12-06 setup.sql; without it, read the old columns */
+    quizProgress:async ids=>{const q=`quiz_id=in.(${ids.map(encodeURIComponent).join(',')})`;
+      try{return await request(`/rest/v1/lumi_quiz_progress?select=quiz_id,student_id,step,wrong,done_at,via&${q}`);}
+      catch(e){if(e.status!==400)throw e;return request(`/rest/v1/lumi_quiz_progress?select=quiz_id,student_id,step,wrong,done_at&${q}`);}},
+    quizSetRun:(id,run)=>request(`/rest/v1/lumi_quizzes?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({run:!!run})}),
+    quizDetail:id=>request(`/rest/v1/lumi_quizzes?select=questions,answers&id=eq.${encodeURIComponent(id)}`).then(r=>r[0]||null),
+    runBest:ids=>request(`/rest/v1/lumi_run_best?select=quiz_id,student_id,best,runs&quiz_id=in.(${ids.map(encodeURIComponent).join(',')})`),
     get state(){return state;},
     get dirty(){return !!meta.dirty;},
     get email(){return session?.user?.email||meta.email||'';},

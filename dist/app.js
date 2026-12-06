@@ -402,8 +402,8 @@
         const r=LumiQuiz.parse(await ExcelWorkbook.read(file));
         for(const q of r.questions)if(q.image)q.image=await shrinkImage(q.image);
         const can=!r.errors.length&&r.questions.length;
-        out.innerHTML=quizPreview(r)+(!can?'':window.StudyCloud?`<div class="quiz-next">${button(a.quiz?t('重新发布（换成这份题目）','Publish again with these questions'):t('发布给学生','Publish to students'),'quiz-publish','primary','type="button"','upload')}<p class="help">${t('学生选年级、点自己的名字就能做。全部答对才算交，会自动帮你记「已交」。','Students pick their level and name. Finishing with all answers right marks the homework submitted.')}</p></div>`:`<p class="help quiz-next">${t('要登录云端才能发布给学生。','Sign in to the cloud to publish to students.')}</p>`);
-        modal.querySelector('[data-action=quiz-publish]')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();publishQuiz(a,r.questions,e.currentTarget);});
+        out.innerHTML=quizPreview(r)+(!can?'':window.StudyCloud?`<div class="quiz-next">${button(a.quiz?t('重新发布（换成这份题目）','Publish again with these questions'):t('发布给学生','Publish to students'),'quiz-publish','primary','type="button"','upload')}<label class="quiz-run-check"><input type="checkbox" id="quiz-run" ${a.quiz?.run===false?'':'checked'}> ${t('学生也可以用「霓虹冲刺」跑酷来做','Students may also do it as the Neon Dash running game')}</label><p class="help">${t('学生选年级、点自己的名字就能做。全部答对才算交，会自动帮你记「已交」。','Students pick their level and name. Finishing with all answers right marks the homework submitted.')}</p></div>`:`<p class="help quiz-next">${t('要登录云端才能发布给学生。','Sign in to the cloud to publish to students.')}</p>`);
+        modal.querySelector('[data-action=quiz-publish]')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();publishQuiz(a,r.questions,e.currentTarget,modal.querySelector('#quiz-run')?.checked!==false);});
       }catch(e){out.innerHTML=`<div class="import-message error-list"><strong>${t('读不到这个文件','Could not read this file')}</strong><p>${esc(e.message)}</p></div>`;}
       input.value='';
     };
@@ -411,14 +411,16 @@
   /* Online practice, step 2: questions go to the cloud; the answer key stays there, students only get the questions. */
   const quizKey=q=>q.type==='fill'?{type:'fill',accept:q.accept.map(v=>String(v).replace(/\s+/g,' ').trim().toLowerCase())}:{type:q.type,answer:q.answer};
   const studentLink=()=>new URL('quiz',location.href).href.split('?')[0];
-  async function publishQuiz(a,questions,btn){
+  async function publishQuiz(a,questions,btn,run=true){
     const c=data.classes.find(x=>x.id===a.classId);if(!c)return;
     btn.disabled=true;btn.textContent=t('发布中…','Publishing…');
     try{
       const roster=quizRoster(a);
       const res=await StudyCloud.quizPublish({p_activity:a.id,p_class:c.id,p_level:c.grade,p_title:label(a),p_due:a.due||null,
         p_questions:questions.map(q=>({text:q.text,type:q.type,options:q.options,image:imgSrc(q.image)||null})),p_answers:questions.map(quizKey),p_roster:roster});
-      a.quiz={id:res.id,count:questions.length,open:true,publishedAt:new Date().toISOString(),rosterSig:JSON.stringify(roster)};persist();
+      a.quiz={id:res.id,count:questions.length,open:true,publishedAt:new Date().toISOString(),rosterSig:JSON.stringify(roster)};
+      try{await StudyCloud.quizSetRun(res.id,run);if(!run)a.quiz.run=false;}catch{}   // needs the 2026-12-06 setup.sql; without it the game stays on
+      persist();
       if(modal.open)modal.close();render();quizShare(a);
     }catch(e){btn.disabled=false;btn.textContent=t('再试一次','Try again');toast(/LUMI|function|relation|schema/i.test(e.message)?t('云端还没设置好：请先在 Supabase 运行最新的 setup.sql。','The cloud is not set up yet: run the latest setup.sql in Supabase.'):t('发布失败，请检查网络。','Publish failed. Check the connection.'));}
   }
@@ -508,13 +510,14 @@
     for(const p of rows){
       const a=data.activities.find(x=>x.quiz?.id===p.quiz_id&&!x.archived);if(!a||!a.students.includes(p.student_id))continue;
       const wrong=(p.wrong||[]).reduce((s,n)=>s+Number(n||0),0);
-      (quizLive[a.id]??={})[p.student_id]={step:p.step,done:!!p.done_at,wrong};
+      const via=Array.isArray(p.via)?p.via:[];
+      (quizLive[a.id]??={})[p.student_id]={step:p.step,done:!!p.done_at,wrong,per:p.wrong||[],via};
       if(!p.done_at)continue;
       const r=a.results[p.student_id]||{status:'unrecorded',score:null,note:''};
       if(['unrecorded','missing'].includes(r.status)){
         C.updateResult(data,a.id,p.student_id,{status:a.due&&klDate(p.done_at)>a.due?'late':'submitted'});changed=true;
       }
-      const res=a.results[p.student_id],info={wrong,doneAt:p.done_at,perQuestion:p.wrong||[]};
+      const res=a.results[p.student_id],info={wrong,doneAt:p.done_at,perQuestion:p.wrong||[],...(via.length?{via}:{})};
       if(JSON.stringify(res.quiz)!==JSON.stringify(info)){res.quiz=info;changed=true;}
     }
     return changed;
@@ -528,14 +531,72 @@
   function quizBar(a){
     if(!a.quiz)return '';
     const live=Object.values(quizLive[a.id]||{}),done=live.filter(x=>x.done).length,doing=live.filter(x=>!x.done&&x.step>0).length;
-    return `<div class="quiz-bar"><span>${t('线上练习','Online practice')} · ${a.quiz.count} ${t('题','questions')} · ${a.quiz.open?t(`${done} 人完成`,`${done} finished`)+(doing?t(` · ${doing} 人在做`,` · ${doing} in progress`):''):t('已关闭','Closed')}</span>${button(t('学生网址','Student link'),'quiz-share','sm')}${button(a.quiz.open?t('关闭','Close'):t('重新打开','Reopen'),'quiz-toggle','sm')}${button(t('刷新','Refresh'),'quiz-refresh','sm')}</div>`;
+    return `<div class="quiz-bar"><span>${t('线上练习','Online practice')} · ${a.quiz.count} ${t('题','questions')} · ${a.quiz.open?t(`${done} 人完成`,`${done} finished`)+(doing?t(` · ${doing} 人在做`,` · ${doing} in progress`):''):t('已关闭','Closed')}${a.quiz.run===false?t(' · 只开普通作答',' · Normal only'):''}</span>${button(t('每题统计','Per question'),'quiz-detail','sm primary')}${button(t('学生网址','Student link'),'quiz-share','sm')}${button(a.quiz.open?t('关闭','Close'):t('重新打开','Reopen'),'quiz-toggle','sm')}${button(t('刷新','Refresh'),'quiz-refresh','sm')}</div>`;
   }
   function quizTag(a,sid){
     if(!a.quiz)return '';
     const live=quizLive[a.id]?.[sid],saved=a.results[sid]?.quiz;
-    if(saved||live?.done)return `<small class="quiz-tag done">✓ ${t('线上完成','Done online')}${(saved?.wrong??live?.wrong)?t(` · 错 ${saved?.wrong??live.wrong} 次`,` · ${saved?.wrong??live.wrong} wrong`):''}</small>`;
-    if(live?.step)return `<small class="quiz-tag">${t(`线上做到 ${live.step}/${a.quiz.count}`,`Online ${live.step}/${a.quiz.count}`)}</small>`;
+    const via=live?.via?.length?live.via:saved?.via||[],how=(via.includes('run')?' · 🏃':'')+(via.includes('quiz')?' · 📝':'');
+    if(saved||live?.done)return `<small class="quiz-tag done">✓ ${t('线上完成','Done online')}${(saved?.wrong??live?.wrong)?t(` · 错 ${saved?.wrong??live.wrong} 次`,` · ${saved?.wrong??live.wrong} wrong`):''}${how}</small>`;
+    if(live?.step)return `<small class="quiz-tag">${t(`线上做到 ${live.step}/${a.quiz.count}`,`Online ${live.step}/${a.quiz.count}`)}${how}</small>`;
     return '';
+  }
+  /* 每题统计 (online practice step 3, 2026-12-06): for each question, who got it wrong and how often; the Neon Dash switch;
+     the Neon Dash challenge leaderboard. The wrong counts come from lumi_quiz_progress.wrong (both ways of answering count). */
+  async function quizDetail(a){
+    if(modal.open)modal.close();
+    showModal(esc(label(a)),`<div class="full" id="quiz-detail"><p class="help">${t('读取中…','Loading…')}</p></div>`,()=>{});
+    const submit=modal.querySelector('button[type=submit]');submit.textContent=t('关闭','Close');
+    modal.querySelector('.modal-actions [data-action=close-modal]').hidden=true;
+    modal.querySelector('form').onsubmit=e=>{e.preventDefault();modal.close();};
+    let detail=null,best=null;
+    await syncQuizzes(true);
+    try{detail=await StudyCloud.quizDetail(a.quiz.id);}catch{}
+    try{best=await StudyCloud.runBest([a.quiz.id]);}catch{best=null;}
+    const box=modal.querySelector('#quiz-detail');if(!box)return;
+    const draw=()=>{box.innerHTML=quizDetailHtml(a,detail,best);
+      box.querySelector('[data-run]').onclick=async e=>{
+        const want=a.quiz.run===false;e.currentTarget.disabled=true;
+        try{await StudyCloud.quizSetRun(a.quiz.id,want);if(want)delete a.quiz.run;else a.quiz.run=false;persist();render();draw();
+          toast(want?t('学生可以用霓虹冲刺了','Neon Dash is on'):t('已关掉霓虹冲刺，学生只能普通作答','Neon Dash is off: normal answering only'));}
+        catch{e.currentTarget.disabled=false;toast(t('要先在 Supabase 运行最新的 setup.sql','Run the latest setup.sql in Supabase first'));}
+      };};
+    draw();
+  }
+  function quizDetailHtml(a,detail,best){
+    const live=quizLive[a.id]||{},ids=a.students.filter(id=>student(id));
+    const name=id=>{const s=student(id);return s?[s.en,s.name].filter(Boolean).join(' '):'?';};
+    const rows=ids.map(id=>({id,p:live[id]})).filter(x=>x.p);
+    const done=rows.filter(x=>x.p.done).length,ran=rows.filter(x=>x.p.via?.includes('run')).length,plain=rows.filter(x=>x.p.via?.includes('quiz')).length;
+    const runOn=a.quiz.run!==false;
+    let html=`<div class="quiz-run-row"><div><strong>🏃 ${t('霓虹冲刺（跑酷）','Neon Dash (running game)')}</strong><small>${runOn?t('开着：学生可以选跑酷或普通作答','On: students choose the game or normal answering'):t('关着：学生只能普通作答','Off: normal answering only')}</small></div><button type="button" class="btn sm ${runOn?'':'primary'}" data-run>${runOn?t('关掉','Turn off'):t('打开','Turn on')}</button></div>`;
+    html+=`<p class="help">${t(`全班 ${ids.length} 人 · ${done} 人完成`,`${ids.length} students · ${done} finished`)}${ran||plain?t(` · 🏃 霓虹冲刺 ${ran} 人 · 📝 普通作答 ${plain} 人`,` · 🏃 game ${ran} · 📝 normal ${plain}`):''}</p>`;
+    const qs=detail?.questions||[],keys=detail?.answers||[],n=a.quiz.count||qs.length;
+    if(!rows.length)html+=`<p class="help">${t('还没有学生开始做。','No one has started yet.')}</p>`;
+    else{
+      const stat=[...Array(n)].map((_,i)=>{
+        const wrongs=rows.map(x=>({id:x.id,n:Number(x.p.per?.[i]||0)})).filter(x=>x.n>0).sort((p,q)=>q.n-p.n);
+        const passed=rows.filter(x=>x.p.done||x.p.step>i).length,stuck=rows.filter(x=>!x.p.done&&x.p.step===i).length;
+        const tries=wrongs.reduce((s,x)=>s+x.n,0),reached=passed+stuck;
+        return {i,wrongs,passed,stuck,tries,reached,share:reached?wrongs.length/reached:0};
+      });
+      const hard=new Set(stat.filter(x=>x.share>=0.25).sort((p,q)=>q.share-p.share||q.tries-p.tries).slice(0,Math.min(3,Math.max(1,Math.floor(n/3)))).map(x=>x.i));   // at most a third of the questions, and only if a quarter got it wrong
+      const answer=i=>{const k=keys[i],q=qs[i];if(!k)return '';if(k.type==='fill')return (k.accept||[]).join(' / ');return (k.answer||[]).map(n=>q?.options?.[n-1]??n).join('、');};
+      html+=`<h3 class="quiz-stat-head">${t('每一题','Each question')}<small>${t('红条＝答错过的人占多少','Red bar = share who got it wrong at least once')}</small></h3><ol class="quiz-stats">${stat.map(x=>{
+        const q=qs[x.i],pct=Math.round(x.share*100);
+        return `<li class="${hard.has(x.i)?'hard':''}"><div class="quiz-stat-q"><span>${q?esc(q.text):t(`第 ${x.i+1} 题`,`Question ${x.i+1}`)}</span>${hard.has(x.i)?`<b class="quiz-hard">${t('较难','Hard')}</b>`:''}</div>${answer(x.i)?`<small class="quiz-stat-a">${t('答案','Answer')}：${esc(answer(x.i))}</small>`:''}
+          <div class="quiz-stat-bar"><i style="width:${pct}%"></i></div>
+          <small class="quiz-stat-n">${x.reached?t(`${x.wrongs.length}/${x.reached} 人答错过（共错 ${x.tries} 次）`,`${x.wrongs.length}/${x.reached} got it wrong (${x.tries} wrong tries)`):t('还没有人做到这题','No one has reached this yet')}${x.stuck?t(` · ${x.stuck} 人卡在这题`,` · ${x.stuck} stuck here`):''}</small>
+          ${x.wrongs.length?`<details><summary>${t('谁答错','Who got it wrong')}</summary><p class="quiz-stat-names">${x.wrongs.map(w=>`${esc(name(w.id))}${w.n>1?` <b>×${w.n}</b>`:''}`).join('<br>')}</p></details>`:''}</li>`;}).join('')}</ol>`;
+    }
+    html+=`<h3 class="quiz-stat-head">🏆 ${t('霓虹冲刺排行榜','Neon Dash leaderboard')}<small>${t('挑战模式（做完功课后再跑）的最高金币','Best coins in challenge runs (after the homework is done)')}</small></h3>`;
+    if(best===null)html+=`<p class="help">${t('要先在 Supabase 运行最新的 setup.sql 才看得到。','Run the latest setup.sql in Supabase to see this.')}</p>`;
+    else{
+      const list=best.filter(b=>ids.includes(b.student_id)),top=list.filter(b=>b.best>0).sort((p,q)=>q.best-p.best);
+      html+=top.length?`<ol class="quiz-board">${top.map(b=>`<li><span>${esc(name(b.student_id))}</span><b>${b.best}</b><small>${t(`跑了 ${b.runs} 次`,`${b.runs} runs`)}</small></li>`).join('')}</ol>`:`<p class="help">${t('还没有人玩挑战模式。','No challenge runs yet.')}</p>`;
+      const runs=list.reduce((s,b)=>s+b.runs,0);if(runs)html+=`<p class="help">${t(`全班一共跑了 ${runs} 次`,`${runs} runs in total`)}</p>`;
+    }
+    return html;
   }
   /* Names only, one per line, ready to paste into WhatsApp or Excel. */
   const HW_GROUPS={done:['submitted','late','makeup'],owe:['missing','incomplete'],missing:['missing'],incomplete:['incomplete'],unrecorded:['unrecorded']};
@@ -910,6 +971,7 @@
     else if(action==='parent-note')parentNote();
     else if(action==='quiz-upload')quizUpload();
     else if(action==='quiz-share'){const a=selectedActivity();if(a?.quiz)quizShare(a);}
+    else if(action==='quiz-detail'){const a=selectedActivity();if(a?.quiz)quizDetail(a);}
     else if(action==='quiz-toggle'){const a=selectedActivity();if(a?.quiz)setQuizOpen(a,!a.quiz.open);}
     else if(action==='quiz-refresh')syncQuizzes(true);
     else if(action==='quiz-manage')quizManage();

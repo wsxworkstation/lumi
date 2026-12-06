@@ -145,6 +145,9 @@ create table if not exists public.lumi_quiz_progress (
   done_at timestamptz,
   primary key (quiz_id, student_id)
 );
+-- 2026-12-06：老师可以关掉某份练习的霓虹冲刺（run）；记下学生用哪种方式作答（via：'run' 霓虹冲刺、'quiz' 普通作答）
+alter table public.lumi_quizzes add column if not exists run boolean not null default true;
+alter table public.lumi_quiz_progress add column if not exists via jsonb not null default '[]'::jsonb;
 alter table public.lumi_quizzes enable row level security;
 alter table public.lumi_quiz_progress enable row level security;
 revoke all on public.lumi_quizzes, public.lumi_quiz_progress from anon, authenticated;
@@ -234,7 +237,7 @@ $$;
 create or replace function public.lumi_student_quizzes(p_level text, p_student text)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'title', q.title, 'due', q.due,
-    'count', jsonb_array_length(q.questions), 'step', coalesce(pr.step, 0), 'done', pr.done_at is not null)
+    'count', jsonb_array_length(q.questions), 'step', coalesce(pr.step, 0), 'done', pr.done_at is not null, 'run', q.run)
     order by (pr.done_at is not null), q.due nulls last, q.created_at desc), '[]'::jsonb)
   from public.lumi_quizzes q
   left join public.lumi_quiz_progress pr on pr.quiz_id = q.id and pr.student_id = p_student
@@ -254,7 +257,7 @@ begin
   end if;
   insert into public.lumi_quiz_progress (quiz_id, student_id) values (p_quiz, p_student) on conflict do nothing;
   select * into pr from public.lumi_quiz_progress x where x.quiz_id = p_quiz and x.student_id = p_student;
-  return jsonb_build_object('title', qz.title, 'questions', qz.questions, 'step', pr.step, 'done', pr.done_at is not null);
+  return jsonb_build_object('title', qz.title, 'questions', qz.questions, 'step', pr.step, 'done', pr.done_at is not null, 'run', qz.run);
 end;
 $$;
 
@@ -310,6 +313,19 @@ begin
   return jsonb_build_object('correct', false, 'step', pr.step, 'done', false);
 end;
 $$;
+
+-- 记下这个学生用哪种方式作答过（答第一题时送一次）：'run' 霓虹冲刺、'quiz' 普通作答
+create or replace function public.lumi_quiz_via(p_quiz uuid, p_student text, p_via text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if p_via is null or p_via not in ('run', 'quiz') then raise exception 'LUMI_QUIZ_INVALID'; end if;
+  update public.lumi_quiz_progress x set via = x.via || to_jsonb(p_via)
+    where x.quiz_id = p_quiz and x.student_id = p_student and not (x.via ? p_via);
+  return jsonb_build_object('ok', true);
+end;
+$$;
+revoke all on function public.lumi_quiz_via(uuid, text, text) from public;
+grant execute on function public.lumi_quiz_via(uuid, text, text) to anon, authenticated;
 
 revoke all on function public.lumi_quiz_publish(text, text, text, text, date, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.lumi_quiz_publish(text, text, text, text, date, jsonb, jsonb, jsonb) to authenticated;
@@ -503,3 +519,6 @@ grant execute on function public.lumi_run_wallet(text) to anon, authenticated;
 grant execute on function public.lumi_run_finish(uuid, text, int, boolean) to anon, authenticated;
 grant execute on function public.lumi_run_board(uuid, text) to anon, authenticated;
 grant execute on function public.lumi_run_buy(text, int) to anon, authenticated;
+
+-- 让 Supabase 马上认得新的表、栏位和函数（不用等）
+notify pgrst, 'reload schema';
