@@ -15,6 +15,11 @@
   const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
   function setup(o={}){phone=!!o.phone;if(o.sfx)sfx=o.sfx;home=o.parent||null;ensure();}
   function ensure(){if(layer&&layer.isConnected)return layer;layer=document.createElement('div');layer.id='scene';layer.className=phone?'sc-phone':'sc-host';(home||document.body).appendChild(layer);return layer;}
+  // phones: the kraken's arms, eye and red dark sit in a layer BEHIND the question card (#game's first child, under
+  // #hud / #evBar / #play), so they can never cover an answer on any browser; the rest of the scene stays in front
+  let backL=null;
+  function back(){if(!phone||!home)return ensure();if(backL&&backL.isConnected)return backL;
+    backL=document.createElement('div');backL.id='sceneBack';backL.className='sc-phone';home.insertBefore(backL,home.firstChild);return backL;}
   const el=(cls,html='',parent)=>{const e=document.createElement('div');e.className=cls;e.innerHTML=html;(parent||ensure()).appendChild(e);return e;};
   const later=(ms,fn)=>setTimeout(fn,ms);
   /* Codex's pictures (2026-12-06, docs/pirate-vault-art-2.md): each used once it has loaded, otherwise the drawing above */
@@ -63,7 +68,7 @@
     const d=Math.hypot(tx-bx,ty-by),L=len||d*1.08;const T=(has('tentacle-1')&&has('tentacle-2')?tentaclePic:tentacleSvg)(L,w,seed,pose,flip,d);
     const tipA=Math.atan2(T.tip[1],T.tip[0]),tipD=Math.hypot(T.tip[0],T.tip[1]);
     const rot=Math.atan2(ty-by,tx-bx)-tipA;
-    const box=el('tent');box.style.left=bx+'px';box.style.top=by+'px';box.style.transform=`rotate(${rot}rad)`;
+    const box=el('tent','',back());box.style.left=bx+'px';box.style.top=by+'px';box.style.transform=`rotate(${rot}rad)`;
     const slide=document.createElement('div');slide.className='tent-slide';slide.innerHTML=`<div class="tent-wig" style="animation-delay:${(-seed).toFixed(2)}s">${T.svg}</div>`;box.appendChild(slide);
     const hidden=-(tipD+w*1.2);
     const reach=f=>{slide.style.transform=`translateX(${(hidden+(d-tipD-hidden)*f).toFixed(1)}px)`;};
@@ -73,14 +78,14 @@
   /* The kraken's eye rising from the bottom edge. */
   function eye(size){
     if(has('kraken-eye')&&has('kraken-eye-shut')){const wd=phone?Math.min(230,W()*0.56):Math.min(460,W()*0.32);
-      return el('kr-eye pic',`<img src="${src('kraken-eye')}" alt="" style="width:${wd.toFixed(0)}px"><img class="kr-shut" src="${src('kraken-eye-shut')}" alt="" style="width:${wd.toFixed(0)}px">`);}
+      return el('kr-eye pic',`<img src="${src('kraken-eye')}" alt="" style="width:${wd.toFixed(0)}px"><img class="kr-shut" src="${src('kraken-eye-shut')}" alt="" style="width:${wd.toFixed(0)}px">`,back());}
     const e=el('kr-eye',`<svg viewBox="0 0 200 140" width="${size}" height="${size*0.7}">
       <ellipse cx="100" cy="80" rx="96" ry="60" fill="#6b1f5e" stroke="#2c0a2a" stroke-width="5"/>
       <ellipse cx="100" cy="78" rx="62" ry="40" fill="#ffe37a" stroke="#3a0f38" stroke-width="4"/>
       <ellipse cx="100" cy="78" rx="62" ry="40" fill="url(#kri)"/><defs><radialGradient id="kri"><stop offset="0" stop-color="#ffb81e" stop-opacity="0"/><stop offset="1" stop-color="#c2410c" stop-opacity=".55"/></radialGradient></defs>
       <rect class="kr-pupil" x="93" y="44" width="14" height="68" rx="7" fill="#170417"/>
       <circle cx="78" cy="62" r="8" fill="#fff" opacity=".85"/>
-      <path class="kr-lid" d="M4 80 Q100 -10 196 80 L196 0 L4 0Z" fill="#5b1f57" stroke="#2c0a2a" stroke-width="4"/></svg>`);
+      <path class="kr-lid" d="M4 80 Q100 -10 196 80 L196 0 L4 0Z" fill="#5b1f57" stroke="#2c0a2a" stroke-width="4"/></svg>`,back());
     return e;
   }
 
@@ -89,9 +94,9 @@
   // 2026-12-06 章鱼来袭 (the user: more arms, scarier; answer questions to beat it): the frame fills with arms, the screen
   // pulses red, the eye glows; every arm cut (krakenChop) pulls one back with a slash and a splash
   function krakenIn(){
-    if(kr)return;ensure();kr={tents:[],hold:[],dark:el('sc-dark kr-dark kr-war'),t0:Date.now()};
+    if(kr)return;ensure();kr={tents:[],hold:[],dark:el('sc-dark kr-dark kr-war','',back()),t0:Date.now()};
     document.body.classList.add('sc-rough','sc-kraken');sfx('kraken');
-    const w=W(),h=H(),n=phone?8:14;
+    const w=W(),h=H(),n=phone?(w>h?5:8):14;   // (a wide phone: the card fills it, fewer arms)
     for(let i=0;i<n;i++){   // around the frame, reaching in and wriggling
       // on a phone they stay off the question card (the middle band of the screen) so the question can still be read
       const side=phone?i%3:i%4,f=phone?(i%2?rnd(0.14,0.34):rnd(0.72,0.9)):rnd(0.08,0.92),dy=phone?0.05:0.18;let b,t;
