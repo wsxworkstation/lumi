@@ -475,7 +475,7 @@
   let signEl=null;
   function evSign(k){const E=EVN[k];if(!E)return;signEl?.remove();const wood=A.opt?.('wood-sign');
     const el=document.createElement('div');el.className='ev-sign phone-sign ev-'+k+(wood?' pic':'');if(wood)el.style.backgroundImage=`url('${wood}')`;
-    el.innerHTML=`<span class="sg-art">${A.evIcon(k)}</span><div><b>${E[0].replace(/^\S+\s/,'')}</b><small>${E[1]}</small><em>3 秒后开始</em></div>`;
+    el.innerHTML=`<span class="sg-art">${A.evIcon(k)}</span><div><b>${E[0].replace(/^\S+\s/,'')}</b><small>${k==='tax'&&S?.ev?.n?G.taxTip(S.ev.n):E[1]}</small><em>3 秒后开始</em></div>`;
     $('#game').appendChild(el);signEl=el;buzz([60,40,60]);
     setTimeout(()=>el.classList.add('up'),3100);setTimeout(()=>{el.remove();if(signEl===el)signEl=null;},3800);}
   function evBar(){

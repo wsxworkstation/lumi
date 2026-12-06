@@ -29,7 +29,7 @@
     DEF:{GRACE:1500,PAIR:15000,AFTER:8000}, // the victim's little game (its own time + 1.5 s for the network); the same pirate on the same victim: 15 s; anybody on a victim just attacked: 8 s
     BOT_BLOCK:[0.5,0.35],                   // robots win the little game half the time (the leader's harder one: 35 %)
     REV:{T:30000,X:2},                      // revenge: 30 s, twice what was taken
-    EVENT:{FIRST:60000,EVERY:[55000,70000],WARN:3000,END:75000,LIST:['gold','giant','tax'],GOLD:15000,GIANT:{T:40000,PER:1.2,MIN:8,PAY:6},TAX:{PART:0.1,TOP:3,BOTTOM:5,MIN:6}},
+    EVENT:{FIRST:60000,EVERY:[55000,70000],WARN:3000,END:75000,LIST:['gold','giant','tax'],GOLD:15000,GIANT:{T:40000,PER:1.2,MIN:8,PAY:6},TAX:{PART:0.1,TOP:3,BOTTOM:5,MIN:3,BIG:6},DUR:{giant:46000,gold:18000,tax:4500},MIN_GAP:12000},
     HIDE:60000,NOSWAP:30000,                // the last 60 s: the ranking is hidden; the last 30 s: no swaps
     COLORS:['#ff5d5d','#2fb5ff','#ffc93c','#4fd67a','#ff8a3d','#b07cff','#ff6fb5','#2ee0c6','#6f8dff','#e0e0e0','#ff9f8a','#b6e04a'],
     NET:{BUDGET:80},                        // the free cloud: about 100 messages a second, sending and every receiver both count
@@ -38,6 +38,9 @@
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
   function pickRoom(used){for(let n=1;n<10000;n++){const c=String(n).padStart(4,'0');if(!used.has(c))return c;}return '0001';}
+  // who pays the pirate tax: 6+ pirates: the top 3 give to the last 5; 3–5: the top 1 gives to the last 2 (2 = trying it: 1 → 1)
+  function taxSplit(n){const T=C.EVENT.TAX;return n>=T.BIG?[T.TOP,Math.min(T.BOTTOM,n-T.TOP)]:n>=3?[1,2]:n===2?[1,1]:[0,0];}
+  function taxTip(n){const [a,b]=taxSplit(n);return a>=3?'前三名交 10% 给最后五名':a?`第一名交 10% 给最后${b>1?'两':'一'}名`:'前几名交 10% 给最后几名';}
   function lenMs(len){const m=Number(len);return m>=1&&m<=30?Math.round(m*60000):C.LEN*60000;}
   // the size of a chest's gold grows with the game: 10 at the start, +4 a minute (rounded to 5)
   const unit=ct=>Math.max(10,Math.round((10+4*ct/60000)/5)*5);
@@ -125,7 +128,7 @@
   function createGame(opt={}){
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
     const g={ph:'lobby',paused:'',cd:0,ct:0,len:C.LEN,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,leader:'',
-      ev:null,nextEv:1e12,lastEv:'',qStat:[],end:null,tally:{right:0,steals:0,swaps:0,blocks:0,gold:0,revenge:0},defId:1};
+      ev:null,nextEv:1e12,lastEv:'',evBag:[],qStat:[],end:null,tally:{right:0,steals:0,swaps:0,blocks:0,gold:0,revenge:0},defId:1};
     const here=p=>p.bot||!p.away;
     const live=()=>g.ph==='play';
     const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
@@ -257,14 +260,22 @@
     }
 
     /* ── Events ── */
+    // the three events take turns (a shuffled bag), so every game sees all of them; the tax waits in the bag until there are 3 pirates
+    const evOk=k=>k!=='tax'||g.players.size>=C.EVENT.TAX.MIN;
+    function pickEv(){
+      if(!g.evBag.length){g.evBag=shuffle([...C.EVENT.LIST]);if(g.evBag[0]===g.lastEv)g.evBag.push(g.evBag.shift());}
+      const i=g.evBag.findIndex(evOk);if(i>=0)return g.evBag.splice(i,1)[0];
+      const alt=C.EVENT.LIST.filter(k=>evOk(k)&&k!==g.lastEv);return alt[Math.floor(rnd()*alt.length)]||'gold';}
+    // the wait after an event: shorter when the turns still to come would not fit before the last 75 seconds
+    function evGap(){const E=C.EVENT,normal=E.EVERY[0]+rnd()*(E.EVERY[1]-E.EVERY[0]),left=g.evBag.length;if(!left)return normal;
+      const room=lenMs(g.len)-E.END-g.ct-g.evBag.reduce((a,k)=>a+E.DUR[k],0);return Math.round(Math.min(normal,Math.max(E.MIN_GAP,room/left)));}
     function startEvent(force){
-      const list=C.EVENT.LIST.filter(k=>k!==g.lastEv&&(k!=='tax'||g.players.size>=C.EVENT.TAX.MIN));
-      const k=C.EVENT.LIST.includes(force)?force:list[Math.floor(rnd()*list.length)];g.lastEv=k;
+      let k;if(C.EVENT.LIST.includes(force)){k=force;const i=g.evBag.indexOf(k);if(i>=0)g.evBag.splice(i,1);}else k=pickEv();g.lastEv=k;
       const t0=g.ct+C.EVENT.WARN,T=k==='gold'?C.EVENT.GOLD:k==='giant'?C.EVENT.GIANT.T:1500;
-      g.ev={k,t0,t1:t0+T,n:k==='giant'?Math.max(C.EVENT.GIANT.MIN,Math.round(g.players.size*C.EVENT.GIANT.PER)):0,got:0,help:new Map(),done:false};
+      g.ev={k,t0,t1:t0+T,n:k==='giant'?Math.max(C.EVENT.GIANT.MIN,Math.round(g.players.size*C.EVENT.GIANT.PER)):k==='tax'?g.players.size:0,got:0,help:new Map(),done:false};
       fx('ev',k,k);
     }
-    g.startEvent=k=>{if(g.ph==='play')startEvent(k);};   // (tests and trying the scenes)
+    g.startEvent=k=>{if(g.ph!=='play'||g.ev)return false;startEvent(k);return true;};   // (the teacher's 试看 buttons, the tests)
     function giantHelp(p){const e=g.ev;if(!e||e.k!=='giant'||e.done||g.ct<e.t0||g.ct>=e.t1)return;
       e.got++;e.help.set(p.id,(e.help.get(p.id)||0)+1);if(e.got>=e.n)giantOpen();}
     function giantOpen(){const e=g.ev;e.done=true;e.t1=g.ct+3000;const u=unit(g.ct);let total=0;
@@ -272,8 +283,8 @@
       for(const [id,n] of e.help){const p=g.players.get(id);if(!p)continue;const add=n*C.EVENT.GIANT.PAY*u;p.gold+=add;total+=add;share.push(`${id}~${n}~${add}`);}
       g.tally.gold+=total;fx('giant',`${e.help.size}`,`${total}|${share.join(';')}`);}
     function tax(){
-      const T=C.EVENT.TAX,list=[...g.players.values()].sort((a,b)=>score(b)-score(a));if(list.length<T.MIN)return;
-      const top=list.slice(0,T.TOP),bottom=list.slice(-Math.min(T.BOTTOM,list.length-T.TOP));let pot=0;
+      const T=C.EVENT.TAX,list=[...g.players.values()].sort((a,b)=>score(b)-score(a)),[a,b]=taxSplit(list.length);if(!a)return;
+      const top=list.slice(0,a),bottom=list.slice(-b);let pot=0;
       for(const p of top){const n=Math.floor(p.gold*T.PART);p.gold-=n;pot+=n;p.give+=n;}
       const each=Math.floor(pot/bottom.length);for(const p of bottom)p.gold+=each;
       fx('tax',top.map(p=>p.id).join(','),`${pot}|${each}|${bottom.map(p=>p.id).join(',')}`);
@@ -296,7 +307,7 @@
     g.start=()=>{
       if(!g.qs.length)return false;
       for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);
-      Object.assign(g,{ct:0,fx:[],leader:'',end:null,ev:null,hid:false,ns:false,nextEv:C.EVENT.FIRST,lastEv:'',defId:1,
+      Object.assign(g,{ct:0,fx:[],leader:'',end:null,ev:null,hid:false,ns:false,nextEv:C.EVENT.FIRST,lastEv:'',evBag:[],defId:1,
         tally:{right:0,steals:0,swaps:0,blocks:0,gold:0,revenge:0},qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       order().forEach(p=>ready(p));
       g.ph='count';g.cd=C.COUNT;return true;
@@ -314,7 +325,7 @@
       const e=g.ev;
       if(e){if(e.k==='tax'&&!e.done&&g.ct>=e.t0){e.done=true;tax();}
         if(e.k==='giant'&&!e.done&&g.ct>=e.t1){e.done=true;fx('giantfail','',`${e.got}|${e.n}`);}
-        if(g.ct>=e.t1){g.ev=null;g.nextEv=g.ct+C.EVENT.EVERY[0]+rnd()*(C.EVENT.EVERY[1]-C.EVENT.EVERY[0]);}}
+        if(g.ct>=e.t1){g.ev=null;g.nextEv=g.ct+evGap();}}
       // the leader (with the bounty)
       let best=null;for(const p of g.players.values())if(score(p)>0&&(!best||score(p)>score(best)||score(p)===score(best)&&p.seq<best.seq))best=p;
       g.leader=best?best.id:'';
@@ -452,7 +463,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,POOL,MINI,MINI_KINDS,miniGame,miniCheck,clamp,rng,pickRoom,lenMs,unit,noSwap,hidden,cardGain,cardText,roll,chestKinds,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,POOL,MINI,MINI_KINDS,miniGame,miniCheck,clamp,rng,pickRoom,lenMs,taxSplit,taxTip,unit,noSwap,hidden,cardGain,cardText,roll,chestKinds,botValue,createGame,unpack,snapGaps,resultTable,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.PirateGame=api;

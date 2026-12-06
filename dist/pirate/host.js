@@ -136,6 +136,8 @@
 
   /* ── Game ── */
   function startGame(){if(!game.start())return;sendPack();snapNow();PA?.unlock();resetStage();view();}
+  // 2026-12-06: the teacher can call an event right now (to see the kraken without waiting)
+  document.querySelectorAll('#try [data-ev]').forEach(b=>b.onclick=()=>{if(game.startEvent(b.dataset.ev))snapNow();});
   $('#pause').onclick=()=>{if(game.ph==='pause')game.resume();else game.pause();snapNow();};
   $('#stop').onclick=()=>{if(game.ph==='end')return;if(confirm('现在结束这一局？')){game.stop();snapNow();}};
   function snapNow(){lastSnap=performance.now();dirty=false;const s=game.snapshot();s.hid=HID;push('snap',s);}
@@ -220,7 +222,7 @@
       case 'ev':{const E=EVS[f.w];if(E){G.sfx.event();}if(f.w==='tax')SC?.krakenIn();else if(f.w==='giant')SC?.giantRise();break;}
       case 'giant':G.sfx.big();addFeed(`🏴‍☠️ <b>巨型宝箱打开了！</b> ${f.by} 个人分到 <b class="gold">${fmt(w[0])}</b> 金币`,'gold');bigWord('巨型宝箱打开了！');confetti();SC?.giantOpen();break;
       case 'giantfail':G.sfx.lose();SC?.giantSink();addFeed(`🏴‍☠️ 巨型宝箱沉下去了（${w[0]}/${w[1]}）`,'');break;
-      case 'tax':{const tops=String(f.by).split(',').map(who).join('、'),[pot,each]=w;G.sfx.tax();addFeed(`⚓ 海盗收税：${tops} 交出 <b class="gold">${fmt(pot)}</b>，最后五名每人 +${fmt(each)}`,'');bigWord('⚓ 海盗收税！');
+      case 'tax':{const tops=String(f.by).split(',').map(who).join('、'),[pot,each]=w;G.sfx.tax();addFeed(`⚓ 海盗收税：${tops} 交出 <b class="gold">${fmt(pot)}</b>，最后${['','一','两','三','四','五'][String(w[2]||'').split(',').filter(Boolean).length]||'几'}名每人 +${fmt(each)}`,'');bigWord('⚓ 海盗收税！');
         const el=id=>rows.get(id);SC?.krakenGrab({rows:String(f.by).split(',').map(el).filter(Boolean),to:String(w[2]||'').split(',').map(el).filter(Boolean)});break;}
       case 'hide':G.sfx.hide();bigWord('最后 60 秒 · 全部是秘密 ❓');break;
       case 'noswap':addFeed('⏳ 最后 30 秒：不能再交换','');break;
@@ -243,6 +245,7 @@
     setHtml($('#phase'),g.ph==='pause'?'暂停中':ph==='count'?'准备':ph==='end'?'结束':left<=C.NOSWAP?'最后冲刺 · 不能交换':left<=C.HIDE?'全部是秘密 ❓':'寻宝中');
     const T=g.tally;setHtml($('#tally'),`<span>${A.coin(22)} 全班赚了 <b>${fmt(T.gold)}</b></span><span>答对 <b>${T.right}</b></span><span>🗡️ <b>${T.steals}</b></span><span>🛡️ <b>${T.blocks}</b></span>`);
     $('#pause').textContent=g.ph==='pause'?'继续':'暂停';
+    $('#try').classList.toggle('off',!(g.ph==='play'&&!g.ev));
     if(ph!=='end'){board();attacks();}
     // the music; the last 10 s tick
     PA?.music(ph==='play'||ph==='count'?(left<=C.HIDE?'fast':'main'):null);
@@ -255,7 +258,7 @@
     if(e&&ph==='play'){const E=EVS[e.k];
       // 2026-12-06: a wooden sign on ropes swings down; the number slams in each second
       if(g.ct<e.t0){const wood=A.opt?.('wood-sign');
-        big=`<div class="ev-sign big-sign ev-${e.k}${wood?' pic':''}"${wood?` style="background-image:url('${wood}')"`:''}><span class="sg-art">${A.evIcon(e.k)||E.ico}</span><div><b>${E.name}</b><small>${E.tip}</small></div><em data-n="${Math.ceil((e.t0-g.ct)/1000)}">${Math.ceil((e.t0-g.ct)/1000)}</em></div>`;}
+        big=`<div class="ev-sign big-sign ev-${e.k}${wood?' pic':''}"${wood?` style="background-image:url('${wood}')"`:''}><span class="sg-art">${A.evIcon(e.k)||E.ico}</span><div><b>${E.name}</b><small>${e.k==='tax'?G.taxTip(e.n):E.tip}</small></div><em data-n="${Math.ceil((e.t0-g.ct)/1000)}">${Math.ceil((e.t0-g.ct)/1000)}</em></div>`;}
       // the giant chest: a padlock held by a chain, one link breaks for every right answer
       else if(e.k==='giant'&&!e.done){const lock=A.opt?.('padlock'),link=A.opt?.('chain-link'),fresh=e.got!==lastGot;lastGot=e.got;
         const links=Array.from({length:e.n},(_,j)=>`<i class="lk${j%2?' v':''}${j<e.got?' br':''}${fresh&&j===e.got-1?' new':''}"${link?` style="background-image:url('${link}')"`:''}></i>`).join('');

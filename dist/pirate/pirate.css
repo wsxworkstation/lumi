@@ -294,7 +294,9 @@ body.host{min-height:100vh}
 .bar .clock{font:700 38px var(--num);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.3)}
 .bar .phase{font-size:14px;color:#fff3c8}
 .bar-mid{flex:1;display:flex;justify-content:center;gap:22px;font-size:17px}.bar-mid span{display:flex;align-items:center;gap:6px}.bar-mid b{font:700 22px var(--num);color:#ffe066}
-.ctrl{display:flex;gap:8px;align-items:center}.rate{font-size:12px;color:#ffffffb0}
+.ctrl{display:flex;gap:8px;align-items:center}
+.try{display:flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:rgba(255,255,255,.12)}.try small{font:800 12px var(--read);color:#fff;opacity:.8}
+.try .btn{padding:4px 9px;font-size:17px;line-height:1}.try.off{opacity:.35;pointer-events:none}.rate{font-size:12px;color:#ffffffb0}
 .stage-body{position:relative;z-index:1;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.9fr);gap:22px;padding:18px 24px}
 .board-wrap{min-width:0}
 .board-title{margin:0 0 10px;font:900 24px var(--read);text-shadow:0 3px 0 rgba(0,40,80,.3)}.board-title small{font:600 14px var(--num);opacity:.75;letter-spacing:.2em}

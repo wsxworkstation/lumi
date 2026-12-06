@@ -179,6 +179,23 @@ test('the four little games: the same seed gives the same game, only the right a
   assert.deepEqual([m.def.g,m.def.s,m.def.h],[v.def.g,v.def.s,true]);
 });
 
+test('events take turns: every game length shows all three, the tax comes with 3+ pirates, the teacher can call one', () => {
+  for(const len of [4,5,6,7,8,10])for(const seed of [1,2,3,4,5]){
+    const g=game(seed);g.len=len;for(let i=0;i<3;i++)g.join('s'+i,'S'+i);g.start();run(g,C.COUNT+10);
+    const seen=new Set();for(let t=0;t<G.lenMs(len)&&g.ph==='play';t+=100){run(g,100);if(g.ev)seen.add(g.ev.k);}
+    assert.equal(seen.size,3,`len ${len} seed ${seed}: ${[...seen]}`);}
+  // who pays: 6+ → top 3 to the last 5; 3–5 → top 1 to the last 2
+  assert.deepEqual(G.taxSplit(8),[3,5]);assert.deepEqual(G.taxSplit(6),[3,3]);assert.deepEqual(G.taxSplit(4),[1,2]);assert.deepEqual(G.taxSplit(2),[1,1]);
+  assert.match(G.taxTip(4),/第一名.*最后两名/);assert.match(G.taxTip(9),/前三名.*最后五名/);
+  const g=started(4);[...g.players.values()].forEach((p,i)=>{p.gold=(4-i)*1000;p.safe=0;});
+  assert.ok(g.startEvent('tax'));assert.equal(g.startEvent('gold'),false,'not while another event runs');assert.equal(g.ev.n,4);
+  run(g,C.EVENT.WARN+100);assert.equal(P(g,'s0').gold,3600);assert.equal(P(g,'s1').gold,3000);assert.equal(P(g,'s2').gold,2200);assert.equal(P(g,'s3').gold,1200);
+  // two pirates: never on its own
+  const h=started(2,3);const kinds=new Set();for(let t=0;t<G.lenMs(h.len)&&h.ph==='play';t+=100){run(h,100);if(h.ev)kinds.add(h.ev.k);}
+  assert.ok(!kinds.has('tax'));assert.ok(kinds.has('gold')&&kinds.has('giant'));
+  const host=fs.readFileSync(path.join(__dirname,'../dist/pirate/host.html'),'utf8');for(const k of ['tax','giant','gold'])assert.ok(host.includes(`data-ev="${k}"`),k);
+});
+
 test('the events\' big scenes: both pages load scenes.js, it has every scene, the new sounds exist, the teacher can start an event', () => {
   const dir=path.join(__dirname,'../dist/pirate');
   for(const f of ['index.html','host.html'])assert.ok(fs.readFileSync(path.join(dir,f),'utf8').includes('./scenes.js?v=__V__'),f);
