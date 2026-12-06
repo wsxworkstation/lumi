@@ -327,8 +327,8 @@ test('falling into a hole: a bump, and you are put back on a lane that is still 
 test('fever: three first-try answers in a row; faster, cannot be hurt, smash for coins; ends at the next gate; a coin tunnel pays double', () => {
   const r=E.createRun({questions:LONG,seed:4}),s=r.s;
   let fevers=0,ends=0;const drain=r.drain;r.drain=()=>{const ev=drain();for(const e of ev){if(e.k==='fever')fevers++;if(e.k==='feverEnd')ends++;}return ev;};
-  drive(r,{dodge:false,answer:()=>0,cloud:(g,c)=>c===0});
-  assert.equal(fevers,LONG.length-2,'from the 3rd answer on');assert.ok(ends>=fevers-1);
+  drive(r,{answer:()=>0,cloud:(g,c)=>c===0});   // dodging: a bot that never dodges can be caught until GAME OVER, which ends the streak
+  assert.equal(s.overs,0);assert.equal(fevers,LONG.length-2,'from the 3rd answer on');assert.ok(ends>=fevers-1);
   assert.equal(r.summary().fevers,fevers);
   const r2=E.createRun({questions:LONG,seed:4}),s2=r2.s;r2.start();r2.tick(16);s2.fever=true;s2.boost=0;s2.lane=1;s2.x=0;
   r2.T.obs=[{k:'block',lane:1,z:s2.z+0.4,hit:false}];const c0=s2.coins;r2.tick(50);assert.equal(s2.hits,0);assert.equal(s2.coins-c0,C.SMASH_COIN);
