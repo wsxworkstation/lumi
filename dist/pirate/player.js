@@ -447,7 +447,7 @@
     const n=S.p.length;
     screen(`${head()}<div class="lobby-me">${A.badge(me.name,C.COLORS[mine.col],64)}<b>${esc(me.name)}</b></div>
       <p class="sub"><i class="dot-live"></i>等老师开始 · ${n} 个海盗</p>
-      <div class="howto"><div>${A.chest('w')}<span>答对题目<br>开宝箱</span></div><div>${A.icon('steal')}<span>偷别人<br>交换金币</span></div><div>${A.icon('safe')}<span>被偷时<br>快答挡住</span></div><div>${A.coin(40)}<span>时间到<br>金币最多赢</span></div></div>
+      <div class="howto"><div>${A.chest('w')}<span>答对题目<br>开宝箱</span></div><div>${A.icon('steal')}<span>偷别人<br>交换金币</span></div><div>${A.icon('safe')}<span>被偷时<br>玩小游戏挡住</span></div><div>${A.coin(40)}<span>时间到<br>金币最多赢</span></div></div>
       <p class="again"><button class="ghost" id="leave">换人 Not me</button></p>`,'lobby:'+n+':'+mine.col);
     const l=$('#leave');if(l)l.onclick=()=>{send({k:'bye'});store(ME,null);location.reload();};
   }
