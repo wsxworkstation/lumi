@@ -90,9 +90,20 @@
   const VER=document.querySelector('meta[name="run-version"]')?.content||'';
   const HD_FILES=['sky-0','sky-1','sky-2','cube','laser-low','laser-high','hover-0','hover-1','hover-2','wheel','pod',
     'pw-magnet','pw-shield','pw-rocket','pw-x2','palm','sign','pylon','gate','finish'];
-  const HD_HAVE=[];   // the ones Codex has delivered into img/hd/ (only these are downloaded)
+  const HD_HAVE=HD_FILES.slice();   // Codex delivered all 20 into img/hd/ (2026-12-06); only names listed here are downloaded
   const HD={};
   for(const n of HD_HAVE){const im=new Image();im.onload=()=>{HD[n]=im;pic.clear();if(n.startsWith('sky-'))skyPic=null;};im.src=`./img/hd/${n}.png?v=${VER}`;}
+  const runnerLoads=new Map();
+  function loadRunner(skin){
+    if(!A.SKINS[skin])return true;
+    if(runnerLoads.has(skin))return runnerLoads.get(skin);
+    runnerLoads.set(skin,false);
+    const image=new Image();
+    image.onload=()=>{A.setRunnerSheet(skin,image);runnerLoads.set(skin,true);};
+    image.onerror=()=>runnerLoads.set(skin,true);
+    image.src=`./img/characters/${skin}.webp?v=${VER}`;
+    return false;
+  }
   const HD_NAME={cube:'cube',laserLow:'laser-low',laserHigh:'laser-high',hover:a=>'hover-'+a[0],wheel:'wheel',pod:'pod',power:a=>'pw-'+a[0],palm:'palm',sign:'sign',pylon:'pylon',gate:'gate',finish:'finish'};
   const hdFor=(name,args)=>{const f=HD_NAME[name];if(!f)return null;if(name==='hover'&&args[1])return null;return HD[typeof f==='function'?f(args):f]||null;};
   const pic=new Map();
@@ -553,6 +564,7 @@
     const pose=s.crush>0?'flat':s.slide>0?'slide':s.y>0.05||s.fly>0?(s.vy<0&&!s.fly?'fall':'jump'):'run';
     const ph=s.v<0.5?0:s.z*1.9,ln=s.ph==='run'?Math.max(-1,Math.min(1,lean/3)):0;
     const skin=wallet?.skin||0,o={x:p.x,y:p.y,k:p.s,pose,ph,lean:ln,t:now};
+    loadRunner(skin);
     if(s.boost>0||s.fly>0){const q=proj(X,s.y,s.z-0.7,cam);if(q){g2.globalAlpha=0.3;A.runner(g2,skin,{...o,x:q.x,y:q.y,k:q.s});g2.globalAlpha=1;}}
     if(s.fly>0){ // rocket pack flames
       const f=proj(X,s.y+0.9,s.z+0.05,cam);if(f){const fl=0.7+Math.random()*0.5;
@@ -646,8 +658,17 @@
   let pvTimer=null;
   function animatePreviews(){
     clearInterval(pvTimer);const t0=performance.now();
-    const paint=()=>{const t=performance.now()-t0;document.querySelectorAll('canvas.pv').forEach(c=>{const x=c.getContext('2d'),k=+c.dataset.skin;
-      x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);A.runner(x,k,{x:c.width/2,y:c.height*0.97,k:c.height/2.15,pose:'run',ph:t/1000*9,t});});};
+    const previews=Array.from(ui.querySelectorAll('canvas.pv'),c=>({c,ctx:c.getContext('2d'),skin:+c.dataset.skin}));
+    const paint=()=>{
+      const t=performance.now()-t0,height=ui.clientHeight;
+      for(const {c,ctx,skin} of previews){
+        const bounds=c.getBoundingClientRect();
+        if(bounds.bottom<=0||bounds.top>=height)continue;
+        if(!loadRunner(skin))continue;
+        ctx.clearRect(0,0,c.width,c.height);
+        A.runner(ctx,skin,{x:c.width/2,y:c.height*0.97,k:c.height/2.15,pose:'run',ph:t/1000*9,t});
+      }
+    };
     paint();pvTimer=setInterval(paint,40);
   }
   function soundBtn(){const m=S.mode;return `<button class="icon-btn" id="snd" data-quiet title="声音 Sound">${['♪','🔈','🔇'][m]}</button>`;}
