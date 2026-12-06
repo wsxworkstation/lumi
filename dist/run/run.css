@@ -157,3 +157,29 @@ h2,h3{margin:8px 0}
 .pop.power{color:var(--yel);font-size:20px}
 .pop.crush{color:var(--pink);font-size:30px}
 .go-hint kbd{display:inline-block;min-width:1.6em;padding:1px 5px;margin:0 1px;border-radius:5px;background:var(--ice);color:var(--ink);box-shadow:0 2px 0 var(--cyan);font:inherit;font-size:.85em}
+/* 2026-12-06: the item button (a mystery box's power, used when you want), event banners, fever */
+#item{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(22px,calc(env(safe-area-inset-bottom) + 14px));z-index:6;width:82px;height:82px;border-radius:50%;border:0;padding:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--white);background:radial-gradient(circle at 50% 35%,rgba(43,15,84,.95),rgba(13,2,33,.92));
+  box-shadow:0 0 0 2.5px var(--c,#f9c80e),0 0 22px var(--c,#f9c80e);font-family:var(--zh);font-weight:900;font-size:12px;cursor:pointer;touch-action:manipulation;animation:itemGlow 1s ease-in-out infinite}
+#item canvas{width:40px;height:40px;pointer-events:none}
+#item b{font-size:12px;line-height:1;text-shadow:0 0 6px var(--c,#f9c80e);pointer-events:none}
+#item kbd{position:absolute;top:-6px;right:-4px;padding:1px 6px;border-radius:6px;background:var(--ice);color:var(--ink);font:900 11px var(--pix),sans-serif;box-shadow:0 2px 0 var(--cyan)}
+#item.got{animation:itemGot .5s cubic-bezier(.2,1.6,.4,1),itemGlow 1s ease-in-out .5s infinite}
+#item.wait{opacity:.45;animation:none;filter:saturate(.5)}
+#item:active{transform:scale(.9)}
+@keyframes itemGlow{50%{box-shadow:0 0 0 3.5px var(--c,#f9c80e),0 0 34px var(--c,#f9c80e)}}
+@keyframes itemGot{from{transform:scale(2.2);opacity:0}}
+#evBanner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);z-index:7;pointer-events:none;opacity:0;text-align:center;width:min(92vw,440px);
+  padding:14px 12px 12px;border-radius:18px;background:rgba(13,2,33,.82);box-shadow:0 0 0 2px var(--evc,#ff2a6d),0 0 40px var(--evc,#ff2a6d);transition:opacity .2s,transform .25s cubic-bezier(.2,1.5,.4,1)}
+#evBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1);animation:evShake .45s ease-in-out 2}
+#evBanner b{display:block;font-family:var(--zh);font-weight:900;font-size:30px;color:var(--white);text-shadow:0 0 12px var(--evc,#ff2a6d),0 0 30px var(--evc,#ff2a6d)}
+#evBanner span{display:block;margin-top:4px;font-family:var(--zh);font-weight:700;font-size:15px;color:var(--ice)}
+#evBanner small{display:block;margin-top:2px;font-family:var(--pix),var(--zh);font-size:10px;letter-spacing:.06em;color:var(--evc,#ff2a6d)}
+#evBanner.ev-laser{--evc:#f9c80e}#evBanner.ev-collapse{--evc:#ff2a6d}#evBanner.ev-rocks{--evc:#ff9f1c}#evBanner.ev-drone{--evc:#05d9e8}#evBanner.ev-tunnel{--evc:#39ff14}
+@keyframes evShake{25%{margin-left:-5px}75%{margin-left:5px}}
+#hBoost.fever{color:#fff;background:linear-gradient(90deg,#ff2a6d,#f9c80e,#39ff14,#05d9e8,#b967ff);background-size:300% 100%;box-shadow:0 0 16px #ff6ec7;animation:feverBg .8s linear infinite}
+@keyframes feverBg{to{background-position:300% 0}}
+.toast.fever{background:linear-gradient(90deg,#ff2a6d,#b967ff,#05d9e8);color:#fff;font-weight:900}
+.sub.new-how{color:var(--yel);font-weight:700}
+.stats{grid-template-columns:repeat(4,1fr)}
+#hBoost{white-space:nowrap}

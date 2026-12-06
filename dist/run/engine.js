@@ -18,7 +18,15 @@
      passed with 3 hearts — the answers already right stay handed in, so a slow pair of thumbs never blocks the homework.
    - challenge run (opts.hard, a finished practice played again): the whole run starts over; only these count on the
      leaderboard.
-   Five first-try answers in a row give a heart back. */
+   Five first-try answers in a row give a heart back.
+   (2026-12-06, the user: "the power-ups are useless, no surprises, boring") Power-ups are now mystery boxes: what is
+   inside is rolled when you pick it up and it is kept for later (one at a time) until you press the item button:
+   冲击波 shock wave (everything ahead breaks, the boulder is thrown back), 慢动作 slow motion (5 s), 巨人 giant (5 s, smash
+   through everything for coins), 护盾 shield, 火箭 rocket; a heart is used at once when you have lost one.
+   Every second stretch is an event (longer, announced as you pass the gate): 雷射扫射 laser beams across the whole road
+   (jump / slide), 地面塌陷 the road falls away lane by lane, 迎面滚石 boulders rolling at you, 无人机轰炸 bombs from a drone,
+   金币隧道 a coin tunnel (no obstacles, coins ×2). Three first-try answers in a row = 狂热 FEVER until the next gate:
+   faster, cannot be hurt, smash for coins, coins fly to you, the boulder falls far behind. */
 (function(root,factory){const G=factory();if(typeof module==='object'&&module.exports)module.exports=G;else root.RunEngine=G;})(this,function(){
   'use strict';
   const C={
@@ -44,12 +52,19 @@
     HEARTS:3,HEART_COMBO:5,          // three hearts; every 5 first-try answers in a row give one back
     RAGE_MS:3000,RAGE_V:0.45,        // after a wrong answer the boulder keeps closing in (m/s) for 3 s once you leave the gate
     RESTART:4,                       // GAME OVER in a homework run: go again from this far past the last gate passed
+    ITEM_MS:{slow:5000,giant:5000},SLOW_K:0.45,WAVE_LEN:90,SMASH_COIN:2,   // items; slow motion runs the world at 0.45×
+    FEVER_K:1.25,FEVER_REC:1.6,FEVER_AT:3,  // fever: 3 first-try answers in a row; faster; the boulder falls back 1.6 m/s
+    EV_LEN:70,EV_WARN:14,            // an event stretch is 70 m longer; its obstacles start 14 m after the stretch begins
+    HOLE_LEN:10,HOLE_GAP:9,          // the road falls away in 10 m pieces with 9 m of solid road between
+    ROCK_K:1.0,ROCK_PARK:45,BEAM_GAP:16,BOMB_GAP:12,TUNNEL_X:2,
   };
-  const POWERS=['magnet','shield','rocket','x2'];
+  const POWERS=['wave','slow','giant','shield','rocket'];   // what a mystery box can hold (and a heart when you lost one)
+  const EVENTS=['laser','collapse','rocks','drone','tunnel'];
+  const rockZ=(o,z)=>o.hit?o.z:Math.min(o.z+C.ROCK_PARK,o.z+C.ROCK_K*(o.z-z));   // a boulder rolling at you reaches its row when you do
   const tireX=(o,t)=>{const u=(t/1000*C.TIRE_HZ+o.ph)%1;return (1-Math.abs(2*u-1))*1.8-0.9;};
   const carZ=(o,z)=>o.hit?o.z:Math.min(o.z+C.CAR_PARK,o.z+C.CAR_K*(o.z-z));   // where a car is when the runner is at z
   const dropY=(o,z)=>{const d=o.z-z;return C.DROP_H*Math.max(0,Math.min(1,(d-C.DROP_LAND)/(C.DROP_SEE-C.DROP_LAND)));};
-  const SOLID={block:1,car:1,drop:1};
+  const SOLID={block:1,car:1,drop:1,rock:1,bomb:1,hole:1};
   function rng(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
   const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
   const laneX=l=>(l-1)*2/3;                      // lanes 0,1,2 → x −⅔, 0, ⅔ (x is −1…1 across the road)
@@ -60,16 +75,23 @@
   function buildTrack(qs,seed){
     const r=rng(seed),gates=[],obs=[],coins=[],pws=[];
     const pick=a=>a[Math.floor(r()*a.length)];
+    const evs=[],tunnels=[];
+    const isEv=g=>g>=1&&g%2===1;     // every second stretch is an event
+    let gz=C.FIRST;
     qs.forEach((q,i)=>{
       const door=q.type==='mc'&&q.options&&q.options.length>=2;
-      gates.push({i,z:C.FIRST+i*C.GAP,kind:door?'door':'booth',n:door?Math.min(5,q.options.length):0,off:[],open:false,wrong:0});
+      if(i>0)gz+=C.GAP+(isEv(i)?C.EV_LEN:0);
+      gates.push({i,z:gz,kind:door?'door':'booth',n:door?Math.min(5,q.options.length):0,off:[],open:false,wrong:0});
     });
+    let bag=[];
+    const nextEv=()=>{if(!bag.length)bag=EVENTS.slice().sort(()=>r()-.5);return bag.pop();};
     const finish=(gates.length?gates[gates.length-1].z:0)+C.FINISH;
     const line=(lane,z0,n,step=3.2,arc=0)=>{for(let k=0;k<n;k++){const t=n>1?k/(n-1):0;coins.push({z:z0+k*step,lane,y:arc?Math.sin(t*Math.PI)*arc:0,got:false});}};
     // the stretch before gate g (or the finish): rows of obstacles, coins leading to a free lane
     for(let g=0;g<gates.length;g++){
       const a=g===0?18:gates[g-1].z+C.AFTER,b=gates[g].z-C.CLEAR;
       const hard=Math.min(1,g/6);
+      if(isEv(g)){buildEvent(nextEv(),a,b,hard,g);continue;}
       let z=a+4;const rows=[];
       const kinds=['block','block','low','high','mix'].concat(g>=1?['car','drop']:[],g>=2?['tire','car']:[],g>=3?['drop']:[]);
       while(z<b-2){
@@ -96,16 +118,55 @@
       const spots=rows.slice(1).filter(x=>x.free.length);
       if(spots.length&&r()<0.85){
         const at=pick(spots),lane=pick(at.free),pz=at.z-5;
-        let k=pick(POWERS);if(k==='rocket'&&b-pz<Math.min(C.VMAX,C.V0+C.VSTEP*g)*C.FLY_K*C.PW_MS.rocket/1000+12)k=pick(['magnet','shield','x2']);
-        pws.push({z:pz,lane,k,got:false});
+        pws.push({z:pz,lane,k:'box',got:false});
         for(let i=coins.length-1;i>=0;i--)if(coins[i].lane===lane&&Math.abs(coins[i].z-pz)<1.6)coins.splice(i,1);
       }
+    }
+    /* an event stretch from a to b */
+    function buildEvent(k,a,b,hard,g){
+      const z0=a+C.EV_WARN;let z=z0,end=z0;
+      const shuffle=()=>[0,1,2].sort(()=>r()-.5);
+      if(k!=='tunnel'){const lane=Math.floor(r()*3);pws.push({z:a+5,lane,k:'box',got:false});}   // a mystery box just before it
+      if(k==='laser'){
+        let last=null;
+        while(z<b-3){
+          const kind=last?(r()<0.7?(last==='low'?'high':'low'):last):pick(['low','high']);
+          for(let l=0;l<3;l++)obs.push({k:kind,lane:l,z,beam:1,hit:false});
+          if(kind==='low')line(1,z-3.6,4,2.4,1.9);else line(Math.floor(r()*3),z-2.6,3,1.8);
+          last=kind;end=z;z+=C.BEAM_GAP;
+        }
+      }else if(k==='collapse'){
+        let safe=Math.floor(r()*3);
+        while(z+C.HOLE_LEN<b-2){
+          if(r()<0.7)safe=pick([0,1,2].filter(l=>l!==safe));
+          const others=[0,1,2].filter(l=>l!==safe),holes=r()<0.55+0.3*hard?others:[pick(others)];
+          for(const l of holes)obs.push({k:'hole',lane:l,z,len:C.HOLE_LEN,hit:false});
+          line(safe,z+1.5,3,3);
+          end=z+C.HOLE_LEN;z+=C.HOLE_LEN+C.HOLE_GAP;
+        }
+      }else if(k==='rocks'){
+        while(z<b-2){
+          const ls=shuffle(),n=r()<0.3+0.3*hard?2:1;
+          for(let i=0;i<n;i++)obs.push({k:'rock',lane:ls[i],z,hit:false});
+          line(ls[2],z-8,3,2.6);end=z;z+=15+r()*4;
+        }
+      }else if(k==='drone'){
+        while(z<b-2){
+          const ls=shuffle(),n=r()<0.4+0.2*hard?2:1;
+          for(let i=0;i<n;i++)obs.push({k:'bomb',lane:ls[i],z,hit:false});
+          line(ls[2],z-7,3,2.4);end=z;z+=C.BOMB_GAP+r()*4;
+        }
+      }else{   // tunnel: only coins, worth double
+        const n=Math.floor((b-z0+6)/2.4);for(let l=0;l<3;l++)line(l,z0-6,n,2.4,0);
+        end=b;tunnels.push({z0:z0-6,z1:b});
+      }
+      evs.push({k,z0,z1:end+2,g});
     }
     // the home stretch after the last question: no obstacles, three lines of coins
     for(let l=0;l<3;l++)line(l,finish-C.FINISH+12,8,3.4);
     obs.sort((p,q)=>p.z-q.z);coins.sort((p,q)=>p.z-q.z);
     pws.sort((p,q)=>p.z-q.z);
-    return {gates,obs,coins,finish,pws};
+    return {gates,obs,coins,finish,pws,evs,tunnels,holes:obs.filter(o=>o.k==='hole')};
   }
 
   /* One run. opts: {questions, seed}. The game asks for answers through events; the page calls result(correct). */
@@ -118,7 +179,9 @@
       bounce:0,from:0,pending:null,result:undefined,   // result undefined = the cloud has not answered yet
       bd:C.BD0,crush:0,crushes:0,mag:0,fly:0,x2:0,shield:0,nices:0,powers:0,seen:[-1e9,-1e9,-1e9],niceZ:-1,
       hearts:C.HEARTS,overs:0,angry:false,rage:0,hard,
+      item:null,lastItem:null,slowmo:0,giant:0,fever:false,fevers:0,used:0,sink:0,ev:null,
     };
+    const roll=rng(((opts.seed==null?1:opts.seed)^0x5bd1e995)>>>0);
     const ev=[];
     const emit=(k,o={})=>ev.push({k,...o});
     const gate=()=>T.gates[s.gi];
@@ -135,13 +198,18 @@
       for(const o of T.obs)if(o.z>z)o.hit=false;
       T.coins=T.coins.filter(c=>!c.air);for(const c of T.coins)if(c.z>z)c.got=false;
       for(const p of T.pws)if(p.z>z)p.got=false;
+      for(const o of T.obs)if(o.z+(o.len||0)>z)o.gone=false;
+      for(const e of T.evs)if(e.z1>z){e.told=false;e.done=false;}
+      for(const p of T.pws)if(p.z>z)p.full=false;
       oi=ci=pi=0;
       Object.assign(s,{ph:'ready',z,x:laneX(1),lane:1,y:0,vy:0,slide:0,hit:0,safe:0,boost:0,v:0,coins:0,combo:0,
-        bd:C.BD0,crush:0,mag:0,fly:0,x2:0,shield:0,hearts:C.HEARTS,angry:false,rage:0,niceZ:-1});
+        bd:C.BD0,crush:0,fly:0,shield:0,hearts:C.HEARTS,angry:false,rage:0,niceZ:-1,
+        slowmo:0,giant:0,fever:false,sink:0,ev:null});
       emit('revive',{z});return true;
     }
     function input(k,arg){
       const g=gate();
+      if(k==='item')return useItem();
       if(s.ph==='run'||s.ph==='stop'){
         if(k==='left')s.lane=Math.max(0,s.lane-1);
         else if(k==='right')s.lane=Math.min(2,s.lane+1);
@@ -186,7 +254,8 @@
       g.open=true;g.at=s.slot;
       if(s.angry){s.angry=false;s.rage=C.RAGE_MS;}
       if(g.wrong===0){s.first++;s.combo++;s.maxCombo=Math.max(s.maxCombo,s.combo);const b=C.BONUS_FIRST*mult();s.coins+=b;s.boost=C.BOOST_MS;emit('right',{gate:g.i,first:true,bonus:b,combo:s.combo});
-        if(s.combo%C.HEART_COMBO===0&&s.hearts<C.HEARTS){s.hearts++;emit('heart',{hearts:s.hearts});}}
+        if(s.combo%C.HEART_COMBO===0&&s.hearts<C.HEARTS){s.hearts++;emit('heart',{hearts:s.hearts});}
+        if(s.combo>=C.FEVER_AT){s.fever=true;s.fevers++;emit('fever',{combo:s.combo});}}
       else{s.combo=0;s.coins+=C.BONUS_LATER;emit('right',{gate:g.i,first:false,bonus:C.BONUS_LATER,combo:0});}
       s.gi++;s.ph='run';s.lane=nearLane(s.x);s.pending=null;
     }
@@ -198,10 +267,13 @@
       s.ph='bounce';s.bounce=C.BOUNCE_MS;s.from=s.z;
     }
     function tick(ms){
+      if(s.ph==='ready'||s.ph==='end'||s.ph==='over'){s.t+=ms;return;}
+      if(s.slowmo>0){s.slowmo=Math.max(0,s.slowmo-ms);if(s.ph==='run')ms*=C.SLOW_K;if(s.slowmo<=0)emit('slowEnd');}   // counts real time
       const dt=Math.min(ms,50)/1000;s.t+=ms;
-      if(s.ph==='ready'||s.ph==='end'||s.ph==='over')return;
+      if(s.giant>0){s.giant=Math.max(0,s.giant-ms);if(s.giant<=0)emit('giantEnd');}
+      s.sink=Math.max(0,s.sink-ms);
       s.boost=Math.max(0,s.boost-ms);s.hit=Math.max(0,s.hit-ms);s.safe=Math.max(0,s.safe-ms);s.slide=Math.max(0,s.slide-ms);
-      s.crush=Math.max(0,s.crush-ms);s.x2=Math.max(0,s.x2-ms);if(s.ph==='run')s.mag=Math.max(0,s.mag-ms);
+      s.crush=Math.max(0,s.crush-ms);
       if(s.fly>0&&s.ph==='run'){s.fly-=ms;if(s.fly<=0){s.fly=0;s.vy=0;s.safe=Math.max(s.safe,900);emit('fall');}}
       // sideways
       const g=gate();
@@ -213,13 +285,16 @@
       else if(s.y>0||s.vy>0){s.vy-=C.GRAV*dt;s.y+=s.vy*dt;if(s.y<=0){s.y=0;s.vy=0;emit('land');}}
       const z0=s.z;
       if(s.ph==='run'){
-        let v=speed()*(s.boost>0?C.BOOST:1)*(s.fly>0?C.FLY_K:1)*(s.hit>0?0.5:1)*(s.crush>0?0.55:1);
+        let v=speed()*(s.boost>0?C.BOOST:1)*(s.fly>0?C.FLY_K:1)*(s.fever?C.FEVER_K:1)*(s.hit>0?0.5:1)*(s.crush>0?0.55:1);
         s.v+=(v-s.v)*Math.min(1,dt*6);s.z+=s.v*dt;
         // the boulder: backs off while you run clean, catches you if it gets to 0
         if(s.rage>0&&s.crush<=0){s.rage-=ms;s.bd-=C.RAGE_V*dt;}
-        else if(s.hit<=0&&s.crush<=0)s.bd=Math.min(C.BD_MAX,s.bd+C.BD_REC*dt);
+        else if(s.hit<=0&&s.crush<=0)s.bd=Math.min(C.BD_MAX,s.bd+(s.fever||s.giant>0||inTunnel()?C.FEVER_REC:C.BD_REC)*dt);
+        holes();events();
         if(s.bd<=0){crush();if(s.ph==='over')return;}
-        if(g&&s.z>=g.z-C.LINE-C.SLOW){if(s.fly){s.fly=0;s.vy=0;}s.ph='stop';s.top=s.v;emit('board',{gate:g.i});}
+        if(g&&s.z>=g.z-C.LINE-C.SLOW){if(s.fly){s.fly=0;s.vy=0;}s.ph='stop';s.top=s.v;
+          if(s.fever){s.fever=false;emit('feverEnd');}
+          emit('board',{gate:g.i});}
         else if(!g&&s.z>=T.finish){s.z=T.finish;s.ph='end';emit('finish',summary());}
       }else if(s.ph==='stop'){
         const left=g.z-C.LINE-s.z;
@@ -240,31 +315,76 @@
       }
       if(s.z>z0)sweep(z0,s.z);
     }
+    const inTunnel=()=>T.tunnels.some(u=>s.z>=u.z0&&s.z<=u.z1);
+    const tough=()=>s.fever||s.giant>0||s.boost>0||s.fly>0;
+    /* the road under you is gone: you fall in (unless you are in the air, flying, giant, in fever or just hit) */
+    function holes(){
+      if(s.y>0.05||s.safe>0||tough())return;
+      for(const o of T.holes){
+        if(o.gone||s.z<o.z||s.z>o.z+o.len||Math.abs(s.x-laneX(o.lane))>0.3)continue;
+        const bad=new Set(T.holes.filter(h=>!h.gone&&h.z===o.z).map(h=>h.lane));
+        const to=[0,1,2].filter(l=>!bad.has(l)).sort((p,q)=>Math.abs(laneX(p)-s.x)-Math.abs(laneX(q)-s.x))[0];
+        if(to!=null)s.lane=to;
+        if(s.shield){s.shield=0;s.safe=900;emit('shield',{what:'hole'});return;}
+        const lose=Math.min(C.HIT_LOSE,s.coins);s.coins-=lose;s.lost+=lose;s.hits++;s.hit=C.HIT_MS;s.safe=C.SAFE_MS;s.v*=0.5;s.sink=450;
+        s.bd-=C.BD_HIT;
+        emit('hit',{what:'hole',lose,bd:s.bd});return;
+      }
+    }
+    /* events are announced as you come out of the gate before them */
+    function events(){
+      s.ev=null;
+      for(const e of T.evs){
+        if(!e.told&&s.z>=e.z0-C.EV_WARN-26&&s.z<e.z1){e.told=true;emit('event',{what:e.k});}
+        if(e.told&&!e.done&&s.z>e.z1){e.done=true;emit('eventEnd',{what:e.k});}
+        if(s.z>=e.z0-C.EV_WARN-26&&s.z<=e.z1)s.ev=e.k;
+      }
+    }
+    /* a mystery box: what is inside is decided now (a heart only when you have lost one, never the same twice in a row) */
+    function rollItem(){
+      const g=gate(),room=(g?g.z-C.LINE-C.SLOW:T.finish)-s.z;
+      let pool=POWERS.filter(k=>k!==s.lastItem&&(k!=='rocket'||room>45));
+      if(s.hearts<C.HEARTS)pool=pool.concat(Array(2*(C.HEARTS-s.hearts)).fill('heart'));
+      return pool[Math.floor(roll()*pool.length)];
+    }
+    function useItem(){
+      if(s.ph!=='run'||!s.item||s.crush>0)return false;
+      const k=s.item;s.item=null;s.used++;
+      if(k==='shield')s.shield=1;
+      else if(k==='slow')s.slowmo=C.ITEM_MS.slow;
+      else if(k==='giant')s.giant=C.ITEM_MS.giant;
+      else if(k==='rocket'){
+        const v=speed()*C.FLY_K,g=gate(),end=g?g.z-C.LINE-C.SLOW-2:T.finish;
+        s.fly=Math.max(1200,Math.min(C.PW_MS.rocket,(end-s.z-6)/v*1000));s.slide=0;s.bd=C.BD_MAX;
+        for(let z=s.z+8;z<Math.min(s.z+v*s.fly/1000,end);z+=3.6)T.coins.push({z,lane:1,y:C.FLY_Y,got:false,air:true});
+        T.coins.sort((p,q)=>p.z-q.z);ci=0;
+      }else if(k==='wave'){
+        const g=gate(),end=Math.min(s.z+C.WAVE_LEN,g?g.z-C.LINE:T.finish),hit=[];
+        for(const o of T.obs){if(o.z+(o.len||0)<s.z-1)continue;if(o.z>end)break;if(o.hit||o.gone)continue;
+          o.gone=true;o.hit=true;hit.push({z:o.k==='car'?carZ(o,s.z):o.k==='rock'?rockZ(o,s.z):o.z,lane:o.lane,k:o.k});}
+        s.bd=C.BD_MAX;s.rage=0;s.angry=false;
+        emit('wave',{hit,n:hit.length});
+      }
+      emit('item',{what:k});return true;
+    }
     function crush(){
       const lose=Math.round(s.coins*C.CRUSH);s.coins-=lose;s.lost+=lose;s.crushes++;s.hearts=Math.max(0,s.hearts-1);
-      s.crush=C.CRUSH_MS;s.safe=Math.max(s.safe,C.CRUSH_MS+900);s.bd=C.BD0;s.slide=0;s.boost=0;s.rage=0;
+      s.crush=C.CRUSH_MS;s.safe=Math.max(s.safe,C.CRUSH_MS+900);s.bd=C.BD0;s.slide=0;s.boost=0;s.rage=0;s.fever=false;
       emit('crush',{lose,hearts:s.hearts});
       if(s.hearts<=0){s.overs++;emit('over',{coins:s.coins,hard,gi:s.gi});s.ph='over';s.v=0;}
     }
     function power(p){
+      if(s.item){if(!p.full){p.full=true;emit('full',{have:s.item});}return;}   // one at a time: it stays on the road
       p.got=true;s.powers++;
-      if(p.k==='shield')s.shield=1;
-      else if(p.k==='magnet')s.mag=C.PW_MS.magnet;
-      else if(p.k==='x2')s.x2=C.PW_MS.x2;
-      else if(p.k==='rocket'){
-        s.fly=C.PW_MS.rocket;s.slide=0;s.bd=C.BD_MAX;
-        // a line of coins up in the air
-        const v=speed()*C.FLY_K,len=v*C.PW_MS.rocket/1000,g=gate(),end=g?g.z-C.LINE-C.SLOW-2:T.finish;
-        for(let z=s.z+8;z<Math.min(s.z+len,end);z+=3.6)T.coins.push({z,lane:1,y:C.FLY_Y,got:false,air:true});
-        T.coins.sort((p,q)=>p.z-q.z);
-      }
-      emit('power',{what:p.k});
+      const k=rollItem();
+      if(k==='heart'){s.hearts=Math.min(C.HEARTS,s.hearts+1);emit('heart',{hearts:s.hearts,box:true});return;}
+      s.item=k;s.lastItem=k;emit('power',{what:k});
     }
     // what the runner touched between z0 and z1
     function sweep(z0,z1){
       while(oi<T.obs.length&&T.obs[oi].z<z0-1)oi++;
       for(let i=oi;i<T.obs.length&&T.obs[i].z<=z1;i++){
-        const o=T.obs[i];if(o.hit||o.z<=z0)continue;
+        const o=T.obs[i];if(o.hit||o.gone||o.z<=z0||o.k==='hole')continue;
         if(o.k==='tire'){
           const dx=Math.abs(s.x-tireX(o,s.t));
           if(dx>C.TIRE_W||s.y>0.6||s.fly){if(dx<C.TIRE_W+0.15&&s.y>0.6&&!s.fly)nice(o);continue;}
@@ -274,6 +394,7 @@
           if(clear)continue;
         }
         o.hit=true;
+        if(s.fever||s.giant>0){s.coins+=C.SMASH_COIN;s.bd=Math.min(C.BD_MAX,s.bd+0.6);emit('smash',{what:o.k,v:C.SMASH_COIN,big:true,lane:o.lane});continue;}
         if(s.boost>0||s.safe>0){emit('smash',{what:o.k});continue;}
         if(s.shield){s.shield=0;s.safe=700;emit('shield',{what:o.k});continue;}
         const lose=Math.min(C.HIT_LOSE,s.coins);s.coins-=lose;s.lost+=lose;s.hits++;s.hit=C.HIT_MS;s.safe=C.SAFE_MS;s.v*=0.5;
@@ -283,23 +404,23 @@
       while(pi<T.pws.length&&T.pws[pi].z<z0-2)pi++;
       for(let i=pi;i<T.pws.length&&T.pws[i].z<=z1+0.5;i++){
         const p=T.pws[i];if(p.got||p.z<z0-0.5)continue;
-        if(Math.abs(s.x-laneX(p.lane))<0.45&&s.y<1.6)power(p);
+        if(Math.abs(s.x-laneX(p.lane))<(s.giant>0?1.1:0.45)&&s.y<1.6)power(p);
       }
       while(ci<T.coins.length&&T.coins[ci].z<z0-2)ci++;
       for(let i=ci;i<T.coins.length&&T.coins[i].z<=z1+C.PICK;i++){
         const c=T.coins[i];if(c.got)continue;
         if(c.z<z0-C.PICK)continue;
-        const near=s.boost>0||s.mag>0||s.fly>0||(Math.abs(s.x-laneX(c.lane))<0.45&&Math.abs(c.y-s.y)<1.1);
+        const near=s.boost>0||s.fever||s.fly>0||(Math.abs(s.x-laneX(c.lane))<(s.giant>0?1.1:0.45)&&Math.abs(c.y-s.y)<(s.giant>0?2:1.1));
         if(!near)continue;
-        c.got=true;const v=mult()*(s.x2>0?2:1);s.coins+=v;s.picked++;emit('coin',{v,lane:c.lane,c});
+        c.got=true;const v=mult()*(inTunnel()?C.TUNNEL_X:1);s.coins+=v;s.picked++;emit('coin',{v,lane:c.lane,c});
       }
     }
     function nice(o){
       if(o.z===s.niceZ)return;s.niceZ=o.z;s.nices++;s.coins+=C.NICE;emit('nice',{v:C.NICE,what:o.k});
     }
-    function summary(){return {coins:s.coins,first:s.first,gates:T.gates.length,wrongs:s.wrongs,hits:s.hits,lost:s.lost,picked:s.picked,maxCombo:s.maxCombo,ms:s.t,crushes:s.crushes,nices:s.nices,powers:s.powers,hearts:s.hearts,overs:s.overs,hard};}
+    function summary(){return {coins:s.coins,first:s.first,gates:T.gates.length,wrongs:s.wrongs,hits:s.hits,lost:s.lost,picked:s.picked,maxCombo:s.maxCombo,ms:s.t,crushes:s.crushes,nices:s.nices,powers:s.powers,used:s.used,fevers:s.fevers,hearts:s.hearts,overs:s.overs,hard};}
     return {C,T,s,ev,start,revive,input,result,tick,summary,gate,mult,speed,enabled,
       drain(){return ev.splice(0,ev.length);}};
   }
-  return {C,rng,hash,laneX,slotX,nearLane,tireX,carZ,dropY,SOLID,POWERS,buildTrack,createRun};
+  return {C,rng,hash,laneX,slotX,nearLane,tireX,carZ,rockZ,dropY,SOLID,POWERS,EVENTS,buildTrack,createRun};
 });

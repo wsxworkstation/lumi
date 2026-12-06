@@ -51,7 +51,7 @@
   const DOOR=['#ff2a6d','#05d9e8','#f9c80e','#39ff14','#b967ff'];        // A pink, B cyan, C yellow, D green, E purple
   const LITE=['#ffc2dc','#dafcff','#fff4b8','#d6ffc8','#efdcff'];
   const CAR=['#ff2a6d','#05d9e8','#f9c80e'];
-  const PWC={magnet:'#ff2a6d',shield:'#05d9e8',rocket:'#ff9f1c',x2:'#f9c80e'};
+  const PWC={magnet:'#ff2a6d',shield:'#05d9e8',rocket:'#ff9f1c',x2:'#f9c80e',box:'#f9c80e',wave:'#b967ff',slow:'#39ff14',giant:'#ff6ec7',heart:'#ff2a6d'};
   const FONT='Orbitron,"Arial Black",Arial,sans-serif';
 
   /* ---------------- little helpers ---------------- */
@@ -823,7 +823,7 @@
   /* ---------------- things on the road: box sizes in metres; each paints itself inside its box ---------------- */
   const PAD=0.35;
   const BOX={door:[2,3],cube:[1.5,1.62],laserLow:[1.8,0.95],laserHigh:[1.8,2.3],hover:[1.9,1.45],wheel:[1.1,1.1],pod:[1.5,1.5],
-    power:[0.95,0.95],palm:[2.4,4.8],sign:[2,4.7],pylon:[1.7,4.7],gate:[7.4,4.5],finish:[6.4,1.7]};
+    power:[0.95,0.95],drone:[2.4,1.1],bomb:[0.9,1.15],palm:[2.4,4.8],sign:[2,4.7],pylon:[1.7,4.7],gate:[7.4,4.5],finish:[6.4,1.7]};
   const P={
     door(g,u,i,off){
       const w=2,h=3,col=off?'#4a4566':DOOR[i%5],lite=off?'#7d7896':LITE[i%5];
@@ -905,6 +905,33 @@
         g.beginPath();ell(g,0,-0.07,0.045,0.045);g.fillStyle='#05d9e8';g.fill();g.fillStyle='#ff2a6d';g.beginPath();g.moveTo(-0.1,0.04);g.lineTo(-0.18,0.2);g.lineTo(-0.08,0.15);g.closePath();g.fill();g.beginPath();g.moveTo(0.1,0.04);g.lineTo(0.18,0.2);g.lineTo(0.08,0.15);g.closePath();g.fill();
         g.shadowColor='#ff9f1c';g.shadowBlur=0.3*u;g.beginPath();g.moveTo(-0.06,0.16);g.lineTo(0,0.34);g.lineTo(0.06,0.16);g.closePath();g.fillStyle='#ffd27a';g.fill();g.restore();}
       if(k==='x2')text(g,'×2',c,c+0.02,0.42,'#f9c80e','#fff4b8',u);
+      if(k==='box'){   // a mystery box: rainbow corners and a big ?
+        for(const [x,y,cl] of [[0.16,0.16,'#ff2a6d'],[w-0.16,0.16,'#05d9e8'],[0.16,w-0.16,'#39ff14'],[w-0.16,w-0.16,'#b967ff']]){g.beginPath();ell(g,x,y,0.06,0.06);g.fillStyle=cl;g.fill();}
+        text(g,'?',c,c+0.03,0.62,'#ff6ec7','#ffffff',u);}
+      if(k==='wave')tube(g,u,'#b967ff','#efdcff',0.06,()=>{for(const r of [0.1,0.2,0.3]){g.moveTo(c+r*Math.cos(-2.4),c+0.2+r*Math.sin(-2.4));g.arc(c,c+0.2,r,-2.4,-0.74);}g.moveTo(c-0.12,c+0.25);g.lineTo(c+0.12,c+0.25);});
+      if(k==='slow'){tube(g,u,'#39ff14','#d6ffc8',0.06,()=>{g.moveTo(c-0.2,c-0.27);g.lineTo(c+0.2,c-0.27);g.lineTo(c-0.2,c+0.27);g.lineTo(c+0.2,c+0.27);g.closePath();});
+        g.beginPath();g.moveTo(c-0.1,c+0.22);g.lineTo(c+0.1,c+0.22);g.lineTo(c,c+0.08);g.closePath();g.fillStyle='#d6ffc8';g.fill();}
+      if(k==='giant')text(g,'XL',c,c+0.02,0.4,'#ff6ec7','#ffd6ec',u);
+      if(k==='heart'){g.save();g.shadowColor='#ff2a6d';g.shadowBlur=0.3*u;g.beginPath();g.moveTo(c,c+0.27);g.bezierCurveTo(c-0.36,c+0.02,c-0.24,c-0.3,c,c-0.12);g.bezierCurveTo(c+0.24,c-0.3,c+0.36,c+0.02,c,c+0.27);g.closePath();
+        g.fillStyle=lin(g,0,c-0.3,0,c+0.27,['#ffc2dc','#ff2a6d']);g.fill();g.restore();}
+    },
+    /* the bomber drone (seen from behind and below): body, four rotors, a red eye */
+    drone(g,u){
+      const w=2.4;
+      g.strokeStyle='#5b4f8a';g.lineWidth=0.08;g.beginPath();g.moveTo(0.3,0.3);g.lineTo(w-0.3,0.3);g.stroke();
+      for(const x of [0.3,w-0.3]){g.beginPath();ell(g,x,0.22,0.3,0.06);g.fillStyle='rgba(209,247,255,.35)';g.fill();tube(g,u,'#05d9e8','#dafcff',0.03,()=>ell(g,x,0.22,0.3,0.06));}
+      g.beginPath();rr(g,0.6,0.25,w-1.2,0.55,0.2);paint(g,lin(g,0,0.25,0,0.8,['#4a3f78','#190a3d']),0.035);
+      tube(g,u,'#ff2a6d','#ffc2dc',0.04,()=>{g.moveTo(0.75,0.45);g.lineTo(w-0.75,0.45);});
+      g.save();g.shadowColor='#ff2a6d';g.shadowBlur=0.5*u;g.beginPath();ell(g,w/2,0.62,0.13,0.13);g.fillStyle='#ffffff';g.fill();g.beginPath();ell(g,w/2,0.62,0.08,0.08);g.fillStyle='#ff2a6d';g.fill();g.restore();
+      g.strokeStyle='#8b9bb4';g.lineWidth=0.05;g.beginPath();g.moveTo(w/2-0.25,0.8);g.lineTo(w/2-0.35,1.02);g.moveTo(w/2+0.25,0.8);g.lineTo(w/2+0.35,1.02);g.stroke();
+    },
+    /* a falling bomb with a blinking light */
+    bomb(g,u){
+      const c=0.45;
+      g.fillStyle='#2b2148';g.beginPath();g.moveTo(c-0.12,0.05);g.lineTo(c+0.12,0.05);g.lineTo(c+0.2,0.28);g.lineTo(c-0.2,0.28);g.closePath();g.fill();
+      g.beginPath();ell(g,c,0.7,0.4,0.42);paint(g,(()=>{const gr=g.createRadialGradient(c-0.12,0.55,0.03,c,0.7,0.42);gr.addColorStop(0,'#6b5d99');gr.addColorStop(1,'#120430');return gr;})(),0.035);
+      tube(g,u,'#f9c80e','#fff4b8',0.04,()=>{g.moveTo(c-0.38,0.7);g.lineTo(c+0.38,0.7);});
+      g.save();g.shadowColor='#ff2a6d';g.shadowBlur=0.5*u;g.beginPath();ell(g,c,0.45,0.08,0.08);g.fillStyle='#ff6ec7';g.fill();g.restore();
     },
     palm(g,u){
       const bx=1.1,tx=1.35,ty=1.35;

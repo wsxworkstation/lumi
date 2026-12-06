@@ -78,6 +78,23 @@
     crush(t){noise(t,0.6,{freq:900,to:80,type:'lowpass',vol:0.6});tone(t,f(40),0.5,{wave:'sq50',vol:0.2,to:f(24),decay:0.3});tone(t+0.35,f(76),0.1,{wave:'sq12',vol:0.1});tone(t+0.45,f(71),0.1,{wave:'sq12',vol:0.1});tone(t+0.55,f(67),0.2,{wave:'sq12',vol:0.1});},
     honk(t){[0,0.16].forEach(d=>{tone(t+d,f(64),0.11,{wave:'sq50',vol:0.1});tone(t+d,f(67),0.11,{wave:'sq50',vol:0.08});});},
     whistle(t){tone(t,f(96),0.55,{wave:'sq12',vol:0.07,to:f(72)});},
+    // mystery boxes and items
+    box(t){[76,83,79,86,91].forEach((n,i)=>tone(t+i*0.045,f(n),0.05,{wave:'sq25',vol:0.11}));noise(t,0.25,{freq:5000,vol:0.07});},
+    full(t){tone(t,f(60),0.07,{wave:'sq50',vol:0.08});tone(t+0.08,f(60),0.07,{wave:'sq50',vol:0.08});},
+    wave(t){noise(t,0.7,{freq:120,to:2400,type:'bandpass',vol:0.55});tone(t,f(36),0.5,{wave:'sq50',vol:0.22,to:f(24),decay:0.2});[84,91,96].forEach((n,i)=>tone(t+0.08+i*0.05,f(n),0.08,{wave:'sq12',vol:0.09}));},
+    slow(t){tone(t,f(84),0.9,{wave:'sq25',vol:0.12,to:f(48),decay:0.4});noise(t,0.9,{freq:3000,to:300,type:'bandpass',vol:0.12});},
+    slowEnd(t){tone(t,f(48),0.35,{wave:'sq25',vol:0.1,to:f(84)});},
+    giant(t){[48,55,60,67].forEach((n,i)=>{tone(t+i*0.09,f(n),0.12,{wave:'sq50',vol:0.16});tone(t+i*0.09,f(n-12),0.12,{wave:'tri',vol:0.25});});noise(t+0.36,0.3,{freq:200,type:'lowpass',vol:0.4});},
+    stomp(t){noise(t,0.14,{freq:160,type:'lowpass',vol:0.45});tone(t,f(40),0.1,{wave:'tri',vol:0.3,to:f(30)});},
+    heart(t){[72,79,84,88].forEach((n,i)=>tone(t+i*0.06,f(n),0.1,{wave:'sq50',vol:0.11,decay:0.4}));},
+    fever(t){[72,76,79,84,88,91,96].forEach((n,i)=>tone(t+i*0.04,f(n),0.06,{wave:'sq25',vol:0.11}));noise(t,0.5,{freq:2000,to:8000,vol:0.12});tone(t+0.3,f(96),0.4,{wave:'sq12',vol:0.1,decay:0.3});},
+    // events
+    alarm(t){for(let i=0;i<3;i++){tone(t+i*0.32,f(81),0.15,{wave:'sq50',vol:0.13});tone(t+i*0.32+0.15,f(74),0.15,{wave:'sq50',vol:0.13});}},
+    boom(t){noise(t,0.6,{freq:1200,to:60,type:'lowpass',vol:0.6});tone(t,f(38),0.4,{wave:'sq50',vol:0.18,to:f(22),decay:0.2});},
+    fallin(t){tone(t,f(79),0.5,{wave:'sq25',vol:0.12,to:f(40)});noise(t+0.35,0.25,{freq:300,type:'lowpass',vol:0.3});},
+    roll(t){noise(t,0.9,{freq:180,to:90,type:'lowpass',vol:0.4});},
+    beam(t){tone(t,f(90),0.08,{wave:'sq12',vol:0.06,to:f(96)});},
+    cleared(t){[79,84,88].forEach((n,i)=>tone(t+i*0.07,f(n),0.08,{wave:'sq25',vol:0.1}));},
   };
   /* the boulder: a low rumble, louder the closer it is (0…1) */
   let rum=null,rumV=0;

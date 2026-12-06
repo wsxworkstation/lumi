@@ -91,7 +91,7 @@
      Pictures from Codex (img/hd/, docs/neon-dash-art.md) are used instead when they are there. */
   const VER=document.querySelector('meta[name="run-version"]')?.content||'';
   const HD_FILES=['sky-0','sky-1','sky-2','cube','laser-low','laser-high','hover-0','hover-1','hover-2','wheel','pod',
-    'pw-magnet','pw-shield','pw-rocket','pw-x2','palm','sign','pylon','gate','finish'];
+    'pw-shield','pw-rocket','palm','sign','pylon','gate','finish'];
   const HD_HAVE=HD_FILES.slice();   // Codex delivered all 20 into img/hd/ (2026-12-06); only names listed here are downloaded
   const HD={};
   for(const n of HD_HAVE){const im=new Image();im.onload=()=>{HD[n]=im;pic.clear();if(n.startsWith('sky-'))skyPic=null;};im.src=`./img/hd/${n}.png?v=${VER}`;}
@@ -211,7 +211,7 @@
   function beginRun(){
     const questions=quiz.questions.slice(startStep);
     run=E.createRun({questions,hard,seed:E.hash((QUIZ||'demo')+':'+Date.now())});
-    mode='play';paused=false;zoom=0;parts.length=0;bdShow=C.BD0;honked.clear();lastX=0;shownHearts=-1;
+    mode='play';paused=false;zoom=0;parts.length=0;bdShow=C.BD0;honked.clear();lastX=0;shownHearts=-1;feverFx=waveFx=0;
     document.body.classList.add('playing');
     ui.innerHTML='';showHud(true);
     S.setTempo(144);
@@ -235,14 +235,22 @@
         case 'slide':S.play('slide');burst(run.s.z+0.4,run.s.x*C.ROAD,0.1,'#c0cbdc',5,0.5);break;
         case 'land':S.play('land');burst(run.s.z+0.2,run.s.x*C.ROAD,0.05,'#c0cbdc',7,0.6);break;
         case 'fall':S.play('fall');break;
-        case 'smash':S.play('smash');burst(run.s.z+1,run.s.x*C.ROAD,0.8,e.what==='car'?'#e43b44':'#b86f50',12,1.6);shake=Math.max(shake,120);break;
-        case 'hit':S.play('hit');shake=300;flash=180;if(e.lose)pop(`-${e.lose}`,'bad');if(e.bd<3.5)toast(`滚石快追上了！还有 ${run.s.hearts} 颗心 · The boulder is close!`,'bad');break;
+        case 'smash':S.play(e.big?'stomp':'smash');burst(run.s.z+1,run.s.x*C.ROAD,0.8,e.big?rainbow(Math.random()*360):e.what==='car'?'#e43b44':'#b86f50',e.big?18:12,e.big?2.2:1.6);shake=Math.max(shake,e.big?220:120);if(e.v)pop(`SMASH +${e.v}`,'nice');break;
+        case 'hit':if(e.what==='hole'){S.play('fallin');burst(run.s.z+0.5,run.s.x*C.ROAD,0.1,'#ff2a6d',14,1.2);}S.play('hit');shake=300;flash=180;if(e.lose)pop(`-${e.lose}`,'bad');if(e.bd<3.5)toast(`滚石快追上了！还有 ${run.s.hearts} 颗心 · The boulder is close!`,'bad');break;
         case 'nice':S.play('nice');pop(`NICE! +${e.v}`,'nice');break;
         case 'shield':S.play('shield');burst(run.s.z+0.8,run.s.x*C.ROAD,1,'#2ce8f5',16,1.4);pop('挡住了! BLOCK','nice');break;
-        case 'power':onPower(e.what);break;
+        case 'power':onBox(e.what);break;
+        case 'full':S.play('full');toast('手上已经有道具了，先按按钮用掉 · Use your item first','bad');break;
+        case 'item':onItem(e.what);break;
+        case 'wave':for(const h of e.hit)burst(h.z,h.lane<0?0:E.laneX(h.lane)*C.ROAD,0.8,Math.random()<.5?'#b967ff':'#05d9e8',10,1.8);break;
+        case 'slowEnd':S.play('slowEnd');S.setTempo(tempo());break;
+        case 'fever':S.play('fever');S.setTempo(tempo());feverFx=1400;toast(`狂热模式！连对 ${e.combo} 题 · 撞不到、金币飞过来 · FEVER!`,'fever');break;
+        case 'feverEnd':S.setTempo(tempo());break;
+        case 'event':showEvent(e.what);break;
+        case 'eventEnd':if(e.what!=='tunnel'){S.play('cleared');toast('过关！ · Cleared!','good');}break;
         case 'crush':S.play('crush');shake=600;flash=260;crushAnim=1200;pop(`-♥`,'crush');
           if(e.hearts>0)toast(`被滚石压扁了！还剩 ${e.hearts} 颗心 · ${e.hearts} heart${e.hearts>1?'s':''} left`,'bad');break;
-        case 'heart':S.play('power');pop('+♥','nice');toast('连对 5 题，回一颗心！ · +1 heart','good');break;
+        case 'heart':S.play('heart');pop('+♥','nice');toast(e.box?'神秘箱：回一颗心！ · +1 heart':'连对 5 题，回一颗心！ · +1 heart','good');break;
         case 'over':setTimeout(()=>gameOver(e),1100);break;
         case 'board':showBoard(e.gate);S.play('board');S.music('think');break;
         case 'ready':if(e.door)showGo(true);else showBooth(e.gate);break;
@@ -255,11 +263,41 @@
       }
     }
   }
-  const POW_NAME={magnet:['磁铁','Magnet'],shield:['护盾','Shield'],rocket:['火箭','Rocket'],x2:['金币 ×2','Coins ×2']};
-  function onPower(k){
-    S.play(k==='rocket'?'rocket':'power');const [zh,en]=POW_NAME[k];pop(`${zh}!`,'power');toast(`${zh} · ${en}`,'good');
-    burst(run.s.z+0.5,run.s.x*C.ROAD,0.8,PWC[k],14,1.2);if(k==='rocket')shake=220;
+  const POW_NAME={wave:['冲击波','Shock wave'],slow:['慢动作','Slow motion'],giant:['巨人','Giant'],shield:['护盾','Shield'],rocket:['火箭','Rocket'],heart:['回一颗心','+1 heart']};
+  const POW_TIP={wave:'前面的障碍全部炸掉，滚石被震飞',slow:'5 秒时间变慢，很好躲',giant:'5 秒变巨人，撞碎一切拿金币',shield:'挡住一次撞击或塌陷',rocket:'飞起来，什么都撞不到'};
+  /* picked up a mystery box: it goes on the item button */
+  function onBox(k){
+    S.play('box');const [zh,en]=POW_NAME[k];pop(`${zh}!`,'power');
+    toast(`神秘箱：${zh}！${DESK?'按 E 或':'按右下角'}按钮用 · ${en}`,'good');
+    burst(run.s.z+0.5,run.s.x*C.ROAD,0.8,PWC[k],14,1.2);itemPop=1;
   }
+  /* used the item */
+  function onItem(k){
+    const [zh,en]=POW_NAME[k];pop(`${zh}!`,'power');
+    if(k==='wave'){S.play('wave');waveFx=900;shake=500;flash=200;toast('冲击波！ · SHOCK WAVE!','good');}
+    else if(k==='slow'){S.play('slow');S.setTempo(96);toast('慢动作 5 秒 · SLOW MOTION','good');}
+    else if(k==='giant'){S.play('giant');shake=300;toast('巨人 5 秒！撞碎一切 · GIANT!','good');}
+    else if(k==='rocket'){S.play('rocket');shake=220;}
+    else{S.play('power');toast(`${zh} · ${en}`,'good');}
+    burst(run.s.z+0.5,run.s.x*C.ROAD,0.8,PWC[k],18,1.4);
+  }
+  const EV_TXT={
+    laser:['⚡ 雷射扫射！','整条路都有雷射：低的跳，高的滑','LASER GRID · jump low, slide high'],
+    collapse:['⚠ 地面塌陷！','路会塌掉，快换到没塌的跑道','ROAD COLLAPSE · switch lanes'],
+    rocks:['🪨 迎面滚石！','滚石冲过来了，换跑道闪开','BOULDERS AHEAD · dodge them'],
+    drone:['🛸 无人机轰炸！','看地上的红圈，闪开炸弹','DRONE BOMBS · avoid the red rings'],
+    tunnel:['💰 金币隧道！','没有障碍，金币 ×2，尽量吃！','COIN TUNNEL · coins ×2'],
+  };
+  function showEvent(k){
+    const [t,sub,en]=EV_TXT[k]||['','',''],b=$('#evBanner');
+    S.play(k==='tunnel'?'fever':'alarm');if(k!=='tunnel')flash=Math.max(flash,140);
+    b.className='ev-'+k;b.innerHTML=`<b>${esc(t)}</b><span>${esc(sub)}</span><small>${esc(en)}</small>`;
+    void b.offsetWidth;b.classList.add('show');clearTimeout(showEvent.t);showEvent.t=setTimeout(()=>b.classList.remove('show'),2600);
+  }
+  const tempo=()=>run&&run.s.slowmo>0?96:Math.min(184,144+run.s.gi*4+(run&&run.s.fever?16:0));
+  let feverFx=0,waveFx=0,itemPop=0;
+  /* rainbow colour for fever (hue in degrees) as #rrggbb */
+  function rainbow(h){h=((h%360)+360)%360;const l=0.6,a=0.4;const f=n=>{const k=(n+h/30)%12,c=l-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(c*255).toString(16).padStart(2,'0');};return '#'+f(0)+f(8)+f(4);}
   function flyCoin(c){parts.push({coin:true,z:c.z,x:E.laneX(c.lane)*C.ROAD,y:c.y+0.45,life:260,max:260});}
   async function sendDoor(gi,choice){
     const qi=absIdx(gi);
@@ -268,7 +306,7 @@
   }
   function onRight(e){
     if(run.s.rage>0)setTimeout(()=>{if(run&&run.s.rage>0)toast('滚石生气了，快跑！ · RUN!','bad');},500);
-    S.play('right');if(e.combo>=3)S.play('combo');S.setTempo(Math.min(176,144+run.s.gi*4));
+    S.play('right');if(e.combo>=3)S.play('combo');S.setTempo(tempo());
     hideBoard();showGo(false);closeCard();S.music('run');
     const g=run.T.gates[e.gate];
     if(g.kind==='door'){const col=A.DOOR[(g.at??run.s.slot)%5];burst(g.z,run.s.x*C.ROAD,1.4,col,26,2.2);burst(g.z,run.s.x*C.ROAD,1.6,'#3d1a78',12,2);shake=200;}
@@ -338,8 +376,14 @@
     const m=run.mult();$('#hMult').textContent=m>1?`×${m}`:'';$('#hMult').classList.toggle('hidden',m<2);
     const n=run.T.gates.length;$('#hProg').textContent=`${Math.min(run.s.gi+startStep,quiz.questions.length)}/${quiz.questions.length}`;
     $('#hBar').style.width=(n?run.s.gi/n*100:100)+'%';
-    $('#hBoost').classList.toggle('hidden',!(run.s.boost>0));
-    const s=run.s,P=[['shield',s.shield?1:0,1],['magnet',s.mag,C.PW_MS.magnet],['rocket',s.fly,C.PW_MS.rocket],['x2',s.x2,C.PW_MS.x2]].filter(p=>p[1]>0);
+    const hb=$('#hBoost');hb.classList.toggle('hidden',!(run.s.boost>0||run.s.fever));hb.classList.toggle('fever',!!run.s.fever);hb.textContent=run.s.fever?'FEVER!':'冲刺!';
+    const s=run.s,P=[['shield',s.shield?1:0,1],['rocket',s.fly,C.PW_MS.rocket],['slow',s.slowmo,C.ITEM_MS.slow],['giant',s.giant,C.ITEM_MS.giant]].filter(p=>p[1]>0);
+    const ib=$('#item');
+    if(ib.dataset.k!==(s.item||'')){ib.dataset.k=s.item||'';ib.innerHTML='';
+      if(s.item){const [zh]=POW_NAME[s.item];ib.style.setProperty('--c',PWC[s.item]);ib.append(powerIcon(s.item,40));const b=document.createElement('b');b.textContent=zh;ib.append(b);
+        if(DESK){const k=document.createElement('kbd');k.textContent='E';ib.append(k);}
+        ib.classList.remove('got');void ib.offsetWidth;ib.classList.add('got');}}
+    ib.classList.toggle('hidden',!s.item||mode!=='play');ib.classList.toggle('wait',s.ph!=='run');
     const box=$('#hPow'),sig=P.map(p=>p[0]).join();
     if(box.dataset.sig!==sig){box.dataset.sig=sig;box.innerHTML='';for(const [k] of P){const d=document.createElement('div');d.className='pw';d.style.setProperty('--c',PWC[k]);d.append(powerIcon(k,24),document.createElement('i'));box.appendChild(d);}}
     [...box.children].forEach((d,i)=>{const p=P[i];d.querySelector('i').style.transform=`scaleX(${p[0]==='shield'?1:Math.max(0,p[1]/p[2])})`;});
@@ -378,15 +422,21 @@
     g2.drawImage(skyPic,0,skyTop,W,skyH);
     drawFloor(cam);
     if(!run||mode==='title'||mode==='shop'){g2.restore();return;}
+    drawHoles(cam,now0());
     // things on the road, far to near
     const list=[],T=run.T,far=cam.z+110,R=C.ROAD;
-    for(const o of T.obs){if(o.z>far)break;const z=o.k==='car'?E.carZ(o,s.z):o.z;if(z<cam.z+0.6||z>far)continue;list.push({z,o,t:'obs'});
+    for(const o of T.obs){if(o.z>far)break;if(o.k==='hole')continue;const z=o.k==='car'?E.carZ(o,s.z):o.k==='rock'?E.rockZ(o,s.z):o.z;if(z<cam.z+0.6||z>far+40)continue;list.push({z,o,t:'obs'});
       if(o.k==='car'&&!o.hit&&!honked.has(o)&&z<o.z+C.CAR_PARK-0.5&&z-s.z<45){honked.add(o);S.play('honk');}
       if(o.k==='drop'&&!honked.has(o)&&o.z-s.z<C.DROP_SEE){honked.add(o);S.play('whistle');}}
     for(const p of T.pws){if(p.got||p.z<cam.z+0.6)continue;if(p.z>far)break;list.push({z:p.z,p,t:'pw'});}
     for(const c of T.coins){if(c.got||c.z<cam.z+0.6)continue;if(c.z>far)break;list.push({z:c.z,c,t:'coin'});}
     for(const g of T.gates){if(g.z<cam.z+0.6||g.z>far)continue;list.push({z:g.z,g,t:'gate'});}
     if(T.finish>cam.z+0.6&&T.finish<far)list.push({z:T.finish,t:'finish'});
+    // the coin tunnel: rainbow arches over the road
+    for(const u of T.tunnels)for(let z=Math.ceil(Math.max(u.z0,cam.z+2)/12)*12;z<Math.min(u.z1,far);z+=12)list.push({z,t:'arch'});
+    // the bomber drone flies ahead of you while it has bombs to drop
+    const nb=T.obs.find(o=>o.k==='bomb'&&!o.gone&&E.dropY(o,s.z)>0&&o.z>s.z&&o.z-s.z<C.DROP_SEE+30);
+    if(nb){const dz=Math.min(nb.z,s.z+30);droneX+=(E.laneX(nb.lane)*R-droneX)*Math.min(1,ms/1000*4);list.push({z:dz,t:'drone'});}
     // scenery every 9 m on both sides
     for(let z=Math.ceil((cam.z+1)/9)*9;z<far;z+=9){list.push({z,t:'deco',side:-1});list.push({z:z+4.5,t:'deco',side:1});}
     list.push({z:s.z,t:'me'});
@@ -404,12 +454,14 @@
       if(it.t==='coin'){const c=it.c,p=proj(E.laneX(c.lane)*R,c.y+0.45+Math.sin(now/200+c.z)*0.08,c.z,cam);if(!p)continue;
         drawCoin(p,now/160+c.z);continue;}
       if(it.t==='gate'){drawGate(it.g,cam);continue;}
+      if(it.t==='arch'){drawArch(it.z,cam,now);continue;}
+      if(it.t==='drone'){const p=proj(droneX,4.2+Math.sin(now/240)*0.2,it.z,cam);if(p)fade(it.z-cam.z,()=>put('drone',[],p,1,0.5));continue;}
       if(it.t==='finish'){const p=proj(0,3.2,T.finish,cam);if(!p)continue;const l=proj(-R,0,T.finish,cam),r=proj(R,0,T.finish,cam);
         for(const b of [l,r])glowBar(b.x,p.y,b.y,0.16*p.s,theme.edge);
         put('finish',[],p,1,0.5);continue;}
       if(it.t==='part'){const q=it.p;
         if(q.coin){const k=1-q.life/q.max,me=proj(s.x*R,s.y+1,s.z,cam),a=proj(q.x,q.y,q.z,cam);if(!me||!a)continue;drawCoin({x:a.x+(me.x-a.x)*k,y:a.y+(me.y-a.y)*k,s:a.s+(me.s-a.s)*k},now/100);continue;}
-        const p=proj(q.x,q.y,q.z,cam);if(!p||p.d<2)continue;const r=Math.max(0.6,Math.min(6*U,0.08*(q.sz||1)*p.s));
+        const p=proj(q.x,q.y,q.z,cam);if(!p||p.d<2)continue;const r=Math.max(0.6,Math.min(2.6*U,0.06*(q.sz||1)*p.s));
         g2.globalCompositeOperation='lighter';g2.globalAlpha=Math.min(1,q.life/300);g2.fillStyle=q.col;g2.beginPath();g2.arc(p.x,p.y,r,0,TAU);g2.fill();
         g2.globalAlpha=1;g2.globalCompositeOperation='source-over';continue;}
       if(it.t==='me')drawMe(cam,now);
@@ -419,6 +471,7 @@
     if(fast){g2.strokeStyle=rgba(theme.speed,0.55);g2.lineWidth=Math.max(1,0.6*U);g2.beginPath();
       for(let i=0;i<fast;i++){const y=Math.random()*H,x=Math.random()<.5?Math.random()*W*0.2:W-Math.random()*W*0.2,l=(6+Math.random()*14)*U;g2.moveTo(x,y);g2.lineTo(x,y+l);}g2.stroke();}
     drawBoulder(ms,now);
+    drawFx(ms,now,s,cam);
     g2.restore();
     if(flash>0){flash-=ms;g2.fillStyle=`rgba(255,255,255,${Math.max(0,flash/400)})`;g2.fillRect(0,0,W,H);}
     // a slow phone draws at a lower resolution
@@ -534,8 +587,37 @@
       const k=c.s,size=(1.1+2*A.PAD)*k,img=hdFor('wheel',[])||spr('wheel',[],k);
       g2.save();g2.translate(c.x,c.y);g2.rotate(ang);g2.drawImage(img,-size/2,-size/2,size,size);g2.restore();return;
     }
+    if(o.gone)return;
+    if(o.beam){if(o.lane===1)drawBeam(o,z,cam,now);return;}
     const X=E.laneX(o.lane)*R,p=proj(X,0,z,cam);if(!p)return;
-    if(o.hit&&(s.boost>0||s.safe>0)&&(o.k==='block'||o.k==='drop'))return;
+    if(o.hit&&(s.boost>0||s.safe>0||s.fever||s.giant>0)&&(o.k==='block'||o.k==='drop'||o.k==='rock'||o.k==='bomb'))return;
+    if(o.k==='rock'){
+      const rz=E.rockZ(o,s.z),c=proj(X,1,rz,cam);if(!c)return;shadowAt(X,rz,1.8,cam,0.5);
+      if(!o.hit&&!honked.has(o)&&rz<o.z+C.ROCK_PARK-0.5&&rz-s.z<55){honked.add(o);S.play('roll');}
+      A.boulder(g2,c.x,c.y,1*c.s,(o.z-rz)*1.1,now,true);
+      if(rz<o.z+C.ROCK_PARK-0.5&&c.s>2&&!o.hit){g2.globalCompositeOperation='lighter';for(let i=0;i<3;i++){g2.fillStyle=Math.random()<.5?'#ff2a6d':'#f9c80e';g2.beginPath();g2.arc(c.x+(Math.random()-.5)*1.8*c.s,c.y+0.9*c.s,(0.05+Math.random()*0.08)*c.s,0,TAU);g2.fill();}g2.globalCompositeOperation='source-over';}
+      return;
+    }
+    if(o.k==='bomb'){
+      const y=E.dropY(o,s.z),k=1-y/C.DROP_H,g0=proj(X,0,z,cam);
+      if(y>0){
+        // the red ring on the road where it will land
+        if(g0){const a=0.5+0.4*Math.sin(now/70);g2.strokeStyle=rgba('#ff2a6d',a);g2.lineWidth=Math.max(1,0.08*g0.s);g2.beginPath();g2.ellipse(g0.x,g0.y,0.95*g0.s,0.27*g0.s,0,0,TAU);g2.stroke();
+          g2.fillStyle=rgba('#ff2a6d',0.12+0.25*k);g2.beginPath();g2.ellipse(g0.x,g0.y,0.95*g0.s*k,0.27*g0.s*k,0,0,TAU);g2.fill();}
+        if(!honked.has(o)&&o.z-s.z<C.DROP_SEE){honked.add(o);S.play('whistle');}
+        if(s.z<o.z-C.DROP_SEE-6)return;
+        const q=proj(X,y,z,cam);if(q)put('bomb',[],q,1,0.5);return;
+      }
+      if(!o.boomed){o.boomed=true;S.play('boom');burst(z,X,0.4,'#ff9f1c',22,2.2);burst(z,X,0.6,'#ff2a6d',10,1.8);if(z-s.z<25)shake=Math.max(shake,260);}
+      if(!g0)return;
+      // a burning crater: flames you must not run into
+      const f=now/90+o.z;shadowAt(X,z,1.6,cam,0.6,'40,10,10');
+      g2.globalCompositeOperation='lighter';
+      for(let i=0;i<7;i++){const fx=g0.x+Math.sin(i*1.7+f*0.3)*0.55*g0.s,h=(0.9+0.5*Math.abs(Math.sin(f*0.7+i)))*g0.s,w=0.28*g0.s;
+        const gr=g2.createLinearGradient(0,g0.y,0,g0.y-h);gr.addColorStop(0,'rgba(255,159,28,.9)');gr.addColorStop(0.5,'rgba(255,42,109,.6)');gr.addColorStop(1,'rgba(255,42,109,0)');
+        g2.fillStyle=gr;g2.beginPath();g2.moveTo(fx-w,g0.y);g2.quadraticCurveTo(fx-w*0.6,g0.y-h*0.5,fx,g0.y-h);g2.quadraticCurveTo(fx+w*0.6,g0.y-h*0.5,fx+w,g0.y);g2.closePath();g2.fill();}
+      g2.globalCompositeOperation='source-over';return;
+    }
     if(o.k==='car'){
       const moving=!o.hit&&z<o.z+C.CAR_PARK-0.3,bob=Math.sin(now/160+o.z)*0.06,lit=moving&&Math.floor(now/200)%2;
       shadowAt(X,z,1.7,cam,0.4,'255,42,109');
@@ -557,10 +639,61 @@
     shadowAt(X,z,o.k==='block'?1.5:1.8,cam,0.35);
     put(o.k==='block'?'cube':o.k==='low'?'laserLow':'laserHigh',[],p);
   }
+  const now0=()=>performance.now();
+  let droneX=0;
+  /* the road falls away: dark pits with glowing red edges (bridged again after a shock wave) */
+  function drawHoles(cam,now){
+    const R=C.ROAD;
+    for(const o of run.T.holes){
+      if(o.gone)continue;const z0=Math.max(o.z,cam.z+0.6),z1=o.z+o.len;if(z1<=z0||z0-cam.z>110)continue;
+      const X=E.laneX(o.lane)*R,a=proj(X-1,0,z0,cam),b=proj(X+1,0,z0,cam),c=proj(X+1,0,z1,cam),d=proj(X-1,0,z1,cam);if(!a||!b||!c||!d)continue;
+      const al=Math.max(0,Math.min(1,(110-(z0-cam.z))/25));g2.globalAlpha=al;
+      g2.beginPath();g2.moveTo(a.x,a.y);g2.lineTo(b.x,b.y);g2.lineTo(c.x,c.y);g2.lineTo(d.x,d.y);g2.closePath();
+      const gr=g2.createLinearGradient(0,c.y,0,a.y);gr.addColorStop(0,'#05010f');gr.addColorStop(1,'#120430');g2.fillStyle=gr;g2.fill();
+      const pulse=0.6+0.4*Math.sin(now/90);g2.globalCompositeOperation='lighter';g2.strokeStyle=rgba('#ff2a6d',0.85*pulse);g2.lineWidth=Math.max(1.2,0.1*a.s);g2.stroke();
+      // falling bits at the near edge
+      g2.fillStyle=rgba('#ff6ec7',0.7);for(let i=0;i<4;i++){const t=((now/600+i*0.25+o.z)%1),x=a.x+(b.x-a.x)*((i*0.37+o.z)%1);g2.fillRect(x,a.y+t*12*U,1.5*U,1.5*U);}
+      g2.globalCompositeOperation='source-over';g2.globalAlpha=1;
+    }
+  }
+  /* a laser beam across the whole road: low (jump) or high (slide); flickers as a warning until you are close */
+  function drawBeam(o,z,cam,now){
+    const R=C.ROAD,Y=o.k==='low'?0.5:1.35,l=proj(-R-0.3,Y,z,cam),r=proj(R+0.3,Y,z,cam),lg=proj(-R-0.3,0,z,cam),rg=proj(R+0.3,0,z,cam);if(!l||!r||!lg||!rg)return;
+    const col=o.k==='low'?'#ff2a6d':'#f9c80e',near=z-run.s.z<18,on=near||Math.floor(now/110)%3!==0;
+    for(const [t,g] of [[l,lg],[r,rg]])glowBar(t.x,t.y-0.3*t.s,g.y,0.12*t.s,'#7b2ff7');
+    if(!on)return;
+    const th=Math.max(1.5,(near?0.16:0.09)*l.s);g2.globalCompositeOperation='lighter';
+    g2.fillStyle=rgba(col,near?0.35:0.18);g2.fillRect(l.x,l.y-th*2,r.x-l.x,th*4);g2.fillStyle=col;g2.fillRect(l.x,l.y-th/2,r.x-l.x,th);
+    g2.fillStyle='rgba(255,255,255,.85)';g2.fillRect(l.x,l.y-th/6,r.x-l.x,th/3);g2.globalCompositeOperation='source-over';
+    if(near&&!o.zap){o.zap=true;S.play('beam');}
+  }
+  function drawArch(z,cam,now){
+    const R=C.ROAD+0.7,pts=[];for(let i=0;i<=16;i++){const a=Math.PI*i/16,p=proj(Math.cos(a)*R,Math.sin(a)*4.6,z,cam);if(!p)return;pts.push(p);}
+    fade(z-cam.z,()=>{g2.save();g2.lineCap='round';const col=rainbow(z*7+now/8);g2.shadowColor=col;g2.shadowBlur=10*U;g2.strokeStyle=col;g2.lineWidth=Math.max(1.5,0.16*pts[8].s);
+      g2.beginPath();pts.forEach((p,i)=>i?g2.lineTo(p.x,p.y):g2.moveTo(p.x,p.y));g2.stroke();g2.shadowBlur=0;g2.strokeStyle='rgba(255,255,255,.75)';g2.lineWidth*=0.35;g2.stroke();g2.restore();});
+  }
+  /* screen effects: fever rainbow edges, slow motion tint, the shock wave ring, an event's red edges */
+  function drawFx(ms,now,s,cam){
+    if(s.fever||feverFx>0){feverFx=Math.max(0,feverFx-ms);const a=s.fever?0.55:feverFx/1400;const w=Math.max(10,W*0.06);
+      for(const [x,y,ww,hh,x1,y1] of [[0,0,w,H,w,0],[W-w,0,w,H,W-w,0],[0,0,W,w,0,w],[0,H-w,W,w,0,H-w]]){
+        const gr=g2.createLinearGradient(x===W-w?W:x,y===H-w?H:y,x1,y1);gr.addColorStop(0,rgba(rainbow(now/5+x+y),a));gr.addColorStop(1,rgba(rainbow(now/5+x+y),0));g2.fillStyle=gr;g2.fillRect(x,y,ww,hh);}}
+    if(s.slowmo>0){const a=Math.min(1,s.slowmo/400,(C.ITEM_MS.slow-s.slowmo)/300);g2.fillStyle=`rgba(57,255,20,${0.07*a})`;g2.fillRect(0,0,W,H);
+      const v=g2.createRadialGradient(W/2,H/2,Math.min(W,H)*0.35,W/2,H/2,Math.max(W,H)*0.75);v.addColorStop(0,'rgba(5,40,30,0)');v.addColorStop(1,`rgba(5,40,30,${0.55*a})`);g2.fillStyle=v;g2.fillRect(0,0,W,H);}
+    if(waveFx>0){waveFx-=ms;const k=1-Math.max(0,waveFx)/900,g0=proj(s.x*C.ROAD,0,s.z+k*30,cam);
+      if(g0){g2.globalCompositeOperation='lighter';g2.strokeStyle=rgba('#b967ff',1-k);g2.lineWidth=(10-8*k)*U;g2.beginPath();g2.ellipse(g0.x,g0.y,(0.3+k)*W*0.9,(0.3+k)*W*0.2,0,0,TAU);g2.stroke();
+        g2.strokeStyle=rgba('#05d9e8',0.8*(1-k));g2.lineWidth=(4-3*k)*U;g2.stroke();g2.globalCompositeOperation='source-over';}}
+    if(s.ev&&s.ev!=='tunnel'&&s.ph==='run'){const a=0.18+0.1*Math.sin(now/150),w=Math.max(8,W*0.04);
+      for(const [x,ww] of [[0,w],[W-w,w]]){const gr=g2.createLinearGradient(x?W:0,0,x?W-w:w,0);gr.addColorStop(0,`rgba(255,42,109,${a})`);gr.addColorStop(1,'rgba(255,42,109,0)');g2.fillStyle=gr;g2.fillRect(x,0,ww,H);}}
+  }
   function drawMe(cam,now){
-    const s=run.s,X=s.x*C.ROAD,p=proj(X,s.y,s.z,cam),g0=proj(X,0,s.z,cam);if(!p||!g0)return;
+    const s=run.s,X=s.x*C.ROAD,sinkY=-Math.sin(Math.min(1,s.sink/450)*Math.PI)*0.9,p=proj(X,s.y+sinkY,s.z,cam),g0=proj(X,0,s.z,cam);if(!p||!g0)return;
+    const big=s.giant>0?1+0.8*Math.min(1,s.giant/300,(C.ITEM_MS.giant-s.giant)/300):1;p.s*=big;
     // shadow and a soft neon glow on the road
-    const sw=0.9*g0.s*(1-Math.min(0.6,s.y/3));
+    const sw=0.9*g0.s*big*(1-Math.min(0.6,s.y/3));
+    if(s.fever){for(let i=3;i>=1;i--){const q=proj(X,s.y,s.z-i*0.9,cam);if(!q)continue;g2.globalAlpha=0.22;g2.globalCompositeOperation='lighter';
+      A.runner(g2,wallet?.skin||0,{x:q.x,y:q.y,k:q.s,pose:'run',ph:s.z*1.9-i,lean:0,t:now});g2.globalAlpha=1;g2.globalCompositeOperation='source-over';}
+      glowDot(g0.x,g0.y-0.9*g0.s,1.6*g0.s,rainbow(now/4),0.35);}
+    if(s.giant>0)glowDot(g0.x,g0.y-1.2*g0.s*big,1.3*g0.s*big,'#ff6ec7',0.3);
     glowDot(g0.x,g0.y,sw*1.2,'#05d9e8',0.22);ellShadow(g0.x,g0.y,sw*0.55,'rgba(13,2,33,.6)');
     if(s.hit>0&&Math.floor(now/80)%2)return;
     const pose=s.crush>0?'flat':s.slide>0?'slide':s.y>0.05||s.fly>0?(s.vy<0&&!s.fly?'fall':'jump'):'run';
@@ -633,11 +766,13 @@
   addEventListener('keydown',e=>{
     if(mode!=='play'||paused||e.target.tagName==='INPUT')return;
     if(e.repeat){if(/^Arrow| /.test(e.key))e.preventDefault();return;}   // holding a key counts once
-    const k={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowUp:'up',w:'up',W:'up',' ':'up',ArrowDown:'down',s:'down',S:'down',Enter:'go'}[e.key];
+    let k={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowUp:'up',w:'up',W:'up',' ':'up',ArrowDown:'down',s:'down',S:'down',Enter:'go',e:'item',E:'item',q:'item',Q:'item',Shift:'item'}[e.key];
+    if(k==='go'&&run&&run.s.ph==='run')k='item';
     if(k){e.preventDefault();act(k);}
   });
   function act(k,arg){if(!run||paused)return;run.input(k,arg);}
   $('#goBtn').onclick=()=>act('go');
+  $('#item').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();act('item');});
   $('#goL').onclick=()=>act('left');$('#goR').onclick=()=>act('right');
 
   /* ---------------- loop ---------------- */
@@ -687,6 +822,7 @@
       <button class="pbtn big" id="startBtn">开始 START</button>
       <button class="pbtn alt" id="shopBtn">换角色 · 商店 Skins</button>
       <div class="how"><div><b>← →</b>换跑道 · 选门</div><div><b>↑</b>跳 · 冲进门</div><div><b>↓</b>滑过横杆</div></div>
+      <p class="sub new-how">🎁 神秘箱：拿到先存着，危险时${DESK?'按 E':'按右下角按钮'}用<br>⚡ 每两道门有突发事件 · 🌈 连对 3 题 = 狂热模式</p>
       <p class="sub">撞到东西或答错，滚石就会追上来 · 被追上扣 1 颗心 · 连对 5 题回 1 颗心<br>${hard?'3 颗心用完 = 从头再来':'3 颗心用完 = GAME OVER，金币没了，但答对的题还在'}</p>
       ${runCloud||DEMO?'':'<p class="note">金币先存在这部手机 · Coins are saved on this phone for now</p>'}
     </div>`;
@@ -732,7 +868,7 @@
       <h2 class="shine">到终点了！</h2>
       <div class="big-coins">${coinIcon()}<b>${sum.coins}</b></div>
       ${isNew?'<p class="newrec">★ 新纪录 NEW BEST ★</p>':hard?`<p class="sub">挑战纪录 Best ${res?.best??bestBefore}</p>`:`<p class="sub">金币 +${sum.coins} 存进钱包 · 想上排行榜？玩挑战模式</p>`}
-      <div class="stats"><div><b>${sum.first}/${sum.gates}</b><small>第一次就答对<br>Right first time</small></div><div><b>${sum.maxCombo}</b><small>最多连对<br>Best streak</small></div><div><b>${sum.hits}</b><small>撞到<br>Bumps</small></div><div><b>${sum.nices}</b><small>NICE 闪过<br>Close dodges</small></div><div><b>${sum.crushes}</b><small>被滚石压<br>Squashed</small></div><div><b class="heart-t">${'♥'.repeat(sum.hearts)||'0'}</b><small>剩下的心<br>Hearts left</small></div></div>
+      <div class="stats"><div><b>${sum.first}/${sum.gates}</b><small>第一次就答对<br>Right first time</small></div><div><b>${sum.maxCombo}</b><small>最多连对<br>Best streak</small></div><div><b>${sum.hits}</b><small>撞到<br>Bumps</small></div><div><b>${sum.nices}</b><small>NICE 闪过<br>Close dodges</small></div><div><b>${sum.crushes}</b><small>被滚石压<br>Squashed</small></div><div><b>${sum.used}</b><small>用了道具<br>Items used</small></div><div><b>${sum.fevers}</b><small>狂热模式<br>Fever</small></div><div><b class="heart-t">${'♥'.repeat(sum.hearts)||'0'}</b><small>剩下的心<br>Hearts left</small></div></div>
       <p class="hand ${replay||DEMO?'practice':''}">${DEMO?'这是示范，不会记录 · Demo only':replay?'挑战模式：功课不变 · Challenge run':'✓ 功课已经交给老师了 · Homework handed in'}</p>
       ${rows?`<div class="board"><h3>${esc(quiz.title)} · 排行榜</h3><ol>${rows}</ol>${board.rank>board.top.length?`<p class="sub">你是第 ${board.rank} 名 · You are #${board.rank}</p>`:''}</div>`:''}
       <p class="sub">${coinIcon()} 一共 ${wallet.coins} 个金币 · ${res?.local?'存在这部手机':'可以买角色'}</p>
