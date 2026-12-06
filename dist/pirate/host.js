@@ -317,7 +317,13 @@
     const real=e.players.filter(p=>!p.bot),top=e.players.slice(0,3),find=id=>e.players.find(p=>p.id===id);
     const pct=p=>p.firstN?Math.round(p.firstOk/p.firstN*100)+'%':'—',t=e.tally;
     const tile=(n,label)=>`<div class="st"><b data-n="${n}">0</b><small>${label}</small></div>`;
-    const podium=[1,0,2].map(i=>top[i]).filter(Boolean).map(p=>`<div class="pod p${Math.min(3,p.rank)}" style="--c:${colorOf(p)}">${A.badge(p.name,colorOf(p),64)}<b>${esc(p.name)}</b><span>${A.coin(22)}${fmt(p.score)}</span><em>${p.rank}</em></div>`).join('');
+    // a real podium (2026-12-07, the user: the white cards were ugly and 2nd stood taller than 1st): each pirate stands on a
+    // wooden step, 1st highest; medal, face, name, gold above the step (place = 1, 2, 3 even when tied)
+    const podium=[1,0,2].map(i=>top[i]?[top[i],i+1]:null).filter(Boolean).map(([p,r])=>{const pp=A.podPic(r);
+      return `<div class="pod p${r}" style="--c:${colorOf(p)};--d:${[0.5,0.2,0.8][r-1]}s"><div class="pod-who">${r===1?`<span class="pod-crown">${A.crown?A.crown(54):'👑'}</span>`:''}
+        <div class="pod-face">${A.badge(p.name,colorOf(p),r===1?110:90)}<span class="pod-medal">${A.medal(r,r===1?50:42)}</span></div>
+        <b>${esc(p.name)}</b><span class="pod-gold">${A.coin(22)}${fmt(p.score)}</span></div>
+        <div class="pod-step${pp?' pic':''}"${pp?` style="background-image:url('${pp}')"`:''}><em>${p.rank}</em></div></div>`;}).join('');
     const AW=[['thief','神偷','stole','偷到',''],['block','铁壁','blocks','挡住','次'],['revenge','复仇之王','revenged','报仇拿回',''],['streak','连对王','best','最长连对','题'],['victim','最惨的海盗','lost','被偷走','']];
     const awards=AW.map(([k,t1,f,lab,unit])=>{const p=find(e.aw[k]);return p?`<section class="award" style="--c:${colorOf(p)}"><h3>${t1}</h3>${A.badge(p.name,colorOf(p),40)}<p>${esc(p.name)}</p><small>${lab} <strong>${fmt(p[f])}</strong> ${unit}</small></section>`:'';}).join('');
     $('#end').innerHTML=`<div class="res">

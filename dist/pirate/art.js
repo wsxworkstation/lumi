@@ -53,8 +53,11 @@
   const CARD_TIP={add:'',mul:'手上的金币翻倍',lose:'',none:'下一题会更好',steal:'选一个人，偷他手上 20%（第一名 30%）',swap:'选一个人，交换手上的金币',
     safe:'手上一半的金币锁进保险箱，谁都偷不走、换不走',trap:'下一个来偷你的人，反被你偷 25%',mag:'下次开箱前，先偷看一个箱子'};
   /* A player's badge: a round pirate flag in their colour with the first letter of their name. */
+  // 2026-12-07: once Codex's pirate faces (img/av-0…11.png, docs/pirate-vault-art-5.md) are there, each player gets one
+  // (the same face for the same name on every screen), on a circle of their colour; until then, the letter
   function badge(name,col,size=36){
     const ch=[...String(name||'?').trim()][0]||'?';
+    if(avOk){const n=avOf(name);if(!bad.has('av-'+n))return `<span class="badge av" style="--c:${col};width:${size}px;height:${size}px"><img src="${base}av-${n}.png" alt="" data-ch="${ch.replace(/[&<>"']/g,'')}" draggable="false" onerror="PirateArt.avFail(this,${n})"></span>`;}
     return `<span class="badge" style="--c:${col};width:${size}px;height:${size}px;font-size:${Math.round(size*0.46)}px"><i>${ch.replace(/[&<>"']/g,'')}</i></span>`;
   }
   /* ── Codex's pictures (img/, 2026-12-05). Each one falls back to the drawing above if it can't load:
@@ -68,6 +71,20 @@
   const keep=[];   // preload (and keep them, so they stay decoded)
   if(typeof Image!=='undefined')for(const n of PICS){const im=new Image();im.onerror=()=>bad.add(n);im.src=base+n+'.png';keep.push(im);}
   const pic=n=>base+n+'.png';
+  const AV_N=12;let avOk=false;
+  const avOf=name=>{let h=7;for(const c of String(name||'').trim().toLowerCase())h=(h*31+c.codePointAt(0))>>>0;return h%AV_N;};
+  if(typeof Image!=='undefined'){const im=new Image();im.onload=()=>{avOk=true;};im.src=base+'av-0.png';keep.push(im);}   // one probe: no faces yet → no requests
+  function avFail(el,n){bad.add('av-'+n);const sp=el.parentNode;if(!sp)return;sp.classList.remove('av');const s=parseFloat(sp.style.width)||36;sp.style.fontSize=Math.round(s*0.46)+'px';const i=document.createElement('i');i.textContent=el.dataset.ch||'?';sp.replaceChildren(i);}
+  /* The podium (Codex: podium-1…3, medal-1…3, docs/pirate-vault-art-5.md): pictures once loaded, else drawn here */
+  const POD=['podium-1','podium-2','podium-3','medal-1','medal-2','medal-3'],okPod=new Set();
+  if(typeof Image!=='undefined')for(const n of POD){const im=new Image();im.onload=()=>okPod.add(n);im.src=base+n+'.png';keep.push(im);}
+  function medal(r,size=54){if(okPod.has('medal-'+r))return `<img class="medal" src="${base}medal-${r}.png" alt="" style="width:${size}px">`;
+    const [a,b,c]=[['#fff2a8','#f4c430','#a8700b'],['#ffffff','#cfd6e0','#7d8898'],['#ffd9b0','#d98c4a','#8a4b1c']][r-1];
+    return `<svg class="medal" width="${size}" height="${size*1.25}" viewBox="0 0 80 100"><path d="M18 0h16l10 34H28z" fill="#d63a4a" stroke="#5a1520" stroke-width="2"/><path d="M62 0H46L36 34h16z" fill="#2f6fd6" stroke="#152a5a" stroke-width="2"/>
+      <circle cx="40" cy="64" r="30" fill="url(#md${r})" stroke="${c}" stroke-width="4"/><circle cx="40" cy="64" r="21" fill="none" stroke="${c}" stroke-width="2" opacity=".6"/>
+      <text x="40" y="74" text-anchor="middle" font-size="28" font-weight="900" fill="${c}" font-family="Fredoka,sans-serif">${r}</text>
+      <defs><radialGradient id="md${r}" cx=".35" cy=".3"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs></svg>`;}
+  const podPic=r=>okPod.has('podium-'+r)?base+'podium-'+r+'.png':'';
   /* Pictures still to come from Codex (docs/pirate-vault-art-3.md): used only once loaded, otherwise the code draws them */
   const OPT=['skull-flag','parchment','fuse','fuse-spark','vault-dial','compass','wood-sign','padlock','chain-link'],okOpt=new Set();
   if(typeof Image!=='undefined')for(const n of OPT){const im=new Image();im.onload=()=>okOpt.add(n);im.src=base+n+'.png';keep.push(im);}
@@ -87,5 +104,5 @@
   const evIcon=k=>small(`ev-${k}`,{gold:'✨',giant:'🏴‍☠️',tax:'⚓'}[k]||'','ev-img');
   const fxPic=n=>bad.has(n)?'':`<img src="${pic(n)}" class="fx-img" alt="" draggable="false" onerror="this.remove()">`;
   const logo=()=>bad.has('logo')?'':`<img src="${pic('logo')}" class="logo-img" alt="海盗金库 PIRATE VAULT" draggable="false" onerror="this.parentNode&&this.parentNode.classList.remove('has-logo');this.remove()">`;
-  root.PirateArt={opt,OPT,KIND,chest,coin,icon,chestSvg,coinSvg,iconSvg,fail,bag,crown,shield,evIcon,fxPic,logo,pic,PICS,CARD,CARD_TIP,badge};
+  root.PirateArt={opt,OPT,KIND,chest,coin,icon,chestSvg,coinSvg,iconSvg,fail,bag,crown,shield,evIcon,fxPic,logo,pic,PICS,CARD,CARD_TIP,badge,avOf,avFail,medal,podPic,AV_N};
 })(globalThis);
