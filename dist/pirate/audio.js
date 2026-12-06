@@ -143,7 +143,7 @@
              t=>{crack(t,0.6);crack(t+0.12,0.5);boom(t+0.1,0.6,70,25,2);noise(t+0.2,3.2,{v:0.4,type:'lowpass',f:320,fpts:[[1,140],[3.2,60]],w:0.5});noise(t,3.5,{v:0.06,type:'highpass',f:5000,a:0.5,hold:2,w:0.2});}],
   };
   // which version the game uses (index into the choices: Codex's files first, then the program's versions)
-  const PICK={music:0,fast:0,kraken:1,squeeze:0,rise:1,splash:1,big:0,thunder:1,hide:2,event:0,alarm:1,stolen:1,steal:1,block:0,sneak:0,trap:1,revenge:0,right:1,wrong:0,chest:0,coin:1,lose:0,go:1,win:1,roar:0,chop:0,krwin:0,kreat:0,battle:0};   // the user's choices on the listening page (2026-12-06): an index into Codex 1, Codex 2, 程序 A, 程序 B
+  const PICK={music:3,fast:0,kraken:0,squeeze:0,rise:1,splash:1,big:0,thunder:1,hide:2,event:0,alarm:1,stolen:1,steal:1,block:0,sneak:0,trap:1,revenge:0,right:1,wrong:0,chest:0,coin:1,lose:0,go:1,win:1,roar:0,chop:0,krwin:1,kreat:0,battle:1};   // the user's choices on the listening page (2026-12-07): an index into Codex 1, Codex 2, 程序 A, 程序 B
 
   /* ── Codex's sound files (2026-12-06, dist/pirate/sound/NAME.mp3, list in docs/pirate-vault-sound.md): they come first
      in each name's choices ('Codex 1', 'Codex 2'), then the program's versions. ── */
