@@ -49,7 +49,9 @@
   /* A tentacle placed with its base at (bx,by) on the frame, aimed at (tx,ty). reach(f): 0 hidden behind the frame,
      1 the tip at the target. */
   function tentaclePic(L,Wd,seed){   // the picture: lying along +x, base cut at the left, the tip curling at the right
-    const n=seed%2<1?'tentacle-1':'tentacle-2',h=Wd*2.6,flip=seed%3<1.5?-1:1;
+    // keep the picture's own shape (stretching it looked wrong): as thick as asked, as long as that makes it;
+    // if that is longer than needed, the extra stays off screen behind the base
+    const n=seed%2<1?'tentacle-1':'tentacle-2',h=Wd*2.6,flip=seed%3<1.5?-1:1;L=Math.max(L,h*1024/192);
     return {svg:`<img class="tent-img" src="${src(n)}" alt="" style="width:${L.toFixed(0)}px;height:${h.toFixed(0)}px;top:${(-h/2).toFixed(0)}px;transform:scaleY(${flip})">`,tip:[L*0.97,0],len:L};}
   function tentacle(bx,by,tx,ty,{w=60,len=null,seed=Math.random()*9,delay=0}={}){
     const d=Math.hypot(tx-bx,ty-by),L=len||d*1.08;const T=(has('tentacle-1')&&has('tentacle-2')?tentaclePic:tentacleSvg)(L,w,seed);
@@ -109,9 +111,10 @@
     while(kr.hold.length>n){const t=kr.hold.pop();cut(t);}
     const w=W();
     while(kr.hold.length<n){const i=kr.hold.length,left=i%2===0,top=i<2;
-      const tx=left?r.left+r.width*rnd(0.02,0.1):r.right-r.width*rnd(0.02,0.1),ty=top?r.top+rnd(2,10):r.bottom-rnd(2,8);   // on the card's rim, off the answers
-      const bx=left?-12:w+12,by=ty+(top?-1:1)*rnd(60,140);
-      const tn=tentacle(bx,by,tx,ty,{w:rnd(34,44),seed:i*3.1+1});tn.box.classList.add('grab','hold');tn.go(1,600);kr.hold.push(tn);}}
+      // just outside the card's top / bottom corners, coming from outside it: never over the question or the answers
+      const tx=left?r.left+r.width*rnd(0.03,0.09):r.right-r.width*rnd(0.03,0.09),ty=top?r.top-rnd(14,20):r.bottom+rnd(14,20);
+      const bx=left?-12:w+12,by=ty+(top?-1:1)*rnd(50,110);
+      const tn=tentacle(bx,by,tx,ty,{w:rnd(26,32),seed:i*3.1+1});tn.box.classList.add('grab','hold');tn.go(1,600);kr.hold.push(tn);}}
   // beaten: the eye shuts and sinks, every arm is cut
   function krakenBeaten(){if(!kr)return;const k=kr;clearTimeout(k.roar);sfx('splash');
     k.eye?.classList.add('beaten');[...k.tents,...k.hold].filter(t=>!t.cut).forEach((t,i)=>later(i*70,()=>cut(t)));k.hold=[];

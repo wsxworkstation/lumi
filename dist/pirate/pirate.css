@@ -646,6 +646,8 @@ img.gl-rays.pic{background:none;-webkit-mask:none;mask:none;opacity:.2;animation
 .kr-dark.flash::after{content:'';position:absolute;inset:0;background:rgba(200,0,30,.35);animation:krflash .7s ease-out forwards}
 @keyframes krflash{from{opacity:1}to{opacity:0}}
 body.sc-quake .stage-body,body.sc-quake #play,body.sc-quake .h-top{animation:quake .6s cubic-bezier(.36,.07,.19,.97)}
+body:not(.host).sc-quake #play{animation:quakeS .5s ease-in-out}   /* the phone: only a nudge (students said it gave them a headache) */
+@keyframes quakeS{30%{transform:translate(-2px,1px)}60%{transform:translate(2px,-1px)}}
 @keyframes quake{10%,90%{transform:translate(-2px,1px)}20%,80%{transform:translate(5px,-2px)}30%,50%,70%{transform:translate(-8px,3px) rotate(-.6deg)}40%,60%{transform:translate(8px,-3px) rotate(.6deg)}}
 .kr-eye.angry,.kr-eye.pic.angry{filter:drop-shadow(0 0 30px rgba(255,40,40,.75)) drop-shadow(0 0 70px rgba(255,80,0,.45));animation:eyeglow 1.8s ease-in-out infinite}
 @keyframes eyeglow{50%{filter:drop-shadow(0 0 46px rgba(255,20,20,.95)) drop-shadow(0 0 100px rgba(255,80,0,.6))}}
@@ -664,9 +666,9 @@ body.sc-quake .stage-body,body.sc-quake #play,body.sc-quake .h-top{animation:qua
 .sc-splash.ink img{filter:sepia(1) hue-rotate(230deg) saturate(4) brightness(.8)}
 /* phones: the arms holding me make my question card shake — harder with more arms */
 body.kr-held .qcard{animation:qshake var(--qs,.5s) ease-in-out infinite;box-shadow:0 0 0 3px rgba(160,30,120,.6),0 0 30px rgba(200,0,60,.45)}
-body[data-grip="3"] .qcard{--qa:5px;--qr:1.4deg;--qs:.38s}
-body[data-grip="2"] .qcard{--qa:3.5px;--qr:1deg;--qs:.5s}
-body[data-grip="1"] .qcard{--qa:2px;--qr:.6deg;--qs:.7s}
+body[data-grip="3"] .qcard{--qa:1.5px;--qr:.25deg;--qs:1.1s}
+body[data-grip="2"] .qcard{--qa:1px;--qr:.15deg;--qs:1.3s}
+body[data-grip="1"] .qcard{--qa:.6px;--qr:.1deg;--qs:1.5s}
 @keyframes qshake{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(calc(var(--qa,3px)*-1),1px) rotate(calc(var(--qr,1deg)*-1))}50%{transform:translate(var(--qa,3px),-1px) rotate(var(--qr,1deg))}75%{transform:translate(calc(var(--qa,3px)*-.6),1px) rotate(calc(var(--qr,1deg)*-.5))}}
 .ev-prog.kr i{background:linear-gradient(90deg,#c21d6b,#7a1f8f)}
 /* the big screen: the kraken's life, and the rows still held */
