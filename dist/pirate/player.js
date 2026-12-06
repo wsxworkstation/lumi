@@ -388,7 +388,7 @@
   /* ── What happened (from the teacher's computer) ── */
   let lastFx=-1;
   const nameOf=id=>S?.p.find(p=>p.id===id)?.name||'?';
-  const EVN={gold:['✨ 黄金时间','所有宝箱金币 ×2'],giant:['🏴‍☠️ 巨型宝箱','全班一起答对就打开，大家分宝藏'],tax:['⚓ 海盗收税','前三名交 10% 给最后五名']};
+  const EVN={gold:['✨ 黄金时间','所有宝箱金币 ×2'],giant:['🏴‍☠️ 巨型宝箱','全班一起答对就打开，大家分宝藏'],tax:['🐙 章鱼来袭','你被 3 根触手缠住！答对一题砍断一根']};
   function events(s){
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
     const me_=myId();
@@ -415,11 +415,17 @@
       else if(f.k==='giant'){const mineS=String(w[1]||'').split(';').map(x=>/^(.*)~(\d+)~(\d+)$/.exec(x)).find(x=>x&&x[1]===me_);
         giantShow(true,mineS?{n:Number(mineS[2]),gold:Number(mineS[3])}:null,Number(f.by)||0);}
       else if(f.k==='giantfail')giantShow(false,null,0,Math.max(0,Number(w[1])-Number(w[0])));
-      else if(f.k==='tax'){const tops=String(f.by).split(','),[pot,each,bots]=w;
-        {const gold=$('.h-gold'),sky={getBoundingClientRect:()=>({left:innerWidth/2-20,top:-30,width:40,height:10})};   // the kraken takes from the top three, gives to the bottom five
-         if(tops.includes(me_))SC?.krakenGrab({rows:[gold]});else if(String(bots).split(',').includes(me_))SC?.krakenGrab({rows:[],from:sky,to:[gold]});else SC?.krakenGrab({});}
-        if(tops.includes(me_)){G.sfx.lose();toast(`海盗收税：你交了 10%`,'bad');}
-        else if(String(bots).split(',').includes(me_)){G.sfx.coin();burst(`收到税金 +${fmt(each)}`,'good');}}
+      else if(f.k==='chop'){const [left,add,got,n]=w;SC?.krakenChop(1-Number(got)/Math.max(1,Number(n)));
+        const by=w[4];
+        if(f.by===me_){G.sfx.chop();buzz([30,20,60]);burst(by?`${nameOf(by)} 帮你砍断一根！`:Number(left)?`砍断一根！+${fmt(add)}`:'自由了！继续答对就能帮大家砍','good');}
+        else if(by===me_){G.sfx.chop();buzz(30);toast(`你帮 ${nameOf(f.by)} 砍断一根触手！`,'good');}}
+      else if(f.k==='kraken'){const [a,b,eaten,free]=w;
+        if(f.by==='win'){G.sfx.krwin();buzz([80,40,80,40,200]);SC?.krakenBeaten();burst(`打败章鱼！+${fmt(a)}`,'good big');}
+        else{const ate=String(eaten||'').split(';').map(x=>x.split('~')).find(x=>x[0]===me_),fr=String(free||'').split(';').includes(me_);
+          const gold=$('.h-gold'),sky={getBoundingClientRect:()=>({left:innerWidth/2-20,top:innerHeight+30,width:40,height:10})};
+          if(ate){G.sfx.kreat();buzz([300,80,300]);SC?.krakenGrab({rows:gold?[gold]:[],to:[sky]});burst(`章鱼吃掉 ${fmt(ate[2])} 金币`,'bad big');}
+          else if(fr&&Number(b)>0){G.sfx.coin();SC?.krakenGrab({rows:[],from:sky,to:gold?[gold]:[]});burst(`砍光触手！分到 +${fmt(b)}`,'good');}
+          else SC?.krakenGrab({});}}
       else if(f.k==='hide'){G.sfx.hide();toast('最后 60 秒：全部是秘密 ❓','info');}
       else if(f.k==='noswap')toast('最后 30 秒：不能再交换','info');}
     lastFx=top;
@@ -475,7 +481,7 @@
   let signEl=null;
   function evSign(k){const E=EVN[k];if(!E)return;signEl?.remove();const wood=A.opt?.('wood-sign');
     const el=document.createElement('div');el.className='ev-sign phone-sign ev-'+k+(wood?' pic':'');if(wood)el.style.backgroundImage=`url('${wood}')`;
-    el.innerHTML=`<span class="sg-art">${A.evIcon(k)}</span><div><b>${E[0].replace(/^\S+\s/,'')}</b><small>${k==='tax'&&S?.ev?.n?G.taxTip(S.ev.n):E[1]}</small><em>3 秒后开始</em></div>`;
+    el.innerHTML=`<span class="sg-art">${A.evIcon(k)}</span><div><b>${E[0].replace(/^\S+\s/,'')}</b><small>${E[1]}</small><em>3 秒后开始</em></div>`;
     $('#game').appendChild(el);signEl=el;buzz([60,40,60]);
     setTimeout(()=>el.classList.add('up'),3100);setTimeout(()=>{el.remove();if(signEl===el)signEl=null;},3800);}
   function evBar(){
@@ -485,8 +491,13 @@
       if(t<e.t0){h=`${E[0]} ${Math.ceil((e.t0-t)/1000)} 秒后开始`;if(signEl){const n=signEl.querySelector('em');if(n)n.textContent=`${Math.ceil((e.t0-t)/1000)} 秒后开始`;h='';}}
       else if(e.k==='gold')h=`${E[0]} 金币 ×2 · ${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
       else if(e.k==='giant')h=e.done?`${E[0]} ${e.got>=e.n?'打开了！':'沉下去了'}`:`${E[0]} 全班答对 ${e.got}/${e.n}<span class="ev-prog"><i style="width:${Math.min(100,e.got/e.n*100)}%"></i></span>${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
-      else if(e.k==='tax')h=`${E[0]} ${E[1]}`;
+      else if(e.k==='tax')h=e.done?`${E[0]}`:`${E[0]} 触手 ${e.n-e.got}/${e.n}<span class="ev-prog kr"><i style="width:${Math.min(100,(e.n-e.got)/Math.max(1,e.n)*100)}%"></i></span>${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
       el.className='ev-bar ev-'+e.k;}
+    // 章鱼来袭: the arms still holding me wrap my question card, and it shakes (harder with more arms)
+    const fight=!!(e&&e.k==='tax'&&!e.done&&S.ph==='play'&&t>=e.t0),held=fight?(mine?.grip||0):0;
+    PA?.battle?.(!!(e&&e.k==='tax'&&!e.done&&S.ph==='play'));
+    document.body.classList.toggle('kr-held',held>0);document.body.dataset.grip=String(held);
+    if(fight)SC?.krakenHold(held,$('.qcard')||$('#play'));
     if(!h&&S.ph==='play'&&G.hidden(t,S.len))h=G.noSwap(t,S.len)?'<b>最后 30 秒</b> 不能交换 · 全部是秘密 ❓':'<b>最后 60 秒</b> 全部是秘密 ❓';
     if(el._h!==h){el._h=h;el.innerHTML=h;}el.classList.toggle('hidden',!h);
   }

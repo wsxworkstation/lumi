@@ -109,7 +109,7 @@ test('a swap is only with someone richer: the richest, or picking a poorer one, 
   g.input({k:'pick',id:'s0',b:p.bx,i:0,v:'s1',as:'steal'});assert.equal(b.def.k,'steal');
 });
 
-test('events: the giant chest pays everyone who helped; the tax moves gold from the top three to the bottom five', () => {
+test('events: the giant chest pays everyone who helped', () => {
   const g=started(8);
   g.ev={k:'giant',t0:g.ct,t1:g.ct+C.EVENT.GIANT.T,n:3,got:0,help:new Map(),done:false};
   right(g,'s0');right(g,'s0');right(g,'s1');
@@ -119,9 +119,6 @@ test('events: the giant chest pays everyone who helped; the tax moves gold from 
   assert.deepEqual(sh.map(m=>[m[1],Number(m[2])]).sort(),[['s0',2],['s1',1]]);
   const u=G.unit(g.ct);assert.equal(P(g,'s0').gold,2*C.EVENT.GIANT.PAY*u);assert.equal(P(g,'s1').gold,C.EVENT.GIANT.PAY*u);
   g.ev=null;
-  [...g.players.values()].forEach((p,i)=>{p.gold=(8-i)*1000;p.safe=0;});
-  g.ev={k:'tax',t0:g.ct,t1:g.ct+1500,n:0,got:0,help:new Map(),done:false};run(g,100);
-  assert.equal(P(g,'s0').gold,7200);assert.equal(P(g,'s7').gold,1000+Math.floor((800+700+600)/5));
   // events come on their own about every minute, none at the very end
   const h=started(6,9);const seen=new Set();for(let t=0;t<G.lenMs(h.len)-1000&&h.ph==='play';t+=100){run(h,100);if(h.ev)seen.add(h.ev.k);}
   assert.ok(seen.size>=2,'several kinds');
@@ -179,21 +176,43 @@ test('the four little games: the same seed gives the same game, only the right a
   assert.deepEqual([m.def.g,m.def.s,m.def.h],[v.def.g,v.def.s,true]);
 });
 
-test('events take turns: every game length shows all three, the tax comes with 3+ pirates, the teacher can call one', () => {
+test('events take turns: every game length shows all three, the teacher can call one', () => {
   for(const len of [4,5,6,7,8,10])for(const seed of [1,2,3,4,5]){
     const g=game(seed);g.len=len;for(let i=0;i<3;i++)g.join('s'+i,'S'+i);g.start();run(g,C.COUNT+10);
     const seen=new Set();for(let t=0;t<G.lenMs(len)&&g.ph==='play';t+=100){run(g,100);if(g.ev)seen.add(g.ev.k);}
     assert.equal(seen.size,3,`len ${len} seed ${seed}: ${[...seen]}`);}
-  // who pays: 6+ → top 3 to the last 5; 3–5 → top 1 to the last 2
-  assert.deepEqual(G.taxSplit(8),[3,5]);assert.deepEqual(G.taxSplit(6),[3,3]);assert.deepEqual(G.taxSplit(4),[1,2]);assert.deepEqual(G.taxSplit(2),[1,1]);
-  assert.match(G.taxTip(4),/第一名.*最后两名/);assert.match(G.taxTip(9),/前三名.*最后五名/);
-  const g=started(4);[...g.players.values()].forEach((p,i)=>{p.gold=(4-i)*1000;p.safe=0;});
-  assert.ok(g.startEvent('tax'));assert.equal(g.startEvent('gold'),false,'not while another event runs');assert.equal(g.ev.n,4);
-  run(g,C.EVENT.WARN+100);assert.equal(P(g,'s0').gold,3600);assert.equal(P(g,'s1').gold,3000);assert.equal(P(g,'s2').gold,2200);assert.equal(P(g,'s3').gold,1200);
-  // two pirates: never on its own
-  const h=started(2,3);const kinds=new Set();for(let t=0;t<G.lenMs(h.len)&&h.ph==='play';t+=100){run(h,100);if(h.ev)kinds.add(h.ev.k);}
-  assert.ok(!kinds.has('tax'));assert.ok(kinds.has('gold')&&kinds.has('giant'));
+  const g=started(4);assert.ok(g.startEvent('gold'));assert.equal(g.startEvent('tax'),false,'not while another event runs');
   const host=fs.readFileSync(path.join(__dirname,'../dist/pirate/host.html'),'utf8');for(const k of ['tax','giant','gold'])assert.ok(host.includes(`data-ev="${k}"`),k);
+});
+
+test('章鱼来袭: every pirate is held by 3 arms, a right answer cuts one; all cut beats it, time up eats 5% an arm', () => {
+  const K=C.EVENT.KRAKEN;
+  // beaten: everyone cuts their 3 arms
+  let g=started(3);g.startEvent('tax');run(g,C.EVENT.WARN+50);assert.equal(g.ev.n,9);assert.equal(g.snapshot().p[0][25],3);
+  const u=G.unit(g.ct);for(const id of ['s0','s1','s2'])for(let i=0;i<3;i++)right(g,id);
+  assert.ok(g.ev.done);const f=g.fx.find(x=>x.k==='kraken');assert.equal(f.by,'win');
+  assert.equal(P(g,'s0').gold,3*K.PAY*u+K.WIN*u);assert.equal(g.fx.filter(x=>x.k==='chop').length,9);
+  right(g,'s0');assert.equal(g.fx.filter(x=>x.k==='chop').length,9,'no more arms after the end');
+  // time up: s0 free, s1 one arm left, s2 all three
+  g=started(3,5);[...g.players.values()].forEach(p=>{p.gold=1000;});g.startEvent('tax');run(g,C.EVENT.WARN+50);
+  for(let i=0;i<3;i++)right(g,'s0');for(let i=0;i<2;i++)right(g,'s1');
+  const g0=P(g,'s0').gold,g1=P(g,'s1').gold;run(g,K.T+100);
+  const k=g.fx.find(x=>x.k==='kraken');assert.equal(k.by,'lose');
+  const eat1=Math.floor(g1*K.EAT),eat2=Math.floor(1000*K.EAT*3);assert.equal(P(g,'s1').gold,g1-eat1);assert.equal(P(g,'s2').gold,1000-eat2);
+  assert.equal(P(g,'s0').gold,g0+eat1+eat2,'the one who cut free gets what was eaten');
+  run(g,K.OUT+100);assert.equal(g.ev,null);
+  // held: a right answer gives no chest (straight on); free: a chest, and an arm cut off whoever is held the most
+  g=started(3,7);g.startEvent('tax');run(g,C.EVENT.WARN+50);
+  right(g,'s0');assert.equal(P(g,'s0').box,null,'held: no chest');right(g,'s0');right(g,'s0');
+  right(g,'s1');right(g,'s0');assert.ok(P(g,'s0').box,'free: a chest as usual');
+  const help=g.fx.filter(x=>x.k==='chop').pop();assert.equal(help.by,'s2','cut off the one held the most');assert.equal(help.w.split('|')[4],'s0');
+  assert.equal(g.snapshot().p.find(r=>r[0]==='s2')[25],2);
+  // the phones' code: the shaking card, the war drums, the new sounds
+  const dir=path.join(__dirname,'../dist/pirate');
+  const pl=fs.readFileSync(path.join(dir,'player.js'),'utf8'),css=fs.readFileSync(path.join(dir,'pirate.css'),'utf8');
+  assert.ok(pl.includes('krakenHold')&&pl.includes('kr-held')&&css.includes('@keyframes qshake'));
+  require(path.join(dir,'audio.js'));for(const k of ['chop','krwin','kreat','roar'])assert.ok(globalThis.PirateAudio.names.includes(k),k);
+  assert.equal(typeof globalThis.PirateAudio.battle,'function');
 });
 
 test('the events\' big scenes: both pages load scenes.js, it has every scene, the new sounds exist, the teacher can start an event', () => {

@@ -1,7 +1,7 @@
 /* 海盗金库 — the big moments of the events, drawn over everything (pointer-events: none), on the teacher's big screen
    and (smaller) on the phones. Drawn in code for now; Codex's pictures can replace the parts later (see ART).
-     kraken  — 海盗收税: tentacles grow in from the frame, the screen darkens, an eye rises from the deep; at the tax they
-               wrap the top three rows (or, on a phone in the top three, the gold), coins fly to the bottom five
+     kraken  — 章鱼来袭: arms fill the frame, the screen pulses red, a glowing eye rises; every arm cut goes back with a
+               slash; beaten: it sinks; time up: arms grab the rows still held, their coins fly to those who cut free
      giant   — 巨型宝箱: bubbles, a chained chest rises from the bottom; opened: a golden blast and a fountain of coins;
                failed: it sinks
      gold    — 黄金时间: sun rays, a golden sea, coins drifting down (on while it lasts)
@@ -12,7 +12,7 @@
   const A=()=>root.PirateArt;
   let layer=null,phone=false,sfx=()=>{},home=null;
   const W=()=>innerWidth,H=()=>innerHeight;
-  const rnd=(a,b)=>a+Math.random()*(b-a);
+  const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
   function setup(o={}){phone=!!o.phone;if(o.sfx)sfx=o.sfx;home=o.parent||null;ensure();}
   function ensure(){if(layer&&layer.isConnected)return layer;layer=document.createElement('div');layer.id='scene';layer.className=phone?'sc-phone':'sc-host';(home||document.body).appendChild(layer);return layer;}
   const el=(cls,html='',parent)=>{const e=document.createElement('div');e.className=cls;e.innerHTML=html;(parent||ensure()).appendChild(e);return e;};
@@ -78,24 +78,47 @@
 
   /* ── 海盗收税: the kraken ── */
   let kr=null;
+  // 2026-12-06 章鱼来袭 (the user: more arms, scarier; answer questions to beat it): the frame fills with arms, the screen
+  // pulses red, the eye glows; every arm cut (krakenChop) pulls one back with a slash and a splash
   function krakenIn(){
-    if(kr)return;const L=ensure();kr={tents:[],dark:el('sc-dark kr-dark'),t0:Date.now()};
-    document.body.classList.add('sc-rough');sfx('kraken');
-    const w=W(),h=H(),n=phone?4:7;
-    for(let i=0;i<n;i++){   // around the frame, reaching a little way in and wriggling
+    if(kr)return;ensure();kr={tents:[],hold:[],dark:el('sc-dark kr-dark kr-war'),t0:Date.now()};
+    document.body.classList.add('sc-rough','sc-kraken');sfx('kraken');
+    const w=W(),h=H(),n=phone?8:14;
+    for(let i=0;i<n;i++){   // around the frame, reaching in and wriggling
       // on a phone they stay off the question card (the middle band of the screen) so the question can still be read
-      const side=i%4,f=phone?(i%2?rnd(0.22,0.36):rnd(0.74,0.88)):rnd(0.15,0.85),dy=phone?0.04:0.15;let b,t;
-      if(side===0){b=[-10,h*f];t=[w*(phone?rnd(0.2,0.3):rnd(0.18,0.32)),h*(f+rnd(-dy,dy))];}
-      else if(side===1){b=[w+10,h*f];t=[w*(phone?rnd(0.7,0.8):rnd(0.68,0.82)),h*(f+rnd(-dy,dy))];}
-      else if(side===2){b=[w*f,h+10];t=[w*(f+rnd(-0.1,0.1)),h*(phone?rnd(0.8,0.86):rnd(0.62,0.78))];}
-      else{b=[w*f,-10];t=[w*(f+rnd(-0.1,0.1)),h*(phone?rnd(0.26,0.34):rnd(0.16,0.3))];}
-      const tn=tentacle(b[0],b[1],t[0],t[1],{w:phone?rnd(26,38):rnd(56,84),delay:i*260});tn.go(phone?0.85:1,1400);kr.tents.push(tn);}
-    kr.eye=eye(phone?Math.min(170,w*0.45):Math.min(360,w*0.24));later(1500,()=>kr&&kr.eye.classList.add('up'));
-    kr.end=later(9000,krakenOut);   // no tax after all (too few players): it leaves anyway
+      const side=phone?i%3:i%4,f=phone?(i%2?rnd(0.14,0.34):rnd(0.72,0.9)):rnd(0.08,0.92),dy=phone?0.05:0.18;let b,t;
+      if(side===0){b=[-10,h*f];t=[w*(phone?rnd(0.18,0.32):rnd(0.16,0.36)),h*(f+rnd(-dy,dy))];}
+      else if(side===1){b=[w+10,h*f];t=[w*(phone?rnd(0.68,0.82):rnd(0.64,0.84)),h*(f+rnd(-dy,dy))];}
+      else if(side===2){b=[w*f,h+10];t=[w*(f+rnd(-0.12,0.12)),h*(phone?rnd(0.76,0.86):rnd(0.56,0.78))];}
+      else{b=[w*f,-10];t=[w*(f+rnd(-0.12,0.12)),h*(phone?rnd(0.22,0.32):rnd(0.14,0.34))];}
+      const tn=tentacle(b[0],b[1],t[0],t[1],{w:phone?rnd(28,42):rnd(58,92),delay:i*(phone?160:130)});tn.go(phone?0.85:1,1300);kr.tents.push(tn);}
+    kr.eye=eye(phone?Math.min(170,w*0.45):Math.min(360,w*0.24));kr.eye.classList.add('angry');later(1300,()=>kr&&kr.eye.classList.add('up'));
+    const roar=()=>{if(!kr)return;document.body.classList.remove('sc-quake');void document.body.offsetWidth;document.body.classList.add('sc-quake');
+      kr.dark.classList.remove('flash');void kr.dark.offsetWidth;kr.dark.classList.add('flash');sfx('roar');kr.roar=later(rnd(4200,6500),roar);};
+    kr.roar=later(2600,roar);
+    kr.end=later(40000,krakenOut);   // (a safety: the game ends it)
   }
+  // the class has cut part of the arms: as many of the frame's arms go back (with a slash)
+  function krakenChop(hp){if(!kr)return;const keep=Math.ceil(kr.tents.length*Math.max(0,hp));
+    while(kr.tents.filter(t=>!t.cut).length>keep){const t=pick(kr.tents.filter(t=>!t.cut));cut(t);}}
+  function cut(t){t.cut=true;const b=t.box.getBoundingClientRect();slash(b.left+b.width/2,b.top+b.height/2);t.box.classList.add('chopped');later(120,()=>t.gone());}
+  function slash(x,y){const e=el('sc-slash','<i></i><b></b>');e.style.left=x+'px';e.style.top=y+'px';e.style.setProperty('--r',rnd(-50,-25).toFixed(0)+'deg');later(700,()=>e.remove());
+    if(has('splash')){const wd=phone?150:220,s=el('sc-splash ink',`<img src="${src('splash')}" alt="" style="width:${wd}px">`);s.style.left=x+'px';s.style.top=y+'px';later(1200,()=>s.remove());}}
+  // a phone: n arms wrap the question card (target); fewer = one is cut
+  function krakenHold(n,target){if(!kr||!target)return;const r=target.getBoundingClientRect();if(!r.width)return;
+    while(kr.hold.length>n){const t=kr.hold.pop();cut(t);}
+    const w=W();
+    while(kr.hold.length<n){const i=kr.hold.length,left=i%2===0,top=i<2;
+      const tx=left?r.left+r.width*rnd(0.02,0.1):r.right-r.width*rnd(0.02,0.1),ty=top?r.top+rnd(2,10):r.bottom-rnd(2,8);   // on the card's rim, off the answers
+      const bx=left?-12:w+12,by=ty+(top?-1:1)*rnd(60,140);
+      const tn=tentacle(bx,by,tx,ty,{w:rnd(34,44),seed:i*3.1+1});tn.box.classList.add('grab','hold');tn.go(1,600);kr.hold.push(tn);}}
+  // beaten: the eye shuts and sinks, every arm is cut
+  function krakenBeaten(){if(!kr)return;const k=kr;clearTimeout(k.roar);sfx('splash');
+    k.eye?.classList.add('beaten');[...k.tents,...k.hold].filter(t=>!t.cut).forEach((t,i)=>later(i*70,()=>cut(t)));k.hold=[];
+    clearTimeout(k.end);k.end=later(2600,krakenOut);}
   /* rows: the elements to wrap (the top three); to: elements the coins fly to; on a phone, mine: 'top' | 'bottom' | '' */
   function krakenGrab({rows=[],to=[],from=null,n=0}={}){
-    if(!kr)krakenIn();clearTimeout(kr.end);sfx('squeeze');
+    if(!kr)krakenIn();clearTimeout(kr.end);clearTimeout(kr.roar);sfx('squeeze');
     const w=W(),h=H();
     rows.forEach((r,i)=>{const b=r.getBoundingClientRect();if(!b.width)return;
       const tx=b.left+b.width*rnd(0.3,0.7),ty=b.top+b.height/2,bx=i%2?w+10:-10,by=Math.min(h-20,ty+rnd(-80,80));
@@ -105,9 +128,9 @@
       if(src.length)coinsFly(src,to,phone?10:Math.min(36,6*Math.max(1,to.length)));});
     kr.end=later(4200,krakenOut);
   }
-  function krakenOut(){if(!kr)return;const k=kr;kr=null;clearTimeout(k.end);
-    k.tents.forEach((t,i)=>later(i*90,()=>t.gone()));k.eye?.classList.remove('up');later(900,()=>k.eye?.remove());
-    fadeOut(k.dark,900);document.body.classList.remove('sc-rough');}
+  function krakenOut(){if(!kr)return;const k=kr;kr=null;clearTimeout(k.end);clearTimeout(k.roar);
+    [...k.tents,...k.hold].filter(t=>!t.cut).forEach((t,i)=>later(i*60,()=>t.gone()));k.eye?.classList.remove('up');later(900,()=>k.eye?.remove());
+    fadeOut(k.dark,900);document.body.classList.remove('sc-rough','sc-kraken','sc-quake');}
 
   /* coins flying from some elements to others (to empty: they fly up and out) */
   function coinsFly(src,dst,n){
@@ -174,7 +197,7 @@
       const b=el('sc-bolt',`<svg width="${W()}" height="${H()}"><path d="${p}" stroke="#fff" stroke-width="5" fill="none" stroke-linejoin="bevel"/><path d="${p}" stroke="#b9d4ff" stroke-width="14" fill="none" opacity=".35"/></svg>`,fogEl);later(500,()=>b.remove());}
     boltT=setTimeout(bolt,rnd(phone?7000:5000,phone?12000:9000));
   }
-  function clear(){krakenOut();giantClear();gold(false);fog(false);document.body.classList.remove('sc-rough');}
+  function clear(){krakenOut();giantClear();gold(false);fog(false);document.body.classList.remove('sc-rough','sc-kraken','sc-quake');}
 
-  root.PirateScenes={setup,krakenIn,krakenGrab,krakenOut,giantRise,giantOpen,giantSink,gold,fog,clear,coinsFly,tentacleSvg};
+  root.PirateScenes={setup,krakenIn,krakenChop,krakenHold,krakenBeaten,krakenGrab,krakenOut,giantRise,giantOpen,giantSink,gold,fog,clear,coinsFly,tentacleSvg};
 })(globalThis);

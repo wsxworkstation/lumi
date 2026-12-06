@@ -161,6 +161,8 @@
   const setHtml=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h;}};
   const ROWH=52,SHOW=12;
   let frozen=null;   // the last 60 s: the order stops where it was (moving rows would give the ranking away)
+  // 章鱼来袭: how many arms still hold a pirate
+  const grip=p=>{const e=game.ev;return e&&e.k==='tax'&&!e.done&&game.ct>=e.t0?e.grip?.get(p.id)||0:0;};
   function board(){
     const g=game,hide=G.hidden(g.ct,g.len)&&g.ph!=='end';
     let list=[...g.players.values()].sort((a,b)=>g.score(b)-g.score(a)||a.seq-b.seq);
@@ -178,7 +180,8 @@
       el.classList.toggle('lead',p.id===g.leader&&!hide);
       const sc=g.score(p),max=Math.max(1,g.score(list[0]));
       el.querySelector('em').textContent=hide?'?':String(i+1);
-      const nm=esc(p.name)+(p.id===g.leader&&!hide?' <small class="bounty">👑 悬赏</small>':'')+(p.def?' <small class="hit">被偷袭！</small>':'');
+      const nm=esc(p.name)+(p.id===g.leader&&!hide?' <small class="bounty">👑 悬赏</small>':'')+(p.def?' <small class="hit">被偷袭！</small>':'')+(grip(p)?` <small class="grip">🐙 ×${grip(p)}</small>`:'');
+      el.classList.toggle('gripped',!!grip(p));
       setHtml(el.querySelector('.bn'),nm);
       const extra=(p.safe?`<small>🔒${fmt(p.safe)}</small>`:'')+(p.streak>=3?`<small class="fire">🔥${p.streak}</small>`:'')+(p.trap?'<small>🪤</small>':'');
       setHtml(el.querySelector('.bx'),hide?'':extra);
@@ -205,7 +208,7 @@
   }
   let lastGot=-1;
   const PADLOCK='<svg viewBox="0 0 64 72" aria-hidden="true"><path d="M16 32V22a16 16 0 0 1 32 0v10" fill="none" stroke="#6b7480" stroke-width="8"/><rect x="6" y="30" width="52" height="38" rx="8" fill="#e0a92a" stroke="#7a4a08" stroke-width="3"/><rect x="10" y="34" width="44" height="8" rx="4" fill="#fff" opacity=".25"/></svg>';
-  const EVS={gold:{ico:'✨',name:'黄金时间',tip:'15 秒内所有宝箱金币 ×2！'},giant:{ico:'🏴‍☠️',name:'巨型宝箱',tip:'全班一起答对题目，打开就大家分宝藏！'},tax:{ico:'⚓',name:'海盗收税',tip:'前三名交 10% 给最后五名'}};
+  const EVS={gold:{ico:'✨',name:'黄金时间',tip:'15 秒内所有宝箱金币 ×2！'},giant:{ico:'🏴‍☠️',name:'巨型宝箱',tip:'全班一起答对题目，打开就大家分宝藏！'},tax:{ico:'🐙',name:'章鱼来袭',tip:'每个人被 3 根触手缠住！答对一题砍断一根，全班一起打败它！'}};
   function onFx(f){
     const w=String(f.w).split('|');
     switch(f.k){
@@ -219,11 +222,16 @@
       case 'loss':{const [n]=w;if(-Number(n)>=G.unit(game.ct)*8)addFeed(`🌊 ${who(f.by)} 的金币被海浪冲走 <b>${fmt(-n)}</b>`,'');break;}
       case 'try':break;
       case 'safe':if(Number(f.w)>=200)addFeed(`🔒 ${who(f.by)} 把 <b class="gold">${fmt(f.w)}</b> 锁进保险箱`,'');break;
-      case 'ev':{const E=EVS[f.w];if(E){G.sfx.event();}if(f.w==='tax')SC?.krakenIn();else if(f.w==='giant')SC?.giantRise();break;}
+      case 'ev':{const E=EVS[f.w];if(E){G.sfx.event();}if(f.w==='tax'){SC?.krakenIn();PA?.battle?.(true);}else if(f.w==='giant')SC?.giantRise();break;}
+      case 'chop':{const [,,got,n]=w;G.sfx.chop();SC?.krakenChop(1-Number(got)/Math.max(1,Number(n)),rows.get(f.by));break;}
+      case 'kraken':{PA?.battle?.(false);
+        if(f.by==='win'){G.sfx.krwin();addFeed(`🐙 <b>全班打败了章鱼！</b> 每人 +<b class="gold">${fmt(w[0])}</b>`,'gold');bigWord('🐙 打败章鱼了！');confetti();SC?.krakenBeaten();}
+        else{const [pot,each,eaten,free]=w,ids=String(eaten||'').split(';').filter(Boolean).map(x=>x.split('~')[0]),fr=String(free||'').split(';').filter(Boolean);
+          G.sfx.kreat();addFeed(`🐙 章鱼吃掉 ${ids.length} 个人共 <b class="gold">${fmt(pot)}</b> 金币${fr.length&&Number(each)>0?`，砍光触手的 ${fr.length} 人每人 +${fmt(each)}`:''}`,'bad');bigWord(ids.length?'🐙 章鱼吃掉金币了！':'🐙 章鱼逃走了！');
+          SC?.krakenGrab({rows:ids.map(id=>rows.get(id)).filter(Boolean),to:fr.map(id=>rows.get(id)).filter(Boolean)});}
+        break;}
       case 'giant':G.sfx.big();addFeed(`🏴‍☠️ <b>巨型宝箱打开了！</b> ${f.by} 个人分到 <b class="gold">${fmt(w[0])}</b> 金币`,'gold');bigWord('巨型宝箱打开了！');confetti();SC?.giantOpen();break;
       case 'giantfail':G.sfx.lose();SC?.giantSink();addFeed(`🏴‍☠️ 巨型宝箱沉下去了（${w[0]}/${w[1]}）`,'');break;
-      case 'tax':{const tops=String(f.by).split(',').map(who).join('、'),[pot,each]=w;G.sfx.tax();addFeed(`⚓ 海盗收税：${tops} 交出 <b class="gold">${fmt(pot)}</b>，最后${['','一','两','三','四','五'][String(w[2]||'').split(',').filter(Boolean).length]||'几'}名每人 +${fmt(each)}`,'');bigWord('⚓ 海盗收税！');
-        const el=id=>rows.get(id);SC?.krakenGrab({rows:String(f.by).split(',').map(el).filter(Boolean),to:String(w[2]||'').split(',').map(el).filter(Boolean)});break;}
       case 'hide':G.sfx.hide();bigWord('最后 60 秒 · 全部是秘密 ❓');break;
       case 'noswap':addFeed('⏳ 最后 30 秒：不能再交换','');break;
     }
@@ -252,21 +260,27 @@
     if(g.ph==='play'){const sec=Math.ceil(left/1000);if(sec<=10&&sec>0&&sec!==lastTick){lastTick=sec;G.sfx[sec<=3?'tock':'tick']();}}
     // events: a countdown, then the event itself
     const e=g.ev,eb=$('#eventBig');let big='';
+    PA?.battle?.(!!(e&&e.k==='tax'&&!e.done&&g.ph==='play'));   // the war drums while the kraken fights
     const golden=!!(e&&e.k==='gold'&&g.ct>=e.t0&&g.ct<e.t1&&ph==='play');document.body.classList.toggle('golden',golden);
     SC?.gold(golden);SC?.fog((g.ph==='play'||g.ph==='pause')&&left<=C.HIDE);
     if(g.ph==='end'||g.ph==='lobby')SC?.clear();
     if(e&&ph==='play'){const E=EVS[e.k];
       // 2026-12-06: a wooden sign on ropes swings down; the number slams in each second
       if(g.ct<e.t0){const wood=A.opt?.('wood-sign');
-        big=`<div class="ev-sign big-sign ev-${e.k}${wood?' pic':''}"${wood?` style="background-image:url('${wood}')"`:''}><span class="sg-art">${A.evIcon(e.k)||E.ico}</span><div><b>${E.name}</b><small>${e.k==='tax'?G.taxTip(e.n):E.tip}</small></div><em data-n="${Math.ceil((e.t0-g.ct)/1000)}">${Math.ceil((e.t0-g.ct)/1000)}</em></div>`;}
+        big=`<div class="ev-sign big-sign ev-${e.k}${wood?' pic':''}"${wood?` style="background-image:url('${wood}')"`:''}><span class="sg-art">${A.evIcon(e.k)||E.ico}</span><div><b>${E.name}</b><small>${E.tip}</small></div><em data-n="${Math.ceil((e.t0-g.ct)/1000)}">${Math.ceil((e.t0-g.ct)/1000)}</em></div>`;}
       // the giant chest: a padlock held by a chain, one link breaks for every right answer
       else if(e.k==='giant'&&!e.done){const lock=A.opt?.('padlock'),link=A.opt?.('chain-link'),fresh=e.got!==lastGot;lastGot=e.got;
         const links=Array.from({length:e.n},(_,j)=>`<i class="lk${j%2?' v':''}${j<e.got?' br':''}${fresh&&j===e.got-1?' new':''}"${link?` style="background-image:url('${link}')"`:''}></i>`).join('');
         big=`<div class="giant-lock"><span class="gl-chest">${A.evIcon('giant')}</span><div class="gl-mid"><b>巨型宝箱 <small>全班一起答对</small></b><div class="chain${link?' pic':''}${e.n>24?' tight':''}">${links}</div></div>
-          <span class="gl-lock">${lock?`<img src="${lock}" alt="">`:PADLOCK}<em>${Math.max(0,e.n-e.got)}</em></span><span class="gl-time">${Math.max(0,Math.ceil((e.t1-g.ct)/1000))}<small>秒</small></span></div>`;}}
+          <span class="gl-lock">${lock?`<img src="${lock}" alt="">`:PADLOCK}<em>${Math.max(0,e.n-e.got)}</em></span><span class="gl-time">${Math.max(0,Math.ceil((e.t1-g.ct)/1000))}<small>秒</small></span></div>`;}
+      // 章鱼来袭: the kraken's life = the arms still holding someone
+      else if(e.k==='tax'&&!e.done){const hp=e.n?(e.n-e.got)/e.n:0,held=[...e.grip.values()].filter(n=>n>0).length;
+        big=`<div class="kr-hud${hp<0.3?' low':''}"><span class="kh-ico"><img src="img/kraken-eye.png" alt="🐙" onerror="this.replaceWith('🐙')"></span><div class="kh-mid"><b>章鱼来袭 <small>答对题目砍触手！</small></b>
+          <div class="kh-hp"><i style="width:${(hp*100).toFixed(1)}%"></i><span>触手 ${e.n-e.got} / ${e.n}</span></div><small class="kh-held">还有 ${held} 个人被缠住</small></div>
+          <span class="gl-time">${Math.max(0,Math.ceil((e.t1-g.ct)/1000))}<small>秒</small></span></div>`;}}
     // only the first draw of an intro / the giant chest pops in (the seconds change every second)
     const bk=big?(g.ct<e.t0?'i':'g')+e.k+e.t0:'';if(big&&bk===eb.dataset.k)big=big.replace(/^<div class="/,'<div class="still ');
-    if(eb.dataset.h!==big){eb.dataset.h=big;eb.dataset.k=bk;eb.innerHTML=big;eb.classList.toggle('hidden',!big);eb.classList.toggle('side',!!(e&&e.k==='giant'&&g.ct>=e.t0));}
+    if(eb.dataset.h!==big){eb.dataset.h=big;eb.dataset.k=bk;eb.innerHTML=big;eb.classList.toggle('hidden',!big);eb.classList.toggle('side',!!(e&&(e.k==='giant'||e.k==='tax')&&g.ct>=e.t0));}
     let show='';
     if(ph==='play'&&e&&e.k==='gold'&&g.ct>=e.t0&&g.ct<e.t1)show=`<span class="bn-art">${A.evIcon('gold')}</span><b>黄金时间</b> 所有宝箱金币 ×2 <em class="bn-n">${Math.ceil((e.t1-g.ct)/1000)}</em>`;
     else if(ph==='play'&&left<=C.HIDE)show=`<b>最后 ${Math.ceil(left/1000)} 秒</b> 全部是秘密 ❓${left<=C.NOSWAP?' · 不能交换':''}`;

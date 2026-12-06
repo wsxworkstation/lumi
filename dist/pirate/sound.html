@@ -42,7 +42,7 @@
     const PA=window.PirateAudio,$=s=>document.querySelector(s);PA.setup({key:'lumi-pirate-listen',music:0.4});
     const wish={};
     const GROUPS={
-      ev:{kraken:['章鱼出现','海盗收税'],squeeze:['触手勒紧','收税那一刻'],tax:['金币被收走',''],rise:['巨型宝箱升起',''],splash:['巨型宝箱沉下去','没打开'],big:['巨型宝箱打开／大奖',''],
+      ev:{kraken:['章鱼出现','章鱼来袭'],roar:['章鱼吼叫','打仗时每几秒一次'],chop:['砍断触手','答对一题'],krwin:['打败章鱼',''],kreat:['章鱼吃掉金币','时间到还被缠住'],squeeze:['触手勒紧','章鱼吃金币时'],rise:['巨型宝箱升起',''],splash:['巨型宝箱沉下去','没打开'],big:['巨型宝箱打开／大奖',''],
           thunder:['打雷','最后 60 秒的闪电'],hide:['最后 60 秒开始',''],event:['突发事件预告','']},
       fight:{alarm:['有人来偷你','手机'],stolen:['被偷了','手机'],steal:['偷到了',''],block:['挡住了',''],sneak:['挑人偷','手机'],trap:['陷阱夹住',''],revenge:['报仇',''],swap:['交换','']},
       play:{right:['答对',''],wrong:['答错',''],chest:['开宝箱',''],coin:['拿到金币',''],lose:['亏钱',''],empty:['空箱',''],card:['特别的卡',''],tap:['按钮','']},
@@ -59,6 +59,8 @@
       setTimeout(()=>{const old={...PA.PICK};PA.PICK.music=name==='fast'?(wish.music|0):v;if(name==='fast')PA.PICK.fast=v;PA.mode='all';PA.music(name);Object.assign(PA.PICK,old);mark(b,true);
         stopT=setTimeout(()=>{PA.music(null);mark(b,false);},45000);},700);}
     row($('#music'),'music','平常','点一下听 45 秒，再点停止',(v,b)=>playMusic('main',v,b));
+    {const d=document.createElement('div');d.className='item';d.innerHTML='<div><b>章鱼来袭：打仗鼓声</b><small>章鱼来袭那 25 秒（老师和学生都有）。点一下听 15 秒</small></div><div class="vers"><button>播放</button></div>';
+      const b=d.querySelector('button');b.onclick=()=>{PA.unlock();PA.mode='all';PA.battle(false);if(playingBtn===b){mark(b,false);return;}PA.battle(true);mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{PA.battle(false);mark(b,false);},15000);};$('#music').appendChild(d);}
     row($('#music'),'fast','最后 60 秒','「程序」＝上面选的那首，稍微神秘一点（还是温和）',(v,b)=>playMusic('fast',v,b));
     for(const g in GROUPS)for(const k in GROUPS[g])if(PA.versions(k))row($('#'+g),k,GROUPS[g][k][0],GROUPS[g][k][1],(v)=>{PA.mode='all';PA.play(k,v);});
     function paint(){

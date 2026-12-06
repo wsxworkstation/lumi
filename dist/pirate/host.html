@@ -49,7 +49,7 @@
           <li>以前答错、现在订正答对的题，只有 2 个宝箱可以选（平常 3 个）：<b>第一次就答对最划算</b>。</li>
           <li><b>偷别人</b>（手上 20%，第一名有悬赏 30%）或<b>交换金币</b>（只能和手上比你多的人换；没人比你多就变成偷）时，对方手机会跳出一个几秒的小游戏（记密码、按顺序点、找不同、滑方向），<b>做到就挡住</b>，第一名的比较难。被偷的人 30 秒内可以按「报仇」<b>偷回两倍</b>。</li>
           <li><b>保险箱</b>：手上一半金币锁起来，谁都偷不走、换不走。<b>陷阱</b>：下一个来偷你的人反被你偷 25%。</li>
-          <li>大约每分钟一个事件，三种轮流来（每局都会看到）：✨ <b>黄金时间</b>（15 秒金币 ×2）、🏴‍☠️ <b>巨型宝箱</b>（全班一起答对够多题就打开，答对的人都分到）、🐙 <b>海盗收税</b>（大章鱼来收税：6 人以上前三名交 10% 给最后五名；3–5 人第一名交给最后两名）。</li>
+          <li>大约每分钟一个事件，三种轮流来（每局都会看到）：✨ <b>黄金时间</b>（15 秒金币 ×2）、🏴‍☠️ <b>巨型宝箱</b>（全班一起答对够多题就打开，答对的人都分到）、🐙 <b>章鱼来袭</b>（25 秒：每个人被 3 根触手缠住，答对一题砍一根，每砍一根有金币；全班砍光就打败章鱼、每人有奖；时间到还被缠住的，每根触手吃掉 5% 金币，分给已经砍光的人）。</li>
           <li><b>最后 60 秒全部变秘密（问号）</b>，最后 30 秒不能交换。时间到，大屏幕一个一个揭晓，<b>金币最多的人赢</b>（手上＋保险箱）。</li>
         </ol>
       </section>
@@ -70,7 +70,7 @@
     <div class="bar">
       <div class="bar-left"><div class="clock" id="clock"></div><div class="phase" id="phase"></div></div>
       <div class="bar-mid" id="tally"></div>
-      <div class="ctrl"><span class="rate" id="rate"></span><span class="try" id="try" title="马上来一个突发事件（学生手机也会看到）"><small>试看</small><button class="btn" data-ev="tax" title="海盗收税（大章鱼）">🐙</button><button class="btn" data-ev="giant" title="巨型宝箱">🏴‍☠️</button><button class="btn" data-ev="gold" title="黄金时间">✨</button></span><button class="btn" id="hsound" data-quiet></button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
+      <div class="ctrl"><span class="rate" id="rate"></span><span class="try" id="try" title="马上来一个突发事件（学生手机也会看到）"><small>试看</small><button class="btn" data-ev="tax" title="章鱼来袭">🐙</button><button class="btn" data-ev="giant" title="巨型宝箱">🏴‍☠️</button><button class="btn" data-ev="gold" title="黄金时间">✨</button></span><button class="btn" id="hsound" data-quiet></button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
     </div>
     <div class="stage-body">
       <section class="board-wrap"><h2 class="board-title">金币排行 <small>LEADERBOARD</small></h2><div id="board"></div></section>

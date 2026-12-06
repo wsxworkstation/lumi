@@ -26,7 +26,7 @@
   }
   const sfxOn=()=>mode!=='off';
   const musicOn=()=>!phone&&mode==='all';
-  function applyMode(){if(!ctx)return;musicBus.gain.value=musicOn()?musicLevel*MUSIC_K:0;if(!musicOn())stopMusic();}
+  function applyMode(){if(!ctx)return;musicBus.gain.value=musicOn()?musicLevel*MUSIC_K*(bt?0.25:1):0;if(!musicOn())stopMusic();if(!sfxOn())battle(false);}
 
   /* ── building blocks. o.bus: {dry, wet}; o.w: how much goes to the reverb ── */
   function env(p,t,d,v,a,hold){p.setValueAtTime(0.0001,t);if(a>0.04)p.linearRampToValueAtTime(v,t+a);else p.exponentialRampToValueAtTime(v,t+a);
@@ -123,6 +123,16 @@
     // the events' big moments (scenes.js)
     kraken:[t=>{growl(t,2.6,38,0.38);tone(N(24),t,2.8,{type:'sine',v:0.4,a:0.4,hold:1.2,f2:N(21),w:0.3});bubbles(t+0.4,14,2,180,450,0.09,1);stinger(t+1.6,0.18,1.6);},
             t=>{const f=rand(55,65);tone(f,t,3.2,{type:'sawtooth',v:0.25,a:0.5,hold:1,pts:[[1.2,f*1.9],[2.2,f*1.3],[3.2,f*0.9]],vib:[4,3],q:600,w:0.6});creak(t+0.3,1.6,0.12,16,30);boom(t+0.1,0.45,60,25,1.6);}],
+    // 章鱼来袭 (2026-12-06): cutting an arm (a blade, a wet thwack, a splash), the kraken beaten (brass + a dying roar),
+    // the kraken eating gold (a gulp), and its roar now and then while it fights
+    chop:[t=>{noise(t,0.16,{v:0.32,type:'highpass',f:1800,f2:7500,a:0.01,w:0.2});metal(t+0.11,N(88),0.06,0.5,0.2);
+        noise(t+0.12,0.22,{v:0.4,f:420,Q:1.5,type:'bandpass',f2:180,w:0.2});tone(120,t+0.12,0.2,{type:'sine',v:0.45,f2:45});splash(t+0.2,0.16);}],
+    krwin:[t=>{growl(t,1.6,44,0.3);tone(N(31),t,1.8,{type:'sine',v:0.3,f2:N(19),w:0.3});bubbles(t+0.4,16,1.4,900,180,0.09,-1);
+        [[62,0.9],[66,0.9],[69,0.9],[74,1.2],[78,1.2],[81,1.2]].forEach(([n,d],i)=>tone(N(n),t+0.8+(i>2?0.32:0),d+0.8,{type:'sawtooth',v:0.07,a:0.02,hold:0.5,q:2400,w:0.45}));
+        boom(t+0.8,0.6,100,40,1);boom(t+1.12,0.6,100,40,1.2);for(let i=0;i<8;i++)coinDing(t+1.2+i*0.06,0.1,1760+i*80);}],
+    kreat:[t=>{growl(t,1.1,40,0.34);tone(160,t+0.5,0.45,{type:'sine',v:0.5,f2:55,w:0.3});noise(t+0.5,0.4,{v:0.3,type:'lowpass',f:700,f2:120,w:0.3});
+        bubbles(t+0.8,10,0.8,500,140,0.09,-1);stinger(t,0.14,1.2);}],
+    roar:[t=>{growl(t,1.5,rand(34,44),0.3,0.5);tone(N(26),t,1.6,{type:'sine',v:0.3,a:0.2,f2:N(21),w:0.4});noise(t,1.2,{v:0.1,type:'lowpass',f:300,a:0.3,w:0.5});}],
     squeeze:[t=>{noise(t,0.8,{v:0.3,f:300,fpts:[[0.2,900],[0.4,250],[0.6,800],[0.8,200]],Q:3,w:0.2});crack(t+0.45,0.35);creak(t,0.7,0.1,30,18);},
              t=>{creak(t,1,0.16,14,40);[0.5,0.62,0.7].forEach(d=>crack(t+d,0.28));tone(N(31),t,0.9,{type:'sawtooth',v:0.15,q:300,w:0.3});}],
     rise:[t=>{bubbles(t,22,2.4,150,900,0.1,1);for(let i=0;i<7;i++)metal(t+0.3+i*0.28+rand(0,0.08),rand(500,800),0.05,0.4,0.3);riser(t+0.3,2.2,0.12);},
@@ -217,10 +227,32 @@
     mus.timer=setInterval(schedule,100);schedule();
   }
 
+  /* ── 章鱼来袭: war drums (taiko), a driving low string ostinato, horror brass stabs and screeching strings, on the effects
+     bus (so the phones hear it too, quieter); the gentle music ducks under it ── */
+  let bt=null;const BSTEP=60/132/2;
+  const OST=[0,0,12,0,1,0,3,1,0,0,12,0,1,3,6,1];   // D phrygian, eighths
+  function taiko(t,v,f=78){tone(f,t,0.5,{type:'sine',v,f2:f*0.55,w:0.35,bus:bt.B});noise(t,0.22,{v:v*0.5,type:'lowpass',f:420,f2:120,w:0.3,bus:bt.B});noise(t,0.03,{v:v*0.25,type:'highpass',f:2500,bus:bt.B});}
+  function bstep(i,t){const pos=i%16,bar=Math.floor(i/16),B=bt.B,v=bt.v;
+    if([0,3,6,8,12].includes(pos))taiko(t,0.5*v,pos===0?70:84);
+    if(pos===10||pos===14)taiko(t,0.28*v,96);if(pos===15&&bar%2===1){taiko(t,0.25*v,100);taiko(t+BSTEP/2,0.32*v,92);}
+    if(pos%2===1)noise(t,0.05,{v:0.05*v,type:'highpass',f:5000,bus:B});   // a rim click between
+    const n=38+OST[pos]+(bar%4===3?-2:0);
+    tone(N(n),t,BSTEP*0.9,{type:'sawtooth',v:0.13*v,a:0.008,q:850,w:0.2,bus:B});tone(N(n+12),t,BSTEP*0.8,{type:'sawtooth',v:0.05*v,a:0.008,q:1400,w:0.2,bus:B});
+    if(pos===0&&bar%2===0)[50,51,57,62].forEach(m=>tone(N(m),t,0.55,{type:'sawtooth',v:0.06*v,a:0.01,q:1800,w:0.45,bus:B}));   // the brass stab
+    if(pos===8&&bar%4===2)[81,82,87].forEach(m=>tone(N(m),t,BSTEP*7,{type:'sawtooth',v:0.025*v,a:BSTEP*3,q:4000,pts:[[BSTEP*7,N(m)*0.89]],w:0.6,bus:B,pan:rand(-0.6,0.6)}));   // screeching strings
+    if(pos===0&&bar%4===0)tone(N(26),t,BSTEP*16,{type:'sine',v:0.18*v,a:0.4,hold:BSTEP*12,w:0.3,bus:B});}   // the deep drone
+  function bsched(){if(!bt)return;while(bt.next<ctx.currentTime+0.35){bstep(bt.i,bt.next);bt.next+=BSTEP;bt.i++;}}
+  function battle(on){
+    if(on&&!bt){if(!ctx||!sfxOn())return;const g=ctx.createGain(),wg=ctx.createGain();g.gain.value=0.0001;g.gain.setTargetAtTime(1,ctx.currentTime,0.3);
+      g.connect(S.dry);wg.connect(S.wet);g.connect(wg);bt={B:{dry:g,wet:wg},g,wg,v:phone?0.55:1,i:0,next:ctx.currentTime+0.1};bt.timer=setInterval(bsched,90);bsched();
+      if(musicBus)musicBus.gain.setTargetAtTime(musicOn()?musicLevel*MUSIC_K*0.25:0,ctx.currentTime,0.4);}
+    else if(!on&&bt){const b=bt;bt=null;clearInterval(b.timer);b.g.gain.setTargetAtTime(0.0001,ctx.currentTime,0.5);setTimeout(()=>{b.g.disconnect();b.wg.disconnect();},3000);
+      if(musicBus)musicBus.gain.setTargetAtTime(musicOn()?musicLevel*MUSIC_K:0,ctx.currentTime,1);}}
+
   const api={
     setup(o={}){key=o.key||key;phone=!!o.phone;if(o.music!=null)musicLevel=o.music;const v=store(key);
       mode=phone?(v==='off'?'off':'on'):(['all','sfx','off'].includes(v)?v:'all');},
-    unlock,sfx,music,PICK,STYLES,
+    unlock,sfx,music,battle,PICK,STYLES,
     // the listening page
     play(name,v=0){unlock();if(!ctx)return;const o=opts(name)[v];if(!o)return;const go=()=>{if(o.file&&!bufs.has(o.file))load(o.file).then(()=>run(o,name));else run(o,name);};ctx.state==='running'?go():ctx.resume().then(go);},
     options:name=>opts(name).map(o=>o.label),versions:name=>opts(name).length,
