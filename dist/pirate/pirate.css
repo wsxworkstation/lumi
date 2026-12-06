@@ -168,10 +168,10 @@ body.phone.playing{overflow:hidden}
 .trow .bag{font-size:22px;font-weight:400;line-height:1}.trow .bag.b0{font-size:18px;opacity:.8}.trow .bag.q{font-size:24px;animation:qwob 1.6s infinite}
 
 /* being attacked: a red alarm over everything */
-.def-box{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:12px;background:radial-gradient(ellipse at 50% 55%,rgba(60,10,20,.18) 35%,rgba(190,15,35,.72));animation:alarm .7s infinite alternate}
+.def-box{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:12px;background:radial-gradient(ellipse at 50% 55%,rgba(25,20,50,.62) 35%,rgba(190,15,35,.85));-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);animation:alarm .7s infinite alternate}
 @keyframes alarm{to{box-shadow:inset 0 0 70px 18px rgba(255,40,60,.75)}}
 .def-box.late{animation-duration:.25s}
-.def-box.won{animation:none;background:radial-gradient(ellipse at 50% 55%,rgba(10,60,30,.1) 35%,rgba(30,160,80,.55))}
+.def-box.won{animation:none;background:radial-gradient(ellipse at 50% 55%,rgba(10,50,40,.6) 35%,rgba(30,160,80,.8))}
 .def-box.lost{animation:none}
 .def-card{width:min(480px,100%);max-height:100%;overflow:auto}
 .def-head{margin:0 0 10px;padding:12px 14px;border-radius:18px;background:#ff3b4e;text-align:center;box-shadow:0 5px 0 #a3101f;animation:pop .35s}
@@ -546,7 +546,7 @@ body.sc-rough .stage-body,body.sc-rough #play{animation:rough 1.6s ease-in-out i
 .def-box.won .fuse-spark,.def-box.lost .fuse-spark{display:none}
 .mini.parch{padding:14px 14px 16px;border:3px solid #b98a4a;border-radius:18px;background:radial-gradient(ellipse at 50% 45%,#fdf3d6 50%,#efd49c) center/100% 100% no-repeat;
   box-shadow:inset 0 0 30px rgba(140,90,30,.35),0 8px 0 #8d5a22,0 14px 28px rgba(0,0,0,.35)}
-.mini.parch.pic{border:0;box-shadow:0 14px 28px rgba(0,0,0,.3);padding:22px 20px 24px}
+.mini.parch.pic{border:0;border-radius:0;background-color:transparent;box-shadow:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.35));padding:26px 24px 28px}
 .mini-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;margin:0 0 10px;white-space:nowrap}
 .mini-title .mini-ico{width:38px;height:38px;display:grid;place-items:center}.mini-ico svg,.mini-ico img{width:100%;height:100%}
 .mini-title b{font:900 24px var(--read);color:#5a2d00}.mini-title small{font:700 13px var(--num);color:#8a6a48;letter-spacing:.04em}
@@ -581,6 +581,8 @@ body.sc-rough .stage-body,body.sc-rough #play{animation:rough 1.6s ease-in-out i
 .ev-sign em{font-style:normal}
 .phone-sign{position:absolute;left:12px;right:12px;top:58px;z-index:29;padding:12px 14px}
 .phone-sign .ev-img{width:64px;height:64px}.phone-sign em{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:99px;background:rgba(0,0,0,.3);font:700 14px var(--read)}
+.phone-sign.pic{padding:34px 34px 22px;top:52px}.phone-sign.pic b{font-size:26px}
+.big-sign.pic{padding:40px 60px 34px 50px}
 .phone-sign.up{transition:transform .6s ease-in;transform:translateY(-160%)}
 .big-sign{padding:26px 46px 26px 34px;min-width:min(760px,80vw)}
 .big-sign .ev-img{width:150px;height:150px}.big-sign b{font-size:64px}.big-sign small{font-size:24px;margin-top:4px}
