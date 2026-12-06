@@ -471,7 +471,7 @@ $$;
 create or replace function public.lumi_run_buy(p_student text, p_skin int)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  prices int[] := array[0,0,80,150,220,320,450,600,850,1500];
+  prices int[] := array[0,0,80,150,220,320,450,600,850,1500,120,260,380,520,780,1050,180,300,390,500,620,740,850,980,1150,1350,1800,2200,2600,3000,3500,4100,4700,5400,6200,7200];
   w public.lumi_run_wallet;
   price int;
 begin

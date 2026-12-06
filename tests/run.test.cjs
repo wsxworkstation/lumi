@@ -152,7 +152,11 @@ function fakeCtx(){
   return ctx;
 }
 test('smooth neon drawings: every skin in every pose, every thing on the road, the boulder and coins; the shop prices match the cloud', () => {
-  assert.equal(A.SKINS.length,10);
+  assert.equal(A.SKINS.length,36);
+  assert.deepEqual(A.SKINS.map(k=>k.id),A.SKINS.map((_,i)=>i),'skin IDs are stable array indexes');
+  const legendary=A.SKINS.filter(k=>k.legendary);
+  assert.equal(legendary.length,10);
+  assert.ok(Math.min(...legendary.map(k=>k.price))>Math.max(...A.SKINS.filter(k=>!k.legendary).map(k=>k.price)));
   for(const k of A.SKINS)for(const pose of ['run','jump','fall','slide','flat'])for(const ph of [0,1,2.5,4]){
     const g=fakeCtx();A.runner(g,k.id,{x:100,y:200,k:60,pose,ph,lean:ph>2?0.7:-0.5,t:ph*500});
     assert.ok(g.st.calls>40,`skin ${k.id} ${pose} draws a body`);assert.equal(g.st.bad,0,`skin ${k.id} ${pose}: no NaN`);
@@ -168,6 +172,27 @@ test('smooth neon drawings: every skin in every pose, every thing on the road, t
   assert.deepEqual(A.SKINS.filter(k=>k.price===0).map(k=>k.id),[0,1],'the two free skins are the default wallet');
   for(const f of ['lumi_quiz_check','lumi_run_wallet','lumi_run_finish','lumi_run_board','lumi_run_buy'])
     assert.ok(new RegExp(`grant execute on function public\\.${f}\\(`).test(sql),f+' is callable by students');
+});
+
+test('rear-view atlas selects the right frame in each pose and ignores an invalid sheet', () => {
+  const isolated={module:{exports:{}}};
+  require('node:vm').runInNewContext(fs.readFileSync(path.join(root,'dist/run/art.js'),'utf8'),isolated);
+  const art=isolated.module.exports;
+  const sheet={width:432,height:384};
+  assert.equal(art.setRunnerSheet(0,{width:432,height:192}),false);
+  assert.equal(art.setRunnerSheet(99,sheet),false);
+  assert.equal(art.setRunnerSheet(0,sheet),true);
+  for(const [pose,phase,x,y] of [
+    ['run',0,144,0],['run',Math.PI/2,0,0],['run',3*Math.PI/2,288,0],
+    ['jump',0,0,192],['fall',0,144,192],['slide',0,288,192],['flat',0,0,0],
+  ]){
+    const calls=[];
+    const g=fakeCtx();
+    g.drawImage=(...args)=>calls.push(args);
+    art.runner(g,0,{x:100,y:200,k:60,pose,ph:phase});
+    assert.equal(calls.length,1,pose);
+    assert.deepEqual(calls[0].slice(0,5),[sheet,x,y,144,192],pose);
+  }
 });
 
 test('the page: loads the zoom guard first, is stamped on deploy, and the practice list links to it', () => {
