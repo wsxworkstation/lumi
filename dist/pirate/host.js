@@ -201,6 +201,8 @@
       el.querySelector('.atk-bar b').style.width=left*100+'%';const s=String(Math.ceil(left*T/1000)),em=el.querySelector('em');if(em.textContent!==s)em.textContent=s;}
     for(const el of [...box.children])if(!keep.has(el.dataset.k))el.remove();
   }
+  let lastGot=-1;
+  const PADLOCK='<svg viewBox="0 0 64 72" aria-hidden="true"><path d="M16 32V22a16 16 0 0 1 32 0v10" fill="none" stroke="#6b7480" stroke-width="8"/><rect x="6" y="30" width="52" height="38" rx="8" fill="#e0a92a" stroke="#7a4a08" stroke-width="3"/><rect x="10" y="34" width="44" height="8" rx="4" fill="#fff" opacity=".25"/></svg>';
   const EVS={gold:{ico:'✨',name:'黄金时间',tip:'15 秒内所有宝箱金币 ×2！'},giant:{ico:'🏴‍☠️',name:'巨型宝箱',tip:'全班一起答对题目，打开就大家分宝藏！'},tax:{ico:'⚓',name:'海盗收税',tip:'前三名交 10% 给最后五名'}};
   function onFx(f){
     const w=String(f.w).split('|');
@@ -251,13 +253,19 @@
     SC?.gold(golden);SC?.fog((g.ph==='play'||g.ph==='pause')&&left<=C.HIDE);
     if(g.ph==='end'||g.ph==='lobby')SC?.clear();
     if(e&&ph==='play'){const E=EVS[e.k];
-      if(g.ct<e.t0)big=`<div class="ev-intro"><i>${A.evIcon(e.k)||E.ico}</i><b>${E.name}</b><em>${Math.ceil((e.t0-g.ct)/1000)}</em><small>${E.tip}</small></div>`;
-      else if(e.k==='giant'&&!e.done)big=`<div class="giant">${A.evIcon('giant')}<b>巨型宝箱</b><span class="gbar"><i style="width:${Math.min(100,e.got/e.n*100)}%"></i></span><em>全班答对 ${e.got} / ${e.n} · ${Math.max(0,Math.ceil((e.t1-g.ct)/1000))} 秒</em></div>`;}
+      // 2026-12-06: a wooden sign on ropes swings down; the number slams in each second
+      if(g.ct<e.t0){const wood=A.opt?.('wood-sign');
+        big=`<div class="ev-sign big-sign ev-${e.k}${wood?' pic':''}"${wood?` style="background-image:url('${wood}')"`:''}><span class="sg-art">${A.evIcon(e.k)||E.ico}</span><div><b>${E.name}</b><small>${E.tip}</small></div><em data-n="${Math.ceil((e.t0-g.ct)/1000)}">${Math.ceil((e.t0-g.ct)/1000)}</em></div>`;}
+      // the giant chest: a padlock held by a chain, one link breaks for every right answer
+      else if(e.k==='giant'&&!e.done){const lock=A.opt?.('padlock'),link=A.opt?.('chain-link'),fresh=e.got!==lastGot;lastGot=e.got;
+        const links=Array.from({length:e.n},(_,j)=>`<i class="lk${j%2?' v':''}${j<e.got?' br':''}${fresh&&j===e.got-1?' new':''}"${link?` style="background-image:url('${link}')"`:''}></i>`).join('');
+        big=`<div class="giant-lock"><span class="gl-chest">${A.evIcon('giant')}</span><div class="gl-mid"><b>巨型宝箱 <small>全班一起答对</small></b><div class="chain${link?' pic':''}${e.n>24?' tight':''}">${links}</div></div>
+          <span class="gl-lock">${lock?`<img src="${lock}" alt="">`:PADLOCK}<em>${Math.max(0,e.n-e.got)}</em></span><span class="gl-time">${Math.max(0,Math.ceil((e.t1-g.ct)/1000))}<small>秒</small></span></div>`;}}
     // only the first draw of an intro / the giant chest pops in (the seconds change every second)
     const bk=big?(g.ct<e.t0?'i':'g')+e.k+e.t0:'';if(big&&bk===eb.dataset.k)big=big.replace(/^<div class="/,'<div class="still ');
     if(eb.dataset.h!==big){eb.dataset.h=big;eb.dataset.k=bk;eb.innerHTML=big;eb.classList.toggle('hidden',!big);eb.classList.toggle('side',!!(e&&e.k==='giant'&&g.ct>=e.t0));}
     let show='';
-    if(ph==='play'&&e&&e.k==='gold'&&g.ct>=e.t0&&g.ct<e.t1)show=`<b>✨ 黄金时间</b> 所有宝箱金币 ×2 · ${Math.ceil((e.t1-g.ct)/1000)}`;
+    if(ph==='play'&&e&&e.k==='gold'&&g.ct>=e.t0&&g.ct<e.t1)show=`<span class="bn-art">${A.evIcon('gold')}</span><b>黄金时间</b> 所有宝箱金币 ×2 <em class="bn-n">${Math.ceil((e.t1-g.ct)/1000)}</em>`;
     else if(ph==='play'&&left<=C.HIDE)show=`<b>最后 ${Math.ceil(left/1000)} 秒</b> 全部是秘密 ❓${left<=C.NOSWAP?' · 不能交换':''}`;
     setHtml($('#banner'),show);$('#banner').classList.toggle('hidden',!show);
     const c3=$('#count3');

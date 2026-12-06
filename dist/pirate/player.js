@@ -300,15 +300,23 @@
     const M=G.MINI[d.g];if(!M)return;
     dg={...G.miniGame(d.g,d.s,d.h),id:d.id};dEnd=now()+dg.T;
     const who=S.p.find(p=>p.id===d.by);
-    box.innerHTML=`<div class="def-card"><div class="def-head"><b>⚠️ ${esc(who?.name||'有人')} ${d.k==='swap'?'要和你交换金币！':'要偷你的金币！'}</b>
-      <span>挡住他：<strong>${M.zh}</strong> ${M.en}${d.h?' · 👑 第一名，难一点':''} <em id="defN"></em></span><div class="def-bar"><i id="defBar"></i></div></div>
-      <div class="mini mini-${d.g}" id="mini"></div></div>`;
+    // 2026-12-06: a pirate flag says who is coming, a burning fuse is the time, the little game sits on parchment
+    const flag=A.opt?.('skull-flag'),parch=A.opt?.('parchment'),fuse=A.opt?.('fuse'),spark=A.opt?.('fuse-spark');
+    box.innerHTML=`<div class="def-card">
+      <div class="def-flag${flag?' pic':''}"${flag?` style="background-image:url('${flag}')"`:''}><span class="def-skull">${SKULL}</span>
+        <div class="def-who"><b>${esc(who?.name||'有人')}</b><small>${d.k==='swap'?'要和你交换金币！':'要偷你的金币！'}</small></div></div>
+      <div class="def-fuse"><span class="fuse-bomb">${BOMB}<em id="defN"></em></span>
+        <span class="fuse-rope"><i id="defBar"${fuse?` style="background-image:url('${fuse}')"`:''}></i><b class="fuse-spark" id="defSpark">${spark?`<img src="${spark}" alt="">`:''}</b></span></div>
+      <div class="mini parch mini-${d.g}${parch?' pic':''}"${parch?` style="background-image:url('${parch}')"`:''}>
+        <div class="mini-title"><span class="mini-ico">${MINI_ICO[d.g]()}</span><b>${M.zh}</b><small>${M.en}</small>${d.h?'<i class="hard">👑 第一名 难一点</i>':''}</div>
+        <div class="mini-body" id="mini"></div></div></div>`;
     box.classList.remove('hidden');G.sfx.alarm();buzz([200,80,200,80,200]);
     MINI_DRAW[d.g](dg,$('#mini'));tickDef();
   }
   function tickDef(){
     if(!dg||dDone)return;const left=Math.max(0,dEnd-now());
-    const bar=$('#defBar');if(bar)bar.style.width=left/dg.T*100+'%';
+    const pc=left/dg.T*100,bar=$('#defBar'),sp=$('#defSpark');if(bar)bar.style.width=pc+'%';if(sp)sp.style.left=pc+'%';
+    $('#defBox')?.classList.toggle('late',left<1200);
     const n=$('#defN');if(n)n.textContent=Math.ceil(left/1000);
     if(left<=0)endMini(null,false,'时间到！');
   }
@@ -317,10 +325,20 @@
   function endMini(v,ok,why){
     if(dDone||!dg)return;dDone=true;dDoneAt=now();
     const m={k:'def',d:dg.id,v};dSent={m,at:now()};send(m);
-    const el=$('#mini');if(el)el.insertAdjacentHTML('beforeend',`<div class="mini-done ${ok?'ok':'no'}"><b>${ok?'✓ 挡住了！':'✗ 没挡住…'}</b>${why?`<small>${why}</small>`:''}</div>`);
+    const el=$('#mini');if(el)el.insertAdjacentHTML('beforeend',`<div class="mini-done ${ok?'ok':'no'}"><span class="md-ico">${ok?A.shield():'💥'}</span><b>${ok?'挡住了！':'没挡住…'}</b>${why?`<small>${why}</small>`:''}</div>`);
+    $('#defBox')?.classList.add(ok?'won':'lost');
     if(ok){G.sfx.right();buzz(30);}else{G.sfx.wrong();buzz([90,50,90]);}
   }
   const ARROW=['↑','→','↓','←'];
+  const SKULL='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 50l48-36M8 14l48 36" stroke="#f3e6c8" stroke-width="7" stroke-linecap="round"/><circle cx="8" cy="50" r="5" fill="#f3e6c8"/><circle cx="56" cy="14" r="5" fill="#f3e6c8"/><circle cx="8" cy="14" r="5" fill="#f3e6c8"/><circle cx="56" cy="50" r="5" fill="#f3e6c8"/><path d="M32 8c-12 0-20 8-20 19 0 6 3 10 7 12v7h26v-7c4-2 7-6 7-12 0-11-8-19-20-19z" fill="#fff8e6" stroke="#1d1209" stroke-width="2.5"/><circle cx="24.5" cy="28" r="5.5" fill="#1d1209"/><circle cx="39.5" cy="28" r="5.5" fill="#1d1209"/><path d="M32 33l-3 6h6z" fill="#1d1209"/><path d="M25 46v-5M30 46v-5M35 46v-5M40 46v-5" stroke="#1d1209" stroke-width="2"/></svg>';
+  const BOMB='<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="28" r="17" fill="#2a2a33" stroke="#0d0d12" stroke-width="2"/><circle cx="16" cy="22" r="5" fill="#fff" opacity=".25"/><rect x="28" y="6" width="9" height="9" rx="2" transform="rotate(35 32 10)" fill="#55505e" stroke="#0d0d12" stroke-width="2"/></svg>';
+  // the little picture in each game's title
+  const MINI_ICO={
+    code:()=>{const u=A.opt?.('vault-dial');return u?`<img src="${u}" alt="">`:'<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#b9c2cc" stroke="#4a5360" stroke-width="3"/><circle cx="24" cy="24" r="12" fill="#e4e9ee" stroke="#4a5360" stroke-width="2.5"/>'+Array.from({length:12},(_,i)=>`<path d="M24 5v4" stroke="#4a5360" stroke-width="2" transform="rotate(${i*30} 24 24)"/>`).join('')+'<path d="M24 24l6-6" stroke="#c4142a" stroke-width="3" stroke-linecap="round"/></svg>';},
+    order:()=>A.coin(34),
+    odd:()=>miniChest(30),
+    swipe:()=>{const u=A.opt?.('compass');return u?`<img src="${u}" alt="">`:COMPASS;}};
+  const COMPASS='<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#f3e2b4" stroke="#8a5a12" stroke-width="3"/><path d="M24 5l4 19-4 19-4-19z" fill="#c4142a"/><path d="M5 24l19-4 19 4-19 4z" fill="#3b230f"/><circle cx="24" cy="24" r="3" fill="#ffd76a" stroke="#8a5a12"/></svg>';
   const miniChest=(h,dl=0)=>`<svg viewBox="0 0 60 50" aria-hidden="true"><path d="M5 22Q5 6 30 6Q55 6 55 22Z" fill="hsl(${h},70%,${42+dl}%)"/><rect x="5" y="20" width="50" height="26" rx="5" fill="hsl(${h},70%,${55+dl}%)"/><rect x="5" y="20" width="50" height="5" fill="rgba(0,0,0,.18)"/><rect x="25" y="19" width="10" height="13" rx="2" fill="#ffd76a" stroke="#8a5a12" stroke-width="1.5"/></svg>`;
   const MINI_DRAW={
     code(m,el){
@@ -337,7 +355,7 @@
     },
     order(m,el){let next=1;const tapped=[];
       const at=new Map(m.cells.map((c,j)=>[c,j+1]));
-      el.innerHTML=`<p class="mini-tip">照 1 → ${m.ans.length} 的顺序点金币</p><div class="coin-grid" style="--cols:${m.cols}">${Array.from({length:m.cols*m.rows},(_,c)=>at.has(c)?`<button class="mcoin" data-n="${at.get(c)}">${at.get(c)}</button>`:'<span></span>').join('')}</div>`;
+      el.innerHTML=`<p class="mini-tip">照 1 → ${m.ans.length} 的顺序点金币</p><div class="coin-grid" style="--cols:${m.cols}">${Array.from({length:m.cols*m.rows},(_,c)=>at.has(c)?`<button class="mcoin" data-n="${at.get(c)}">${A.coin(64)}<b>${at.get(c)}</b></button>`:'<span></span>').join('')}</div>`;
       el.querySelectorAll('.mcoin').forEach(b=>b.onclick=()=>{if(dDone)return;const n=Number(b.dataset.n);tapped.push(n);
         if(n!==next){b.classList.add('bad');endMini(tapped,false,`要先点 ${next}`);return;}
         b.classList.add('got');b.disabled=true;next++;if(next>m.ans.length)endMini(tapped,true);});
@@ -348,7 +366,7 @@
         b.classList.add(ok?'got':'bad');if(!ok)el.querySelector(`.ochest[data-j="${m.odd}"]`)?.classList.add('was');endMini(j,ok,ok?'':'是发亮的那个');});
     },
     swipe(m,el){let i=0;const done=[];
-      el.innerHTML=`<p class="mini-tip">照箭头滑 ${m.ans.length} 下</p><div class="arrows">${m.ans.map((a,j)=>`<b data-j="${j}">${ARROW[a]}</b>`).join('')}</div><div class="swipe-pad" id="pad"><span>在这里滑 Swipe here</span></div>`;
+      el.innerHTML=`<p class="mini-tip">照箭头滑 ${m.ans.length} 下</p><div class="arrows">${m.ans.map((a,j)=>`<b data-j="${j}">${ARROW[a]}</b>`).join('')}</div><div class="swipe-pad" id="pad">${A.opt?.('compass')?`<img class="pad-rose" src="${A.opt('compass')}" alt="">`:COMPASS.replace('<svg','<svg class="pad-rose"')}<span>在这里滑 Swipe here</span></div>`;
       const mark=()=>el.querySelectorAll('.arrows b').forEach((b,j)=>{b.classList.toggle('now',j===i);b.classList.toggle('got',j<i);});mark();
       const go=a=>{if(dDone)return;done.push(a);
         if(a!==m.ans[i]){el.querySelector(`.arrows b[data-j="${i}"]`)?.classList.add('bad');endMini(done,false,`要滑 ${ARROW[m.ans[i]]}`);return;}
@@ -377,12 +395,12 @@
     for(const f of s.fx){if(f.id<=lastFx)continue;const w=String(f.w).split('|');
       if(f.k==='steal'){const [vid,n,bo]=w;
         if(f.by===me_){G.sfx.steal();buzz([60,30,120]);burst(`偷到 +${fmt(n)}${bo==='1'?' 👑':''}`,'good','fx-steal');}
-        else if(vid===me_){closeDef();G.sfx.stolen();buzz([150,60,150]);burst(`被偷 −${fmt(n)}`,'bad');toast(`${nameOf(f.by)} 偷走你 ${fmt(n)} 金币！30 秒内可以报仇`,'bad');}}
+        else if(vid===me_){closeDef();G.sfx.stolen();buzz([150,60,150]);burst(`被偷 −${fmt(n)}`,'bad big');SC?.coinsFly([$('#hGold')],[],12);toast(`${nameOf(f.by)} 偷走你 ${fmt(n)} 金币！30 秒内可以报仇`,'bad');}}
       else if(f.k==='swap'){const [vid]=w;
         if(f.by===me_){G.sfx.swap();burst('交换成功！','good');}
         else if(vid===me_){closeDef();G.sfx.stolen();buzz([150,60,150]);toast(`${nameOf(f.by)} 和你交换了金币！`,'bad');}}
       else if(f.k==='block'){const [aid]=w;
-        if(f.by===me_){closeDef();G.sfx.block();buzz([40,30,40]);burst('挡住了！🛡️','good','fx-block');}
+        if(f.by===me_){closeDef();G.sfx.block();buzz([40,30,40]);}
         else if(aid===me_){G.sfx.empty();toast(`${nameOf(f.by)} 挡住了你的偷袭！`,'bad');}}
       else if(f.k==='trapped'){const [aid,n]=w;
         if(f.by===me_){G.sfx.trap();burst(`陷阱抓到 ${nameOf(aid)} +${fmt(n)}`,'good','fx-trap');}
@@ -392,7 +410,7 @@
         else if(tid===me_){G.sfx.stolen();buzz([150,60,150]);toast(`${nameOf(f.by)} 报仇！拿回 ${fmt(n)} 金币`,'bad');}}
       else if(f.k==='miss'&&f.by===me_)toast('那个人现在偷不到（保护中），机会没了','bad');
       else if(f.k==='safe'&&f.by===me_)toast(`锁进保险箱 ${fmt(f.w)} 🔒`,'good');
-      else if(f.k==='ev'){const E=EVN[f.w];if(E){G.sfx.event();toast(`${E[0]}：${E[1]}（3 秒后）`,'info');}
+      else if(f.k==='ev'){const E=EVN[f.w];if(E){G.sfx.event();evSign(f.w);}
         if(f.w==='tax'){SC?.krakenIn();buzz([200,80,200]);}else if(f.w==='giant')SC?.giantRise();}
       else if(f.k==='giant'){const mineS=String(w[1]||'').split(';').map(x=>/^(.*)~(\d+)~(\d+)$/.exec(x)).find(x=>x&&x[1]===me_);
         giantShow(true,mineS?{n:Number(mineS[2]),gold:Number(mineS[3])}:null,Number(f.by)||0);}
@@ -452,11 +470,19 @@
     if(b.dataset.h!==txt){b.dataset.h=txt;b.innerHTML=txt;}
     b.onclick=()=>{send({k:'rev'});b.classList.add('hidden');G.sfx.revenge();};
   }
+  /* An event coming: a wooden sign drops in on its ropes, swings, says what and when, then goes back up (2026-12-06:
+     instead of a bar and a box saying the same thing twice) */
+  let signEl=null;
+  function evSign(k){const E=EVN[k];if(!E)return;signEl?.remove();const wood=A.opt?.('wood-sign');
+    const el=document.createElement('div');el.className='ev-sign phone-sign ev-'+k+(wood?' pic':'');if(wood)el.style.backgroundImage=`url('${wood}')`;
+    el.innerHTML=`<span class="sg-art">${A.evIcon(k)}</span><div><b>${E[0].replace(/^\S+\s/,'')}</b><small>${E[1]}</small><em>3 秒后开始</em></div>`;
+    $('#game').appendChild(el);signEl=el;buzz([60,40,60]);
+    setTimeout(()=>el.classList.add('up'),3100);setTimeout(()=>{el.remove();if(signEl===el)signEl=null;},3800);}
   function evBar(){
     const e=S.ev,el=$('#evBar'),t=gameNow();let h='';
     SC?.gold(!!(e&&e.k==='gold'&&t>=e.t0&&t<e.t1&&S.ph==='play'));SC?.fog(S.ph==='play'&&G.hidden(t,S.len));
     if(e&&S.ph==='play'){const E0=EVN[e.k]||['',''],E=[A.evIcon(e.k)+'<b>'+E0[0].replace(/^\S+\s/,'')+'</b>',E0[1]];
-      if(t<e.t0)h=`${E[0]} ${Math.ceil((e.t0-t)/1000)} 秒后开始`;
+      if(t<e.t0){h=`${E[0]} ${Math.ceil((e.t0-t)/1000)} 秒后开始`;if(signEl){const n=signEl.querySelector('em');if(n)n.textContent=`${Math.ceil((e.t0-t)/1000)} 秒后开始`;h='';}}
       else if(e.k==='gold')h=`${E[0]} 金币 ×2 · ${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
       else if(e.k==='giant')h=e.done?`${E[0]} ${e.got>=e.n?'打开了！':'沉下去了'}`:`${E[0]} 全班答对 ${e.got}/${e.n}<span class="ev-prog"><i style="width:${Math.min(100,e.got/e.n*100)}%"></i></span>${Math.max(0,Math.ceil((e.t1-t)/1000))}`;
       else if(e.k==='tax')h=`${E[0]} ${E[1]}`;

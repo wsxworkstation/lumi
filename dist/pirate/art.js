@@ -68,6 +68,10 @@
   const keep=[];   // preload (and keep them, so they stay decoded)
   if(typeof Image!=='undefined')for(const n of PICS){const im=new Image();im.onerror=()=>bad.add(n);im.src=base+n+'.png';keep.push(im);}
   const pic=n=>base+n+'.png';
+  /* Pictures still to come from Codex (docs/pirate-vault-art-3.md): used only once loaded, otherwise the code draws them */
+  const OPT=['skull-flag','parchment','fuse','fuse-spark','vault-dial','compass','wood-sign','padlock','chain-link'],okOpt=new Set();
+  if(typeof Image!=='undefined')for(const n of OPT){const im=new Image();im.onload=()=>okOpt.add(n);im.src=base+n+'.png';keep.push(im);}
+  const opt=n=>okOpt.has(n)?pic(n):'';
   const img=(n,cls,a,extra='')=>bad.has(n)?null:`<img src="${pic(n)}" class="${cls}" data-a="${a}" alt="" draggable="false" ${extra}onerror="PirateArt.fail(this)">`;
   function fail(el){const [kind,x,y]=String(el.dataset.a||'').split(':');const n=(el.getAttribute('src')||'').split('/').pop().replace(/\.png.*$/,'');bad.add(n);
     const h=kind==='chest'?chestSvg(x,y==='1'):kind==='coin'?coinSvg(Number(x)||20):kind==='icon'?iconSvg(x):'';
@@ -83,5 +87,5 @@
   const evIcon=k=>small(`ev-${k}`,{gold:'✨',giant:'🏴‍☠️',tax:'⚓'}[k]||'','ev-img');
   const fxPic=n=>bad.has(n)?'':`<img src="${pic(n)}" class="fx-img" alt="" draggable="false" onerror="this.remove()">`;
   const logo=()=>bad.has('logo')?'':`<img src="${pic('logo')}" class="logo-img" alt="海盗金库 PIRATE VAULT" draggable="false" onerror="this.parentNode&&this.parentNode.classList.remove('has-logo');this.remove()">`;
-  root.PirateArt={KIND,chest,coin,icon,chestSvg,coinSvg,iconSvg,fail,bag,crown,shield,evIcon,fxPic,logo,pic,PICS,CARD,CARD_TIP,badge};
+  root.PirateArt={opt,OPT,KIND,chest,coin,icon,chestSvg,coinSvg,iconSvg,fail,bag,crown,shield,evIcon,fxPic,logo,pic,PICS,CARD,CARD_TIP,badge};
 })(globalThis);
