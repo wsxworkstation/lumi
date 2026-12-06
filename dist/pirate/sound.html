@@ -59,8 +59,8 @@
       setTimeout(()=>{const old={...PA.PICK};PA.PICK.music=name==='fast'?(wish.music|0):v;if(name==='fast')PA.PICK.fast=v;PA.mode='all';PA.music(name);Object.assign(PA.PICK,old);mark(b,true);
         stopT=setTimeout(()=>{PA.music(null);mark(b,false);},45000);},700);}
     row($('#music'),'music','平常','点一下听 45 秒，再点停止',(v,b)=>playMusic('main',v,b));
-    {const d=document.createElement('div');d.className='item';d.innerHTML='<div><b>章鱼来袭：打仗鼓声</b><small>章鱼来袭那 25 秒（老师和学生都有）。点一下听 15 秒</small></div><div class="vers"><button>播放</button></div>';
-      const b=d.querySelector('button');b.onclick=()=>{PA.unlock();PA.mode='all';PA.battle(false);if(playingBtn===b){mark(b,false);return;}PA.battle(true);mark(b,true);clearTimeout(stopT);stopT=setTimeout(()=>{PA.battle(false);mark(b,false);},15000);};$('#music').appendChild(d);}
+    row($('#music'),'battle','章鱼来袭：打仗鼓声','那 25 秒（老师和学生都有）。点一下听 15 秒，再点停止',(v,b)=>{PA.unlock();PA.mode='all';clearTimeout(stopT);const was=playingBtn===b;PA.battle(false);mark(b,false);if(was)return;
+      PA.prepare('battle',v).then(()=>setTimeout(()=>{PA.battle(true,v);mark(b,true);stopT=setTimeout(()=>{PA.battle(false);mark(b,false);},15000);},PA.versions('battle')?600:0));});
     row($('#music'),'fast','最后 60 秒','「程序」＝上面选的那首，稍微神秘一点（还是温和）',(v,b)=>playMusic('fast',v,b));
     for(const g in GROUPS)for(const k in GROUPS[g])if(PA.versions(k))row($('#'+g),k,GROUPS[g][k][0],GROUPS[g][k][1],(v)=>{PA.mode='all';PA.play(k,v);});
     function paint(){

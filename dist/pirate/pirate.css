@@ -646,8 +646,10 @@ img.gl-rays.pic{background:none;-webkit-mask:none;mask:none;opacity:.2;animation
 .kr-dark.flash::after{content:'';position:absolute;inset:0;background:rgba(200,0,30,.35);animation:krflash .7s ease-out forwards}
 @keyframes krflash{from{opacity:1}to{opacity:0}}
 body.sc-quake .stage-body,body.sc-quake #play,body.sc-quake .h-top{animation:quake .6s cubic-bezier(.36,.07,.19,.97)}
-body:not(.host).sc-quake #play{animation:quakeS .5s ease-in-out}   /* the phone: only a nudge (students said it gave them a headache) */
-@keyframes quakeS{30%{transform:translate(-2px,1px)}60%{transform:translate(2px,-1px)}}
+/* the phone: the page never sways (students said it gave them a headache, and a moving #play would put the
+   tentacles over the answers); the question card sits above every tentacle */
+body:not(.host).sc-quake #play,body:not(.host).sc-rough #play{animation:none}
+body.sc-kraken:not(.host) .qcard{position:relative;z-index:28}
 @keyframes quake{10%,90%{transform:translate(-2px,1px)}20%,80%{transform:translate(5px,-2px)}30%,50%,70%{transform:translate(-8px,3px) rotate(-.6deg)}40%,60%{transform:translate(8px,-3px) rotate(.6deg)}}
 .kr-eye.angry,.kr-eye.pic.angry{filter:drop-shadow(0 0 30px rgba(255,40,40,.75)) drop-shadow(0 0 70px rgba(255,80,0,.45));animation:eyeglow 1.8s ease-in-out infinite}
 @keyframes eyeglow{50%{filter:drop-shadow(0 0 46px rgba(255,20,20,.95)) drop-shadow(0 0 100px rgba(255,80,0,.6))}}

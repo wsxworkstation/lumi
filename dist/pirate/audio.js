@@ -143,12 +143,12 @@
              t=>{crack(t,0.6);crack(t+0.12,0.5);boom(t+0.1,0.6,70,25,2);noise(t+0.2,3.2,{v:0.4,type:'lowpass',f:320,fpts:[[1,140],[3.2,60]],w:0.5});noise(t,3.5,{v:0.06,type:'highpass',f:5000,a:0.5,hold:2,w:0.2});}],
   };
   // which version the game uses (index into the choices: Codex's files first, then the program's versions)
-  const PICK={music:0,fast:0,kraken:1,squeeze:0,rise:1,splash:1,big:0,thunder:1,hide:2,event:0,alarm:1,stolen:1,steal:1,block:0,sneak:0,trap:1,revenge:0,right:1,wrong:0,chest:0,coin:1,lose:0,go:1,win:1};   // the user's choices on the listening page (2026-12-06): an index into Codex 1, Codex 2, 程序 A, 程序 B
+  const PICK={music:0,fast:0,kraken:1,squeeze:0,rise:1,splash:1,big:0,thunder:1,hide:2,event:0,alarm:1,stolen:1,steal:1,block:0,sneak:0,trap:1,revenge:0,right:1,wrong:0,chest:0,coin:1,lose:0,go:1,win:1,roar:0,chop:0,krwin:0,kreat:0,battle:0};   // the user's choices on the listening page (2026-12-06): an index into Codex 1, Codex 2, 程序 A, 程序 B
 
   /* ── Codex's sound files (2026-12-06, dist/pirate/sound/NAME.mp3, list in docs/pirate-vault-sound.md): they come first
      in each name's choices ('Codex 1', 'Codex 2'), then the program's versions. ── */
   const FILES={music:['main-1','main-2'],fast:['final']};
-  for(const k of ['kraken','squeeze','rise','splash','thunder','hide','event','alarm','stolen','steal','block','trap','revenge','sneak','wrong','lose','right','chest','coin','big','go','win'])FILES[k]=[k+'-1',k+'-2'];
+  for(const k of ['kraken','squeeze','rise','splash','thunder','hide','event','alarm','stolen','steal','block','trap','revenge','sneak','wrong','lose','right','chest','coin','big','go','win','roar','chop','krwin','kreat','battle'])FILES[k]=[k+'-1',k+'-2'];   // (章鱼来袭's five: 2026-12-07)
   const base=(()=>{try{const src=document.currentScript?.src||location.href,u=new URL('./sound/',src),v=new URL(src).searchParams.get('v');return f=>{const x=new URL(f+'.mp3',u);if(v)x.searchParams.set('v',v);return x.href;};}catch{return null;}})();
   const bufs=new Map(),loading=new Map();
   function load(file){if(bufs.has(file))return Promise.resolve(bufs.get(file));if(loading.has(file))return loading.get(file);if(!ctx||!base)return Promise.resolve(null);
@@ -156,14 +156,14 @@
     loading.set(file,p);return p;}
   function opts(name){const L=[];(FILES[name]||[]).forEach((f,i)=>L.push({label:'Codex '+(i+1),file:f}));
     if(name==='music')STYLES.forEach((s,i)=>L.push({label:'程序 '+'AB'[i],style:i}));
-    else if(name==='fast')L.push({label:'程序',style:null});   // the program's last minute = the same piece as 平常, darker
+    else if(name==='fast'||name==='battle')L.push({label:'程序',style:null});   // the program's last minute = the same piece as 平常, darker
     else(SFX[name]||[]).forEach((fn,i)=>L.push({label:SFX[name].length>1?'程序 '+'AB'[i]:'程序版',fn}));return L;}
   const chosen=name=>{const L=opts(name);return L[Math.min(PICK[name]|0,L.length-1)];};
   let preloaded=false;
   function preload(){if(preloaded||!ctx)return;preloaded=true;   // only the chosen files; phones never the music
     const list=Object.keys(FILES).filter(k=>k!=='music'&&k!=='fast').map(k=>chosen(k)?.file);if(!phone)list.push(chosen('music')?.file,chosen('fast')?.file);
     (async()=>{for(const f of [...new Set(list.filter(Boolean))])await load(f);})();}
-  const FILE_VOL={coin:0.32,right:0.42};   // Codex's effects are ~6 dB louder than the program's (measured 2026-12-06); coin plays often
+  const FILE_VOL={coin:0.32,right:0.42,chop:0.42};   // Codex's effects are ~6 dB louder than the program's (measured 2026-12-06); coin plays often
   function playFile(file,vol=0.5){const b=bufs.get(file);if(!b)return false;const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;g.gain.value=vol;s.connect(g);g.connect(sfxBus);s.start();return true;}
   function run(o,name){if(o.file&&playFile(o.file,FILE_VOL[name]??0.5))return;const fn=o.fn||SFX[name]?.[0];if(fn)try{fn(ctx.currentTime+0.01);}catch{}}
   const last={};
@@ -242,11 +242,15 @@
     if(pos===8&&bar%4===2)[81,82,87].forEach(m=>tone(N(m),t,BSTEP*7,{type:'sawtooth',v:0.025*v,a:BSTEP*3,q:4000,pts:[[BSTEP*7,N(m)*0.89]],w:0.6,bus:B,pan:rand(-0.6,0.6)}));   // screeching strings
     if(pos===0&&bar%4===0)tone(N(26),t,BSTEP*16,{type:'sine',v:0.18*v,a:0.4,hold:BSTEP*12,w:0.3,bus:B});}   // the deep drone
   function bsched(){if(!bt)return;while(bt.next<ctx.currentTime+0.35){bstep(bt.i,bt.next);bt.next+=BSTEP;bt.i++;}}
-  function battle(on){
+  function battle(on,v=PICK.battle){
     if(on&&!bt){if(!ctx||!sfxOn())return;const g=ctx.createGain(),wg=ctx.createGain();g.gain.value=0.0001;g.gain.setTargetAtTime(1,ctx.currentTime,0.3);
-      g.connect(S.dry);wg.connect(S.wet);g.connect(wg);bt={B:{dry:g,wet:wg},g,wg,v:phone?0.55:1,i:0,next:ctx.currentTime+0.1};bt.timer=setInterval(bsched,90);bsched();
+      const o=opts('battle')[v]||opts('battle')[0];
+      if(o.file&&bufs.has(o.file)){   // Codex's loop (made at -18 LUFS, a little under the effects)
+        const src=ctx.createBufferSource();src.buffer=bufs.get(o.file);src.loop=true;const k=ctx.createGain();k.gain.value=phone?0.38:0.7;src.connect(k);k.connect(g);g.connect(S.dry);src.start();
+        bt={g,wg,src,timer:0};}
+      else{g.connect(S.dry);wg.connect(S.wet);g.connect(wg);bt={B:{dry:g,wet:wg},g,wg,v:phone?0.55:1,i:0,next:ctx.currentTime+0.1};bt.timer=setInterval(bsched,90);bsched();}
       if(musicBus)musicBus.gain.setTargetAtTime(musicOn()?musicLevel*MUSIC_K*0.25:0,ctx.currentTime,0.4);}
-    else if(!on&&bt){const b=bt;bt=null;clearInterval(b.timer);b.g.gain.setTargetAtTime(0.0001,ctx.currentTime,0.5);setTimeout(()=>{b.g.disconnect();b.wg.disconnect();},3000);
+    else if(!on&&bt){const b=bt;bt=null;clearInterval(b.timer);b.g.gain.setTargetAtTime(0.0001,ctx.currentTime,0.5);setTimeout(()=>{try{b.src?.stop();}catch{}b.g.disconnect();b.wg.disconnect();},3000);
       if(musicBus)musicBus.gain.setTargetAtTime(musicOn()?musicLevel*MUSIC_K:0,ctx.currentTime,1);}}
 
   const api={

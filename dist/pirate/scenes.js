@@ -19,7 +19,7 @@
   const later=(ms,fn)=>setTimeout(fn,ms);
   /* Codex's pictures (2026-12-06, docs/pirate-vault-art-2.md): each used once it has loaded, otherwise the drawing above */
   const IMG=(()=>{try{return new URL('img/',document.currentScript.src).href;}catch{return 'img/';}})(),ok=new Set(),keep=[];
-  if(typeof Image!=='undefined')for(const n of ['tentacle-1','tentacle-2','kraken-eye','kraken-eye-shut','chain-break','bubble','splash','fog-1','fog-2','bolt-1','bolt-2','sun-rays','sparkle']){
+  if(typeof Image!=='undefined')for(const n of ['tentacle-1','tentacle-2','tentacle-3','tentacle-4','tentacle-5','tentacle-6','tentacle-7','tentacle-8','kraken-eye','kraken-eye-shut','chain-break','bubble','splash','fog-1','fog-2','bolt-1','bolt-2','sun-rays','sparkle']){
     const im=new Image();im.onload=()=>ok.add(n);im.src=IMG+n+'.png';keep.push(im);}
   const src=n=>IMG+n+'.png',has=n=>ok.has(n);
   const fadeOut=(e,ms=600)=>{if(!e)return;e.classList.add('sc-out');later(ms,()=>e.remove());};
@@ -48,13 +48,19 @@
   }
   /* A tentacle placed with its base at (bx,by) on the frame, aimed at (tx,ty). reach(f): 0 hidden behind the frame,
      1 the tip at the target. */
-  function tentaclePic(L,Wd,seed){   // the picture: lying along +x, base cut at the left, the tip curling at the right
-    // keep the picture's own shape (stretching it looked wrong): as thick as asked, as long as that makes it;
-    // if that is longer than needed, the extra stays off screen behind the base
-    const n=seed%2<1?'tentacle-1':'tentacle-2',h=Wd*2.6,flip=seed%3<1.5?-1:1;L=Math.max(L,h*1024/192);
-    return {svg:`<img class="tent-img" src="${src(n)}" alt="" style="width:${L.toFixed(0)}px;height:${h.toFixed(0)}px;top:${(-h/2).toFixed(0)}px;transform:scaleY(${flip})">`,tip:[L*0.97,0],len:L};}
-  function tentacle(bx,by,tx,ty,{w=60,len=null,seed=Math.random()*9,delay=0}={}){
-    const d=Math.hypot(tx-bx,ty-by),L=len||d*1.08;const T=(has('tentacle-1')&&has('tentacle-2')?tentaclePic:tentacleSvg)(L,w,seed);
+  // Codex's poses (picture size, where the cut base is, where the tip is — or, for the coil, the middle of its ring)
+  const POSE={1:[1024,192,96,[993,96]],2:[1024,192,96,[993,96]],3:[1024,256,128,[1015,104]],4:[1024,256,128,[945,74]],
+    5:[1024,256,128,[899,218]],6:[1024,256,128,[1008,39]],7:[1024,256,128,[902,115]],8:[1024,192,96,[1000,81]]};
+  const AMBIENT=[1,2,3,4,6,8,1,2,3,6],poseOk=n=>has('tentacle-'+n);
+  function tentaclePic(L,Wd,seed,pose,fl,d=0){   // the picture: lying along +x, base cut at the left, the tip at the right
+    // keep the picture's own shape (stretching it looked wrong): as thick as asked; if longer than needed,
+    // the extra stays off screen behind the base; never so short that the cut base shows on screen
+    let n=pose&&poseOk(pose)?pose:0;if(!n){const ok=AMBIENT.filter(poseOk);n=ok[Math.floor(seed*7.3)%ok.length]||1;}
+    const [pw,ph,by0,[tx,ty]]=POSE[n],k=Math.max(Wd*2.6/192,d*1.04/Math.hypot(tx,ty-by0)),flip=fl||(seed%3<1.5?-1:1);
+    return {svg:`<img class="tent-img" src="${src('tentacle-'+n)}" alt="" style="width:${(pw*k).toFixed(0)}px;height:${(ph*k).toFixed(0)}px;top:${(-by0*k).toFixed(0)}px;transform-origin:0 ${(by0*k).toFixed(0)}px;transform:scaleY(${flip})">`,
+      tip:[tx*k,(ty-by0)*k*flip],len:pw*k};}
+  function tentacle(bx,by,tx,ty,{w=60,len=null,seed=Math.random()*9,delay=0,pose=0,flip=0}={}){
+    const d=Math.hypot(tx-bx,ty-by),L=len||d*1.08;const T=(has('tentacle-1')&&has('tentacle-2')?tentaclePic:tentacleSvg)(L,w,seed,pose,flip,d);
     const tipA=Math.atan2(T.tip[1],T.tip[0]),tipD=Math.hypot(T.tip[0],T.tip[1]);
     const rot=Math.atan2(ty-by,tx-bx)-tipA;
     const box=el('tent');box.style.left=bx+'px';box.style.top=by+'px';box.style.transform=`rotate(${rot}rad)`;
@@ -111,10 +117,10 @@
     while(kr.hold.length>n){const t=kr.hold.pop();cut(t);}
     const w=W();
     while(kr.hold.length<n){const i=kr.hold.length,left=i%2===0,top=i<2;
-      // just outside the card's top / bottom corners, coming from outside it: never over the question or the answers
-      const tx=left?r.left+r.width*rnd(0.03,0.09):r.right-r.width*rnd(0.03,0.09),ty=top?r.top-rnd(14,20):r.bottom+rnd(14,20);
+      // the hook (pose 5) curling over the card's corner, just outside the card's top / bottom corners, coming from outside it: never over the question or the answers
+      const tx=left?r.left+rnd(2,12):r.right-rnd(2,12),ty=top?r.top-rnd(20,26):r.bottom+rnd(18,24);
       const bx=left?-12:w+12,by=ty+(top?-1:1)*rnd(50,110);
-      const tn=tentacle(bx,by,tx,ty,{w:rnd(26,32),seed:i*3.1+1});tn.box.classList.add('grab','hold');tn.go(1,600);kr.hold.push(tn);}}
+      const tn=tentacle(bx,by,tx,ty,{w:rnd(26,32),seed:i*3.1+1,pose:top?5:8,flip:top?(left?1:-1):(left?-1:1)});tn.box.classList.add('grab','hold');tn.go(1,600);kr.hold.push(tn);}}
   // beaten: the eye shuts and sinks, every arm is cut
   function krakenBeaten(){if(!kr)return;const k=kr;clearTimeout(k.roar);sfx('splash');
     k.eye?.classList.add('beaten');[...k.tents,...k.hold].filter(t=>!t.cut).forEach((t,i)=>later(i*70,()=>cut(t)));k.hold=[];
@@ -123,9 +129,9 @@
   function krakenGrab({rows=[],to=[],from=null,n=0}={}){
     if(!kr)krakenIn();clearTimeout(kr.end);clearTimeout(kr.roar);sfx('squeeze');
     const w=W(),h=H();
-    rows.forEach((r,i)=>{const b=r.getBoundingClientRect();if(!b.width)return;
-      const tx=b.left+b.width*rnd(0.3,0.7),ty=b.top+b.height/2,bx=i%2?w+10:-10,by=Math.min(h-20,ty+rnd(-80,80));
-      const tn=tentacle(bx,by,tx,ty,{w:phone?34:rnd(64,80),delay:i*200});tn.box.classList.add('grab');tn.go(1,700);kr.tents.push(tn);
+    rows.forEach((r,i)=>{const b=r.getBoundingClientRect();if(!b.width)return;   // the coil (pose 7): its ring on the row
+      const tx=b.left+b.width*rnd(0.12,0.3),ty=b.top+b.height/2,bx=-10,by=Math.min(h-20,ty+rnd(-60,60));
+      const tn=tentacle(bx,by,tx,ty,{w:phone?20:rnd(20,26),delay:i*200,pose:7});tn.box.classList.add('grab');tn.go(1,700);kr.tents.push(tn);
       later(650+i*200,()=>{r.classList.add('sc-squeeze');later(2200,()=>r.classList.remove('sc-squeeze'));});});
     later(1300,()=>{const src=rows.length?rows:(from?[from]:[]);   // (nowhere to go: the coins fly up and away)
       if(src.length)coinsFly(src,to,phone?10:Math.min(36,6*Math.max(1,to.length)));});

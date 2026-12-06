@@ -213,6 +213,8 @@ test('章鱼来袭: every pirate is held by 3 arms, a right answer cuts one; all
   assert.ok(pl.includes('krakenHold')&&pl.includes('kr-held')&&css.includes('@keyframes qshake'));
   require(path.join(dir,'audio.js'));for(const k of ['chop','krwin','kreat','roar'])assert.ok(globalThis.PirateAudio.names.includes(k),k);
   assert.equal(typeof globalThis.PirateAudio.battle,'function');
+  for(const k of ['roar','chop','krwin','kreat','battle'])assert.equal(globalThis.PirateAudio.FILES[k].length,2,'Codex files for '+k);
+  const sc=fs.readFileSync(path.join(dir,'scenes.js'),'utf8');for(let i=1;i<=8;i++)assert.ok(sc.includes(`'tentacle-${i}'`)&&fs.existsSync(path.join(dir,'img',`tentacle-${i}.png`)),'tentacle '+i);
 });
 
 test('the events\' big scenes: both pages load scenes.js, it has every scene, the new sounds exist, the teacher can start an event', () => {
