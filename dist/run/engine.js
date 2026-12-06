@@ -54,7 +54,8 @@
     RESTART:4,                       // GAME OVER in a homework run: go again from this far past the last gate passed
     ITEM_MS:{slow:5000,giant:5000},SLOW_K:0.45,WAVE_LEN:90,SMASH_COIN:2,   // items; slow motion runs the world at 0.45×
     FEVER_K:1.25,FEVER_REC:1.6,FEVER_AT:3,  // fever: 3 first-try answers in a row; faster; the boulder falls back 1.6 m/s
-    EV_LEN:70,EV_WARN:14,            // an event stretch is 70 m longer; its obstacles start 14 m after the stretch begins
+    EV_LEN:84,EV_WARN:14,            // every stretch after the first ends in an event: 84 m of it, starting 14 m after the warning spot
+    SAFE_S:2,PART:42,                // after a gate: about 2 s of open road (coins only), then 42 m of ordinary rows, then the event
     HOLE_LEN:10,HOLE_GAP:9,          // the road falls away in 10 m pieces with 9 m of solid road between
     ROCK_K:1.0,ROCK_PARK:45,BEAM_GAP:16,BOMB_GAP:12,TUNNEL_X:2,
   };
@@ -76,22 +77,29 @@
     const r=rng(seed),gates=[],obs=[],coins=[],pws=[];
     const pick=a=>a[Math.floor(r()*a.length)];
     const evs=[],tunnels=[];
-    const isEv=g=>g>=1&&g%2===1;     // every second stretch is an event
+    // stretch g (the road before gate g) is run at about this speed; the open road after a gate lasts about 2 s at it
+    const vAt=g=>Math.min(C.VMAX,C.V0+C.VSTEP*g),safeLen=g=>Math.max(C.AFTER,Math.round(C.SAFE_S*vAt(g)));
     let gz=C.FIRST;
     qs.forEach((q,i)=>{
       const door=q.type==='mc'&&q.options&&q.options.length>=2;
-      if(i>0)gz+=C.GAP+(isEv(i)?C.EV_LEN:0);
+      if(i>0)gz+=safeLen(i)+C.PART+C.EV_WARN+C.EV_LEN+C.CLEAR;
       gates.push({i,z:gz,kind:door?'door':'booth',n:door?Math.min(5,q.options.length):0,off:[],open:false,wrong:0});
     });
     let bag=[];
     const nextEv=()=>{if(!bag.length)bag=EVENTS.slice().sort(()=>r()-.5);return bag.pop();};
     const finish=(gates.length?gates[gates.length-1].z:0)+C.FINISH;
     const line=(lane,z0,n,step=3.2,arc=0)=>{for(let k=0;k<n;k++){const t=n>1?k/(n-1):0;coins.push({z:z0+k*step,lane,y:arc?Math.sin(t*Math.PI)*arc:0,got:false});}};
-    // the stretch before gate g (or the finish): rows of obstacles, coins leading to a free lane
+    // the stretch before gate g: open road with coins (after a gate), rows of obstacles, then an event (not before the first gate)
     for(let g=0;g<gates.length;g++){
-      const a=g===0?18:gates[g-1].z+C.AFTER,b=gates[g].z-C.CLEAR;
-      const hard=Math.min(1,g/6);
-      if(isEv(g)){buildEvent(nextEv(),a,b,hard,g);continue;}
+      const b=gates[g].z-C.CLEAR,hard=Math.min(1,g/6);
+      if(g===0){buildRows(18,b,g,hard,true);continue;}
+      const g0=gates[g-1].z,a=g0+safeLen(g),k=nextEv();
+      const n=Math.floor((a-2-(g0+6))/3)+1;line(Math.floor(r()*3),g0+6,n,3);   // the open road: one line of coins
+      buildRows(a,a+C.PART,g,hard,k==='tunnel');
+      buildEvent(k,a+C.PART,b,hard,g);
+    }
+    /* ordinary rows of obstacles from a to b, coins leading to a free lane; maybe a mystery box */
+    function buildRows(a,b,g,hard,box){
       let z=a+4;const rows=[];
       const kinds=['block','block','low','high','mix'].concat(g>=1?['car','drop']:[],g>=2?['tire','car']:[],g>=3?['drop']:[]);
       while(z<b-2){
@@ -116,7 +124,7 @@
       }
       // one power-up in most stretches, in a free lane before a row
       const spots=rows.slice(1).filter(x=>x.free.length);
-      if(spots.length&&r()<0.85){
+      if(box&&spots.length&&r()<0.85){
         const at=pick(spots),lane=pick(at.free),pz=at.z-5;
         pws.push({z:pz,lane,k:'box',got:false});
         for(let i=coins.length-1;i>=0;i--)if(coins[i].lane===lane&&Math.abs(coins[i].z-pz)<1.6)coins.splice(i,1);

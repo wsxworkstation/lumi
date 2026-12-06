@@ -208,7 +208,7 @@ test('the page: loads the zoom guard first, is stamped on deploy, and the practi
 const LONG=Array.from({length:10},(_,i)=>({type:'mc',options:['a','b','c']}));
 test('later stretches have cars, falling boxes and rolling tires; every row still has a way through', () => {
   const T=E.buildTrack(LONG,7);
-  const kinds=new Set(T.obs.map(o=>o.k));
+  const kinds=new Set();for(const sd of [7,8,9])for(const o of E.buildTrack(LONG,sd).obs)kinds.add(o.k);
   for(const k of ['car','drop','tire'])assert.ok(kinds.has(k),k);
   const firstStretch=T.obs.filter(o=>o.z<T.gates[0].z);
   assert.ok(firstStretch.every(o=>['block','low','high'].includes(o.k)),'the first stretch is plain');
@@ -291,11 +291,16 @@ test('items: shock wave clears the road ahead, slow motion slows the world, gian
   for(let i=0;i<400;i++)r4.tick(16);assert.equal(s4.fly,0);assert.equal(s4.y,0,'landed');
 });
 
-test('events: every second stretch, all five kinds, announced; each one can be run through with no bumps', () => {
+test('events: every stretch after the first, all five kinds in any five in a row, announced; each one can be run through with no bumps', () => {
   const T=E.buildTrack(LONG,3);
-  assert.deepEqual(T.evs.map(e=>e.g),[1,3,5,7,9,11].filter(g=>g<LONG.length));
-  const kinds=new Set();for(let seed=1;seed<6;seed++)for(const e of E.buildTrack(LONG,seed).evs)kinds.add(e.k);
-  assert.deepEqual([...kinds].sort(),[...E.EVENTS].sort());
+  assert.deepEqual(T.evs.map(e=>e.g),LONG.map((q,i)=>i).slice(1));
+  for(let seed=1;seed<6;seed++){const ks=E.buildTrack(LONG,seed).evs.map(e=>e.k);
+    assert.deepEqual(ks.slice(0,5).sort(),[...E.EVENTS].sort(),'the first five are all different');}
+  // after every gate: about 2 s of open road (coins only) before the first obstacle
+  for(let seed=1;seed<6;seed++){const t=E.buildTrack(LONG,seed);
+    t.gates.slice(0,-1).forEach((g,i)=>{const v=Math.min(C.VMAX,C.V0+C.VSTEP*(i+1)),open=C.SAFE_S*v-0.6;
+      assert.equal(t.obs.filter(o=>o.z>g.z&&o.z<g.z+open).length,0,'open road after gate '+i);
+      assert.ok(t.coins.some(c=>c.z>g.z&&c.z<g.z+open),'coins on the open road');});}
   for(const e of T.evs){const g=T.gates[e.g];assert.ok(e.z1<g.z-C.CLEAR+3,'over before the gate');}
   // collapse: always a lane that is not falling away
   for(let seed=1;seed<8;seed++){const t=E.buildTrack(LONG,seed);const by=new Map();for(const h of t.holes)(by.get(h.z)||by.set(h.z,[]).get(h.z)).push(h.lane);
