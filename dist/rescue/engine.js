@@ -82,9 +82,9 @@
     //  mini UFOs (y) instead of a fleet; the eye, while shut, grows charge orbs (c) beside it that hit the base when full unless broken.)
     BOSSES:['king','rift','mother','eye','snake','whale'],
     BV:{king:{n:'陨石王',e:'METEOR KING',hp:1},
-      rift:{n:'巨大时空裂缝',e:'GIANT RIFT',hp:1.15,SPIT:2800,BURST:17000,BN:[6,10],JUMP:700},
+      rift:{n:'巨大时空裂缝',e:'GIANT RIFT',hp:1.05,SPIT:2800,BURST:17000,BN:[6,10],JUMP:700},
       mother:{n:'外星母舰',e:'MOTHERSHIP',hp:1,MISSILE:2600,MINI:9000,MINIS:2,LASER:9000,CH:3000,DMG:7,NEED:0.5},
-      eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:0.6,OPEN:3200,SHUT:2600,DMG:5,NEED:0.35,ORB:{T:6000,N:1,HP:0.22}},
+      eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:0.52,OPEN:3200,SHUT:2600,DMG:5,NEED:0.35,ORB:{T:6000,N:1,HP:0.22}},
       snake:{n:'太空巨蛇王',e:'SERPENT KING',hp:0.75,SEG:12,LAG:260,SPIT:3500,R:46,BODY:30},
       whale:{n:'太空鲸',e:'SPACE WHALE',hp:1.9,GOLD:12000,MOUTH:11000,OPEN:3200,GULP:210,R:110}},
     TEST:{IN:3000,HITS:7},   // test boss: the boss comes 3 s in; its health as if every student hit 7 times a minute
@@ -136,7 +136,10 @@
     // the enemy nearest the aim · big: a big shell, 2 hits and 1 to everything near it.
     SKILL:{FIRST:8000,EVERY:16000,FAST:11000,CROSS:[9000,11000],T:4000,   // (2026-12-03 teacher: more orbs, shorter skills, anyone may take the next one)
      
-      RATE:{spread:280,rapid:110,laser:200,homing:220,big:380},SPREAD:0.17,LASER:180,HOME:0.9,BIG:{R:15,DMG:2,SPLASH:95}},
+      RATE:{spread:280,rapid:110,laser:200,homing:220,big:380},SPREAD:0.17,LASER:180,HOME:0.9,BIG:{R:15,DMG:2,SPLASH:95},
+      // (2026-12-07 teacher: a skill melted the boss in seconds) against a boss's body a skill counts for less: other skills 50%
+      // (whole hits carried over), a laser once per LZ ms per boss, a big shell 1; while a boss is out an orb comes every EVERY ms
+      BOSS:{K:0.5,LZ:400,BIG:1,EVERY:16000}},
     SKILLS:['spread','rapid','laser','homing','big'],
     MAXM:22,GAP:800,GOLD_GAP:25000,FLOOR:2,FLOOR_GAP:1400,   // at least 2 (+1 per 3 students) things in the sky
     COLORS:['#2ef2ff','#ff3df0','#a6ff3d','#ffe53d','#ff8a3d','#9d7bff','#ff5c8a','#3dffb5','#3d8bff','#ff6b6b','#e8f1ff','#ffc83d'],
@@ -385,7 +388,9 @@
       if(p.stun&&g.ct<p.stun)return false;   // zapped by a lightning meteor
       a=aimLimit(a);
       for(const s of makeShots(sk,g.turret(p.id),a,t0,g.ms)){const b={id:g.id++,by:p.id,te:0,ck:t0,...s};g.bs.push(b);
-        if(b.lz){for(const [m,M] of beam(b,t0,g.ms,g.lk))damage(m,1,p.id,M,false);}else fly(b,g.ct);}
+        if(b.lz){for(const [m,M] of beam(b,t0,g.ms,g.lk)){
+          if(m.k==='b'){if(g.ct-(m.lzAt||-1e9)<C.SKILL.BOSS.LZ)continue;m.lzAt=g.ct;damage(m,1,p.id,M,false);}else damage(m,1,p.id,M,false);}}
+        else fly(b,g.ct);}
       if(!sk){p.ammo--;p.shots++;g.tally.shots++;}
       p.lastShot=g.ct;p.lastT=t0;p.aim=a;return true;
     }
@@ -400,18 +405,19 @@
         const [m,M,q]=h;b.te=s;
         if(q){if(g.ct-g.tingAt>120){g.tingAt=g.ct;fx('ting',P.x,P.y,b.by);}break;}   // bounced off a shield (one spark at a time is enough)
         b.hit=m.id;
-        if(b.bg){damage(m,C.SKILL.BIG.DMG,b.by,M,false);splash(P,m,b.by);}else damage(m,1,b.by,M,!b.sk);
+        if(b.bg){damage(m,m.k==='b'?C.SKILL.BOSS.BIG:C.SKILL.BIG.DMG,b.by,M,false);splash(P,m,b.by);}else damage(m,1,b.by,M,!b.sk,b.sk);
       }
     }
     function splash(P,hit,by){fx('nova',P.x,P.y,by);
-      for(const e of [...g.ms]){if(e===hit||e.k==='k')continue;const Q=ePos(e,g.ct);if(Q.hid||shieldOf(e,Q,g.ct,g.ms))continue;if(Math.hypot(Q.x-P.x,Q.y-P.y)<=C.SKILL.BIG.SPLASH+C.KIND[e.k].r)damage(e,1,by,Q,false);}}
+      for(const e of [...g.ms]){if(e===hit||e.k==='k')continue;const Q=ePos(e,g.ct);if(Q.hid||shieldOf(e,Q,g.ct,g.ms))continue;if(Math.hypot(Q.x-P.x,Q.y-P.y)<=C.SKILL.BIG.SPLASH+C.KIND[e.k].r)damage(e,1,by,Q,false,1);}}
     const hitsLastMinute=()=>{while(g.hitLog.length&&g.hitLog[0]<=g.ct-60000)g.hitLog.shift();return g.hitLog.length;};
     /* n hits on an enemy (a bullet, or a bomb meteor's blast). */
-    function damage(m,n,by,M,bullet){
+    function damage(m,n,by,M,bullet,skill){
       if(!g.ms.includes(m)||m.hp<=0)return;
+      if(skill&&m.k==='b'){bossHit(m,n,M);m.sacc=(m.sacc||0)+n*C.SKILL.BOSS.K;n=Math.floor(m.sacc+1e-9);m.sacc-=n;if(!n){fx('hit',M.x,M.y,by,m.k);return;}}
+      else if(m.k==='b')bossHit(m,n,M);   // (hits still count to stop a charge / punish the eye; only the damage is cut)
       const p=g.players.get(by);
       if(bullet){g.tally.hits++;if(p)p.hits++;g.hitLog.push(g.ct);}
-      if(m.k==='b')bossHit(m,n,M);
       m.hp-=n;
       if(m.k==='b'&&m.bv==='rift'&&m.hp>0){const q0=clamp(Math.floor((1-(m.hp+n)/m.max)*4),0,3),q1=clamp(Math.floor((1-m.hp/m.max)*4),0,3);
         if(q1!==q0){m.jt=Math.round(g.ct);const P=riftSpot(m,q1);fx('bjump',M.x,M.y,by,P.x+','+P.y);}}
@@ -698,7 +704,7 @@
         if(w!==g.wave){g.wave=w;fx('wave',600,200,'',String(w));if(w===2){g.nextUfo=t+3000;g.nextThief=t+C.THIEF.FIRST;g.nextSnake=t+C.SNAKE.FIRST;g.nextRift=t+C.RIFT.FIRST;}if(w===3){g.nextFleet=t+4000;g.nextShield=t+C.SHIELD.FIRST;}}}
       director(dt);
       // a skill orb now and then (one at a time; not in a quiet break or the warning before the King: nothing to use it on)
-      if(t>=g.nextOrb&&g.stage!=='warn'&&!(g.stage==='main'&&waveInfo(t,g.len).calm)&&!g.ms.some(m=>m.k==='k')){orb();g.nextOrb=t+(g.stage==='boss'||g.wave>=3?C.SKILL.FAST:C.SKILL.EVERY);}
+      if(t>=g.nextOrb&&g.stage!=='warn'&&!(g.stage==='main'&&waveInfo(t,g.len).calm)&&!g.ms.some(m=>m.k==='k')){orb();g.nextOrb=t+(g.stage==='boss'?C.SKILL.BOSS.EVERY:g.wave>=3?C.SKILL.FAST:C.SKILL.EVERY);}
       if(g.stage==='main'&&t>=lenMs(g.len)){g.stage='warn';g.bossAt=t;fx('warn',600,200);}
       if(g.stage==='warn'&&t-g.bossAt>=C.BOSS.WARN){g.stage='boss';g.boss=spawn('b');g.spit=t;fx('king',600,0);}
       // alien fleets come to help the King (BOSS.FLEETS after it appears)

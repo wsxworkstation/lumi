@@ -505,3 +505,19 @@ test('serpent king: the body blocks bullets; space whale: an open mouth swallows
   assert.ok(w.fx.some(f=>f.k==='gulp'));assert.equal(w.boss.hp,999);
   run(w,C.BV.whale.OPEN+200);assert.ok(w.fx.some(f=>f.k==='spit'));
 });
+
+test('skills against a boss count for less (2026-12-07): 10 rapid hits take 5; a laser counts once per LZ ms; a big shell takes 1; a plain bullet still 1', () => {
+  const g=game(11);g.join('a','A');g.bossPick='king';g.test=true;g.start();run(g,C.COUNT+C.TEST.IN+200);
+  const b=g.boss;b.hp=b.max=999;const p=g.players.get('a');let n=1;
+  for(let i=0;i<400&&R.ePos(b,g.ct).y<150;i++){g.ms=[b];run(g,50);}   // wait until it is well inside the screen
+  const shoot=(now)=>{g.ms=[b];g.fleets=[];const T=g.turret('a'),o=R.muzzle(T,-Math.PI/2),M=R.ePos(b,g.ct);
+    const a=now?Math.atan2(M.y-o.y,M.x-o.x):R.lead(o,b,g.ct);return g.input({k:'fire',id:'a',a,t:g.ct,n:n++});};
+  p.sk={k:'rapid',t1:g.ct+60000};p.lastT=-1e9;
+  for(let i=0;i<10;i++){assert.ok(shoot());run(g,C.SKILL.RATE.rapid);}run(g,1500);
+  assert.equal(999-b.hp,10*C.SKILL.BOSS.K);
+  b.hp=999;p.sk={k:'laser',t1:g.ct+60000};p.lastT=-1e9;
+  for(let i=0;i<5;i++){assert.ok(shoot(true));run(g,C.SKILL.RATE.laser);}   // 1 s of laser
+  assert.ok(999-b.hp<=Math.ceil(1000/C.SKILL.BOSS.LZ)&&999-b.hp>=1,"laser took "+(999-b.hp));
+  b.hp=999;p.sk={k:'big',t1:g.ct+60000};p.lastT=-1e9;shoot();run(g,1500);assert.equal(999-b.hp,C.SKILL.BOSS.BIG);
+  b.hp=999;p.sk=null;p.ammo=3;p.lastT=-1e9;shoot();run(g,1500);assert.equal(999-b.hp,1);
+});
