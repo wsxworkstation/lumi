@@ -154,7 +154,7 @@
     if(ph==='lobby'){closeAsk();myShots=[];}
   }
   /* What happened that this student should hear about. */
-  let lastFx=-1,waveAt=-1e9,tingAt=0;const sparks=[];
+  let lastFx=-1,waveAt=-1e9,tingAt=0,fishAt=-1e9,diveAt=-1e9;const sparks=[];
   const WAVE_NOTE={1:'第 1 波：陨石来袭！',2:'第 2 波：飞碟、黑洞陨石、太空蛇来袭！',3:'第 3 波：外星舰队、护盾机、幽灵陨石来袭！'};
   function events(s){
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
@@ -197,6 +197,8 @@
       else if(f.k==='stare'){R.sfx.zap();buzz(120);}
       else if(f.k==='gulp'){if(f.by===myId()||Math.random()<0.3)R.sfx.warp();}
       else if(f.k==='spit'){R.sfx.riftopen();note('太空鲸把子弹吐成陨石了！','bad');}
+      else if(f.k==='fish'){if(now()-fishAt>20000){fishAt=now();R.sfx.warp();note('护卫小鱼会挡子弹，先打开缺口！','bad');}}
+      else if(f.k==='dive'){if(now()-diveAt>2500){diveAt=now();R.sfx.thief();note('小鱼冲向基地！快打掉它','bad');}}
       else if(f.k==='minis'){R.sfx.ufo();note('母舰放出小 UFO！','bad');}
       else if(f.k==='bjump'){R.sfx.warp();note('裂缝换位置了！快找它','bad');}}
     lastFx=Math.max(lastFx,top);

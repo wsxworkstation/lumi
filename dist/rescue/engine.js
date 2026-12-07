@@ -86,7 +86,11 @@
       mother:{n:'外星母舰',e:'MOTHERSHIP',hp:1,MISSILE:2600,MINI:9000,MINIS:2,LASER:9000,CH:3000,DMG:7,NEED:0.5},
       eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:0.52,OPEN:3200,SHUT:2600,DMG:5,NEED:0.35,ORB:{T:6000,N:1,HP:0.22}},
       snake:{n:'太空巨蛇王',e:'SERPENT KING',hp:0.75,SEG:12,LAG:260,SPIT:3500,R:46,BODY:30},
-      whale:{n:'太空鲸',e:'SPACE WHALE',hp:1.9,GOLD:12000,MOUTH:11000,OPEN:3200,GULP:210,R:110}},
+      whale:{n:'太空鲸',e:'SPACE WHALE',hp:1.8,GOLD:12000,MOUTH:11000,OPEN:3200,GULP:210,R:110,
+        // (2026-12-07 the teacher's idea) escort fish (j) circle the whale (an ellipse RX×RY, once per ORBIT ms) and take the bullets
+        // meant for it; every DIVE ms one or two flash red for WARN ms, then leave the ring and dive at a turret in T ms;
+        // the whale lets out a new one every REFILL ms (N, +1 from 8 students, +2 from 15)
+        FISH:{N:4,RX:205,RY:148,ORBIT:7000,REFILL:8000,DIVE:6000,WARN:900,T:3200}}},
     TEST:{IN:3000,HITS:7},   // test boss: the boss comes 3 s in; its health as if every student hit 7 times a minute
     BOSS:{WARN:4000,T:80000,SPIT:4000,DMG:60,RATE:0.95,PER:2,FLEETS:[25000,50000],DIFF:{easy:1,std:1.3,hard:1.6}},   // two alien fleets come to help the King (s after it appears)
     // D: hits' worth of meteors per student per minute, checked every 5 s against the last 20 s: the base lost over HURT % → ×EASE,
@@ -117,7 +121,8 @@
       o:{r:21,hp:2,T:[17000,21000],dmg:6,pts:3},    // ghost meteor
       i:{r:22,hp:3,T:[17000,21000],dmg:6,pts:3},    // ice meteor: broken, it freezes everything near it (ICE)
       z:{r:20,hp:2,T:[18000,22000],dmg:6,pts:4},    // lightning meteor: jumps sideways now and then; broken, lightning chains on (ZAP)
-      v:{r:46,hp:0,T:[0,0],dmg:0,pts:6},           // space rift: break it in time or it opens (RIFT)
+      v:{r:46,hp:0,T:[0,0],dmg:0,pts:6},
+      j:{r:18,hp:1,T:[0,0],dmg:3,pts:1},           // the space whale's escort fish (FISH)           // space rift: break it in time or it opens (RIFT)
       w:{r:12,hp:1,T:[9500,11500],dmg:4,pts:1},     // the mothership's slow missile
       y:{r:18,hp:2,T:[9000,11000],dmg:5,pts:2},     // a mini UFO from the mothership: zigzags down to the base
       c:{r:30,hp:0,T:[0,0],dmg:6,pts:3}},           // the eye's charge orb: grows beside it; full, it hits the base           // space rift: break it in time or it opens (RIFT)
@@ -153,11 +158,11 @@
   const ease=k=>k*k*(3-2*k);
   /* ── Paths ── A meteor flies from (x0,y0) to a point on the ring, swaying a little (golden ones a lot). A rage meteor that
      was hit at rt (at rk of its way) covers the rest by its new t1. */
-  const SWAY={w:0,y:110,c:0,g:70,b:40,l:12,d:0,f:14,p:18,k:45,e:30,h:26,o:20};
+  const SWAY={j:70,w:0,y:110,c:0,g:70,b:40,l:12,d:0,f:14,p:18,k:45,e:30,h:26,o:20};
   const along=(x0,y0,x1,y1,k,s,A,f)=>{const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy)||1,w=Math.sin(k*Math.PI*f+s*6.283)*A*Math.sin(k*Math.PI);return {x:x0+dx*k-dy/len*w,y:y0+dy*k+dx/len*w,k};};
   // frozen time (an ice meteor): while frozen an enemy's own clock stands still (fz: [from, to] in game time)
   const frz=(m,t)=>{if(!m.fz)return t;let s=t;for(const [a,b] of m.fz){if(t>=b)s-=b-a;else if(t>a)s-=t-a;}return s;};
-  const NOFREEZE={u:1,a:1,q:1,t:1,b:1,k:1,v:1};
+  const NOFREEZE={u:1,a:1,q:1,t:1,b:1,k:1,v:1,j:1};
   const frozen=(m,t)=>!!m.fz&&m.fz.some(([a,b])=>t>=a&&t<b);
   const hash=(s,i)=>{const v=Math.sin((i+1)*12.9898+s*78.233)*43758.5453;return v-Math.floor(v);};
   function mPos(m,t){
@@ -238,6 +243,12 @@
   function whaleAt(m,t){const V=C.BV.whale,e=t-m.t0,k=clamp(e/Math.max(1,m.t1-m.t0),0,1),a=e/16000*TAU+m.s*TAU,dir=Math.cos(a)>=0?1:-1;
     const x=600+420*Math.sin(a),y=Math.min(175,-140+e/1500*315)+26*Math.sin(e/3100)+200*Math.pow(k,1.4),ph=e%V.MOUTH,open=e>3000&&ph>=V.MOUTH-V.OPEN;
     return {x,y,k,dir,open,mx:x+dir*135,my:y+12};}
+  // an escort fish: on its orbit around the whale (bt0, bt1, bs: the whale's), swimming out from it at first; from dv it dives
+  // at (x1, y1) on the ring, arriving at t1 (wn: about to dive)
+  function jPos(m,t){const F=C.BV.whale.FISH,wh={t0:m.bt0,t1:m.bt1,s:m.bs},orb=u=>{const Wh=whaleAt(wh,u),a=m.oa+(u-m.t0)/F.ORBIT*TAU,k=ease(clamp((u-m.t0)/700,0,1));
+      return {x:Wh.x+Math.cos(a)*F.RX*k,y:Wh.y+Math.sin(a)*F.RY*k};};
+    if(!m.dv||t<m.dv){const P=orb(t);P.k=0;if(m.dv&&t>=m.dv-F.WARN)P.wn=1;return P;}
+    const S=orb(m.dv),P=along(S.x,S.y,m.x1,m.y1,clamp((t-m.dv)/Math.max(1,m.t1-m.dv),0,1),m.s,SWAY.j,1.2);P.dive=1;return P;}
   function bossPos(m,t){
     const bv=m.bv||'king';if(bv==='king')return mPos(m,t);
     const e=t-m.t0,k=clamp(e/Math.max(1,m.t1-m.t0),0,1);
@@ -251,7 +262,7 @@
     if(bv==='whale')return whaleAt(m,t);
     return mPos(m,t);
   }
-  const ePos=(m,t)=>m.k==='b'?bossPos(m,t):m.k==='u'?uState(m,t):m.k==='a'?aPos(m,t):m.k==='q'?qPos(m,t):m.k==='t'?tPos(m,t):m.k==='v'?vPos(m,t):mPos(m,t);
+  const ePos=(m,t)=>m.k==='b'?bossPos(m,t):m.k==='j'?jPos(m,t):m.k==='u'?uState(m,t):m.k==='a'?aPos(m,t):m.k==='q'?qPos(m,t):m.k==='t'?tPos(m,t):m.k==='v'?vPos(m,t):mPos(m,t);
   /* Where a bullet is at time t: straight along its angle, or (homing, h=[cx,cy,px,py,dur]) along a curve that leaves along
      the aim and reaches (px,py) after dur ms, then straight on. */
   const bPos=(b,t)=>{const e=Math.max(0,t-b.t0);
@@ -504,6 +515,14 @@
         if(e>2500&&t-g.spit>=V.SPIT){g.spit=t;const body=snakeBody(m,t),T=body[body.length-1]||P;for(const k of (rnd()<0.5?['s','s']:['p']))spawn(k,{x:T.x+(rnd()-0.5)*40,y:T.y+20});fx('tail',T.x,T.y);}
         return;}
       if(m.bv==='whale'){
+        const F=V.FISH,ring=g.ms.filter(f=>f.k==='j'&&!f.dv),most=F.N+(crew()>=15?2:crew()>=8?1:0);
+        const fish=oa=>{const f=spawn('j',{x:P.x,y:P.y},600);Object.assign(f,{t0:Math.round(t),t1:1e12,bt0:Math.round(m.t0),bt1:Math.round(m.t1),bs:m.s,oa:Math.round(oa*1000)/1000,dv:0});return f;};
+        if(e>2500&&!m.fi){m.fi=1;for(let j=0;j<most;j++)fish(j*TAU/most+rnd()*0.3);g.nextFish=t+F.REFILL;g.nextDive=t+F.DIVE*0.8;fx('fish',P.x,P.y,'',String(most));}
+        if(m.fi&&t>=g.nextFish){g.nextFish=t+F.REFILL;const n=Math.min(most-ring.length,most-ring.length>=3?2:1);
+          for(let j=0;j<n;j++)fish(rnd()*TAU);if(n>0)fx('fish',P.x,P.y,'',String(n));}
+        if(m.fi&&t>=g.nextDive&&ring.length){g.nextDive=t+F.DIVE*(0.85+rnd()*0.3);const n=Math.min(ring.length,crew()>=15?2:rnd()<0.35?2:1),list=order();
+          for(let j=0;j<n;j++){const f=ring.splice(Math.floor(rnd()*ring.length),1)[0],tx=list.length?turretAt(Math.floor(rnd()*list.length),list.length).x:200+rnd()*800;
+            f.dv=Math.round(t+F.WARN);f.t1=f.dv+F.T;f.x1=Math.round(clamp(tx+(rnd()-0.5)*60,110,1090));f.y1=Math.round(ringY(f.x1));const Q=jPos(f,t);fx('dive',Math.round(Q.x),Math.round(Q.y),'',String(f.x1));}}
         if(e>3000&&t-g.spit>=V.GOLD){g.spit=t;spawn('g',{x:P.x-P.dir*40,y:P.y-30});fx('spout',P.x-P.dir*30,P.y-50);}
         const i=Math.floor(e/V.MOUTH);if(!P.open&&(m.mi??0)<i&&m.gulp){const n=Math.min(7,Math.ceil(m.gulp/2));
           for(let j=0;j<n;j++)spawn(rnd()<0.5?'m':'s',{x:P.mx,y:P.my},150+rnd()*900);fx('spit',P.mx,P.my,'',String(n));m.gulp=0;}
@@ -729,6 +748,7 @@
       if(m.k==='n')return P.hid?-9:P.k+0.15;
       if(m.k==='v')return 1.3+P.k;
       if(m.k==='c')return 1.2+P.k;
+      if(m.k==='j')return P.dive?0.9+P.k:P.wn?0.8:0.35;   // a diving fish first; the others are in the way
       if(m.k==='w'||m.k==='y')return P.k+0.3;                    // the rift first: it is a race
       if(m.k==='i')return P.k+0.35;
       if(m.k==='q')return P.on?1.5:0.2;               // students learn to break the drone first
@@ -757,7 +777,7 @@
     }
 
     /* ── Snapshot for the phones (compact arrays) ── */
-    const extra=m=>m.k==='b'?[m.bv||'king',m.jt||0,m.cg||0,m.og||0]:m.k==='u'?[m.st,m.nf]:m.k==='a'?[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]:m.k==='k'?[m.sk]:m.k==='n'?[m.sn,m.i]:m.k==='q'?[m.cx,m.cy]:
+    const extra=m=>m.k==='b'?[m.bv||'king',m.jt||0,m.cg||0,m.og||0]:m.k==='u'?[m.st,m.nf]:m.k==='a'?[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]:m.k==='k'?[m.sk]:m.k==='n'?[m.sn,m.i]:m.k==='q'?[m.cx,m.cy]:m.k==='j'?[m.bt0,m.bt1,m.bs,m.oa,m.dv||0]:
       m.k==='t'?[m.tg,m.tx,m.ty,m.hx,m.hy,m.done]:m.w?[Math.round(m.w.t),m.w.ox1,m.w.oy1,Math.round(m.w.ot1),m.w.nx,m.w.ny]:m.rt?[Math.round(m.to),Math.round(m.rt),Math.round(m.rk*1000)/1000]:0;
     g.snapshot=()=>{
       const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),hull:Math.round(g.hull*10)/10,len:g.len,st:g.stage,wv:g.wave,ba:Math.round(g.bossAt),nq:g.qs.length,bv:g.stage==='main'&&g.bossPick==='random'?'?':g.bv,ts:g.test?1:0,pz:g.ph==='pause'?g.paused:'',
@@ -778,7 +798,7 @@
   function unpack(s){
     return {...s,
       m:(s.m||[]).map(a=>{const m={id:a[0],k:a[1],x0:a[2],y0:a[3],x1:a[4],y1:a[5],t0:a[6],t1:a[7],s:a[8],hp:a[9],max:a[10]},e=a[11];if(Array.isArray(a[12]))m.fz=a[12];
-        if(Array.isArray(e)){if(m.k==='u'){m.st=e[0];m.nf=e[1];}else if(m.k==='b')[m.bv,m.jt,m.cg,m.og]=e;else if(m.k==='a')[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]=e;else if(m.k==='k')m.sk=e[0];else if(m.k==='n')[m.sn,m.i]=e;else if(m.k==='q')[m.cx,m.cy]=e;
+        if(Array.isArray(e)){if(m.k==='u'){m.st=e[0];m.nf=e[1];}else if(m.k==='b')[m.bv,m.jt,m.cg,m.og]=e;else if(m.k==='a')[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]=e;else if(m.k==='k')m.sk=e[0];else if(m.k==='n')[m.sn,m.i]=e;else if(m.k==='q')[m.cx,m.cy]=e;else if(m.k==='j')[m.bt0,m.bt1,m.bs,m.oa,m.dv]=e;
         else if(m.k==='t')[m.tg,m.tx,m.ty,m.hx,m.hy,m.done]=e;else if(m.k==='h'){const [t,ox1,oy1,ot1,nx,ny]=e;m.w={t,ox1,oy1,ot1,nx,ny};}else [m.to,m.rt,m.rk]=e;}
         return m;}),
       b:(s.b||[]).map(a=>{const b={id:a[0],by:a[1],x:a[2],y:a[3],a:a[4],t0:a[5],te:a[6]},e=a[7];
@@ -874,7 +894,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,frz,frozen,vPos,mPos,snakeAt,snakeBody,whaleAt,rOf,uState,aPos,ePos,qPos,tPos,shieldOf,ghostSeen,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,bundleMs,resultTable,
+  const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,frz,frozen,vPos,mPos,snakeAt,snakeBody,whaleAt,jPos,rOf,uState,aPos,ePos,qPos,tPos,shieldOf,ghostSeen,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,bundleMs,resultTable,
     makeShots,homeCurve,touch,beam,lenMs,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

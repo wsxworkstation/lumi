@@ -8,7 +8,7 @@
   const R=root.RescueGame,C=R.C,W=C.W,H=C.H,RING=C.RING,TAU=Math.PI*2;
   const FONT='"Orbitron","Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
   // level 1 pink · level 2 orange · level 3 red · split purple · rage dark red · bomb yellow · golden · piece · alien bomb · UFO green · alien lime · King
-  const COL={w:'#ff8a3d',y:'#ff8a3d',c:'#ff3df0',s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff',e:'#a6ff3d',h:'#9b4dff',n:'#3dffb5',q:'#4dd2ff',t:'#ff4fd8',o:'#c9d6ff',i:'#7fe8ff',z:'#ffe94d',v:'#c86bff'};
+  const COL={j:'#5ee7ff',w:'#ff8a3d',y:'#ff8a3d',c:'#ff3df0',s:'#ff3df0',m:'#ff8a3d',l:'#ff3d5a',p:'#b46bff',r:'#d4143a',x:'#ffd400',g:'#ffe53d',f:'#ff7bf2',d:'#ff4d4d',u:'#3dff8a',a:'#a6ff3d',b:'#ff2d55',k:'#ffffff',e:'#a6ff3d',h:'#9b4dff',n:'#3dffb5',q:'#4dd2ff',t:'#ff4fd8',o:'#c9d6ff',i:'#7fe8ff',z:'#ffe94d',v:'#c86bff'};
   // the five skills: name, English, colour (shared by the big screen, the phones and their HUD)
   const SKILL={spread:{name:'散弹',en:'SPREAD',col:'#2ef2ff'},rapid:{name:'连发',en:'RAPID',col:'#ffd23f'},laser:{name:'穿透雷射',en:'LASER',col:'#ff4fd8'},
     homing:{name:'追踪弹',en:'HOMING',col:'#3dff8a'},big:{name:'巨炮',en:'CANNON',col:'#ff8a3d'}};
@@ -540,6 +540,25 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     else{c.globalCompositeOperation='lighter';const f=0.7+0.3*Math.sin(now/40);c.fillStyle=`rgba(255,160,60,${f})`;c.beginPath();c.moveTo(-5,-12);c.lineTo(0,-28-8*f);c.lineTo(5,-12);c.fill();
       c.globalCompositeOperation='source-over';c.fillStyle='#eef';c.beginPath();c.roundRect(-5,-12,10,22,4);c.fill();c.fillStyle='#ff3d5a';c.beginPath();c.moveTo(-5,10);c.lineTo(0,18);c.lineTo(5,10);c.fill();}
     c.restore();return P;}
+  // the space whale's escort fish: a glowing star fish facing where it swims; red when about to dive or diving
+  function fish(c,m,ct,now){const P=R.jPos(m,ct),Q=R.jPos(m,ct+60),a=Math.atan2(Q.y-P.y,Q.x-P.x),hot=P.dive||P.wn,p=art('j');
+    const col=hot?(P.wn&&Math.floor(now/110)%2?'#ffffff':'#ff4d6d'):COL.j;
+    c.save();
+    if(P.dive&&!LITE){c.globalCompositeOperation='lighter';for(let i=1;i<=5;i++){const T=R.jPos(m,ct-i*45);c.globalAlpha=0.35*(1-i/6);c.fillStyle='#ff4d6d';c.beginPath();c.arc(T.x,T.y,10-i,0,TAU);c.fill();}
+      c.globalAlpha=1;c.globalCompositeOperation='source-over';}
+    c.translate(P.x,P.y);const sw=Math.sin(now/90+m.id)*0.35;
+    c.globalCompositeOperation='lighter';const G=c.createRadialGradient(0,0,2,0,0,30);G.addColorStop(0,hot?'rgba(255,80,110,.55)':'rgba(94,231,255,.45)');G.addColorStop(1,'rgba(94,231,255,0)');
+    c.fillStyle=G;c.beginPath();c.arc(0,0,30,0,TAU);c.fill();c.globalCompositeOperation='source-over';
+    c.rotate(a);if(Math.cos(a)<0)c.scale(1,-1);c.scale(1.6,1.6);
+    if(p){if(hot){c.globalCompositeOperation='lighter';c.fillStyle='rgba(255,60,90,.35)';c.beginPath();c.arc(0,0,22,0,TAU);c.fill();c.globalCompositeOperation='source-over';}
+      c.drawImage(p,-22,-15,44,30);}
+    else{const body=()=>{c.beginPath();c.moveTo(17,0);c.quadraticCurveTo(6,-11,-8,-6);c.lineTo(-14,-11-sw*6);c.lineTo(-12,0);c.lineTo(-14,11+sw*6);c.lineTo(-8,6);c.quadraticCurveTo(6,11,17,0);c.closePath();};
+      const B=c.createLinearGradient(0,-11,0,11);B.addColorStop(0,hot?'#ff8aa0':'#9ff3ff');B.addColorStop(0.5,hot?'#c2183f':'#2a7fd6');B.addColorStop(1,hot?'#5a0a22':'#1a2f8a');
+      c.fillStyle=B;body();c.fill();
+      c.globalCompositeOperation='lighter';glow(c,body,col,2);
+      c.fillStyle=col;c.globalAlpha=0.55;for(let i=0;i<3;i++){c.beginPath();c.arc(-2+i*5,(i%2?-2:2),1.6,0,TAU);c.fill();}
+      c.globalAlpha=1;c.globalCompositeOperation='source-over';c.fillStyle='#fff';c.beginPath();c.arc(9,-2.5,2.6,0,TAU);c.fill();c.fillStyle=hot?'#ff2d55':'#0a1a40';c.beginPath();c.arc(9.6,-2.5,1.3,0,TAU);c.fill();}
+    c.restore();return P;}
   function mini(c,m,ct,now){const P=R.mPos(m,ct),p=art('y');
     if(p){c.drawImage(p,P.x-20,P.y-20,40,40);}
     else{c.save();c.fillStyle='#3a1020';c.beginPath();c.moveTo(P.x-20,P.y+2);c.lineTo(P.x,P.y-12);c.lineTo(P.x+20,P.y+2);c.lineTo(P.x,P.y+10);c.closePath();c.fill();
@@ -591,6 +610,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     if(m.k==='b'&&m.bv&&m.bv!=='king')return bossDraw(c,m,ct,now);
     if(m.k==='w')return missile(c,m,ct,now);
     if(m.k==='y')return mini(c,m,ct,now);
+    if(m.k==='j')return fish(c,m,ct,now);
     if(m.k==='c')return chargeOrb(c,m,ct,now);
     if(m.k==='v')return riftDraw(c,m,ct,now);
     if(m.k==='n')return snakeSeg(c,m,ct,now);
@@ -739,6 +759,8 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       if(age<900)text(c,'吞掉子弹！',f.x,f.y-60-age/30,{size:20,color:'#7fe8ff',alpha:1-age/900});}
     else if(f.k==='spit'){const k=age/600;if(k<1){c.globalAlpha=1-k;c.fillStyle='#7fe8ff';c.beginPath();c.arc(f.x,f.y,20+k*90,0,TAU);c.fill();c.globalAlpha=1;}}
     else if(f.k==='spout'){const k=age/900;if(k<1){c.fillStyle='#bff4ff';for(let i=0;i<9;i++){const a=-Math.PI/2+(i-4)*0.2,d=k*90;c.globalAlpha=(1-k)*0.9;c.beginPath();c.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d+k*k*40,3,0,TAU);c.fill();}c.globalAlpha=1;}}
+    else if(f.k==='fish'){const k=age/700;if(k<1){c.save();c.globalCompositeOperation='lighter';c.strokeStyle=COL.j;c.globalAlpha=1-k;c.lineWidth=3;c.beginPath();c.ellipse(f.x,f.y,40+k*150,24+k*90,0,0,TAU);c.stroke();c.restore();}}
+    else if(f.k==='dive'){const tx=Number(f.w)||f.x,ty=R.ringY(tx),k=age/900;if(k<1){c.save();c.strokeStyle='#ff4d6d';c.globalAlpha=(1-k)*0.6;c.setLineDash([8,8]);c.lineWidth=2;c.beginPath();c.moveTo(f.x,f.y);c.lineTo(tx,ty);c.stroke();c.restore();}}
     else if(f.k==='missile'||f.k==='minis'||f.k==='tail'){const k=age/350;if(k<1){c.globalAlpha=1-k;c.fillStyle=f.k==='tail'?'#3dffb5':'#ff8a3d';c.beginPath();c.arc(f.x,f.y+30,14+k*30,0,TAU);c.fill();c.globalAlpha=1;}}
     else if(f.k==='bjump'){const [nx,ny]=String(f.w).split(',').map(Number),k=age/700;if(k<1){c.globalAlpha=1-k;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,30+k*120,0,TAU);c.fill();
         c.beginPath();c.arc(nx,ny,150*(1-k)+10,0,TAU);c.strokeStyle='#ff3df0';c.lineWidth=5;c.stroke();c.globalAlpha=1;}}

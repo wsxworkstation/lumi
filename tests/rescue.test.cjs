@@ -521,3 +521,25 @@ test('skills against a boss count for less (2026-12-07): 10 rapid hits take 5; a
   b.hp=999;p.sk={k:'big',t1:g.ct+60000};p.lastT=-1e9;shoot();run(g,1500);assert.equal(999-b.hp,C.SKILL.BOSS.BIG);
   b.hp=999;p.sk=null;p.ammo=3;p.lastT=-1e9;shoot();run(g,1500);assert.equal(999-b.hp,1);
 });
+
+test('space whale escort fish (2026-12-07): they circle it and block bullets; one flashes, dives at the ring and hurts the base; phones place them the same; new ones come', () => {
+  const g=game(12);for(let i=0;i<3;i++)g.join('s'+i,'S'+i);g.bossPick='whale';g.test=true;g.start();run(g,C.COUNT+C.TEST.IN+3200);
+  const F=C.BV.whale.FISH,fish=()=>g.ms.filter(m=>m.k==='j');
+  assert.equal(fish().length,F.N,'a ring of fish');assert.ok(g.fx.some(f=>f.k==='fish'));
+  // on its orbit: about RX×RY from the whale
+  run(g,1000);const W=R.whaleAt(g.boss,g.ct),P=R.jPos(fish()[0],g.ct);
+  const d=((P.x-W.x)/F.RX)**2+((P.y-W.y)/F.RY)**2;assert.ok(Math.abs(d-1)<0.05,'on the ellipse '+d);
+  // the phone sees them in the same place
+  const S=R.unpack(JSON.parse(JSON.stringify(g.snapshot())));
+  for(const m of fish()){const q=S.m.find(x=>x.id===m.id),A=R.jPos(m,g.ct),B=R.jPos(q,g.ct);assert.ok(Math.hypot(A.x-B.x,A.y-B.y)<0.5);}
+  // a fish takes a bullet meant for the whale behind it
+  const f0=fish()[0],Q=R.jPos(f0,g.ct);assert.equal(R.touch({by:'s0'},Q,g.ct,[g.boss,f0],'')[0],f0);
+  // a dive: flashes, then reaches the ring and hurts the base
+  g.boss.hp=g.boss.max=999;const hull=g.hull;let dv=null;
+  for(let i=0;i<400&&!dv;i++){run(g,50);dv=fish().find(m=>m.dv);}
+  assert.ok(dv,'one dives');assert.ok(R.jPos(dv,dv.dv-100).wn,'it flashes first');assert.ok(g.fx.some(f=>f.k==='dive'));
+  const others=g.ms.filter(m=>m!==dv&&m!==g.boss);g.ms=[g.boss,dv];run(g,dv.t1-g.ct+200);
+  assert.ok(!g.ms.includes(dv));assert.ok(g.hull<hull,'the base was hit');
+  // the whale lets out new ones
+  const n=fish().length;run(g,F.REFILL+200);assert.ok(fish().length>n,'refilled');void others;
+});
