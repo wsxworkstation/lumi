@@ -28,7 +28,7 @@
     // the bosses (Codex, 2026-12-03); c.png (the eye's charge orb) still to come: program-drawn until then
     'boss-rift':'boss-rift.png','boss-mother':'boss-mother.png','boss-eye-open':'boss-eye-open.png','boss-eye-shut':'boss-eye-shut.png',
     'boss-snake-head':'boss-snake-head.png','boss-snake-body':'boss-snake-body.png','boss-snake-tail':'boss-snake-tail.png',
-    'boss-whale':'boss-whale.png','boss-whale-open':'boss-whale-open.png',w:'w.png',y:'y.png','fx-ring-cool':'fx-ring-cool.png'};
+    'boss-whale':'boss-whale.png','boss-whale-open':'boss-whale-open.png',w:'w.png',y:'y.png','fx-ring-cool':'fx-ring-cool.png',c:'c.png',j:'j.png'};
   const ART=new Map();let artRev=0;
   if(typeof Image==='function'&&typeof document!=='undefined'){const src=document.currentScript?.src||location.href,base=new URL('./img/',src),v=new URL(src).searchParams.get('v');
     // a picture that fails (slow classroom Wi-Fi, or the site being published just then) is tried again, up to 6 times
@@ -570,7 +570,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     // particles drawn in
     for(let i=0;i<(LITE?5:10);i++){const u=((now/700+i/10)%1),a=i*2.3+m.id;c.globalAlpha=u;c.fillStyle='#ff6bf0';c.beginPath();c.arc(P.x+Math.cos(a)*(r+40)*(1-u),P.y+Math.sin(a)*(r+40)*(1-u),2,0,TAU);c.fill();}
     c.globalAlpha=1;
-    if(p){c.translate(P.x,P.y);c.rotate(now/400);c.drawImage(p,-r*1.25,-r*1.25,r*2.5,r*2.5);}
+    if(p){c.globalCompositeOperation='source-over';c.translate(P.x,P.y);c.rotate(now/400);c.drawImage(p,-r*1.25,-r*1.25,r*2.5,r*2.5);}
     else{const G=c.createRadialGradient(P.x,P.y,1,P.x,P.y,r*1.4);G.addColorStop(0,'#fff');G.addColorStop(0.3,'#ff3df0');G.addColorStop(0.7,'rgba(123,40,255,.6)');G.addColorStop(1,'rgba(80,0,200,0)');
       c.fillStyle=G;c.beginPath();c.arc(P.x,P.y,r*1.4,0,TAU);c.fill();
       c.fillStyle='#14051f';c.beginPath();c.arc(P.x,P.y,r*0.45,0,TAU);c.fill();}
