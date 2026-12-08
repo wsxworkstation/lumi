@@ -407,58 +407,86 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
   // the space rift: a jagged tear in the sky, white-hot inside, purple fire around it, stars pulled into it; it grows and
   // trembles as its countdown runs out; the seconds left above it, its strength below
   const riftPts=new Map();
-  // while a medium rift is open the giant rift wears a shield: a turning hexagon bubble, a beam from each medium rift to it
+  // while a medium rift is open the giant rift is shielded: a wavy stream of blue energy flows from each medium rift into it
+  // (no frame around it; bullets bouncing off show a ripple where they hit)
   function riftShield(c,ms,ct,now){
     const B=ms.find(m=>m.k==='b'&&m.bv==='rift'&&m.hp>0);if(!B)return;const mids=ms.filter(m=>m.k==='v'&&m.vs==='m'&&m.hp>0&&ct>=m.t0);if(!mids.length)return;
-    const P=R.ePos(B,ct);if(P.hid)return;const col='#4dd2ff',pul=0.5+0.5*Math.sin(now/220);
+    const P=R.ePos(B,ct);if(P.hid)return;
     c.save();c.globalCompositeOperation='lighter';
-    for(const v of mids){const Q=R.vPos(v,ct);c.globalAlpha=0.35+pul*0.3;c.setLineDash([10,8]);c.lineDashOffset=-now/30;c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.moveTo(Q.x,Q.y);c.lineTo(P.x,P.y);c.stroke();}
-    c.setLineDash([]);
-    const hex=()=>{c.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6+now/1400,x=P.x+Math.cos(a)*235,y=P.y+Math.sin(a)*120;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();};
-    c.globalAlpha=0.12+pul*0.06;c.fillStyle=col;hex();c.fill();c.globalAlpha=0.8;glow(c,hex,col,2.4);
+    for(const v of mids){const Q=R.vPos(v,ct),dx=P.x-Q.x,dy=P.y-Q.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,pt=(u,ph)=>{const a=Math.sin(u*Math.PI)*(14*Math.sin(u*9-now/160+ph));return [Q.x+dx*u+nx*a,Q.y+dy*u+ny*a];};
+      for(const [ph,col,w] of [[0,'#4dd2ff',3],[2.1,'#b98bff',2]]){const path=()=>{c.beginPath();for(let i=0;i<=24;i++){const [x,y]=pt(i/24,ph);i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();};c.globalAlpha=0.5;glow(c,path,col,w);}
+      c.fillStyle='#e8f8ff';for(let i=0;i<(LITE?4:8);i++){const u=((now/1100)+i/8)%1,[x,y]=pt(u,0);c.globalAlpha=Math.sin(u*Math.PI);c.beginPath();c.arc(x,y,3,0,TAU);c.fill();}}
+    // a faint blue shimmer hugging the tear
+    c.globalAlpha=0.18+0.1*Math.sin(now/200);const G=c.createRadialGradient(P.x,P.y,20,P.x,P.y,230);G.addColorStop(0,'rgba(77,210,255,.0)');G.addColorStop(0.6,'rgba(77,210,255,.3)');G.addColorStop(1,'rgba(77,210,255,0)');
+    c.fillStyle=G;c.translate(P.x,P.y);c.scale(1,0.48);c.translate(-P.x,-P.y);c.beginPath();c.arc(P.x,P.y,230,0,TAU);c.fill();
     c.restore();
-    text(c,'护盾！先打中裂缝',P.x,P.y+178,{size:22,color:'#bff4ff',weight:900});
   }
   /* The other bosses (2026-12-03): program-drawn, cooler; Codex's pictures (boss-*.png) are used when they come. */
   const meter=(c,x,y,got,need,col,label)=>{c.save();c.globalCompositeOperation='source-over';c.font=`900 16px ${FONT}`;c.textAlign='center';c.textBaseline='middle';
     const w=150,k=Math.min(1,got/Math.max(1,need));c.fillStyle='rgba(20,10,50,.75)';c.fillRect(x-w/2,y-9,w,18);c.fillStyle=col;c.fillRect(x-w/2,y-9,w*k,18);
     c.strokeStyle='#fff';c.lineWidth=1.5;c.strokeRect(x-w/2,y-9,w,18);c.fillStyle='#fff';c.fillText(`${label} ${Math.min(got,need)}/${need}`,x,y+1);c.restore();};
   const pic2=(c,p,x,y,w,h,flip)=>{c.save();c.translate(x,y);if(flip)c.scale(-1,1);c.drawImage(p,-w/2,-h/2,w,h);c.restore();};
-  // a sci-fi countdown ring: ticks, segments filling, a turning outer arc; colour goes violet → hot pink at the end
-  function hudRing(c,x,y,R,k,left,now){
-    const hot=left<5000,col=k<0.5?'#4dd2ff':k<0.75?'#ffd23f':'#ff2d7a',col2=hot?'#ffd23f':'#4dd2ff',rp=art('fx-ring-cool');
-    if(left<3000&&Math.floor(now/160)%2){c.save();c.globalCompositeOperation='lighter';c.globalAlpha=0.35;c.fillStyle='#ff2d7a';c.beginPath();c.arc(x,y,R+30,0,TAU);c.arc(x,y,R-14,0,TAU,true);c.fill();c.restore();}
-    c.save();c.globalCompositeOperation='lighter';
-    if(rp){c.save();c.globalAlpha=0.9;c.translate(x,y);c.rotate(now/2400);c.drawImage(tinted('fx-ring-cool',col)||rp,-R*1.25,-R*1.25,R*2.5,R*2.5);c.restore();}
-    else{for(let i=0;i<48;i++){const a=i/48*TAU,l=i%4?6:12;c.strokeStyle=col;c.globalAlpha=0.45;c.lineWidth=2;c.beginPath();c.moveTo(x+Math.cos(a)*(R+8),y+Math.sin(a)*(R+8));c.lineTo(x+Math.cos(a)*(R+8+l),y+Math.sin(a)*(R+8+l));c.stroke();}
-      c.globalAlpha=0.7;c.strokeStyle=col2;c.lineWidth=3;for(let i=0;i<3;i++){const a=now/900+i*TAU/3;c.beginPath();c.arc(x,y,R+26,a,a+0.7);c.stroke();}}
-    const n=24;for(let i=0;i<n;i++){const a0=-Math.PI/2+i/n*TAU+0.02,on=i/n<k;c.globalAlpha=on?0.95:0.18;glow(c,()=>{c.beginPath();c.arc(x,y,R,a0,a0+TAU/n-0.05);c.stroke();},on?col:'#ffffff',hot&&on?5:3.5);}
+  /* The giant rift slowly tearing open (2026-12-08, the user: the countdown number hid the boss; "慢慢撕开裂缝").
+     No number, no ring: how wide it is open IS the countdown. Right after a burst it snaps shut to a thin glowing line;
+     then it tears open wider and wider, the sky around it cracks like glass, rocks get sucked in; in the last 3 s it is
+     wide open, turns red and shakes; then it bursts. */
+  const tearSeed=new Map();
+  function riftTear(c,m,P,e,V,now){
+    const ph=e%V.BURST,k=ph/V.BURST,snap=e>=V.BURST&&ph<450;   // snap: it has just burst and is slamming shut
+    const o=snap?1-0.92*(ph/450):0.08+0.92*Math.pow(k,1.35),hot=e>1500&&V.BURST-ph<3000,heat=hot?1-(V.BURST-ph)/3000:0;
+    const L=165+75*o,Hh=4+48*o,NE=26;
+    let sd=tearSeed.get(m.id);if(!sd){const r=R.rng(m.id*7919+3);sd={edge:[],cracks:[],rocks:[]};
+      for(let i=0;i<=NE;i++)sd.edge.push([r()*0.7+0.5,r()*0.7+0.5]);
+      for(let i=0;i<16;i++){const u=r()*1.8-0.9,up=r()<0.5?-1:1,a=(up<0?-Math.PI/2:Math.PI/2)+(r()-0.5)*2.6+(u>0?-up*0.3:up*0.3),segs=[];let x=0,y=0;for(let j=0;j<3;j++){const b=a+(r()-0.5)*1.1;x+=Math.cos(b)*(0.3+r()*0.2);y+=Math.sin(b)*(0.3+r()*0.2);segs.push([x,y]);}const bi=r()<0.6?1+Math.floor(r()*2):0,ba=a+(r()<0.5?-1:1)*(0.6+r()*0.5);sd.cracks.push({u,up,segs,at:r(),bi,br:[Math.cos(ba)*0.35,Math.sin(ba)*0.35]});}
+      for(let i=0;i<14;i++)sd.rocks.push([r()*TAU,r(),2+r()*4,r()]);
+      tearSeed.set(m.id,sd);if(tearSeed.size>6)tearSeed.delete(tearSeed.keys().next().value);}
+    const sh=hot?2+heat*7:k>0.6?(k-0.6)*4:0,x=P.x+(sh?Math.sin(now/23)*sh:0),y=P.y+(sh?Math.cos(now/29)*sh*0.6:0);
+    const edgeY=(i,top)=>{const u=i/NE,t=Math.pow(Math.sin(u*Math.PI),0.8),j=sd.edge[i][top?0:1];return (top?-1:1)*Hh*t*j;};
+    const lens=()=>{c.beginPath();for(let i=0;i<=NE;i++){const px=x-L+i*2*L/NE;i?c.lineTo(px,y+edgeY(i,true)):c.moveTo(px,y+edgeY(i,true));}for(let i=NE;i>=0;i--)c.lineTo(x-L+i*2*L/NE,y+edgeY(i,false));c.closePath();},lensS=()=>{lens();c.stroke();};
+    c.save();if(P.hid)c.globalAlpha=0.25;
+    // the sky cracking like glass around it (spreads as it opens)
+    c.save();c.globalCompositeOperation='lighter';c.lineCap='round';
+    for(const q of sd.cracks){if(q.at>o*1.1+0.05)continue;const bx=x+q.u*L,by=y+q.up*Hh*0.8*Math.pow(Math.sin((q.u+1)/2*Math.PI),0.8),len=22+95*o;
+      c.strokeStyle=hot?'#ff9ab8':'#e2ccff';c.globalAlpha=(0.3+0.4*o)*(LITE?0.8:1);c.lineWidth=1.4;c.beginPath();c.moveTo(bx,by);for(const [sx,sy] of q.segs)c.lineTo(bx+sx*len,by+sy*len);
+      if(q.bi){const [sx,sy]=q.segs[q.bi-1];c.moveTo(bx+sx*len,by+sy*len);c.lineTo(bx+(sx+q.br[0])*len,by+(sy+q.br[1])*len);}c.stroke();}
     c.restore();
+    // outer glow
+    c.save();c.globalCompositeOperation='lighter';const gR=L*1.15,G=c.createRadialGradient(0,0,10,0,0,gR);
+    G.addColorStop(0,hot?`rgba(255,60,110,${0.35+0.3*heat})`:`rgba(190,90,255,${0.2+0.3*o})`);G.addColorStop(0.55,hot?'rgba(255,40,90,.12)':'rgba(150,60,255,.1)');G.addColorStop(1,'rgba(120,20,255,0)');
+    c.fillStyle=G;c.translate(x,y);c.scale(1,0.5);c.beginPath();c.arc(0,0,gR,0,TAU);c.fill();c.restore();
+    // the void inside: a dark tear with a turning vortex
+    c.save();lens();c.clip();
+    const VG=c.createRadialGradient(x,y,2,x,y,L);VG.addColorStop(0,'#000');VG.addColorStop(0.45,'#0e0226');VG.addColorStop(1,hot?'rgba(110,10,50,.75)':'rgba(60,15,120,.7)');c.fillStyle=VG;c.fillRect(x-L,y-Hh,L*2,Hh*2);
+    c.globalCompositeOperation='lighter';c.lineWidth=2.2;
+    for(let i=0;i<(LITE?3:6);i++){const a0=now/(700-200*o)+i*TAU/6;c.strokeStyle=i%2?(hot?'#ff4d8a':'#9b5cff'):'#4dd2ff';c.globalAlpha=0.35+0.3*o;c.beginPath();
+      for(let j=0;j<=20;j++){const r=4+j*L/20,a=a0+j*0.32;const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r*(Hh/L)*1.4;j?c.lineTo(px,py):c.moveTo(px,py);}c.stroke();}
+    c.fillStyle='#fff';for(let i=0;i<(LITE?6:14);i++){const t=((now/600)+i/14)%1,a=i*2.39,r=(1-t)*L;c.globalAlpha=t*0.9;c.beginPath();c.arc(x+Math.cos(a)*r,y+Math.sin(a)*r*(Hh/L),1.4,0,TAU);c.fill();}
+    c.restore();
+    // the lightning-crystal rift picture (Codex) along the tear; squashed thin when closed
+    const p=art(Math.floor(now/140)%2&&art('boss-rift-2')?'boss-rift-2':'boss-rift');
+    if(p){c.save();c.globalAlpha*=0.95;pic2(c,p,x,y,L*2.55,168*(0.16+0.95*o));
+      if(hot&&!LITE){c.globalCompositeOperation='lighter';c.globalAlpha=0.35+0.5*heat*(0.6+0.4*Math.sin(now/60));pic2(c,tinted('boss-rift','#ff2d5a')||p,x,y,L*2.55,168*(0.16+0.95*o));}
+      c.restore();}
+    else{c.save();c.globalCompositeOperation='lighter';glow(c,lensS,hot?'#ff4d8a':'#e07bff',3);c.restore();}
+    // the glowing lips of the tear
+    c.save();c.globalCompositeOperation='lighter';c.globalAlpha=0.9;glow(c,lensS,hot?'#ff6b9a':'#f3c8ff',1.4);c.restore();
+    // rocks and dust sucked in
+    if(!P.hid){c.save();c.fillStyle=hot?'#ffb3c6':'#cbb6ff';const n=Math.round((LITE?4:8)+6*o);
+      for(let i=0;i<n;i++){const [a,s0,sz,sp]=sd.rocks[i%sd.rocks.length],t=((now/(1500-700*o))*(0.7+sp*0.6)+s0)%1,r=(1-t)*(L*1.6)+10,aa=a+t*2.2;
+        c.globalAlpha=Math.min(1,t*2)*(1-t*0.3);c.beginPath();c.arc(x+Math.cos(aa)*r,y+Math.sin(aa)*r*0.55,sz*(1-t*0.6),0,TAU);c.fill();}
+      c.restore();}
+    // the slam shut right after a burst: a bright flash line
+    if(snap){c.save();c.globalCompositeOperation='lighter';c.globalAlpha=1-ph/450;c.fillStyle='#fff';c.beginPath();c.ellipse(x,y,L*1.3,10+30*(1-ph/450),0,0,TAU);c.fill();c.restore();}
+    c.restore();
+    return {x,y,o,hot};
   }
-  // the seconds to the giant rift's next burst: big, in its middle (white with a dark edge; red and beating in the last 5 s)
-  function burstNum(c,x,y,left,now){
-    const s=Math.ceil(left/1000),hot=left<5000,p=hot?1+0.3*(1-(left%1000)/1000):1,sz=Math.round((hot?92:64)*p);
-    c.save();c.fillStyle='rgba(18,4,40,.55)';c.beginPath();c.arc(x,y+2,sz*0.62,0,TAU);c.fill();
-    c.font=`900 ${sz}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
-    c.lineWidth=14;c.strokeStyle='rgba(18,4,40,.85)';c.strokeText(String(s),x,y+4);
-    c.lineWidth=5;c.strokeStyle=hot?'#ff2d7a':'#4dd2ff';c.strokeText(String(s),x,y+4);
-    c.fillStyle=hot?'#fff3f6':'#fff';c.fillText(String(s),x,y+4);
-    c.font=`900 18px ${FONT}`;c.lineWidth=6;c.strokeStyle='rgba(18,4,40,.85)';const lab=hot?'⚠ 大爆发':'爆发倒数';c.strokeText(lab,x,y-sz/2-10);c.fillStyle=hot?'#ff7b9c':'#bff4ff';c.fillText(lab,x,y-sz/2-10);
-    c.restore();}
   function bossDraw(c,m,ct,now){
     const P=R.ePos(m,ct),V=C.BV[m.bv],e=ct-m.t0;
     if(m.bv==='rift'){
-      const k=1-(V.BURST-(e%V.BURST))/V.BURST,left=V.BURST-(e%V.BURST);
-      if(e>1500)hudRing(c,P.x,P.y,150,k,left,now);
-      const p=art(Math.floor(now/140)%2&&art('boss-rift-2')?'boss-rift-2':'boss-rift');
-      c.save();if(P.hid)c.globalAlpha=0.25;
-      if(p)pic2(c,p,P.x,P.y,420,168);
-      else{const fake={id:-m.id,s:m.s,x0:0,y0:0,t0:m.t0,t1:m.t1,big:1};c.translate(P.x,P.y);c.rotate(Math.PI/2);c.scale(2.1,2.1);riftDraw(c,fake,ct,now);}
-      c.restore();
-      // its own lightning: bolts jumping out of both ends and the edges
-      if(!P.hid)for(let i=0;i<(LITE?2:4);i++){const sd=Math.floor(now/90)+i*13,r=R.rng(sd+m.id),side=i%2?1:-1,x0=P.x+side*(70+r()*80),y0=P.y+(r()-0.5)*30;
-        bolt(c,x0,y0,x0+side*(40+r()*90),y0+(r()-0.5)*120,sd,i%3?'#7fe8ff':'#ff6bf0',2.2,now,6);}
-      if(e>1500&&!P.hid)burstNum(c,P.x,P.y,left,now);
+      const T=riftTear(c,m,P,e,V,now);
+      // its own lightning: more and longer as it opens
+      if(!P.hid)for(let i=0;i<(LITE?1:2)+Math.round(T.o*(LITE?1:3));i++){const sd=Math.floor(now/90)+i*13,r=R.rng(sd+m.id),side=i%2?1:-1,x0=T.x+side*(60+r()*90),y0=T.y+(r()-0.5)*30;
+        bolt(c,x0,y0,x0+side*(40+r()*(60+80*T.o)),y0+(r()-0.5)*(60+80*T.o),sd,T.hot?'#ff6b9a':i%3?'#7fe8ff':'#ff6bf0',2.2,now,6);}
       return P;}
     if(m.bv==='mother'){
       const x=P.x,y=P.y,cg=Array.isArray(m.cg)?m.cg:null,p=art('boss-mother');
@@ -621,11 +649,11 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     if(!LITE&&Math.floor(now/110+m.id)%2===0){const i=Math.floor(now/110)%pts.length,[ox,v]=pts[i],y=P.y+v*H2,sg=i%2?1:-1;bolt(c,P.x+ox,y,P.x+ox+sg*(30+k*30),y+(i%3-1)*18,m.id+i,COL.v,1.6,now,4);}
     if(m.big)return;   // the giant rift (a boss) draws its own countdown
     const sec=Math.ceil(left/1000),hot=sec<=3&&m.vs!=='m';
-    if(m.vs){const rr=H2+14,f=left/Math.max(1,m.t1-m.t0),col=m.vs==='m'?'#4dd2ff':hot?'#ff4d6d':'#ffd23f';c.save();c.lineWidth=4;c.strokeStyle='rgba(20,8,50,.55)';c.beginPath();c.arc(P.x,P.y,rr,0,TAU);c.stroke();
-      c.strokeStyle=col;c.beginPath();c.arc(P.x,P.y,rr,-Math.PI/2,-Math.PI/2+TAU*f);c.stroke();c.restore();}
-    text(c,String(sec),P.x,P.y-H2-(m.vs?30:24),{size:m.vs?(hot?34:26):hot?40:32,color:hot?'#ff4d6d':'#fff',weight:900});
-    text(c,m.vs==='s'?'小裂缝':m.vs==='m'?'中裂缝 · 护盾':'时空裂缝',P.x,P.y+H2+(m.vs?24:16),{size:m.vs?14:15,color:m.vs==='m'?'#bff4ff':'#f0d9ff'});
-    const bw=m.vs?60:90,by=P.y+H2+(m.vs?36:28),f=Math.max(0,m.hp)/Math.max(1,m.max);c.save();c.fillStyle='rgba(20,8,50,.7)';rrect(c,P.x-bw/2,by,bw,8,4);c.fill();
+    if(m.vs){const bw=m.vs==='m'?54:36,by=P.y+H2+12,f=Math.max(0,m.hp)/Math.max(1,m.max);c.save();c.fillStyle='rgba(20,8,50,.7)';rrect(c,P.x-bw/2,by,bw,6,3);c.fill();
+      c.fillStyle=m.vs==='m'?'#4dd2ff':hot?'#ff4d6d':COL.v;rrect(c,P.x-bw/2,by,Math.max(1,bw*f),6,3);c.fill();c.restore();return {x:P.x,y:P.y,k};}
+    text(c,String(sec),P.x,P.y-H2-24,{size:hot?40:32,color:hot?'#ff4d6d':'#fff',weight:900});
+    text(c,'时空裂缝',P.x,P.y+H2+16,{size:15,color:'#f0d9ff'});
+    const bw=90,by=P.y+H2+28,f=Math.max(0,m.hp)/Math.max(1,m.max);c.save();c.fillStyle='rgba(20,8,50,.7)';rrect(c,P.x-bw/2,by,bw,8,4);c.fill();
     c.fillStyle=hot?'#ff4d6d':COL.v;rrect(c,P.x-bw/2,by,Math.max(1,bw*f),8,4);c.fill();c.restore();
     return {x:P.x,y:P.y,k};
   }
@@ -759,7 +787,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     else if(f.k==='riftopen'){const k=age/1100;spr('fx-rift',80,420,1100);if(k<1){c.globalAlpha=(1-k)*0.55;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,40+k*360,0,TAU);c.fill();
         c.globalAlpha=1-k;c.strokeStyle='#ff6bf0';c.lineWidth=6*(1-k)+1;c.beginPath();c.arc(f.x,f.y,30+k*300,0,TAU);c.stroke();
         for(let i=0;i<6;i++){const a=i*TAU/6+f.id;c.globalAlpha=1-k;bolt(c,f.x,f.y,f.x+Math.cos(a)*(60+k*200),f.y+Math.sin(a)*(60+k*200),f.id+i,COL.v,2.4*(1-k)+0.6,now,5);}c.globalAlpha=1;}
-      if(age<1800)text(c,'裂缝打开了！',f.x,f.y-70-age/50,{size:34,color:'#ff7bf2',alpha:1-age/1800});}
+      if(age<1800)text(c,'裂缝打开了！',f.x,f.y<260?f.y+110+age/50:f.y-70-age/50,{size:34,color:'#ff7bf2',alpha:1-age/1800});}
     else if(f.k==='riftok'){const k=age/800;if(k<1){c.globalAlpha=1-k;c.strokeStyle='#ffe53d';c.lineWidth=5;c.beginPath();c.arc(f.x,f.y,160*(1-k)+6,0,TAU);c.stroke();
         c.fillStyle='#fff';c.globalAlpha=(1-k)*0.6;c.beginPath();c.arc(f.x,f.y,60*(1-k),0,TAU);c.fill();c.globalAlpha=1;}
       if(age<1500)text(c,'封印成功！全员 +'+(f.w||2)+' 发',f.x,f.y-50-age/30,{size:28,color:'#ffe53d',alpha:1-age/1500});}

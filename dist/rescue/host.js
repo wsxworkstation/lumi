@@ -303,8 +303,8 @@
     else if(g.stage==='boss'&&g.boss&&g.bv==='whale'&&R.whaleAt(g.boss,g.ct).open)banner='<b>太空鲸张嘴了</b> 别往嘴巴打，子弹会被吞掉！';
     else if(g.stage==='boss'&&g.boss&&g.bv==='snake'&&g.ct-g.boss.t0<6000)banner='<b>太空巨蛇王</b> 只有头打得动，身体会挡子弹！';
     else if(g.stage==='boss'&&g.boss&&g.bv==='eye'&&g.ms.some(m=>m.k==='c'))banner='<b>能量球在变大</b> 满了会打基地，快打掉它！';
-    else if(g.stage==='boss'&&g.boss&&g.bv==='rift'&&g.ct-g.boss.t0>1500&&R.C.BV.rift.BURST-((g.ct-g.boss.t0)%R.C.BV.rift.BURST)<5000)banner=`<b>⚠ 大爆发 ${Math.ceil((R.C.BV.rift.BURST-((g.ct-g.boss.t0)%R.C.BV.rift.BURST))/1000)}</b> 准备清怪陨石！`;
-    else if(g.stage==='boss'&&g.boss&&g.bv==='rift'&&g.ms.some(m=>m.k==='v'&&m.vs==='m'))banner='<b>大裂缝有护盾</b> 先打掉中裂缝（蓝色线连着的）！';
+    else if(g.stage==='boss'&&g.boss&&g.bv==='rift'&&g.ct-g.boss.t0>1500&&R.C.BV.rift.BURST-((g.ct-g.boss.t0)%R.C.BV.rift.BURST)<3000)banner='<b>⚠ 裂缝要爆发了！</b> 准备清怪陨石！';
+    else if(g.stage==='boss'&&g.boss&&g.bv==='rift'&&g.ms.some(m=>m.k==='v'&&m.vs==='m'))banner='<b>大裂缝有护盾</b> 先打掉中裂缝（蓝色能量流连着的）！';
     else if(ph==='play'&&now-newAt<3500)banner=newTxt;
     setHtml($('#banner'),banner);$('#banner').classList.toggle('hidden',!banner);$('#banner').classList.toggle('hot',g.stage==='warn');$('#banner').classList.toggle('low',g.stage==='boss');
     const c3=$('#count3');
