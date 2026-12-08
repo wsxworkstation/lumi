@@ -203,15 +203,39 @@
 
   /* ── Game ── */
   function startGame(r){
-    r.game.start();sendPack(r);snapNow(r);G.sfx.unlock();$('#hear').textContent='试听';
+    r.revealed=0;r.revealing=0;r.game.start();sendPack(r);snapNow(r);G.sfx.unlock();$('#hear').textContent='试听';
     if(r===cur)select(r);
   }
   $('#pause').onclick=()=>{const g=cur.game;if(g.ph==='play')g.pause();else if(g.ph==='pause')g.resume();snapNow(cur);};
   $('#stop').onclick=()=>{const r=cur;if(r.game.ph==='end')return;if(confirm('现在结束这一局？')){r.game.stop();snapNow(r);}};
   function toLobby(r){r.game.toLobby();snapNow(r);if(r===cur)select(r);}
   function snapNow(r){r.lastSnap=performance.now();const s=r.game.snapshot();s.hid=HID;push(r,'snap',s);}
+  /* Events on the big screen: a banner in the middle (3-2-1 warning, then what to do) and a tag under the scores. */
+  const EV_TXT={big:['大王鱼来了！','碰到它就答题，先答对的队拉上来 +5'],shark:['鲨鱼出没！','它碰到钓线就会咬断，看准时机甩竿'],
+    tide:['宝箱潮！','湖里冒出很多「?」宝箱'],storm:['暴风雨！','鱼被浪冲来冲去，答对分数 ×2'],final:['最后 60 秒！','每条鱼 ×2 · 比分隐藏到最后']};
+  let bannerTimer=0;
+  function banner(k,mode){
+    const T=EV_TXT[k];if(!T)return;const el=$('#evBanner');clearTimeout(bannerTimer);
+    if(mode==='warn'){let n=3;const show=()=>{el.innerHTML=`<b>${T[0]}</b><span>${T[1]}</span><i>${n}</i>`;el.className='ev-banner host-banner';G.sfx.tick();if(--n>0)bannerTimer=setTimeout(show,1000);else bannerTimer=setTimeout(()=>{el.className='ev-banner host-banner hidden';},1000);};show();}
+    else{el.innerHTML=`<b>${T[0]}</b><span>${T[1]}</span>`;el.className='ev-banner host-banner go';G.sfx.rush();bannerTimer=setTimeout(()=>{el.className='ev-banner host-banner hidden';},2500);}
+  }
+  function evTag(g,t){
+    const e=g.ev,el=$('#evTag');let txt='';
+    if(e&&t>=e.go&&t<e.end){const left=Math.ceil((e.end-t)/1000);
+      if(e.k==='big')txt='大王鱼 '+e.prog.slice(0,g.teams).map((v,i)=>`<span style="color:${teamOf(i).ink}">${teamOf(i).zh} ${v}/${e.need}</span>`).join(' · ')+` · ${left}`;
+      else txt={shark:'鲨鱼出没',tide:'宝箱潮',storm:'暴风雨 ×2'}[e.k]+' · '+left;}
+    else if(g.fin&&g.ph==='play')txt='最后 60 秒 · 每条鱼 ×2 · 比分隐藏';
+    if(el.innerHTML!==txt){el.innerHTML=txt;el.classList.toggle('hidden',!txt);}
+  }
   function showEnd(r,quiet){
     const g=r.game,e=g.end,win=e.win>=0?teamOf(e.win):null;
+    // Scores were hidden for the last 60 s: count them up first (drum roll), then the results.
+    if(!quiet&&g.fin&&!r.revealed){r.revealed=1;r.revealing=1;const sc=g.sc.slice(0,g.teams);
+      $('#end').innerHTML=`<div class="reveal"><h2>揭晓！</h2><div class="rv-row">${sc.map((v,i)=>{const T=teamOf(i);return `<div class="rv" style="--tc:${T.color};--ti:${T.ink}"><b data-to="${v}">0</b><small>${T.zh}</small></div>`;}).join('')}</div></div>`;
+      $('#end').classList.remove('hidden');const t0=performance.now(),els=[...$('#end').querySelectorAll('[data-to]')];
+      const step=()=>{const k=Math.min(1,(performance.now()-t0)/2600),e2=1-(1-k)**3;els.forEach(b=>b.textContent=Math.round(Number(b.dataset.to)*e2));if(k<1)requestAnimationFrame(step);};step();
+      for(let i=0;i<6;i++)setTimeout(()=>G.sfx.tick(),i*420);
+      setTimeout(()=>{r.revealing=0;if(r===cur&&r.game.ph==='end')showEnd(r,false);},3400);return;}
     // Top three stand on a little podium: 2nd, 1st, 3rd.
     const podium=[1,0,2].map(i=>e.players[i]&&[e.players[i],i]).filter(Boolean)
       .map(([row,i])=>`<div class="p${i+1}"><img src="${G.animalIcon(row[4],i?64:84,row[1])}" alt=""><span>${esc(row[0])}</span><b>${i+1}</b></div>`).join('');
@@ -278,14 +302,17 @@
     const orbs=[];for(const o of game.orbs){const at=game.orbAt(o);if(at)orbs.push({id:o.id,k:o.k,x:at.x,y:at.y,alpha:o.hk||o.by?1:Math.min(1,(t-o.b)/300),held:!!o.by,hooked:!!o.hk&&!o.by});}
     const loot=[];for(const l of game.loot){const at=game.lootAt(l);if(at)loot.push({id:l.id,k:l.k,x:at.x,y:at.y,alpha:l.hk?1:Math.min(1,(t-l.b)/300),hooked:!!l.hk});}
     const rush=game.rush?Math.max(0,game.rush-t):0;
-    G.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{tc:game.teams,t,players,orbs,hooks,loot,shots:game.shots,zones:game.zones,rush,
+    const evU=game.ev?{...game.ev}:null;
+    G.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{tc:game.teams,t,players,orbs,hooks,loot,shots:game.shots,zones:game.zones,rush,ev:evU,fn:game.fin,
       fx:game.fx.map(f=>({...f,age:t-f.at}))},performance.now(),64);
     // Sounds for card moves and the goldfish rush (the big screen is where the class watches). A bomb fish being put down stays secret.
     for(const f of game.fx)if(f.id>r.lastFx){r.lastFx=f.id;
-      ({up:G.sfx.boom,shoot:G.sfx.shoot,ice:G.sfx.freeze,throw:G.sfx.fire,slime:G.sfx.slime,whirl:G.sfx.whirl,bomb:G.sfx.bomb,ink:G.sfx.ink,box:G.sfx.card,steal:G.sfx.steal,
+      if(f.k==='evw'||f.k==='evgo'||f.k==='final')banner(f.k==='final'?'final':f.w,f.k==='evw'?'warn':'go');
+      ({bite:G.sfx.boom,rod:G.sfx.power,bigwin:G.sfx.rush,pull:G.sfx.catch,up:G.sfx.boom,shoot:G.sfx.shoot,ice:G.sfx.freeze,throw:G.sfx.fire,slime:G.sfx.slime,whirl:G.sfx.whirl,bomb:G.sfx.bomb,ink:G.sfx.ink,box:G.sfx.card,steal:G.sfx.steal,
         shield:G.sfx.shield,block:G.sfx.block,x2:G.sfx.power,rush:G.sfx.rush}[f.k]||(()=>{}))();}
     // Music follows the game (the rock tune during a goldfish rush), ticking in the last 10 seconds, a sparkle for a glowing goldfish.
-    HA?.music(game.ph==='play'||game.ph==='count'?(rush?'rush':'main'):null);
+    HA?.music(game.ph==='play'||game.ph==='count'?(rush||game.fin?'rush':'main'):null);
+    evTag(game,t);
     if(game.ph==='play'&&r.lastPlayPh==='count')G.sfx.go();r.lastPlayPh=game.ph;
     const secs=(game.limit-t)/1000,n10=Math.ceil(secs);if(game.ph==='play'&&secs>0&&n10<=10&&n10!==r.lastTick){r.lastTick=n10;HA?.tick(n10);}
     const glow=game.orbs.some(o=>o.k==='g');if(glow&&!r.glowSeen&&game.ph==='play')G.sfx.glow();r.glowSeen=glow;
@@ -293,7 +320,8 @@
     const left=Math.max(0,(game.limit-t)/1000);
     const clock=game.ph==='pause'?'暂停中':`${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')} <small>${game.mode==='time'?'限时赛':`先到 ${game.target} 分`}</small>`;
     if($('#clock').innerHTML!==clock)$('#clock').innerHTML=clock;
-    const sc=game.sc.slice(0,game.teams).map((v,i)=>{const T=teamOf(i);return `<div class="score" style="--tc:${T.color};--ti:${T.ink}">${v}<small>${T.zh}</small></div>`;}).join('');
+    const hide=game.fin&&(game.ph!=='end'||r.revealing);   // the last 60 s: the scores are a secret until the reveal
+    const sc=game.sc.slice(0,game.teams).map((v,i)=>{const T=teamOf(i);return `<div class="score" style="--tc:${T.color};--ti:${T.ink}">${hide?'?':v}<small>${T.zh}</small></div>`;}).join('');
     if($('#scores').innerHTML!==sc)$('#scores').innerHTML=sc;
     $('#pause').textContent=game.ph==='pause'?'继续':'暂停';
     const c3=$('#count3');

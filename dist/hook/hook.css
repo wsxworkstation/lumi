@@ -172,6 +172,27 @@ button,.btn,.room{-webkit-user-select:none;user-select:none}
 .rush-tag{position:fixed;left:50%;top:54px;transform:translateX(-50%);z-index:7;pointer-events:none;background:linear-gradient(#ffe066,#ffc93c);color:#7a5200;
   font-family:var(--fun);font-size:17px;font-weight:700;padding:4px 16px;border-radius:999px;border:3px solid #fff;box-shadow:0 4px 0 rgba(168,118,0,.3);animation:glow 1s ease-in-out infinite alternate}
 .host-rush{top:76px;font-size:24px;padding:6px 22px}
+/* Lake events: a tag under the scores and a big banner in the middle */
+.ev-tag{position:fixed;left:50%;top:86px;transform:translateX(-50%);z-index:7;pointer-events:none;background:#fff;color:var(--ink);white-space:nowrap;
+  font-family:var(--fun);font-size:15px;font-weight:700;padding:4px 14px;border-radius:999px;border:3px solid #b69cff;box-shadow:0 4px 0 rgba(122,92,214,.25)}
+.host-ev{top:112px;font-size:20px;padding:6px 20px}
+.ev-banner{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:13;pointer-events:none;text-align:center;background:rgba(255,255,255,.94);border:4px solid #b69cff;
+  border-radius:26px;padding:12px 26px 14px;box-shadow:0 8px 0 rgba(122,92,214,.25),0 14px 34px rgba(74,59,85,.25);animation:evIn .35s cubic-bezier(.3,1.6,.5,1);max-width:calc(100% - 40px)}
+.ev-banner b{display:block;font-family:var(--fun);font-size:34px;color:#7b5cd6}
+.ev-banner span{display:block;font-size:16px;margin-top:4px;color:var(--ink)}
+.ev-banner i{display:block;font-style:normal;font-family:var(--fun);font-size:56px;line-height:1.1;color:var(--pink);margin-top:2px}
+.ev-banner.go{border-color:#ffc93c}
+.ev-banner.go b{color:#e07b00}
+.host-banner{position:absolute;top:46%}
+.host-banner b{font-size:52px}.host-banner span{font-size:22px}.host-banner i{font-size:80px}
+@keyframes evIn{from{transform:translate(-50%,-50%) scale(.5);opacity:0}}
+/* Final reveal on the teacher's screen */
+.reveal{display:flex;flex-direction:column;align-items:center;gap:18px;margin:auto;padding:30px}
+.reveal h2{font-family:var(--fun);font-size:48px;margin:0;color:#7b5cd6}
+.reveal .rv-row{display:flex;gap:26px}
+.reveal .rv{min-width:170px;padding:16px 24px;border-radius:24px;background:#fff;border:5px solid var(--tc);text-align:center;font-family:var(--fun);box-shadow:0 6px 0 rgba(74,59,85,.12)}
+.reveal .rv b{display:block;font-size:72px;color:var(--ti);line-height:1}
+.reveal .rv small{font-size:18px;color:var(--muted)}
 @keyframes glow{to{box-shadow:0 4px 0 rgba(168,118,0,.3),0 0 22px rgba(255,214,80,.9)}}
 #count,.count-big{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;font-family:var(--fun);font-size:140px;font-weight:700;color:var(--pink);pointer-events:none;
   text-shadow:0 6px 0 #fff,6px 0 0 #fff,-6px 0 0 #fff,0 -6px 0 #fff,4px 4px 0 #fff,-4px 4px 0 #fff,4px -4px 0 #fff,-4px -4px 0 #fff,0 14px 0 rgba(226,65,108,.25)}

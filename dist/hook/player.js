@@ -113,7 +113,7 @@
     if(s.k?.includes(myId)){kicked=true;setPlaying(false);message('老师把你移出了房间。<br>The teacher removed you.','再加入 Join again',()=>location.reload());return;}
     if(s.ph!==lastPh){off=null;phaseChange(lastPh,s.ph,s);lastPh=s.ph;}
     const cand=s.t-t;off=off==null?cand:Math.max(cand,off-4);
-    S=s;recvAt=t;
+    S=s;recvAt=t;if(s.fn&&s.ph==='play')hadFinal=true;if(s.ph==='count'){hadFinal=false;revealAt=0;}
     const m=s.p.find(p=>p.id===myId);
     if(!m){mine=null;return;}
     const first=!mine,wasFlying=!!mine?.kb;mine=m;
@@ -157,9 +157,26 @@
       else if(f.k==='whirl'){if(mineFx)note('漩涡转起来了！','good');G.sfx.whirl();}
       else if(f.k==='full'&&mineFx){note('卡满了，先用掉一张','bad');buzz(30);}
       else if(f.k==='shield'&&mineFx){note('拿到保护罩 10 秒！','good');G.sfx.shield();buzz(40);}
+      else if(f.k==='evw')banner(f.w,'warn',f.at);
+      else if(f.k==='evgo')banner(f.w,'go',f.at);
+      else if(f.k==='final'){banner('final','go',f.at);G.sfx.rush();}
+      else if(f.k==='bite'&&hitMe){note('鲨鱼咬断你的钓线了！','bad');myHooks=[];G.sfx.boom();buzz(150);}
+      else if(f.k==='bite')G.sfx.boom();
+      else if(f.k==='rod'&&mineFx){note(f.w==='2'?'连对 5 题！金钓竿：线最长最快':'连对 3 题！火焰钓竿：线更长更快','gold');G.sfx.power();buzz(60);}
+      else if(f.k==='bigwin'){const tm=Number(f.w);note(mine&&tm===mine.team?'我们队拉上大王鱼！+5':`${teamOf(tm).zh}拉上大王鱼 +5`,mine&&tm===mine.team?'gold':'bad');G.sfx.rush();}
+      else if(f.k==='bigaway')note('大王鱼游走了','');
       else if(f.k==='rush'){note(mineFx?'你钓到发光金鱼！金鱼潮开始！':`${nameOf(f.by)} 开启金鱼潮！每条鱼 2 分`,'gold');G.sfx.rush();}
     }
     lastFx=Math.max(lastFx,top);
+  }
+  /* A big banner in the middle of the game: what's coming (3-2-1), then what to do. */
+  const EV_TXT={big:['大王鱼来了！','碰到它就答题，先答对的队拉上来 +5'],shark:['鲨鱼出没！','它碰到钓线就会咬断，看准时机甩竿'],
+    tide:['宝箱潮！','湖里冒出很多「?」宝箱'],storm:['暴风雨！','鱼被浪冲来冲去，答对分数 ×2'],final:['最后 60 秒！','每条鱼 ×2 · 比分隐藏到最后']};
+  let bannerTimer=0;
+  function banner(k,mode,at){
+    const T=EV_TXT[k];if(!T)return;const el=$('#evBanner');clearTimeout(bannerTimer);
+    if(mode==='warn'){let n=3;const show=()=>{el.innerHTML=`<b>${T[0]}</b><span>${T[1]}</span><i>${n}</i>`;el.className='ev-banner';G.sfx.tick();if(--n>0)bannerTimer=setTimeout(show,1000);else bannerTimer=setTimeout(()=>{el.className='ev-banner hidden';},1000);};show();}
+    else{el.innerHTML=`<b>${T[0]}</b><span>${T[1]}</span>`;el.className='ev-banner go';G.sfx.rush();bannerTimer=setTimeout(()=>{el.className='ev-banner hidden';},2200);}
   }
   let noteTimer=0;
   function note(text,kind=''){const n=$('#note');n.textContent=text;n.className='show '+kind;clearTimeout(noteTimer);noteTimer=setTimeout(()=>{n.className='';},2200);}
@@ -263,8 +280,12 @@
       <p class="how">左手走路，右手「甩竿」钓鱼，钓到就答题，答错冻住 3 秒。${S.it?'<br>湖里的「?」宝箱钓回来是技能卡，泡泡是保护罩（不用答题）。':''}<br>发光金鱼答对 → 金鱼潮，每条鱼都 2 分！</p></div></div></div></div>`;
     $('#mePet').onclick=()=>{G.sfx.unlock();G.sfx.pop();myAv=(myAv+1)%N;store('lumi-hook-av',String(myAv));send({k:'join',name:myName,av:myAv});ui.dataset.key='';lobby();};
   }
+  // Scores were hidden in the last 60 s: the phone waits while the big screen does the reveal.
+  let revealAt=0,hadFinal=false;
   function ending(){
     const e=S.end;if(!e)return;
+    if(hadFinal&&!revealAt){revealAt=now()+3400;setTimeout(()=>{ui.dataset.key='';if(S?.ph==='end')ending();},3450);}
+    if(revealAt&&now()<revealAt){if(ui.dataset.key!=='reveal'){ui.dataset.key='reveal';ui.innerHTML=`<div class="screen"><div class="box"><div class="sheet"><p class="win-title" style="color:#7b5cd6">揭晓中…</p><p class="sub dots">看大屏幕 Look at the big screen</p></div></div></div>`;}return;}
     const key='end:'+S.t;if(ui.dataset.key===key)return;ui.dataset.key=key;
     const win=e.win>=0?teamOf(e.win):null,mineRow=e.players.findIndex(r=>r[0]===myName&&r[1]===mine.team),won=win&&e.win===mine.team;
     ui.innerHTML=`<div class="screen"><div class="box wide"><div class="sheet two end">
@@ -286,7 +307,7 @@
     const body=q.type==='fill'
       ?`<div class="fill-row"><input class="field" id="fill" autocomplete="off" placeholder="写答案 Your answer"><button class="send" id="send">确定</button></div>`
       :`<div class="opts">${q.options.map((o,i)=>`<button class="opt" data-n="${i+1}"><span class="k">${L[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>${q.type==='multi'?'<button class="send" id="send" disabled>确定 Check</button>':''}`;
-    box.innerHTML=`<div class="card"><div class="timer"><i id="tbar"></i></div><span class="tag${fast?' gold':''}">${fast?'金色小鱼 ×2':'题目鱼 +1'}</span>${q.type==='multi'?'<span class="tag lilac">选出全部正确答案</span>':''}
+    box.innerHTML=`<div class="card"><div class="timer"><i id="tbar"></i></div>${mine.bigq?'<span class="tag lilac">大王鱼 · 答对帮队伍拉一下</span>':`<span class="tag${fast?' gold':''}">${fast?'金色小鱼 ×2':'题目鱼 +1'}</span>`}${q.type==='multi'?'<span class="tag lilac">选出全部正确答案</span>':''}
       <p class="q">${esc(q.text)}</p>${q.img?`<img src="${esc(q.img)}" alt="">`:''}${body}<p class="checking hidden" id="chk">检查中…</p></div>`;
     box.classList.remove('hidden');answerSent=0;
     const submit=v=>{if(answerSent)return;answerSent=now();box.querySelectorAll('button,input').forEach(e=>e.disabled=true);$('#chk').classList.remove('hidden');
@@ -308,6 +329,7 @@
   function result(rk){
     const t=$('#toast');t.className='';void t.offsetWidth;
     if(rk>0){t.textContent=`答对 +${rk}`;t.style.color='#2bbf86';G.sfx.right();}
+    else if(rk===0){t.textContent='用力拉！';t.style.color='#7b5cd6';G.sfx.right();}
     else{t.textContent='答错啦';t.style.color='#4aa3e0';G.sfx.wrong();}
     t.className=rk>0?'show':'show sad';
   }
@@ -355,8 +377,8 @@
   const guarded=(o,t)=>{if(!o.hk)return false;const w=S.p.find(p=>p.id===o.hk);return !!w&&(w.team===mine?.team||w.sh>t);};
   function fire(a){
     if(!canAct()||hookActive()||a==null||!Number.isFinite(a))return;
-    const t0=gameNow(),sp=1;
-    myHooks=[{o:myId,x:me.x,y:me.y,a,t0,tt:0,d:0,orb:0,loot:0,sp}];me.fx=Math.cos(a);me.fy=Math.sin(a);
+    const t0=gameNow(),R=C.ROD[G.rodOf(mine.streak)],sp=R.sp,rg=Math.round(C.RANGE*R.rg);   // an upgraded rod casts further and faster
+    myHooks=[{o:myId,x:me.x,y:me.y,a,t0,tt:0,d:0,orb:0,loot:0,sp,rg}];me.fx=Math.cos(a);me.fy=Math.sin(a);
     send({k:'fire',x:Math.round(me.x),y:Math.round(me.y),a:+a.toFixed(4),t:Math.round(t0)});G.sfx.fire();
     buzz(15);
   }
@@ -424,7 +446,7 @@
     myHooks=myHooks.filter(h=>!G.hookDone(h,t));
     for(const h of myHooks){
       if(h.orb||h.loot||!G.outgoing(h,t))continue;const tip=G.hookTip(h,t);
-      for(const o of S.o){if(o.by||o.hk===myId||ownBomb(o)||guarded(o,t)||myHooks.some(x=>x.orb===o.id))continue;const at=orbXY(o,t);if(!at||at.alpha<1)continue;
+      for(const o of S.o){if(o.by||o.k==='B'||o.hk===myId||ownBomb(o)||guarded(o,t)||myHooks.some(x=>x.orb===o.id))continue;   /* the king fish is never reeled in */const at=orbXY(o,t);if(!at||at.alpha<1)continue;
         if(Math.hypot(at.x-tip.x,at.y-tip.y)<=C.TIP+(C.ORB[o.k]||C.ORB.n).r){h.tt=t;h.d=tip.d;h.orb=o.id;h.caughtAt=now();G.sfx.catch();break;}}
       if(h.orb)continue;
       for(const l of S.l){if(l.hk===myId||!lootOk(l)||guarded(l,t))continue;const at=lootXY(l,t);if(!at||at.alpha<1)continue;
@@ -450,21 +472,31 @@
     const loot=[];for(const l of S.l){const at=lootXY(l,t);if(at)loot.push({id:l.id,k:l.k,x:at.x,y:at.y,alpha:at.alpha,hooked:!!at.hooked});}
     const aimA=aim.id!=null?aim.a:null,rush=S.ru?Math.max(0,S.ru-t):0;
     // Aiming: a skill card being held shows its path (freeze) or landing circle (slime, whirlpool); otherwise the fishing line.
-    let aimV=aimA!=null&&canAct()?{x:me.x,y:me.y,a:aimA}:null;
+    let aimV=aimA!=null&&canAct()?{x:me.x,y:me.y,a:aimA,rg:C.RANGE*C.ROD[G.rodOf(mine.streak)].rg}:null;
     if(cardAim&&canAct()){const tg=cardTarget(cardAim);
       if(cardAim.k==='ice')aimV={kind:'ice',x:me.x,y:me.y-10,a:tg.a};
       else if(cardAim.k==='up')aimV={kind:'fan',x:me.x,y:me.y,a:tg.a};
       else{const at=landAt(cardAim.k,tg);aimV={kind:'whirl',x:me.x,y:me.y,tx:at.x,ty:at.y};}}
     vp=G.render(ctx,GW(),GH(),cv.width/GW(),{tc:S.tc,t,players,orbs,hooks,aim:aimV,
-      loot,shots:S.s,zones:S.z,rush,fx:S.fx.map(f=>({...f,age:t-f.at}))},tn);
+      loot,shots:S.s,zones:S.z,rush,ev:S.ev,fn:S.fn,fx:S.fx.map(f=>({...f,age:t-f.at}))},tn);
     // Ink card: blots over most of my screen for 2.5 s (not while I'm answering a question).
     if(mine.ink>t&&mine.st!==1){const left=mine.ink-t,inkK=Math.min(1,(C.CARD.INK-left)/150,left/500);G.inkCover(ctx,cv.width,cv.height,inkK,mine.ink);}
     hud(t,rush);
   }
+  /* The event under the scores: king-fish pull per team, or what's happening and how long it lasts. */
+  function evTag(S,t,team){
+    const e=S.ev,el=$('#evTag');let txt='';
+    if(e&&t>=e.go&&t<e.end){const left=Math.ceil((e.end-t)/1000);
+      if(e.k==='big')txt='大王鱼 '+e.prog.map((v,i)=>`<span style="color:${teamOf(i).ink}">${teamOf(i).zh} ${v}/${e.need}</span>`).join(' · ')+` · ${left}`;
+      else txt={shark:'鲨鱼出没',tide:'宝箱潮',storm:'暴风雨 ×2'}[e.k]+' · '+left;}
+    else if(S.fn&&S.ph==='play')txt='最后 60 秒 · 每条鱼 ×2';
+    if(el.innerHTML!==txt){el.innerHTML=txt;el.classList.toggle('hidden',!txt);}
+  }
   let lastTick=0,glowSeen=false;
   function hud(t,rush){
     // Music: the rock tune while the goldfish rush lasts; ticking in the last 10 seconds; a sparkle when a glowing goldfish appears.
-    if(S.ph==='play'||S.ph==='count')HA?.music(rush?'rush':'main');
+    if(S.ph==='play'||S.ph==='count')HA?.music(rush||S.fn?'rush':'main');
+    evTag(S,t,mine?.team);
     const timeLeft=(S.tl-t)/1000,n10=Math.ceil(timeLeft);
     if(S.ph==='play'&&timeLeft>0&&n10<=10&&n10!==lastTick){lastTick=n10;HA?.tick(n10);}
     const glow=S.o.some(o=>o.k==='g');if(glow&&!glowSeen)G.sfx.glow();glowSeen=glow;
@@ -474,7 +506,7 @@
     const left=Math.max(0,(S.tl-t)/1000),mm=Math.floor(left/60),ss=String(Math.floor(left%60)).padStart(2,'0');
     const clock=S.ph==='pause'?'暂停中':`${mm}:${ss} <small>${S.md==='time'?'限时赛':`先到 ${S.tg} 分`}</small>`;
     if($('#clock').innerHTML!==clock)$('#clock').innerHTML=clock;
-    const sc=S.sc.map((v,i)=>{const T=teamOf(i);return `<div class="score${i===mine.team?' mine':''}" style="--tc:${T.color};--ti:${T.ink}">${v}<small>${T.zh}${i===mine.team?' · 我':''}</small></div>`;}).join('');
+    const sc=S.sc.map((v,i)=>{const T=teamOf(i);return `<div class="score${i===mine.team?' mine':''}" style="--tc:${T.color};--ti:${T.ink}">${v<0?'?':v}<small>${T.zh}${i===mine.team?' · 我':''}</small></div>`;}).join('');
     if($('#scores').innerHTML!==sc)$('#scores').innerHTML=sc;
     hookBtn.classList.toggle('cool',!canAct()||hookActive());
     const secs=Math.max(0,Math.ceil((mine.until-t)/1000)),fz=mine.st===2?`<b>冻住啦 ${secs}</b>`:mine.st===3?'<b>被击飞啦！</b>':mine.st===5?`<b>晕啦 ${secs}</b>`:'',frost=$('#frost');

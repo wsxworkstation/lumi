@@ -8,9 +8,17 @@
 (root=>{
   'use strict';
   const C={
-    W:1200,H:675,SEA:{x:600,y:337,rx:330,ry:175},
+    W:1200,H:675,SEA:{x:600,y:337,rx:380,ry:201},   // 15% bigger than the first lake (the background picture is scaled to match: SEA0)
+    SEA0:{rx:330,ry:175},
     PR:20,SPEED:230,RANGE:400,OUT:950,BACK:650,TIP:12,
-    ORB:{n:{r:24,val:1,w:[0.32,0.55]},f:{r:18,val:2,w:[0.95,1.35]},g:{r:24,val:2,w:[0.7,0.95]}},
+    ORB:{n:{r:24,val:1,w:[0.32,0.55]},f:{r:18,val:2,w:[0.95,1.35]},g:{r:24,val:2,w:[0.7,0.95]},B:{r:52,val:0,w:[0.18,0.28]}},
+    // Lake events, one about every 45 s (a 3 s warning first), none in the last 60 s:
+    // big: the king fish — touching it with a line gives a question; the first team to answer NEED right pulls it in (+PTS);
+    // shark: swims across and bites through any line it touches; tide: a burst of "?" boxes; storm: fish swirl, answers ×2.
+    EVENT:{FIRST:30000,GAP:45000,WARN:3000,BIG:{LEN:25000,PTS:5},SHARK:{LEN:12000,R:44},TIDE:{LEN:10000,N:6},STORM:{LEN:12000,AMP:38}},
+    FINAL:60000,                                               // the last 60 s: every fish ×2, fish faster, scores hidden until the end
+    // Rod upgrades from right answers in a row: 3 → fire rod, 5 → gold rod (longer, faster line). A wrong answer resets it.
+    ROD:[{at:0,rg:1,sp:1},{at:3,rg:1.2,sp:1.2},{at:5,rg:1.4,sp:1.4}],
     ANSWER:15000,FREEZE:3000,TARGET:20,LIMIT:300000,RESPAWN:1200,COUNT:3000,SNAP:250,
     AWAY:10000,TAKEOVER:7000,   // silent this long = left (phones say "hi" every 4 s); the same name may take over a player silent 7 s
     // Item cards: hold up to 2, tap (or hold and aim) to use. Knock-back throws every enemy in a fan in front of you to the
@@ -83,12 +91,25 @@
      The pull fades in and out and weakens with distance, so fish never jump. Phones and the teacher's computer
      work it out the same way from the snapshot, so it costs no messages. */
   function fishPos(o,t,zones){
-    let p=orbPos(o,t);if(!zones||!zones.length)return p;
+    if(!zones||!zones.length)return orbPos(o,t);
+    // Last 60 s: fish swim 60% faster (time runs faster for them, smoothly from the moment it starts).
+    let tt=t;for(const z of zones)if(z.k==='f'&&t>z.from)tt=t+(t-z.from)*0.6;
+    let p=orbPos(o,tt);
+    // Storm: every fish is thrown around by the waves.
+    for(const z of zones){if(z.k!=='r'||t<z.from||t>=z.until)continue;
+      const ramp=Math.min(1,(t-z.from)/800,(z.until-t)/800),A=C.EVENT.STORM.AMP*ramp;
+      p=intoLake(p.x+A*Math.sin(t/300+o.id*1.7),p.y+A*0.6*Math.cos(t/260+o.id*2.3),0.95);}
     for(const z of zones){if(z.k!=='w'||t<z.from||t>=z.until)continue;
       const ramp=Math.min(1,(t-z.from)/800,(z.until-t)/800),d=Math.hypot(p.x-z.x,p.y-z.y),R=C.WHIRL.R,far=R*C.WHIRL.BAND;
       const w=d<=R?1:d>=far?0:(far-d)/(far-R),e=w*w*(3-2*w),k=1-C.WHIRL.PULL*ramp*e;
       if(k<1)p={x:z.x+(p.x-z.x)*k,y:z.y+(p.y-z.y)*k};}
     return p;
+  }
+  /* The shark of a shark event (ev = {go,end,s}): across the lake and back out, weaving. null when not in the water. */
+  function sharkAt(ev,t){
+    if(!ev||t<ev.go||t>=ev.end)return null;const k=(t-ev.go)/(ev.end-ev.go),r=rng(ev.s),dir=r()<0.5?1:-1,ph=r()*6.28,S=C.SEA;
+    const x=S.x+dir*(-1.15+2.3*k)*S.rx*0.85,y=S.y+S.ry*0.55*Math.sin(k*Math.PI*2.2+ph),vx=dir*2.3*S.rx*0.85,vy=S.ry*0.55*Math.PI*2.2*Math.cos(k*Math.PI*2.2+ph);
+    return {x,y,a:Math.atan2(vy,vx),dir};
   }
   /* Floating "?" boxes and the shield bubble drift slowly around the lake. */
   function lootPos(l,t){
@@ -111,11 +132,13 @@
   function flyPos(kb,t){const k=clamp((t-kb.t0)/Math.max(1,kb.t1-kb.t0),0,1),e=1-(1-k)*(1-k);return {x:kb.x0+(kb.x1-kb.x0)*e,y:kb.y0+(kb.y1-kb.y0)*e,k};}
   /* A hook flies out until it catches something or reaches its range, then reels back. */
   // h.sp: speed of this line (1 normal; slower when cast from inside an enemy's slime puddle).
-  const turnAt=h=>h.t0+C.RANGE/(C.OUT*(h.sp||1))*1000;
+  const reach=h=>h.rg||C.RANGE;
+  const turnAt=h=>h.t0+reach(h)/(C.OUT*(h.sp||1))*1000;
   function hookDist(h,t){
-    const sp=h.sp||1,turn=h.tt||turnAt(h),d=h.tt?h.d:C.RANGE;
-    return t<turn?Math.min(C.RANGE,C.OUT*sp*(t-h.t0)/1000):d-C.BACK*sp*(t-turn)/1000;
+    const sp=h.sp||1,turn=h.tt||turnAt(h),d=h.tt?h.d:reach(h);
+    return t<turn?Math.min(reach(h),C.OUT*sp*(t-h.t0)/1000):d-C.BACK*sp*(t-turn)/1000;
   }
+  const rodOf=streak=>streak>=C.ROD[2].at?2:streak>=C.ROD[1].at?1:0;
   const outgoing=(h,t)=>!h.tt&&t<turnAt(h);
   /* Is someone of this team standing in an enemy's slime puddle at time t? (zones: [{k,team,x,y,from,until}]; k 'w' = whirlpool) */
   const inSlime=(zones,team,x,y,t)=>!!zones&&zones.some(z=>z.k!=='w'&&z.team!==team&&t>=z.from&&t<z.until&&Math.hypot(x-z.x,y-z.y)<=C.SLIME.R);
@@ -135,7 +158,7 @@
   function inFan(ox,oy,a,x,y){const d=Math.hypot(x-ox,y-oy);if(d>C.FAN.R)return false;if(d<24)return true;let da=Math.atan2(y-oy,x-ox)-a;da=Math.atan2(Math.sin(da),Math.cos(da));return Math.abs(da)<=C.FAN.HALF;}
   /* Where a freeze arrow is at time t (null before it starts or once it has flown its full range). */
   function shotAt(s,t){const d=C.SHOT.SPEED*(t-s.t0)/1000;if(d<0||d>=C.SHOT.RANGE)return null;return {x:s.x+Math.cos(s.a)*d,y:s.y+Math.sin(s.a)*d,d};}
-  function hookTip(h,t){const d=clamp(hookDist(h,t),0,C.RANGE);return {x:h.x+Math.cos(h.a)*d,y:h.y+Math.sin(h.a)*d,d};}
+  function hookTip(h,t){const d=clamp(hookDist(h,t),0,reach(h));return {x:h.x+Math.cos(h.a)*d,y:h.y+Math.sin(h.a)*d,d};}
   const hookDone=(h,t)=>!outgoing(h,t)&&hookDist(h,t)<=0;
   /* Closest point on segment a→b to point p: returns [distance, fraction]. */
   function segDist(a,b,p){const vx=b.x-a.x,vy=b.y-a.y,l=vx*vx+vy*vy,f=l?clamp(((p.x-a.x)*vx+(p.y-a.y)*vy)/l,0,1):0;return [Math.hypot(a.x+vx*f-p.x,a.y+vy*f-p.y),f];}
@@ -152,7 +175,8 @@
     // st: 0 free, 1 answering, 2 frozen, 3 knocked back (flying, kb = the flight), 5 stunned by a bomb fish.
     // kb: flying from a knock-back (in any state, even answering); ink: phone covered in ink until then.
     // lock: question card iced by a freeze arrow until then (can't answer).
-    const fresh=()=>({st:0,until:0,q:-1,orb:0,ok:0,bad:0,rk:0,goal:null,cool:800,botAt:0,cards:[],sh:0,x2:0,useAt:0,kb:null,ink:0,lock:0});
+    // streak: right answers in a row (rod upgrades); bigq: answering a king-fish question.
+    const fresh=()=>({st:0,until:0,q:-1,orb:0,ok:0,bad:0,rk:0,goal:null,cool:800,botAt:0,cards:[],sh:0,x2:0,useAt:0,kb:null,ink:0,lock:0,streak:0,bigq:0});
     const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
     const seed=()=>Math.floor(rnd()*2**31);
     // Start positions on the team's picnic blanket, rows far enough apart that names don't cover the animal below.
@@ -204,6 +228,7 @@
     g.start=()=>{
       g.ph='count';g.cd=C.COUNT;g.t=0;g.sc=[0,0,0];g.hooks=[];g.end=null;g.deck=[];g.qStats=g.qs.map(()=>({right:0,wrong:0}));
       g.fx=[];g.rush=0;g.glowAt=C.RUSH.FIRST;g.gone.clear();g.shots=[];g.zones=[];g.loot=[];
+      g.ev=null;g.evAt=C.EVENT.FIRST;g.evBag=[];g.evLast='';g.fin=0;
       for(const p of g.players.values())Object.assign(p,fresh());
       placeAll();
       const n=clamp(Math.round(g.players.size*0.65)+5,8,20),fast=Math.max(1,Math.round(n/4));   // 10 players → 12 fish, 20 → 18, at most 20
@@ -213,7 +238,7 @@
     };
     g.pause=()=>{if(g.ph==='play')g.ph='pause';};
     g.resume=()=>{if(g.ph==='pause')g.ph='play';};
-    g.toLobby=()=>{g.ph='lobby';g.end=null;g.hooks=[];g.orbs=[];g.loot=[];g.fx=[];g.rush=0;g.gone.clear();g.shots=[];g.zones=[];placeAll();for(const p of g.players.values())Object.assign(p,{st:0,q:-1,orb:0,cards:[],sh:0,x2:0,kb:null,ink:0});};
+    g.toLobby=()=>{g.ph='lobby';g.end=null;g.hooks=[];g.orbs=[];g.loot=[];g.ev=null;g.fin=0;g.fx=[];g.rush=0;g.gone.clear();g.shots=[];g.zones=[];placeAll();for(const p of g.players.values())Object.assign(p,{st:0,q:-1,orb:0,cards:[],sh:0,x2:0,kb:null,ink:0});};
     function draw(){if(!g.deck.length)g.deck=shuffle(g.qs.map((_,i)=>i));return g.deck.pop();}
     function orbAt(o,t){
       if(o.by){const p=g.players.get(o.by);if(!p)return null;const held=g.orbs.filter(x=>x.by===o.by),i=held.indexOf(o);return {x:p.x+(i-(held.length-1)/2)*30,y:p.y-54};}
@@ -231,11 +256,14 @@
       if(g.ph!=='play'||p.st!==0||p.kb||g.hooks.some(h=>h.o===p.id)||!Number.isFinite(a))return false;
       const pos=confine(Number(x)||p.x,Number(y)||p.y);p.x=pos.x;p.y=pos.y;p.dx=p.dy=0;
       t0=clamp(Number(t0)||g.t,g.t-400,g.t);
-      g.hooks.push({o:p.id,x:p.x,y:p.y,a,t0,tt:0,d:0,orb:0,loot:0,lt:t0,sp:1});
+      const R=C.ROD[rodOf(p.streak)];   // an upgraded rod casts further and faster
+      g.hooks.push({o:p.id,x:p.x,y:p.y,a,t0,tt:0,d:0,orb:0,loot:0,lt:t0,sp:R.sp,rg:Math.round(C.RANGE*R.rg)});
       return true;
     }
+    /* Touched the king fish: a question for the team's pull. */
+    function askBig(p){p.st=1;p.orb=0;p.bigq=1;p.q=draw();p.qn++;p.until=g.t+C.ANSWER;}
     /* Start answering a caught fish. */
-    function ask(p,oid){const o=g.orbs.find(x=>x.id===oid);if(!o)return;o.hk='';o.by=p.id;p.st=1;p.orb=o.id;p.q=draw();p.qn++;p.until=g.t+C.ANSWER;}
+    function ask(p,oid){const o=g.orbs.find(x=>x.id===oid);if(!o)return;o.hk='';o.by=p.id;p.st=1;p.orb=o.id;p.bigq=0;p.q=draw();p.qn++;p.until=g.t+C.ANSWER;}
 
     /* ── Item cards ── */
     const addFx=(k,p,to=[],extra={})=>{g.fx.push({id:++g.fxN,k,at:g.t,by:p.id,x:Math.round(p.x),y:Math.round(p.y),to,...extra});};
@@ -334,7 +362,7 @@
     /* The lake's boxes and bubble: a new box 6 s after one is taken (at most 2); the bubble 15 s after it is taken.
        Bomb fish that nobody caught swim away after 15 s. */
     function stepLoot(){
-      const t=g.t,boxes=g.loot.filter(l=>l.k==='c').length;
+      const t=g.t,boxes=g.loot.filter(l=>l.k==='c'&&!l.tide).length;
       if(boxes<C.LOOT.BOXES&&t>=g.boxAt){spawnLoot('c');g.boxAt=t+C.LOOT.BOX_EVERY;}
       if(!g.loot.some(l=>l.k==='b')&&t>=g.bubAt){spawnLoot('b');g.bubAt=Infinity;}
       if(g.orbs.some(o=>o.bomb!=null&&t>=o.until))g.orbs=g.orbs.filter(o=>!(o.bomb!=null&&t>=o.until&&!o.hk&&!o.by));
@@ -344,6 +372,48 @@
       g.loot.splice(g.loot.indexOf(l),1);
       if(l.k==='c'){if(g.boxAt<=g.t)g.boxAt=g.t+C.LOOT.BOX_EVERY;if(p.cards.length<C.CARD.MAX){p.cards.push(cardFor());addFx('box',p);}}
       else{g.bubAt=g.t+C.LOOT.BUB_EVERY;p.sh=g.t+C.CARD.SHIELD;addFx('shield',p);}
+    }
+    /* ── Lake events ── */
+    const storming=()=>!!g.ev&&g.ev.k==='storm'&&g.t>=g.ev.go&&g.t<g.ev.end;
+    const EV_LEN={big:C.EVENT.BIG.LEN,shark:C.EVENT.SHARK.LEN,tide:C.EVENT.TIDE.LEN,storm:C.EVENT.STORM.LEN};
+    function pickEvent(){
+      if(!g.evBag.length){g.evBag=shuffle(Object.keys(EV_LEN));if(g.evBag[0]===g.evLast)g.evBag.push(g.evBag.shift());}
+      return g.evBag.shift();
+    }
+    function teamSize(){const n=Array(g.teams).fill(0);for(const p of g.players.values())n[p.team]++;return Math.max(1,...n);}
+    function stepEvents(){
+      const t=g.t;
+      // The last 60 s: everything ×2, fish faster, scores hidden.
+      if(!g.fin&&t>=g.limit-C.FINAL&&g.limit>C.FINAL+20000){g.fin=t;g.zones.push({id:++g.shotN,k:'f',team:-1,x:0,y:0,from:t,until:g.limit+60000});addFx('final',{id:'',x:600,y:337});}
+      if(!g.ev&&t>=g.evAt){
+        const k=pickEvent(),len=EV_LEN[k];
+        if(t+C.EVENT.WARN+len<=g.limit-C.FINAL){
+          g.ev={k,warn:t,go:t+C.EVENT.WARN,end:t+C.EVENT.WARN+len,s:seed(),need:clamp(2+teamSize(),3,8),prog:[0,0,0],win:-1,on:0};g.evLast=k;
+          addFx('evw',{id:'',x:600,y:337},[],{w:k});}
+        g.evAt=t+C.EVENT.GAP;
+      }
+      const e=g.ev;if(!e)return;
+      if(!e.on&&t>=e.go){e.on=1;addFx('evgo',{id:'',x:600,y:337},[],{w:e.k});
+        if(e.k==='big'){e.oid=++g.orbN;g.orbs.push({id:e.oid,k:'B',s:seed(),b:t,hk:'',by:''});}
+        else if(e.k==='tide')for(let i=0;i<C.EVENT.TIDE.N;i++)g.loot.push({id:++g.lootN,k:'c',s:seed(),b:t+i*120,hk:'',tide:1});
+        else if(e.k==='storm')g.zones.push({id:++g.shotN,k:'r',team:-1,x:0,y:0,from:e.go,until:e.end});}
+      if(e.on&&e.k==='shark'){
+        // The shark bites through every line it touches (only while it is in the water).
+        const sh=sharkAt(e,t);
+        if(sh&&((sh.x-C.SEA.x)/C.SEA.rx)**2+((sh.y-C.SEA.y)/C.SEA.ry)**2<0.9)
+          g.hooks=g.hooks.filter(h=>{const tip=hookTip(h,t),[d]=segDist({x:h.x,y:h.y},tip,sh);if(d>C.EVENT.SHARK.R)return true;
+            letGo(h);const p=g.players.get(h.o);addFx('bite',p||{id:h.o,x:h.x,y:h.y},[h.o],{tx:Math.round(sh.x),ty:Math.round(sh.y)});return false;});}
+      if(t>=e.end){
+        if(e.k==='big'&&e.win<0){g.orbs=g.orbs.filter(o=>o.id!==e.oid);addFx('bigaway',{id:'',x:600,y:337});}
+        if(e.k==='tide')g.loot=g.loot.filter(l=>!l.tide||l.hk);
+        g.ev=null;}
+    }
+    // A right answer on the king fish: one pull for the team; the first team to NEED pulls it in.
+    function pullBig(p){
+      const e=g.ev;if(!e||e.k!=='big'||e.win>=0||g.t>=e.end)return;
+      e.prog[p.team]++;addFx('pull',p,[],{w:String(e.prog[p.team])});
+      if(e.prog[p.team]>=e.need){e.win=p.team;g.sc[p.team]+=C.EVENT.BIG.PTS;g.orbs=g.orbs.filter(o=>o.id!==e.oid);e.end=g.t;
+        addFx('bigwin',p,[],{w:String(p.team)});if(g.mode!=='time'&&g.sc[p.team]>=g.target)finish('target');}
     }
     // The glowing goldfish: one at a time, then a pause after each rush.
     function stepRush(){
@@ -364,10 +434,14 @@
     }
     g.stop=()=>{if(g.ph==='play'||g.ph==='pause'||g.ph==='count')finish('stop');};
     function settle(p,ok,timeout){
-      const o=g.orbs.find(x=>x.id===p.orb),st=g.qStats[p.q];
+      const o=g.orbs.find(x=>x.id===p.orb),st=g.qStats[p.q],big=p.bigq;p.bigq=0;
       let val=o?C.ORB[o.k].val:1;if(g.rush)val=Math.max(val,2);
+      if(storming())val*=2;if(g.fin)val*=2;   // storm and the last 60 s: double
       if(st)ok?st.right++:st.wrong++;
       g.log.push({t:g.t,id:p.id,q:p.q,ok,timeout:!!timeout});
+      const before=rodOf(p.streak);p.streak=ok?p.streak+1:0;const after=rodOf(p.streak);
+      if(after>before)addFx('rod',p,[],{w:String(after)});
+      if(ok&&big){p.ok++;p.rk=0;p.rs++;p.orb=0;p.botAt=0;p.st=0;pullBig(p);return;}
       if(ok){if(p.x2){val*=2;p.x2=0;}g.sc[p.team]+=val;p.ok++;p.rk=val;
         if(o){if(o.k==='g'){o.k='n';g.rush=g.t+C.RUSH.LEN;addFx('rush',p);}releaseOrb(o.id,C.RESPAWN);}}
       else{p.bad++;p.rk=-1;g.deck.splice(Math.floor(rnd()*(g.deck.length+1)),0,p.q);if(o)releaseOrb(o.id,300);}
@@ -391,6 +465,7 @@
       return p;
     };
     g.useCard=(id,i,a,d)=>{const p=g.players.get(id);return !!p&&useCard(p,i,a,d);};
+    g.storming=storming;
     g.slowed=id=>{const p=g.players.get(id);return !!p&&slowed(p);};
     function botThink(p,dt){
       if(p.st===1){if(!p.botAt)p.botAt=g.t+2000+rnd()*6000;
@@ -437,6 +512,7 @@
           }
           if(got){const when=h.lt+(end-h.lt)*got.f;h.tt=Math.max(when,h.t0+1);h.d=Math.min(C.RANGE,C.OUT*(h.sp||1)*(h.tt-h.t0)/1000);
             if(got.l){const l=got.l;if(l.hk){const prev=g.hooks.find(x=>x.o===l.hk&&x.loot===l.id);if(prev)prev.loot=0;}l.hk=h.o;h.loot=l.id;}
+            else if(got.o.k==='B'){if(owner&&owner.st===0&&g.qs.length)askBig(owner);addFx('touch',owner||{id:h.o,x:h.x,y:h.y},[],{tx:Math.round(orbAt(got.o,t).x),ty:Math.round(orbAt(got.o,t).y)});}
             else if(got.o.bomb!=null){
               // The other team's bomb fish: it blows up and the angler is dizzy for 2 s (a shield takes it instead).
               const o=got.o,at=orbAt(o,t);g.orbs.splice(g.orbs.indexOf(o),1);
@@ -478,19 +554,22 @@
       stepShots();
       if(g.items)stepLoot();
       stepRush();
+      stepEvents();if(g.ph!=='play')return;
       if(g.fx.length&&g.t-g.fx[0].at>3000)g.fx=g.fx.filter(f=>g.t-f.at<=3000);
       if(g.t>=g.limit)finish('time');
     };
     g.snapshot=()=>{
       const now=Date.now();for(const [id,at] of g.kicked)if(now-at>15000)g.kicked.delete(id);
-      return {ph:g.ph,t:Math.round(g.t),cd:Math.ceil(g.cd),tc:g.teams,sc:g.sc.slice(0,g.teams),tg:g.target,tl:g.limit,nq:g.qs.length,
+      const hide=!!g.fin&&g.ph!=='end';   // the last 60 s: nobody sees the scores until the end
+      return {ph:g.ph,t:Math.round(g.t),cd:Math.ceil(g.cd),tc:g.teams,sc:hide?g.sc.slice(0,g.teams).map(()=>-1):g.sc.slice(0,g.teams),fn:g.fin?Math.round(g.fin):0,
+        ev:g.ev?[g.ev.k,Math.round(g.ev.warn),Math.round(g.ev.go),Math.round(g.ev.end),g.ev.s,g.ev.need,g.ev.prog.slice(0,g.teams),g.ev.win]:0,tg:g.target,tl:g.limit,nq:g.qs.length,
         p:[...g.players.values()].map(p=>[p.id,p.name,p.team,Math.round(p.x),Math.round(p.y),+p.dx.toFixed(2),+p.dy.toFixed(2),p.st,Math.round(p.until),p.q,p.ok,p.rs,p.rk,p.qn,p.av,
           p.cards.join(','),p.sh>g.t?Math.round(p.sh):0,p.x2?1:0,
           p.kb?[Math.round(p.kb.x0),Math.round(p.kb.y0),Math.round(p.kb.x1),Math.round(p.kb.y1),Math.round(p.kb.t0),Math.round(p.kb.t1)]:0,
-          p.ink>g.t?Math.round(p.ink):0,p.lock>g.t?Math.round(p.lock):0]),
+          p.ink>g.t?Math.round(p.ink):0,p.lock>g.t?Math.round(p.lock):0,p.streak,p.bigq?1:0]),
         // A bomb fish also carries its team and the spot it swims around (the other team's phones draw it as a plain fish).
         o:g.orbs.map(o=>{const a=[o.id,o.k,o.s,Math.round(o.b),o.hk,o.by];if(o.bomb!=null)a.push(o.bomb,o.c[0],o.c[1]);return a;}),
-        h:g.hooks.map(h=>[h.o,Math.round(h.x),Math.round(h.y),+h.a.toFixed(4),Math.round(h.t0),Math.round(h.tt),Math.round(h.d),h.orb,h.sp||1,h.loot||0]),
+        h:g.hooks.map(h=>[h.o,Math.round(h.x),Math.round(h.y),+h.a.toFixed(4),Math.round(h.t0),Math.round(h.tt),Math.round(h.d),h.orb,h.sp||1,h.loot||0,h.rg||C.RANGE]),
         l:g.loot.map(l=>[l.id,l.k,l.s,Math.round(l.b),l.hk]),
         s:g.shots.map(s=>s.k==='ice'?[s.id,'i',Math.round(s.x),Math.round(s.y),+s.a.toFixed(4),Math.round(s.t0),s.team]
           :[s.id,s.k==='whirl'?'w':'s',Math.round(s.x),Math.round(s.y),s.tx,s.ty,Math.round(s.t0),Math.round(s.land),s.team]),
@@ -510,13 +589,14 @@
     return {...s,
       p:s.p.map(a=>({id:a[0],name:a[1],team:a[2],x:a[3],y:a[4],dx:a[5],dy:a[6],st:a[7],until:a[8],q:a[9],ok:a[10],rs:a[11],rk:a[12],qn:a[13],av:a[14]??avOf(a[0]),
         cards:a[15]?String(a[15]).split(','):[],sh:a[16]||0,x2:!!(a[17]&1),
-        kb:Array.isArray(a[18])?{x0:a[18][0],y0:a[18][1],x1:a[18][2],y1:a[18][3],t0:a[18][4],t1:a[18][5]}:null,ink:a[19]||0,lock:a[20]||0})),
+        kb:Array.isArray(a[18])?{x0:a[18][0],y0:a[18][1],x1:a[18][2],y1:a[18][3],t0:a[18][4],t1:a[18][5]}:null,ink:a[19]||0,lock:a[20]||0,streak:a[21]||0,bigq:!!a[22]})),
+      ev:Array.isArray(s.ev)?{k:s.ev[0],warn:s.ev[1],go:s.ev[2],end:s.ev[3],s:s.ev[4],need:s.ev[5],prog:s.ev[6]||[],win:s.ev[7]}:null,fn:s.fn||0,
       l:(s.l||[]).map(a=>({id:a[0],k:a[1],s:a[2],b:a[3],hk:a[4]})),
       s:(s.s||[]).map(a=>a[1]==='i'?{id:a[0],k:'ice',x:a[2],y:a[3],a:a[4],t0:a[5],team:a[6]}:{id:a[0],k:a[1]==='w'?'whirl':'slime',x:a[2],y:a[3],tx:a[4],ty:a[5],t0:a[6],land:a[7],team:a[8]}),
       z:(s.z||[]).map(a=>({id:a[0],team:a[1],x:a[2],y:a[3],from:a[4],until:a[5],k:a[6]||'s',safe:a[7]||[]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],at:a[2],by:a[3],x:a[4],y:a[5],to:a[6]||[],tx:a[7],ty:a[8],w:a[9]??''})),hid:s.hid||'',ru:s.ru||0,it:s.it??1,md:s.md||'score',
       o:s.o.map(a=>{const o={id:a[0],k:a[1],s:a[2],b:a[3],hk:a[4],by:a[5]};if(a.length>6){o.bomb=a[6];o.c=[a[7],a[8]];}return o;}),
-      h:s.h.map(a=>({o:a[0],x:a[1],y:a[2],a:a[3],t0:a[4],tt:a[5],d:a[6],orb:a[7],sp:a[8]||1,loot:a[9]||0}))};
+      h:s.h.map(a=>({o:a[0],x:a[1],y:a[2],a:a[3],t0:a[4],tt:a[5],d:a[6],orb:a[7],sp:a[8]||1,loot:a[9]||0,rg:a[10]||C.RANGE}))};
   }
 
   /* ── Network: Supabase Realtime (Phoenix websocket) for listening and the host's pushes; REST broadcast for phones' messages ── */
@@ -680,7 +760,7 @@
     const cv=document.createElement('canvas');cv.width=Math.ceil(C.W*scale);cv.height=Math.ceil(C.H*scale);
     const ctx=cv.getContext('2d'),r=rng(20261119),s=C.SEA,bl=blankets(tc);ctx.scale(scale,scale);
     const background=globalThis.HookArt?.get('lakeside');
-    if(background){ctx.drawImage(background,0,0,C.W,C.H);bl.forEach((b,i)=>blanket(ctx,b,C.TEAMS[i]));return cv;}
+    if(background){const kx=C.SEA.rx/C.SEA0.rx,ky=C.SEA.ry/C.SEA0.ry;ctx.drawImage(background,C.SEA.x*(1-kx),C.SEA.y*(1-ky),C.W*kx,C.H*ky);bl.forEach((b,i)=>blanket(ctx,b,C.TEAMS[i]));return cv;}
     ctx.fillStyle=GRASS;ctx.fillRect(0,0,C.W,C.H);
     ctx.fillStyle='rgba(255,255,255,.13)';for(let i=0;i<16;i++){ctx.beginPath();ctx.ellipse(r()*C.W,r()*C.H,50+r()*80,24+r()*36,0,0,TAU);ctx.fill();}
     bl.forEach((b,i)=>blanket(ctx,b,C.TEAMS[i]));
@@ -715,8 +795,64 @@
     g:{body:'#ffcf2e',belly:'#fff7cc',fin:'#ff9f1a',line:'rgba(160,90,0,.6)',s:1.12},r:{body:'#ffd23f',belly:'#fff4b8',fin:'#ffae1f',line:'rgba(150,100,0,.5)',s:1}};
   const fishMem=new Map();
   function fishFace(o){let m=fishMem.get(o.id);if(!m){m={x:o.x,f:1};fishMem.set(o.id,m);}const vx=o.x-m.x;if(Math.abs(vx)>0.15)m.f=vx>0?1:-1;m.x=o.x;return m.f;}
+  /* The king fish: big, purple-gold, a crown, a slow pulsing ring so everyone sees it. */
+  function drawKing(ctx,o,now){
+    const a=o.alpha??1,face=fishFace(o),wig=Math.sin(now/260+o.id),pu=0.75+Math.sin(now/240)*0.25;
+    ctx.save();ctx.globalAlpha=a;ctx.translate(o.x,o.y);
+    const gr=ctx.createRadialGradient(0,0,10,0,0,96);gr.addColorStop(0,`rgba(190,150,255,${0.55*pu})`);gr.addColorStop(1,'rgba(150,110,255,0)');ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,96,0,TAU);ctx.fill();
+    ctx.strokeStyle=`rgba(255,255,255,${0.7*pu})`;ctx.lineWidth=3;ctx.setLineDash([10,8]);ctx.lineDashOffset=-now/40;ctx.beginPath();ctx.ellipse(0,4,74,50,0,0,TAU);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='rgba(255,255,255,.3)';ctx.beginPath();ctx.ellipse(0,30,62,14,0,0,TAU);ctx.fill();
+    ctx.rotate(wig*0.05);ctx.scale(face,1);
+    const sprite=globalThis.HookArt?.get('fish-special');
+    if(sprite)ctx.drawImage(sprite,-84,-56,154,102);
+    else{ctx.lineJoin='round';ctx.strokeStyle='rgba(70,30,120,.6)';ctx.lineWidth=3;
+      ctx.save();ctx.translate(-40,0);ctx.rotate(wig*0.4);ctx.fillStyle='#8a5cff';ctx.beginPath();ctx.moveTo(4,0);ctx.quadraticCurveTo(-18,-8,-30,-30);ctx.quadraticCurveTo(-22,0,-30,30);ctx.quadraticCurveTo(-18,8,4,0);ctx.fill();ctx.stroke();ctx.restore();
+      ctx.fillStyle='#a67cff';ctx.beginPath();ctx.ellipse(0,0,50,36,0,0,TAU);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#e9dcff';ctx.beginPath();ctx.ellipse(6,14,32,14,0,0,TAU);ctx.fill();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(26,-8,9,0,TAU);ctx.fill();ctx.fillStyle=EYE;ctx.beginPath();ctx.arc(28,-8,5.5,0,TAU);ctx.fill();}
+    // Crown.
+    ctx.fillStyle='#ffd23f';ctx.strokeStyle='#b77d00';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-6,-40);ctx.lineTo(-2,-62);ctx.lineTo(8,-48);ctx.lineTo(18,-66);ctx.lineTo(28,-48);ctx.lineTo(38,-62);ctx.lineTo(42,-40);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#ff5a8a';for(const x of [8,28])ctx.beginPath(),ctx.arc(x,-47,3,0,TAU),ctx.fill();
+    ctx.scale(face,1);ctx.font=`700 22px ${FUN}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=5;ctx.strokeStyle='#6a3fd0';ctx.fillStyle='#fff';ctx.strokeText('王',-2*face,4);ctx.fillText('王',-2*face,4);
+    ctx.fillStyle='#fff';for(let i=0;i<4;i++){const t=now/600+i*1.6,tw=Math.sin(t*2);if(tw>0)sparkle(ctx,Math.cos(t)*70,Math.sin(t)*44,3+tw*4);}
+    ctx.restore();
+  }
+  /* The shark: a grey back and fin cutting through the water (clipped to the lake). */
+  function drawShark(ctx,sh,now){
+    const S=C.SEA;ctx.save();ctx.beginPath();ctx.ellipse(S.x,S.y,S.rx-4,S.ry-4,0,0,TAU);ctx.clip();
+    ctx.translate(sh.x,sh.y);ctx.rotate(sh.a);
+    ctx.fillStyle='rgba(255,255,255,.45)';for(let i=1;i<=5;i++){ctx.globalAlpha=0.5-i*0.08;ctx.beginPath();ctx.ellipse(-30-i*16,0,10+i*3,5+i,0,0,TAU);ctx.fill();}ctx.globalAlpha=1;
+    ctx.fillStyle='rgba(40,60,90,.55)';ctx.beginPath();ctx.ellipse(0,0,58,20,0,0,TAU);ctx.fill();
+    ctx.fillStyle='#5b6f8a';ctx.strokeStyle='#2c3a50';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(0,0,48,15,0,0,TAU);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-40,0);ctx.lineTo(-62,-14);ctx.lineTo(-56,0);ctx.lineTo(-62,14);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(30,6);for(let i=0;i<5;i++){ctx.lineTo(34+i*3,i%2?10:6);}ctx.lineTo(46,6);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ff4d5e';ctx.beginPath();ctx.arc(34,-6,3,0,TAU);ctx.fill();
+    ctx.restore();
+    // The fin sticks out of the water (not clipped), bobbing.
+    ctx.save();ctx.translate(sh.x,sh.y-6+Math.sin(now/180)*2);ctx.fillStyle='#4a5d78';ctx.strokeStyle='#22303f';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(-14,4);ctx.quadraticCurveTo(-4,-30,10,-34);ctx.quadraticCurveTo(4,-12,14,4);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,5,22,5,0,0,TAU);ctx.stroke();ctx.restore();
+  }
+  /* Storm: the lake goes dark, rain everywhere, lightning now and then. */
+  function stormFx(ctx,ev,t,now){
+    const ramp=Math.min(1,(t-ev.go)/800,(ev.end-t)/800);if(ramp<=0)return;
+    ctx.save();ctx.globalAlpha=ramp;ctx.fillStyle='rgba(30,40,80,.32)';ctx.fillRect(0,0,C.W,C.H);
+    ctx.strokeStyle='rgba(210,230,255,.55)';ctx.lineWidth=2;ctx.beginPath();
+    for(let i=0;i<70;i++){const x=((i*173+now*0.35)%(C.W+200))-100,y=((i*97+now*0.9)%(C.H+80))-40;ctx.moveTo(x,y);ctx.lineTo(x-8,y+22);}ctx.stroke();
+    const k=Math.floor(t/1900),flash=(t%1900)<140&&((k*7)%3===0);
+    if(flash){ctx.fillStyle='rgba(255,255,255,.5)';ctx.fillRect(0,0,C.W,C.H);
+      const r=rng(k),x0=C.SEA.x+(r()-0.5)*C.SEA.rx*1.4;ctx.strokeStyle='#fffbe0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x0,0);let x=x0;for(let y=0;y<C.SEA.y;y+=40){x+=(r()-0.5)*60;ctx.lineTo(x,y+40);}ctx.stroke();}
+    ctx.restore();
+  }
+  /* The last 60 s: a warm glow pulsing around the edges. */
+  function finalGlow(ctx,now){
+    const pu=0.5+Math.sin(now/260)*0.5;ctx.save();
+    const g1=ctx.createRadialGradient(C.W/2,C.H/2,C.H*0.45,C.W/2,C.H/2,C.W*0.62);g1.addColorStop(0,'rgba(255,120,60,0)');g1.addColorStop(1,`rgba(255,90,60,${0.22+0.18*pu})`);
+    ctx.fillStyle=g1;ctx.fillRect(0,0,C.W,C.H);ctx.restore();
+  }
   /* rush: during a goldfish rush every ordinary fish turns gold (worth 2). */
   function drawFish(ctx,o,now,rush){
+    if(o.k==='B')return drawKing(ctx,o,now);
     const kind=o.k==='n'&&rush?'r':o.k,F=FISH[kind]||FISH.n,a=o.alpha??1;if(a<=0)return;
     const face=fishFace(o),busy=o.held||o.hooked,s=F.s*(o.held?0.72:1),wig=Math.sin(now/(o.k==='f'?60:120)+o.id*1.3);
     ctx.save();ctx.globalAlpha=a;ctx.translate(o.x,o.y);
@@ -797,7 +933,11 @@
     if(air){ctx.rotate(p.spin??Math.sin(now/90)*0.35);}   // one somersault through the air
     const ra=hook?Math.atan2(hook.ty-p.y,hook.tx-p.x):Math.atan2(m.fy,m.fx),side=Math.cos(ra)>=0?1:-1,behind=Math.sin(ra)<-0.3;
     const hand={x:side*17,y:6},tip={x:hand.x+Math.cos(ra)*26,y:hand.y+Math.sin(ra)*21-8};
-    const rod=()=>{ctx.lineCap='round';ctx.strokeStyle='#b07a45';ctx.lineWidth=3.4;ctx.beginPath();ctx.moveTo(hand.x,hand.y);ctx.lineTo(tip.x,tip.y);ctx.stroke();
+    const lvl=rodOf(p.streak||0);
+    const rod=()=>{ctx.lineCap='round';ctx.strokeStyle=lvl===2?'#ffcf3a':lvl===1?'#ff6a2a':'#b07a45';ctx.lineWidth=lvl?4.4:3.4;ctx.beginPath();ctx.moveTo(hand.x,hand.y);ctx.lineTo(tip.x,tip.y);ctx.stroke();
+      if(lvl===1)for(let i=0;i<3;i++){const k=(now/300+i/3)%1;ctx.globalAlpha=1-k;ctx.fillStyle=i%2?'#ffb02e':'#ff5a1f';ctx.beginPath();ctx.arc(tip.x+Math.sin(i*2+now/90)*3,tip.y-k*16,4.5*(1-k)+1.5,0,TAU);ctx.fill();}
+      if(lvl===2){ctx.fillStyle='#fff6c0';const tw=0.5+Math.sin(now/150)*0.5;sparkle(ctx,tip.x,tip.y-4,3+tw*4);}
+      ctx.globalAlpha=1;
       ctx.strokeStyle=INK;ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(hand.x,hand.y,4.8,0,TAU);paint(ctx,A.body);};
     const holding=p.st!==1&&p.st!==3&&p.st!==5;
     if(holding&&behind)rod();
@@ -864,7 +1004,8 @@
     ctx.fillStyle=p.me?'#fff':T.ink;ctx.fillText(p.name,p.x,y+1,150);
     // A waiting power-up: ×2 (double), as a little tag after the name.
     let bx=p.x+w/2+4;
-    for(const [on,txt,col] of [[p.x2,'×2','#f2b000']]){if(!on)continue;
+    const lv=rodOf(p.streak||0);
+    for(const [on,txt,col] of [[p.x2,'×2','#f2b000'],[lv>0,'连对'+p.streak,lv===2?'#d9a400':'#ff6a2a']]){if(!on)continue;
       ctx.font=`700 13px ${FUN}`;const bw=ctx.measureText(txt).width+12;rr(ctx,bx,y-10,bw,20,10);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
       ctx.fillStyle='#fff';ctx.textAlign='left';ctx.fillText(txt,bx+6,y+1);ctx.textAlign='center';bx+=bw+3;}
     ctx.font=`600 16px ${FUN}`;
@@ -929,8 +1070,9 @@
       for(let i=1;i<12;i++){const k=(i+(now/500)%1)/12;ctx.globalAlpha=0.4+0.5*k;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(A.x+(A.tx-A.x)*k,A.y+(A.ty-A.y)*k-Math.sin(Math.PI*k)*45,2.5,0,TAU);ctx.fill();}
       ctx.restore();return;}
     ctx.fillStyle='#fff';ctx.strokeStyle='#fff';ctx.lineWidth=3;
-    for(let d=34;d<=C.RANGE;d+=24){ctx.globalAlpha=0.95-d/C.RANGE*0.55;ctx.beginPath();ctx.arc(A.x+Math.cos(A.a)*d,A.y+Math.sin(A.a)*d,3.6,0,TAU);ctx.fill();}
-    ctx.globalAlpha=0.9;ctx.beginPath();ctx.arc(A.x+Math.cos(A.a)*C.RANGE,A.y+Math.sin(A.a)*C.RANGE,11,0,TAU);ctx.stroke();
+    const RG=A.rg||C.RANGE;
+    for(let d=34;d<=RG;d+=24){ctx.globalAlpha=0.95-d/RG*0.55;ctx.beginPath();ctx.arc(A.x+Math.cos(A.a)*d,A.y+Math.sin(A.a)*d,3.6,0,TAU);ctx.fill();}
+    ctx.globalAlpha=0.9;ctx.beginPath();ctx.arc(A.x+Math.cos(A.a)*RG,A.y+Math.sin(A.a)*RG,11,0,TAU);ctx.stroke();
     ctx.globalAlpha=1;
   }
   /* Floating in the lake: a "?" box (a card inside, decided when it is reeled in) or the shield bubble.
@@ -979,7 +1121,7 @@
     ctx.restore();
   }
   function drawZone(ctx,z,t,now){
-    if(t<z.from||t>=z.until)return;if(z.k==='w')return drawWhirl(ctx,z,t,now);
+    if(t<z.from||t>=z.until||z.k==='f'||z.k==='r')return;/* the last 60 s and the storm are drawn elsewhere */if(z.k==='w')return drawWhirl(ctx,z,t,now);
     const T=C.TEAMS[z.team]||C.TEAMS[0],R=C.SLIME.R,fade=Math.min(1,(t-z.from)/200,(z.until-t)/400);
     ctx.save();ctx.globalAlpha=fade;ctx.translate(z.x,z.y);
     const sprite=globalThis.HookArt?.get('fx-slime-puddle');
@@ -1024,7 +1166,8 @@
     ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.arc(-5,-5,4,0,TAU);ctx.fill();ctx.restore();
   }
   const FX_TXT={up:['击飞！','#ff8a1f'],ice:['冻住！','#3c9ad6'],slime:['缓速！','#4f9e2c'],shield:['保护罩','#139466'],x2:['加倍！','#d99a00'],block:['挡住了！','#139466'],rush:['金鱼潮！','#e0a000'],
-    whirl:['漩涡！','#1f95ab'],bomb:['炸弹鱼！','#e2412c'],ink:['墨水！','#5b3f86'],box:['拿到卡！','#8a5fd6'],steal:['偷到了！','#8d5a3a']};
+    whirl:['漩涡！','#1f95ab'],bomb:['炸弹鱼！','#e2412c'],ink:['墨水！','#5b3f86'],box:['拿到卡！','#8a5fd6'],steal:['偷到了！','#8d5a3a'],
+    bite:['咔嚓！','#2f4a6b'],pull:['拉！','#7b5cd6'],bigwin:['拉上大王鱼！','#e0a000']};
   /* A cartoon glove (until a picture is ready). */
   function glove(ctx,x,y,a){
     ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(a/80)*0.3);ctx.fillStyle='#7b4fa8';ctx.strokeStyle='#fff';ctx.lineWidth=2.5;
@@ -1038,7 +1181,10 @@
     ctx.lineJoin='round';ctx.lineWidth=6;ctx.strokeStyle='#fff';ctx.strokeText(txt,x,y);ctx.fillStyle=col;ctx.fillText(txt,x,y);ctx.globalAlpha=1;}
   /* Card effects: a shock ring for knock-up, an icy beam for freeze, a burst for the goldfish rush, and a word that floats up. */
   function drawFx(ctx,f){
-    const a=f.age;if(a<0||a>1400)return;const k=a/1400,[txt,col]=FX_TXT[f.k]||['',''];
+    const a=f.age;if(a<0||a>1400)return;const k=a/1400;let [txt,col]=FX_TXT[f.k]||['',''];
+    if(f.k==='rod'){txt=f.w==='2'?'金钓竿！':'火焰钓竿！';col=f.w==='2'?'#d9a400':'#ff5a1f';}
+    if(f.k==='bite'&&a<700){const q=a/700;ctx.save();ctx.globalAlpha=1-q;ctx.fillStyle='#e9f6ff';for(let i=0;i<9;i++){const r2=i*TAU/9;ctx.beginPath();ctx.arc(f.tx+Math.cos(r2)*(14+q*40),f.ty+Math.sin(r2)*(10+q*26),6*(1-q)+2,0,TAU);ctx.fill();}ctx.restore();}
+    if(f.k==='bigwin'&&a<1000){const q=a/1000;ctx.save();ctx.globalAlpha=1-q;ctx.fillStyle='#ffd23f';for(let i=0;i<16;i++){const r2=i*TAU/16;sparkle(ctx,f.x+Math.cos(r2)*130*q,f.y-30+Math.sin(r2)*90*q,10*(1-q)+2);}ctx.restore();}
     if(f.k==='up'&&a<600){const q=a/600,e=1-(1-q)**2,R=C.FAN.R*(0.25+0.75*e),A=f.tx||0;ctx.save();ctx.globalAlpha=1-q;
       ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.arc(f.x,f.y,R,A-C.FAN.HALF,A+C.FAN.HALF);ctx.closePath();ctx.fillStyle='rgba(255,179,92,.28)';ctx.fill();
       ctx.lineCap='round';for(let i=0;i<3;i++){const rr2=R*(0.55+i*0.22);ctx.strokeStyle=i?'#ffb35c':'#fff';ctx.lineWidth=(7-i*2)*(1-q)+2;ctx.beginPath();ctx.arc(f.x,f.y,rr2,A-C.FAN.HALF*0.9,A+C.FAN.HALF*0.9);ctx.stroke();}
@@ -1080,7 +1226,7 @@
       for(let i=0;i<9;i++){const r=i*TAU/9+0.2,d=20+e*90;ctx.beginPath();ctx.arc(f.x+Math.cos(r)*d,f.y-20+Math.sin(r)*d*0.7,7*(1-q)+3,0,TAU);ctx.fill();}ctx.restore();}
     // Whirlpool lands: a ring of spray.
     if(f.k==='whirl'&&a<600){const q=a/600;ctx.save();ctx.globalAlpha=1-q;ctx.strokeStyle='#fff';ctx.lineWidth=5*(1-q)+2;ctx.beginPath();ctx.arc(f.x,f.y,C.WHIRL.R*(0.3+q*0.7),0,TAU);ctx.stroke();ctx.restore();}
-    if(txt&&!(f.k==='steal'&&f.w==='x')){const at=f.k==='ice'||f.k==='bomb'?{x:f.tx,y:f.ty}:f;popText(ctx,txt,at.x,at.y-(f.k==='slime'||f.k==='whirl'?20:f.k==='bomb'?40:78)-k*30,col,k,f.k==='rush'?34:26);}
+    if(txt&&!(f.k==='steal'&&f.w==='x')){const at=f.k==='ice'||f.k==='bomb'||f.k==='bite'?{x:f.tx,y:f.ty}:f;popText(ctx,txt,at.x,at.y-(f.k==='slime'||f.k==='whirl'?20:f.k==='bomb'?40:78)-k*30,col,k,f.k==='rush'?34:26);}
   }
   /* Goldfish rush: the lake glows warm gold and sparkles drift over it. */
   function rushGlow(ctx,now,left){
@@ -1103,17 +1249,18 @@
          hooks:[{o,x,y,tx,ty,team,caught}], aim:{x,y,a} | {kind:'ice'|'fan',x,y,a} | {kind:'slime'|'whirl',x,y,tx,ty}, loot:[{id,k,x,y,alpha,hooked}],
          shots (unpacked snapshot s), zones (z), fx:[{k,x,y,tx,ty,age}], rush: ms of goldfish rush left (0 = none)} */
   function render(ctx,cw,ch,dpr,V,now,top=0){
-    const vp=viewport(cw,ch-top);vp.oy+=top;const sc=vp.k*dpr,key=sc.toFixed(4)+'|'+(V.tc||2)+'|'+(globalThis.HookArt?.revision||0),rush=V.rush>0;
+    const vp=viewport(cw,ch-top);vp.oy+=top;const sc=vp.k*dpr,key=sc.toFixed(4)+'|'+(V.tc||2)+'|'+(globalThis.HookArt?.revision||0),rush=V.rush>0||V.fn>0;
     ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=GRASS;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
     if(key!==sceneKey){sceneKey=key;sceneCv=scenery(sc,V.tc||2);}
     ctx.drawImage(sceneCv,dpr*vp.ox,dpr*vp.oy,C.W*sc,C.H*sc);
     ctx.setTransform(sc,0,0,sc,dpr*vp.ox,dpr*vp.oy);
     water(ctx,now);
-    if(rush)rushGlow(ctx,now,V.rush);
-    const gt=V.t||0;
+    if(V.rush>0)rushGlow(ctx,now,V.rush);
+    const gt=V.t||0,ev=V.ev;
     for(const z of V.zones||[])drawZone(ctx,z,gt,now);
     for(const l of V.loot||[])if(!l.hooked)drawLoot(ctx,l,now);
     for(const o of V.orbs)if(!o.held&&!o.hooked)drawFish(ctx,o,now,rush);
+    const shark=ev&&ev.k==='shark'?sharkAt(ev,gt):null;if(shark)drawShark(ctx,shark,now);
     if(V.aim)aimDots(ctx,V.aim,now);
     const hookBy=new Map(V.hooks.map(h=>[h.o,h])),tips=new Map(),mem=new Map(),ps=[...V.players].sort((a,b)=>a.y-b.y);
     for(const p of ps){const m=pState(p,now);mem.set(p.id,m);
@@ -1128,6 +1275,8 @@
     for(const p of ps)drawLabel(ctx,p,now,mem.get(p.id));
     for(const s of V.shots||[])drawShot(ctx,s,gt,now);
     for(const f of V.fx||[])drawFx(ctx,f);
+    if(ev&&ev.k==='storm'&&gt>=ev.go&&gt<ev.end)stormFx(ctx,ev,gt,now);
+    if(V.fn>0)finalGlow(ctx,now);
     if(pMem.size>80)pMem.clear();if(fishMem.size>80)fishMem.clear();
     ctx.setTransform(1,0,0,1,0,0);return vp;
   }
@@ -1208,7 +1357,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,CARDS,ANIMALS,TURN,clamp,rng,bases,confine,orbPos,fishPos,lootPos,intoLake,edgeFrom,flyPos,hookDist,hookTip,hookDone,outgoing,segDist,inSlime,inWhirl,walkK,dragWhirl,inFan,shotAt,
+  const api={C,CARDS,ANIMALS,TURN,clamp,rng,bases,confine,orbPos,fishPos,sharkAt,rodOf,lootPos,intoLake,edgeFrom,flyPos,hookDist,hookTip,hookDone,outgoing,segDist,inSlime,inWhirl,walkK,dragWhirl,inFan,shotAt,
     createGame,snapEvery,unpack,pickRoom,createNet,createLocalNet,viewport,render,inkCover,drawAnimal,animalIcon,confetti,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.HookGame=api;

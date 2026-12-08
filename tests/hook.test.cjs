@@ -156,11 +156,11 @@ test('the lake: two "?" boxes and the shield bubble at the start, a third box 4 
   const g=game();g.join('a','A');g.join('b','B');g.start();
   assert.deepEqual(g.loot.map(l=>l.k).sort(),['b','c','c'],'two boxes and the bubble from the very start');
   run(g,C.COUNT+C.LOOT.BOX_EVERY+50);assert.equal(g.loot.filter(l=>l.k==='c').length,3,'third box after 4 s');
-  run(g,30000);assert.equal(g.loot.filter(l=>l.k==='c').length,3,'at most 3 boxes');assert.equal(g.loot.filter(l=>l.k==='b').length,1,'one bubble');
+  run(g,30000);assert.equal(g.loot.filter(l=>l.k==='c'&&!l.tide).length,3,'at most 3 boxes (a box tide may add its own for 10 s)');assert.equal(g.loot.filter(l=>l.k==='b').length,1,'one bubble');
   // Fish: 10 students → 12, 20 → 18, never more than 20 (and at least 8).
   for(const [n,fish] of [[1,8],[10,12],[20,18],[30,20]]){const f=game();for(let i=0;i<n;i++)f.join('p'+i,'P'+i,true);f.start();assert.equal(f.orbs.length,fish,n+' players → '+fish+' fish');}
   const s=C.SEA;for(const l of g.loot)for(let t=0;t<60000;t+=1234){const p=H.lootPos(l,t);assert.ok(((p.x-s.x)/s.rx)**2+((p.y-s.y)/s.ry)**2<1,'floats inside the lake');}
-  const u=H.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(u.l.length,4);assert.deepEqual(H.lootPos(u.l[0],g.t),H.lootPos(g.loot[0],g.t),'phones can follow them');
+  const u=H.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(u.l.length,g.loot.length);assert.deepEqual(H.lootPos(u.l[0],g.t),H.lootPos(g.loot[0],g.t),'phones can follow them');
   const off=game();off.items=false;off.join('a','A');off.start();run(off,C.COUNT+20000);assert.equal(off.loot.length,0,'teacher switched items off');
 });
 
@@ -441,4 +441,58 @@ test('three rooms share the free message limit: updates slow down as the total n
   let prev=0;for(const n of [5,10,20,30,40,60]){const e=H.snapEvery(n);assert.ok(e>=prev,'never faster with more phones');prev=e;}
   // 3 rooms, 30 phones in total: snapshots sent + received stay well under 100 a second.
   assert.ok((30+3)*1000/H.snapEvery(30)<=55);assert.ok((45+3)*1000/H.snapEvery(45)<=55);
+});
+
+test('lake events take turns every 45 s after a 3 s warning; none in the last 60 s', () => {
+  const g=game(3,{mode:'time'});g.limit=300000;g.join('a','A');g.join('b','B');g.start();run(g,C.COUNT+10);g.glowAt=1e12;
+  const seen=[];for(let i=0;i<9000&&g.ph==='play';i++){g.tick(33);if(g.ev&&!seen.includes(g.ev.warn))seen.push(g.ev.warn);
+    if(g.ev)assert.ok(g.ev.end<=g.limit-C.FINAL,'never runs into the last 60 s');}
+  assert.ok(seen.length>=4,'several events in a 5-minute game: '+seen.length);
+  assert.ok(Math.abs(seen[0]-C.EVENT.FIRST)<50,'first one after 30 s');
+  const s=H.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.ok('ev' in s);
+});
+
+test('the king fish: a line that touches it gives a question; the first team to answer enough pulls it in for +5', () => {
+  const g=playing(['a','b']),[a,b]=['a','b'].map(id=>g.players.get(id));g.evAt=g.t;g.evBag=['big'];g.tick(33);
+  assert.equal(g.ev.k,'big');run(g,C.EVENT.WARN+50);const king=g.orbs.find(o=>o.k==='B');assert.ok(king,'the king fish swims in');
+  g.orbs=[king];const at=g.orbAt(king);shoreNear(a,at);castAt(g,a,at,king);for(let i=0;i<60&&a.st!==1;i++)g.tick(33);
+  assert.equal(a.st,1,'a question');assert.ok(a.bigq);assert.ok(g.orbs.includes(king),'the king fish stays in the lake');
+  const sc0=g.sc[a.team];
+  for(let i=0;i<g.ev.need;i++){a.st=1;a.bigq=1;a.q=0;a.qn++;a.until=g.t+C.ANSWER;right(g,a);}
+  assert.equal(g.sc[a.team],sc0+C.EVENT.BIG.PTS,'+5 for the team');assert.ok(!g.orbs.includes(king),'pulled out');
+  assert.ok(g.fx.some(f=>f.k==='bigwin'));assert.equal(a.st,0);
+});
+
+test('the shark bites through lines it touches; a storm doubles answers; a box tide comes and goes', () => {
+  const g=playing(['a','b']),[a,b]=['a','b'].map(id=>g.players.get(id));g.evAt=g.t;g.evBag=['shark'];g.tick(33);run(g,C.EVENT.WARN+50);
+  // Put a long line right across the shark's path.
+  let cut=false;for(let i=0;i<300&&!cut;i++){const sh=H.sharkAt(g.ev,g.t);if(sh&&!g.hooks.length){a.x=sh.x;a.y=H.confine(sh.x,sh.y-500).y;
+      g.hooks.push({o:'a',x:a.x,y:a.y,a:Math.PI/2,t0:g.t-200,tt:0,d:0,orb:0,loot:0,lt:g.t,sp:1,rg:C.RANGE});}
+    g.tick(33);cut=g.fx.some(f=>f.k==='bite');}
+  assert.ok(cut,'the shark cut the line');
+  run(g,C.EVENT.SHARK.LEN);assert.equal(g.ev,null);
+  g.evAt=g.t;g.evBag=['storm'];g.tick(33);run(g,C.EVENT.WARN+50);assert.ok(g.storming());
+  const o=g.orbs.find(x=>x.k==='n');give(g,a,o);const s0=g.sc[a.team];right(g,a);assert.equal(g.sc[a.team]-s0,2,'×2 in the storm');
+  run(g,C.EVENT.STORM.LEN);g.evAt=g.t;g.evBag=['tide'];g.tick(33);run(g,C.EVENT.WARN+400);
+  assert.equal(g.loot.filter(l=>l.tide).length,C.EVENT.TIDE.N,'a tide of boxes');run(g,C.EVENT.TIDE.LEN);assert.equal(g.loot.filter(l=>l.tide).length,0,'gone again');
+});
+
+test('the last 60 s: every fish ×2, fish swim faster, scores hidden from the phones until the end', () => {
+  const g=game(4,{mode:'time'});g.limit=90000;g.join('a','A');g.join('b','B');g.start();run(g,C.COUNT+10);g.evAt=1e12;g.glowAt=1e12;
+  run(g,30100);assert.ok(g.fin>0,'last 60 s started');const s=H.unpack(JSON.parse(JSON.stringify(g.snapshot())));
+  assert.ok(s.sc.every(v=>v===-1),'scores hidden');assert.ok(s.fn>0);
+  const a=g.players.get('a'),o=g.orbs.find(x=>x.k==='n');give(g,a,o);const s0=g.sc[a.team];right(g,a);assert.equal(g.sc[a.team]-s0,2,'×2');
+  const z=g.zones.filter(z=>z.k==='f'),t=g.t+5000,n=H.orbPos(o,t),f=H.fishPos(o,t,z);assert.notDeepEqual(n,f,'fish ahead of their normal path (faster)');
+  run(g,61000);assert.equal(g.ph,'end');assert.ok(H.unpack(JSON.parse(JSON.stringify(g.snapshot()))).sc.some(v=>v>=0),'revealed at the end');
+});
+
+test('rod upgrades: 3 right in a row casts 20% further, 5 → 40%; a wrong answer resets it', () => {
+  const g=playing(['a','b']),a=g.players.get('a');g.orbs=[];
+  const cast=()=>{g.hooks=[];g.input({k:'fire',id:'a',x:a.x,y:a.y,a:Math.PI/2,t:g.t});return g.hooks.find(h=>h.o==='a');};
+  assert.equal(cast().rg,C.RANGE);g.hooks=[];
+  const ans=ok=>{a.st=1;a.q=0;a.qn++;a.until=g.t+C.ANSWER;ok?right(g,a):wrong(g,a);a.st=0;};
+  for(let i=0;i<3;i++)ans(true);assert.equal(cast().rg,Math.round(C.RANGE*1.2));assert.ok(g.fx.some(f=>f.k==='rod'&&f.w==='1'));
+  for(let i=0;i<2;i++)ans(true);assert.equal(cast().rg,Math.round(C.RANGE*1.4));assert.ok(g.fx.some(f=>f.k==='rod'&&f.w==='2'));
+  ans(false);assert.equal(a.streak,0);assert.equal(cast().rg,C.RANGE);
+  assert.equal(H.unpack(JSON.parse(JSON.stringify(g.snapshot()))).h.find(h=>h.o==='a').rg,C.RANGE);
 });
