@@ -68,8 +68,12 @@ test('pictures that would silently go missing: off the row, EMF, linked to the w
     'https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp',
     'https://www.google.com/imgres?imgurl=https%3A%2F%2Fx.org%2Fa.jpg&imgrefurl=https%3A%2F%2Fx.org',
     'https://www.dropbox.com/s/abc/pic.png?dl=0',
-    'https://example.com/plain.png'].map((l,i)=>[`Q${i}`,'Multiple Choice','a','b','','','',1,'',l])]));
-  assert.deepEqual(links.questions.map(q=>q.image.url),['https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOp&sz=w1000','https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOp&sz=w1000','https://x.org/a.jpg','https://www.dropbox.com/s/abc/pic.png?raw=1','https://example.com/plain.png']);
+    'https://example.com/plain.png',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Curcuma_longa_roots.jpg/640px-Curcuma_longa_roots.jpg',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Heart_diagram-en.svg/500px-Heart_diagram-en.svg.png'].map((l,i)=>[`Q${i}`,'Multiple Choice','a','b','','','',1,'',l])]));
+  assert.deepEqual(links.questions.map(q=>q.image.url),['https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOp&sz=w1000','https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOp&sz=w1000','https://x.org/a.jpg','https://www.dropbox.com/s/abc/pic.png?raw=1','https://example.com/plain.png',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Curcuma_longa_roots.jpg/500px-Curcuma_longa_roots.jpg',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Heart_diagram-en.svg/500px-Heart_diagram-en.svg.png']);
 });
 test('mistakes are reported by row; a title row above the header is fine',async()=>{
   const r=Q.parse(await book([['我的练习'],HEAD,['','Multiple Choice','a','b','','','',1],['Q','Multiple Choice','a','','c','','',1],['Q','Multiple Choice','a','b','','','',3],['Q','Essay','a','b','','','',1],['Q','Multiple Choice','a','b','','','',"1,2"],['Q','填空','  Fotosintesis ','','','','',1]]));

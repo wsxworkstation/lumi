@@ -21,6 +21,12 @@
       if(id)return `https://drive.google.com/thumbnail?id=${id}&sz=w1000`;
     }
     if(/(^|\.)dropbox\.com$/.test(host)&&u.searchParams.has('dl')){u.searchParams.delete('dl');u.searchParams.set('raw','1');return u.href;}
+    // Wikimedia only makes thumbnails 120/250/330/500/960 wide; any other width (e.g. 640px) gives an error page.
+    const wm=host==='upload.wikimedia.org'&&u.pathname.match(/^(.*\/thumb\/.+\/)(\d+)px-([^/]+)$/);
+    if(wm&&![120,250,330,500,960].includes(+wm[2])){
+      const w=[120,250,330,500,960].reduce((a,b)=>Math.abs(b-wm[2])<Math.abs(a-wm[2])?b:a);
+      u.pathname=`${wm[1]}${w}px-${wm[3]}`;return u.href;
+    }
     return link;
   }
   function parse(book){
