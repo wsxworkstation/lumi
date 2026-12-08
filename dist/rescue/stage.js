@@ -435,11 +435,38 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
      the red line points (r0 = where it starts, out from the boss's middle; la = how strong it is); hum = the low drone.
      King: the whole fight, as it comes down (hot: last 15 s). Mothership: while its cannon charges. Eye: while it is open
      and the class has not hit it enough yet (hot: its last 1.6 s). Rift: as it tears open (riftState). */
+  /* The warning to where a boss will hit (2026-12-09 redrawn, the user: the dashed line and crosshair were ugly): a soft
+     aim beam that brightens towards the target, small arrows flowing along it, and the stretch of the base ring it will
+     hit glowing red. Stronger (and faster) when hot. */
+  function warnBeam(c,RS,now){
+    const a=RS.la*(0.75+0.25*Math.sin(now/(RS.hot?80:220))),tx=RS.tx,ty=RS.ty,dx=tx-RS.x,dy=ty-RS.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,
+      s0=Math.min(RS.r0||0,L*0.5),x0=RS.x+ux*s0,y0=RS.y+uy*s0,len=L-s0-14,h=RS.heat||0;if(len<20)return;
+    c.save();c.lineCap='round';c.lineJoin='round';
+    const G=(r,g,b,k0,k1)=>{const q=c.createLinearGradient(x0,y0,tx,ty);q.addColorStop(0,`rgba(${r},${g},${b},0)`);q.addColorStop(0.35,`rgba(${r},${g},${b},${(k0*a).toFixed(3)})`);q.addColorStop(1,`rgba(${r},${g},${b},${(k1*a).toFixed(3)})`);return q;};
+    const seg=()=>{c.beginPath();c.moveTo(x0,y0);c.lineTo(x0+ux*len,y0+uy*len);c.stroke();};
+    c.strokeStyle=G(255,40,40,0.10,0.28);c.lineWidth=16+10*h;seg();                    // soft glow
+    c.globalCompositeOperation='lighter';
+    c.strokeStyle=G(255,70,50,0.25,0.65);c.lineWidth=4+2*h;seg();                       // the beam
+    c.strokeStyle=G(255,225,210,0.35,0.9);c.lineWidth=1.4;seg();                        // a hot thin core
+    // arrows flowing to the target
+    const gap=54,sp=RS.hot?0.42:0.18,off=(now*sp)%gap,nx=-uy,ny=ux,w=7+3*h;c.strokeStyle='#ffb3a6';c.lineWidth=2.4;
+    for(let d=gap-off;d<len-10;d+=gap){const f=d/len,x=x0+ux*d,y=y0+uy*d;c.globalAlpha=a*Math.min(1,f*2.2)*(0.35+0.65*f);
+      c.beginPath();c.moveTo(x-ux*w+nx*w,y-uy*w+ny*w);c.lineTo(x,y);c.lineTo(x-ux*w-nx*w,y-uy*w-ny*w);c.stroke();}
+    // the stretch of the ring it will hit
+    const half=52+14*h,ring=(o,w2,col,al)=>{c.globalAlpha=al;c.strokeStyle=col;c.lineWidth=w2;c.beginPath();
+      for(let i=0;i<=16;i++){const x=tx-half*o+2*half*o*i/16;i?c.lineTo(x,R.ringY(x)-2):c.moveTo(x,R.ringY(x)-2);}c.stroke();};
+    const p=0.6+0.4*Math.sin(now/(RS.hot?70:160));
+    c.globalCompositeOperation='source-over';ring(1.3,22,'rgba(255,30,40,.55)',0.6*a*p);ring(1,7,'#ff3326',0.95*a);   // over the blue ring, so it reads red
+    c.globalCompositeOperation='lighter';ring(0.8,2,'#ffc2b8',0.8*a*p);
+    const S=c.createRadialGradient(tx,ty,0,tx,ty,half*1.3);S.addColorStop(0,`rgba(255,80,60,${(0.45*a*p).toFixed(3)})`);S.addColorStop(1,'rgba(255,30,30,0)');
+    c.globalAlpha=1;c.fillStyle=S;c.translate(tx,ty);c.scale(1,0.45);c.beginPath();c.arc(0,0,half*1.3,0,TAU);c.fill();
+    c.restore();
+  }
   function bossPressure(ms,ct,n){
     const B=ms.find(m=>m.k==='b'&&m.hp>0&&ct>=m.t0);if(!B)return null;const bv=B.bv||'king',P=R.ePos(B,ct);
     if(bv==='rift'){const S=riftState(B,ct);return Object.assign(S,{bv,x:P.x,y:P.y,hid:P.hid,dark:0.12+0.5*S.o,hum:S.o});}
     if(bv==='king'){const k=R.clamp((ct-B.t0)/Math.max(1,B.t1-B.t0),0,1),left=B.t1-ct,hot=left<15000;
-      return {bv,x:P.x,y:P.y,o:k,hot,heat:hot?R.clamp(1-left/15000,0,1):0,dark:0.04+0.26*k,hum:k*k};}   // no red line for the King (2026-12-09, the user: ugly; it is plain where it is going)
+      return {bv,x:P.x,y:P.y,o:k,hot,heat:hot?R.clamp(1-left/15000,0,1):0,dark:0.04+0.26*k,hum:k*k,tx:B.x1,ty:B.y1,r0:C.KIND.b.r*1.2,la:R.clamp((k-0.45)/0.3,0,1)};}
     if(bv==='mother'){const cg=Array.isArray(B.cg)?B.cg:null;if(!cg)return null;const p=R.clamp((ct-cg[0])/C.BV.mother.CH,0,1);
       return {bv,x:P.x,y:P.y+48,o:p,hot:true,heat:p,dark:0.08+0.22*p,hum:0.4+0.6*p,tx:cg[3],ty:R.ringY(cg[3])-6,r0:0,la:1};}
     if(bv==='eye'){const V=C.BV.eye,e=ct-B.t0;if(!P.open||e<1500)return null;const i=Math.floor(e/R.bossCyc()),got=Array.isArray(B.og)&&B.og[0]===i?B.og[1]:0;
@@ -940,15 +967,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     if(RS){ctx.setTransform(scale,0,0,scale,ox*dpr,oy*dpr);
       const D=ctx.createRadialGradient(RS.x,RS.y,180,RS.x,RS.y,1150);D.addColorStop(0,'rgba(8,2,24,0)');D.addColorStop(1,`rgba(8,2,24,${RS.dark.toFixed(3)})`);
       ctx.fillStyle=D;ctx.fillRect(-60,-60,W+120,H+120);
-      // the red warning line to where it will hit, and a target on the ring there
-      if(RS.tx!=null&&RS.la>0){const a=RS.la*(0.6+0.4*Math.sin(now/(RS.hot?70:170))),dx=RS.tx-RS.x,dy=RS.ty-RS.y,L=Math.hypot(dx,dy)||1,s0=Math.min(RS.r0||0,L*0.5),
-          x0=RS.x+dx/L*s0,y0=RS.y+dy/L*s0,tx=RS.tx,ty=RS.ty,rr=24+6*Math.sin(now/120);
-        ctx.save();ctx.lineCap='round';ctx.strokeStyle='#ff2a48';
-        ctx.globalAlpha=a*0.9;ctx.lineWidth=3+4*RS.heat;ctx.setLineDash([16,11]);ctx.lineDashOffset=-now/18;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
-        ctx.globalAlpha=a;ctx.lineWidth=3.5;ctx.beginPath();ctx.ellipse(tx,ty,rr*1.7,rr*0.62,0,0,TAU);ctx.stroke();
-        ctx.beginPath();ctx.moveTo(tx-rr*2.6,ty);ctx.lineTo(tx-rr*1.2,ty);ctx.moveTo(tx+rr*1.2,ty);ctx.lineTo(tx+rr*2.6,ty);ctx.stroke();
-        const G=ctx.createRadialGradient(tx,ty,0,tx,ty,rr*2);G.addColorStop(0,`rgba(255,60,90,${(0.35*a).toFixed(3)})`);G.addColorStop(1,'rgba(255,0,40,0)');ctx.fillStyle=G;ctx.globalAlpha=1;ctx.globalCompositeOperation='lighter';
-        ctx.beginPath();ctx.ellipse(tx,ty,rr*2.4,rr,0,0,TAU);ctx.fill();ctx.restore();}
+      if(RS.tx!=null&&RS.la>0)warnBeam(ctx,RS,now);
       if(RS.hot){const p=0.6+0.4*Math.sin(now/(140-60*RS.heat)),G=ctx.createLinearGradient(0,H,0,H-300);G.addColorStop(0,`rgba(255,30,70,${(0.12+0.22*RS.heat)*p})`);G.addColorStop(1,'rgba(255,30,70,0)');
         ctx.fillStyle=G;ctx.fillRect(-60,H-300,W+120,360);
         const E=ctx.createRadialGradient(W/2,H/2,H*0.45,W/2,H/2,W*0.75);E.addColorStop(0,'rgba(255,0,50,0)');E.addColorStop(1,`rgba(255,0,50,${(0.12+0.25*RS.heat)*p})`);ctx.fillStyle=E;ctx.fillRect(-60,-60,W+120,H+120);}}
