@@ -32,7 +32,7 @@
     // the giant rift slowly tearing open (Codex, 2026-12-08, design-samples/star-ring-rift-tear-2026-12-08/): five stages on one canvas
     // (1280×512, centre 640,256), a red copy of the last, glass cracks, rocks, the slam-shut flash, the small and medium rifts
     'rift-tear-0':'rift-tear-0.png','rift-tear-1':'rift-tear-1.png','rift-tear-2':'rift-tear-2.png','rift-tear-3':'rift-tear-3.png','rift-tear-4':'rift-tear-4.png',
-    'rift-tear-4-hot':'rift-tear-4-hot.png','rift-cracks':'rift-cracks.png','rift-debris-1':'rift-debris-1.png','rift-debris-2':'rift-debris-2.png','rift-debris-3':'rift-debris-3.png',
+    'rift-tear-4-hot':'rift-tear-4-hot.png','rift-debris-1':'rift-debris-1.png','rift-debris-2':'rift-debris-2.png','rift-debris-3':'rift-debris-3.png',
     'fx-rift-snap':'fx-rift-snap.png','rift-mini':'rift-mini.png','rift-mid':'rift-mid.png'};
   const ART=new Map();let artRev=0;
   if(typeof Image==='function'&&typeof document!=='undefined'){const src=document.currentScript?.src||location.href,base=new URL('./img/',src),v=new URL(src).searchParams.get('v');
@@ -417,8 +417,12 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
   function riftShield(c,ms,ct,now){
     const B=ms.find(m=>m.k==='b'&&m.bv==='rift'&&m.hp>0);if(!B)return;const mids=ms.filter(m=>m.k==='v'&&m.vs==='m'&&m.hp>0&&ct>=m.t0);if(!mids.length)return;
     const P=R.ePos(B,ct);if(P.hid)return;
+    const V=C.BV.rift,o=0.08+0.92*Math.pow(((ct-B.t0)%V.BURST)/V.BURST,1.35),rx=190+110*o,ry=10+80*o;   // about the size of the tear now
     c.save();c.globalCompositeOperation='lighter';
-    for(const v of mids){const Q=R.vPos(v,ct),dx=P.x-Q.x,dy=P.y-Q.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,pt=(u,ph)=>{const a=Math.sin(u*Math.PI)*(14*Math.sin(u*9-now/160+ph));return [Q.x+dx*u+nx*a,Q.y+dy*u+ny*a];};
+    for(const v of mids){const Q=R.vPos(v,ct),DX=P.x-Q.x,DY=P.y-Q.y,end=Math.max(0.2,1-1/Math.max(1,Math.hypot(DX/rx,DY/ry))),dx=DX*end,dy=DY*end,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,
+      pt=(u,ph)=>{const a=Math.sin(u*Math.PI)*(14*Math.sin(u*9-now/160+ph));return [Q.x+dx*u+nx*a,Q.y+dy*u+ny*a];};
+      // where it plugs into the rift: a small bright spark
+      {const G=c.createRadialGradient(Q.x+dx,Q.y+dy,1,Q.x+dx,Q.y+dy,22);G.addColorStop(0,'rgba(220,250,255,.95)');G.addColorStop(1,'rgba(77,210,255,0)');c.globalAlpha=0.7+0.3*Math.sin(now/90);c.fillStyle=G;c.beginPath();c.arc(Q.x+dx,Q.y+dy,22,0,TAU);c.fill();}
       for(const [ph,col,w] of [[0,'#4dd2ff',3],[2.1,'#b98bff',2]]){const path=()=>{c.beginPath();for(let i=0;i<=24;i++){const [x,y]=pt(i/24,ph);i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();};c.globalAlpha=0.5;glow(c,path,col,w);}
       c.fillStyle='#e8f8ff';for(let i=0;i<(LITE?4:8);i++){const u=((now/1100)+i/8)%1,[x,y]=pt(u,0);c.globalAlpha=Math.sin(u*Math.PI);c.beginPath();c.arc(x,y,3,0,TAU);c.fill();}}
     // a faint blue shimmer hugging the tear
@@ -449,16 +453,9 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     const edgeY=(i,top)=>{const u=i/NE,t=Math.pow(Math.sin(u*Math.PI),0.8),j=sd.edge[i][top?0:1];return (top?-1:1)*Hh*t*j;};
     const lens=()=>{c.beginPath();for(let i=0;i<=NE;i++){const px=x-L+i*2*L/NE;i?c.lineTo(px,y+edgeY(i,true)):c.moveTo(px,y+edgeY(i,true));}for(let i=NE;i>=0;i--)c.lineTo(x-L+i*2*L/NE,y+edgeY(i,false));c.closePath();},lensS=()=>{lens();c.stroke();};
     // Codex's pictures: the five stages cross-fade (stage i under, stage i+1 fading in on top); without all five, the program drawing below
-    const TA=[0,1,2,3,4].every(i=>art('rift-tear-'+i)),CK=art('rift-cracks');
+    const TA=[0,1,2,3,4].every(i=>art('rift-tear-'+i));
     c.save();if(P.hid)c.globalAlpha=0.25;
-    // the sky cracking like glass around it (spreads as it opens)
-    if(TA&&CK){const pic=tinted('rift-cracks',hot?'#ff9ab8':'#e2ccff')||CK,rx=170+300*o;c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=(0.2+0.4*o)*(LITE?0.8:1);
-      c.beginPath();c.ellipse(x,y,rx,rx*0.55,0,0,TAU);c.clip();const sc=0.85+0.15*o;c.drawImage(pic,x-400*sc,y-200*sc,800*sc,400*sc);c.restore();}
-    else{c.save();c.globalCompositeOperation='lighter';c.lineCap='round';
-    for(const q of sd.cracks){if(q.at>o*1.1+0.05)continue;const bx=x+q.u*L,by=y+q.up*Hh*0.8*Math.pow(Math.sin((q.u+1)/2*Math.PI),0.8),len=22+95*o;
-      c.strokeStyle=hot?'#ff9ab8':'#e2ccff';c.globalAlpha=(0.3+0.4*o)*(LITE?0.8:1);c.lineWidth=1.4;c.beginPath();c.moveTo(bx,by);for(const [sx,sy] of q.segs)c.lineTo(bx+sx*len,by+sy*len);
-      if(q.bi){const [sx,sy]=q.segs[q.bi-1];c.moveTo(bx+sx*len,by+sy*len);c.lineTo(bx+(sx+q.br[0])*len,by+(sy+q.br[1])*len);}c.stroke();}
-    c.restore();}
+    // (the sky cracking like glass was tried and taken out on 2026-12-08: the user found it fake and ugly)
     // outer glow
     c.save();c.globalCompositeOperation='lighter';const gR=L*1.15,G=c.createRadialGradient(0,0,10,0,0,gR);
     G.addColorStop(0,hot?`rgba(255,60,110,${0.35+0.3*heat})`:`rgba(190,90,255,${0.2+0.3*o})`);G.addColorStop(0.55,hot?'rgba(255,40,90,.12)':'rgba(150,60,255,.1)');G.addColorStop(1,'rgba(120,20,255,0)');
