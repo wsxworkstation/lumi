@@ -45,7 +45,7 @@
     tap:'按按钮',laser:'开枪',empty:'没子弹了',hit:'打中',boom:'击碎陨石',big:'击碎大陨石／陨石王',ring:'基地被撞',gold:'金色陨石',reload:'答对装弹',
     wrong:'答错',full:'子弹满了',go:'开始',count:'倒数 3、2、1',wave:'新的一波',ufo:'飞碟出现',zap:'飞碟雷射',fleet:'外星舰队出现',
     blast:'炸弹陨石爆炸',rage:'暴走陨石发红',warn:'陨石王警报',king:'陨石王出现',orb:'技能球出现',power:'拿到技能',beam:'穿透雷射',cannon:'巨炮',warp:'黑洞陨石闪现',
-    snake:'太空蛇出现',shield:'护盾机出现',ting:'子弹被护盾弹开',thief:'偷弹飞碟锁定',steal:'子弹被偷走',ice:'冰冻陨石碎裂',chain:'连锁闪电',shock:'炮台被电到',rift:'时空裂缝出现',riftopen:'时空裂缝打开',riftok:'裂缝封印成功'};
+    snake:'太空蛇出现',shield:'护盾机出现',ting:'子弹被护盾弹开',thief:'偷弹飞碟锁定',steal:'子弹被偷走',ice:'冰冻陨石碎裂',chain:'连锁闪电',shock:'炮台被电到',rift:'时空裂缝出现',riftopen:'时空裂缝打开',riftok:'裂缝封印成功',beat:'巨大裂缝：最后 3 秒心跳'};
   const BASE=(()=>{try{return new URL('./sound/',document.currentScript.src).href;}catch{return './sound/';}})();
   const VER=(()=>{try{return (document.currentScript.src.match(/[?&]v=([^&#]+)/)||[])[1]||'';}catch{return '';}})();
 
@@ -163,7 +163,9 @@
     chain(){for(let i=0;i<5;i++){noise(0.06,{f:4000,q:1.5,v:0.09,at:i*0.06});tone(1800-i*200,0.06,{type:'square',v:0.025,f2:400,at:i*0.06,lp:3500});}},
     shock(){tone(90,0.4,{type:'sawtooth',v:0.07,lp:900});noise(0.35,{f:2500,q:3,v:0.06});},
     rift(){tone(55,1.1,{type:'sawtooth',v:0.07,f2:165,lp:700});tone(110,1.1,{type:'triangle',v:0.05,f2:330,send:0.5});noise(0.9,{f:300,f2:2000,q:2,v:0.05});},
-    riftopen(){tone(70,0.8,{v:0.3,f2:35});noise(0.7,{f:1200,f2:150,type:'lowpass',v:0.2});tone(400,0.9,{type:'sawtooth',v:0.05,f2:80,lp:1500,at:0.1});},
+    // (2026-12-08) the giant rift's last 3 s: a heavy heartbeat; its burst also gets a deep sub boom
+    beat(){tone(58,0.22,{v:0.42,f2:40});tone(52,0.2,{v:0.3,f2:36,at:0.17});noise(0.12,{f:180,type:'lowpass',v:0.12});},
+    riftopen(){tone(38,1.6,{v:0.42,f2:24});noise(1.2,{f:420,f2:60,type:'lowpass',v:0.22});tone(70,0.8,{v:0.3,f2:35});noise(0.7,{f:1200,f2:150,type:'lowpass',v:0.2});tone(400,0.9,{type:'sawtooth',v:0.05,f2:80,lp:1500,at:0.1});},
     riftok(){[60,64,67,72,76].forEach((n,i)=>tone(midi(n+12),0.5,{type:'triangle',v:0.06,at:i*0.06,send:0.4}));}
   };
   const JINGLE={
@@ -263,7 +265,18 @@
     if(v>0){const x=BUF[name]?.[v-1];if(x)playBuf(x,{v:fv(name)});return;}
     if(name==='tick')TICK(5);else if(name==='tick3')TICK(2);else if(JINGLE[name])JINGLE[name]();else SFX[name]?.();
   }
-  root.RescueAudio={setup,unlock,sfx,music,jingle,tick,SLOTS,LABEL,FILES:SOUND_FILES,DEFAULT_PICK,versions,audition,stopAudition,loadAll,
+  /* The giant rift's hum (2026-12-08, pressure): a low drone that grows louder, brighter and a little higher as the rift
+     opens and in its last 3 s; silent when there is no rift. o 0…1, heat 0…1, soft: the phone (quieter). */
+  let hum=null;
+  function riftHum(o,heat,soft){
+    if(!ctx||ctx.state!=='running')return;const v=o>0&&mode!=='off'?(0.025+0.08*o+0.09*heat)*(soft?0.45:1):0;
+    if(!hum){if(!v)return;const g=ctx.createGain(),f=ctx.createBiquadFilter(),a=ctx.createOscillator(),b=ctx.createOscillator(),d=ctx.createOscillator();
+      g.gain.value=0;f.type='lowpass';f.Q.value=5;f.frequency.value=200;a.type='sawtooth';a.frequency.value=41.2;b.type='sine';b.frequency.value=55;d.type='sawtooth';d.frequency.value=61.9;
+      a.connect(f);d.connect(f);f.connect(g);b.connect(g);g.connect(sfxBus);a.start();b.start();d.start();hum={g,f,a,b,d};}
+    const t=ctx.currentTime;hum.g.gain.setTargetAtTime(v,t,0.35);hum.f.frequency.setTargetAtTime(150+450*o+700*heat,t,0.3);
+    hum.a.frequency.setTargetAtTime(41.2*(1+0.12*heat),t,0.3);hum.d.frequency.setTargetAtTime(61.9*(1+0.12*heat),t,0.3);
+  }
+  root.RescueAudio={setup,unlock,sfx,riftHum,music,jingle,tick,SLOTS,LABEL,FILES:SOUND_FILES,DEFAULT_PICK,versions,audition,stopAudition,loadAll,
     get mode(){return mode;},set mode(m){mode=m;try{localStorage.setItem(key,m);}catch{}apply();},
     get playing(){return playing;},set musicLevel(v){level=v;apply();}};
 })(globalThis);

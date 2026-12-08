@@ -49,6 +49,10 @@
   function tinted(k,col){const pic=art(k);if(!pic)return null;let cv=tints.get(k+col);if(cv)return cv;
     cv=document.createElement('canvas');cv.width=pic.naturalWidth;cv.height=pic.naturalHeight;const c=cv.getContext('2d');c.drawImage(pic,0,0);
     c.globalCompositeOperation='source-in';c.fillStyle=col;c.fillRect(0,0,cv.width,cv.height);c.globalCompositeOperation='lighter';c.globalAlpha=0.4;c.drawImage(pic,0,0);tints.set(k+col,cv);return cv;}
+  // a picture as a flat one-colour shape (the shadows inside the giant rift), made once and kept
+  function sil(k,col){const pic=art(k);if(!pic)return null;let cv=tints.get('sil|'+k+col);if(cv)return cv;
+    cv=document.createElement('canvas');cv.width=pic.naturalWidth;cv.height=pic.naturalHeight;const c=cv.getContext('2d');c.drawImage(pic,0,0);
+    c.globalCompositeOperation='source-in';c.fillStyle=col;c.fillRect(0,0,cv.width,cv.height);tints.set('sil|'+k+col,cv);return cv;}
   function viewport(cw,ch,o={}){
     const top=o.top||0,l=o.padL||0,r=o.padR||0,aw=cw-l-r,ah=ch-top,k=Math.min(aw/W,ah/H);
     return {k,ox:l+(aw-W*k)/2,oy:top+(ah-H*k)/2};
@@ -440,9 +444,13 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
      then it tears open wider and wider, the sky around it cracks like glass, rocks get sucked in; in the last 3 s it is
      wide open, turns red and shakes; then it bursts. */
   const tearSeed=new Map();
+  // how far the giant rift is open: o 0.08 (a thin line) … 1 (wide open); hot in the last 3 s (heat 0→1); snap right after a burst
+  function riftState(B,ct){const V=C.BV.rift,e=ct-B.t0,ph=e%V.BURST,k=ph/V.BURST,snap=e>=V.BURST&&ph<450;
+    return {e,ph,k,snap,o:snap?1-0.92*(ph/450):0.08+0.92*Math.pow(k,1.35),hot:e>1500&&V.BURST-ph<3000,heat:e>1500&&V.BURST-ph<3000?1-(V.BURST-ph)/3000:0};}
+  // for host.js / player.js (the hum and the heartbeat): the rift's state, or null when there is no giant rift
+  function riftPressure(ms,ct){const B=ms.find(m=>m.k==='b'&&m.bv==='rift'&&m.hp>0&&ct>=m.t0);return B?riftState(B,ct):null;}
   function riftTear(c,m,P,e,V,now){
-    const ph=e%V.BURST,k=ph/V.BURST,snap=e>=V.BURST&&ph<450;   // snap: it has just burst and is slamming shut
-    const o=snap?1-0.92*(ph/450):0.08+0.92*Math.pow(k,1.35),hot=e>1500&&V.BURST-ph<3000,heat=hot?1-(V.BURST-ph)/3000:0;
+    const {ph,k,snap,o,hot,heat}=riftState(m,m.t0+e);   // snap: it has just burst and is slamming shut
     const L=165+75*o,Hh=4+48*o,NE=26;
     let sd=tearSeed.get(m.id);if(!sd){const r=R.rng(m.id*7919+3);sd={edge:[],cracks:[],rocks:[]};
       for(let i=0;i<=NE;i++)sd.edge.push([r()*0.7+0.5,r()*0.7+0.5]);
@@ -483,6 +491,15 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     else{c.save();c.globalCompositeOperation='lighter';glow(c,lensS,hot?'#ff4d8a':'#e07bff',3);c.restore();}
     // the glowing lips of the tear
     c.save();c.globalCompositeOperation='lighter';c.globalAlpha=0.9;glow(c,lensS,hot?'#ff6b9a':'#f3c8ff',1.4);c.restore();}
+    // something is coming through (2026-12-08, pressure): dark shapes of meteors move inside the tear; more, bigger and
+    // shakier as it opens, red-rimmed in the last 3 s
+    if(!P.hid&&o>0.4){const ry=(10+85*o)*0.5,rx=140+110*o,n=Math.min(LITE?3:6,hot?6:1+Math.round((o-0.4)/0.6*3)),kinds=['p','r','x','f','h'];
+      c.save();c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.clip();
+      for(let i=0;i<n;i++){const kd=kinds[i%5],dk=sil(kd,'#07010f'),rim=sil(kd,hot?'#ff3d6a':'#b48cff'),
+          px=x+Math.sin(now/1400+i*2.3)*rx*0.62+(hot?Math.sin(now/37+i)*3*heat:0),py=y+Math.cos(now/1900+i*1.7)*ry*0.35,sz=20+18*o+heat*30+(i%3)*6;
+        if(dk&&rim){c.globalAlpha=hot?0.7+0.3*Math.sin(now/80+i):0.55;c.drawImage(rim,px-sz*0.62,py-sz*0.62,sz*1.24,sz*1.24);c.globalAlpha=0.95;c.drawImage(dk,px-sz/2,py-sz/2,sz,sz);}
+        else{c.globalAlpha=0.85;c.fillStyle='#0a0216';c.strokeStyle=hot?'#ff3d6a':'#b48cff';c.lineWidth=2;c.beginPath();c.arc(px,py,sz*0.42,0,TAU);c.fill();c.stroke();}}
+      c.restore();}
     // rocks and dust sucked in
     if(!P.hid){c.save();c.fillStyle=hot?'#ffb3c6':'#cbb6ff';const n=Math.round((LITE?4:8)+6*o);
       for(let i=0;i<n;i++){const [a,s0,sz,sp]=sd.rocks[i%sd.rocks.length],t=((now/(1500-700*o))*(0.7+sp*0.6)+s0)%1,r=(1-t)*(L*1.6)+10,aa=a+t*2.2;
@@ -800,7 +817,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     else if(f.k==='shock'){if(age<700){const ids=String(f.w||'').split(',');ids.forEach((id,i)=>{const T=who&&who.turret(id);if(T){c.globalAlpha=1-age/700;bolt(c,f.x,f.y-160,T.x,T.y-6,f.id+i,COL.z,3,now);}});c.globalAlpha=1;}}
     else if(f.k==='rift'){if(age<500){c.globalAlpha=(1-age/500)*0.8;c.fillStyle='#e3c2ff';c.beginPath();c.arc(f.x,f.y,30+age/4,0,TAU);c.fill();c.globalAlpha=1;}
       if(age<1600)text(c,'时空裂缝！快打碎它',f.x,f.y-110,{size:24,color:'#f0d9ff',alpha:Math.min(1,(1600-age)/400)});}
-    else if(f.k==='riftopen'){const k=age/1100;spr('fx-rift',80,420,1100);if(k<1){c.globalAlpha=(1-k)*0.55;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,40+k*360,0,TAU);c.fill();
+    else if(f.k==='riftopen'){const k=age/1100,kw=age/850;if(kw<1){c.save();c.strokeStyle='#f3d6ff';c.globalAlpha=(1-kw)*0.85;c.lineWidth=14*(1-kw)+2;c.beginPath();c.ellipse(f.x,f.y,80+kw*1000,50+kw*720,0,0,TAU);c.stroke();c.globalAlpha=(1-kw)*0.35;c.lineWidth=40*(1-kw)+4;c.strokeStyle='#b45cff';c.stroke();c.restore();}spr('fx-rift',80,420,1100);if(k<1){c.globalAlpha=(1-k)*0.55;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,40+k*360,0,TAU);c.fill();
         c.globalAlpha=1-k;c.strokeStyle='#ff6bf0';c.lineWidth=6*(1-k)+1;c.beginPath();c.arc(f.x,f.y,30+k*300,0,TAU);c.stroke();
         for(let i=0;i<6;i++){const a=i*TAU/6+f.id;c.globalAlpha=1-k;bolt(c,f.x,f.y,f.x+Math.cos(a)*(60+k*200),f.y+Math.sin(a)*(60+k*200),f.id+i,COL.v,2.4*(1-k)+0.6,now,5);}c.globalAlpha=1;}
       if(age<1800)text(c,'裂缝打开了！',f.x,f.y<260?f.y+110+age/50:f.y-70-age/50,{size:34,color:'#ff7bf2',alpha:1-age/1800});}
@@ -873,11 +890,21 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       if(f.k==='ring'&&age<450)shake=Math.max(shake,(1-age/450)*(Number(f.w)>=20?12:Number(f.w)>=10?7:4));
       if(f.k==='boom'&&age<700&&(f.w==='b'||f.w==='l'))shake=Math.max(shake,(1-age/700)*(f.w==='b'?16:6));
       if(f.k==='blast'&&age<600)shake=Math.max(shake,(1-age/600)*9);
-      if(f.k==='riftopen'&&age<800)shake=Math.max(shake,(1-age/800)*12);}
+      if(f.k==='riftopen'&&age<1100)shake=Math.max(shake,(1-age/1100)*20);}
+    // the giant rift (2026-12-08, pressure): the whole picture trembles as it opens, hard in the last 3 s
+    const RS=riftPressure(V.ms,V.ct),RB=RS&&V.ms.find(m=>m.k==='b'&&m.bv==='rift'&&m.hp>0),RP=RB&&R.ePos(RB,V.ct);
+    if(RS)shake=Math.max(shake,RS.hot?2.5+RS.heat*6:RS.o>0.6?(RS.o-0.6)*5:0);
     const draw=sx=>{
       ctx.setTransform(scale,0,0,scale,ox*dpr+sx.x*scale,oy*dpr+sx.y*scale);
       ctx.drawImage(bg,0,0,W,H);
-      const flash=V.fx.some(f=>f.k==='ring'&&V.ct-f.at<140);
+      // the sky is pulled into the rift: thin streaks of star dust flowing towards it
+      if(RS&&RP&&!RP.hid){const n=Math.round((LITE?6:14)+(LITE?8:26)*RS.o);ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineWidth=1.2;
+        ctx.strokeStyle=RS.hot?'#ffb3c6':'#dccbff';
+        for(let i=0;i<n;i++){const a=i*2.399+0.3,s0=(i*0.618)%1,t=((now/(2600-1300*RS.o))*(0.8+(i%5)*0.1)+s0)%1,r=760*Math.pow(1-t,1.2)+50,l=5+22*t*RS.o,
+            cx=RP.x+Math.cos(a)*r,cy=RP.y+Math.sin(a)*r*0.7,ux=Math.cos(a),uy=Math.sin(a)*0.7;
+          ctx.globalAlpha=Math.min(1,t*1.6)*(0.15+0.3*RS.o);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+ux*l,cy+uy*l);ctx.stroke();}
+        ctx.restore();}
+      const flash=V.fx.some(f=>(f.k==='ring'&&V.ct-f.at<140)||(f.k==='riftopen'&&V.ct-f.at>420&&V.ct-f.at<720));
       ring(ctx,V.hull,flash,now);
       const taken=!!o.me&&o.lk===o.me;
       const n=V.ps.length,col=new Map(),spacing=n>1?900/(n-1):200,turrets=new Map(),size=R.clamp(spacing/70,0.6,1.35);
@@ -909,6 +936,13 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       ctx.restore();
     };
     draw(shake?{x:Math.sin(now/23)*shake,y:Math.cos(now/29)*shake}:{x:0,y:0});
+    // the giant rift darkens everything around it as it opens; in the last 3 s a red light pulses on the base and the turrets
+    if(RS&&RP){ctx.setTransform(scale,0,0,scale,ox*dpr,oy*dpr);
+      const D=ctx.createRadialGradient(RP.x,RP.y,180,RP.x,RP.y,1150);D.addColorStop(0,'rgba(8,2,24,0)');D.addColorStop(1,`rgba(8,2,24,${(0.12+0.5*RS.o).toFixed(3)})`);
+      ctx.fillStyle=D;ctx.fillRect(-60,-60,W+120,H+120);
+      if(RS.hot){const p=0.6+0.4*Math.sin(now/(140-60*RS.heat)),G=ctx.createLinearGradient(0,H,0,H-300);G.addColorStop(0,`rgba(255,30,70,${(0.12+0.22*RS.heat)*p})`);G.addColorStop(1,'rgba(255,30,70,0)');
+        ctx.fillStyle=G;ctx.fillRect(-60,H-300,W+120,360);
+        const E=ctx.createRadialGradient(W/2,H/2,H*0.45,W/2,H/2,W*0.75);E.addColorStop(0,'rgba(255,0,50,0)');E.addColorStop(1,`rgba(255,0,50,${(0.12+0.25*RS.heat)*p})`);ctx.fillStyle=E;ctx.fillRect(-60,-60,W+120,H+120);}}
     // the warning before the Meteor King: the edges glow red
     if(V.st==='warn'){const p=0.5+0.5*Math.sin(now/120);ctx.setTransform(dpr,0,0,dpr,0,0);
       const g=ctx.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*0.3,cw/2,ch/2,Math.max(cw,ch)*0.7);g.addColorStop(0,'rgba(255,0,40,0)');g.addColorStop(1,`rgba(255,0,40,${0.25+p*0.25})`);
@@ -928,5 +962,5 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     turret(c,{x:0,y:0},col,a,false,false,now,fired,1);
     c.restore();
   }
-  root.RescueStage={render,viewport,preview,governor,COL,SKILL};
+  root.RescueStage={render,viewport,preview,governor,COL,SKILL,riftPressure};
 })(globalThis);

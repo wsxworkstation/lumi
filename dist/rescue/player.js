@@ -184,7 +184,7 @@
       else if(f.k==='chain'){R.sfx.chain();if(mineFx){note('⚡ 连锁闪电！','gold');buzz([40,30,40]);}}
       else if(f.k==='shock'){if(String(f.w||'').split(',').includes(myId())){R.sfx.shock();note('⚡ 被闪电陨石电到了！2 秒不能开枪','bad');buzz([100,50,100]);}}
       else if(f.k==='rift'){R.sfx.rift();note('时空裂缝！10 秒内打碎它','bad');buzz([60,40,60]);}
-      else if(f.k==='riftopen'){R.sfx.riftopen();note('裂缝打开了！怪陨石冲出来了','bad');buzz(250);}
+      else if(f.k==='riftopen'){R.sfx.riftopen();note('裂缝打开了！怪陨石冲出来了','bad');buzz([300,80,200]);}
       else if(f.k==='riftok'){R.sfx.riftok();note('封印成功！全员 +'+(f.w||2)+' 发','gold');}
       else if(f.k==='minirift'){if(f.w==='m'){R.sfx.rift();note('中裂缝！大裂缝有护盾，先打掉它','bad');buzz([40,30,40]);}}
       else if(f.k==='shield'){R.sfx.shield();note('护盾机来了！先打护盾机，陨石才打得动','bad');buzz(60);}
@@ -489,7 +489,11 @@
     window.RescueStage.render(ctx,GW(),GH(),dpr,{ct:t,hull:S.hull,st:S.st,ms:S.m,bs:S.b.filter(b=>b.by!==myId()),ps:order(),fx:S.fx.concat(sparks)},t0,
       {padR:SIDE,me:myId(),aim:aim?aim.a:null,mine:myShots,lk:S.lk,lite:GOV.lite(S.p.length)});
     if(GOV.track(now()-t0,t0))resize();
+    // the giant rift: the hum (quieter on the phone) and the heartbeat in its last 3 s
+    {const RS=S.ph==='play'?window.RescueStage.riftPressure(S.m,t):null;RA?.riftHum?.(RS?RS.o:0,RS?RS.heat:0,true);
+      if(RS&&RS.hot&&t0-beatAt>620-360*RS.heat){beatAt=t0;R.sfx.beat();}}
   }
+  let beatAt=0;
   requestAnimationFrame(frame);
   setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();waveBar();}},250);
 

@@ -263,7 +263,7 @@
       else if(now()-waveAt<2600&&WAVE_TXT[g.wave]){const [a,b]=WAVE_TXT[g.wave];big=`<b class="in">${a}</b><span>${b}</span>`;}}
     const el=$('#waveBig');if(el.dataset.h!==big){el.dataset.h=big;el.innerHTML=big;el.classList.toggle('hidden',!big);el.classList.toggle('calm',big.includes('<em>'));}
   }
-  const now=()=>performance.now();
+  const now=()=>performance.now();let beatAt=0;
   function frame(){
     requestAnimationFrame(frame);
     if($('#stage').classList.contains('hidden'))return;
@@ -272,6 +272,9 @@
     window.RescueStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,
       {ct:g.ct,hull:g.hull,st:g.stage,ms:g.ms,bs:g.bs,ps:[...g.players.values()].sort((a,b)=>a.seq-b.seq),fx:g.fx},now,{top:64,lite:GOV.lite(g.players.size)});
     const took=performance.now()-now;skipNext=took>16;if(GOV.track(took,now))resize();
+    // the giant rift: a hum that grows as it opens, a heartbeat in its last 3 s (faster and faster)
+    {const RS=g.ph==='play'?window.RescueStage.riftPressure(g.ms,g.ct):null;RA?.riftHum?.(RS?RS.o:0,RS?RS.heat:0,false);
+      if(RS&&RS.hot&&now-beatAt>620-360*RS.heat){beatAt=now;R.sfx.beat();}}
     // sounds: bursts and the ring being hit; lasers (at most a few a second, the class shoots a lot)
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;if(f.k==='fleet')fleetAt=now;if(f.k==='snake'||f.k==='shield'||f.k==='thief'||f.k==='rift')newEnemy(f,g);
       if(SND[f.k])R.sfx[SND[f.k]]();else if(f.k==='boom')R.sfx[f.w==='b'||f.w==='l'?'big':'boom']();else if(f.k==='hit'&&Math.random()<0.5)R.sfx.hit();}
