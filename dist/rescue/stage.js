@@ -303,7 +303,6 @@
   }
   // The shields: a bubble on every enemy a drone protects, and a thin beam from the drone to it
   function shields(c,ms,ct,now){
-    riftShield(c,ms,ct,now);
     const drones=ms.filter(m=>m.k==='q'&&ct>=m.t0&&R.qPos(m,ct).on);if(!drones.length)return;
     c.save();c.globalCompositeOperation='lighter';
     for(const e of ms){if(ct<e.t0||e.k==='q')continue;const P=R.ePos(e,ct);if(P.hid)continue;const q=R.shieldOf(e,P,ct,ms);if(!q||q.k!=='q')continue;const Q=R.qPos(q,ct),r=C.KIND[e.k].r+9;
@@ -416,24 +415,6 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
   // the space rift: a jagged tear in the sky, white-hot inside, purple fire around it, stars pulled into it; it grows and
   // trembles as its countdown runs out; the seconds left above it, its strength below
   const riftPts=new Map();
-  // while a medium rift is open the giant rift is shielded: a wavy stream of blue energy flows from each medium rift into it
-  // (no frame around it; bullets bouncing off show a ripple where they hit)
-  function riftShield(c,ms,ct,now){
-    const B=ms.find(m=>m.k==='b'&&m.bv==='rift'&&m.hp>0);if(!B)return;const mids=ms.filter(m=>m.k==='v'&&m.vs==='m'&&m.hp>0&&ct>=m.t0);if(!mids.length)return;
-    const P=R.ePos(B,ct);if(P.hid)return;
-    const V=C.BV.rift,o=0.08+0.92*Math.pow(((ct-B.t0)%V.BURST)/V.BURST,1.35),rx=190+110*o,ry=10+80*o;   // about the size of the tear now
-    c.save();c.globalCompositeOperation='lighter';
-    for(const v of mids){const Q=R.vPos(v,ct),DX=P.x-Q.x,DY=P.y-Q.y,end=Math.max(0.2,1-1/Math.max(1,Math.hypot(DX/rx,DY/ry))),dx=DX*end,dy=DY*end,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,
-      pt=(u,ph)=>{const a=Math.sin(u*Math.PI)*(14*Math.sin(u*9-now/160+ph));return [Q.x+dx*u+nx*a,Q.y+dy*u+ny*a];};
-      // where it plugs into the rift: a small bright spark
-      {const G=c.createRadialGradient(Q.x+dx,Q.y+dy,1,Q.x+dx,Q.y+dy,22);G.addColorStop(0,'rgba(220,250,255,.95)');G.addColorStop(1,'rgba(77,210,255,0)');c.globalAlpha=0.7+0.3*Math.sin(now/90);c.fillStyle=G;c.beginPath();c.arc(Q.x+dx,Q.y+dy,22,0,TAU);c.fill();}
-      for(const [ph,col,w] of [[0,'#4dd2ff',3],[2.1,'#b98bff',2]]){const path=()=>{c.beginPath();for(let i=0;i<=24;i++){const [x,y]=pt(i/24,ph);i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();};c.globalAlpha=0.5;glow(c,path,col,w);}
-      c.fillStyle='#e8f8ff';for(let i=0;i<(LITE?4:8);i++){const u=((now/1100)+i/8)%1,[x,y]=pt(u,0);c.globalAlpha=Math.sin(u*Math.PI);c.beginPath();c.arc(x,y,3,0,TAU);c.fill();}}
-    // a faint blue shimmer hugging the tear
-    c.globalAlpha=0.18+0.1*Math.sin(now/200);const G=c.createRadialGradient(P.x,P.y,20,P.x,P.y,230);G.addColorStop(0,'rgba(77,210,255,.0)');G.addColorStop(0.6,'rgba(77,210,255,.3)');G.addColorStop(1,'rgba(77,210,255,0)');
-    c.fillStyle=G;c.translate(P.x,P.y);c.scale(1,0.48);c.translate(-P.x,-P.y);c.beginPath();c.arc(P.x,P.y,230,0,TAU);c.fill();
-    c.restore();
-  }
   /* The other bosses (2026-12-03): program-drawn, cooler; Codex's pictures (boss-*.png) are used when they come. */
   const meter=(c,x,y,got,need,col,label)=>{c.save();c.globalCompositeOperation='source-over';c.font=`900 16px ${FONT}`;c.textAlign='center';c.textBaseline='middle';
     const w=150,k=Math.min(1,got/Math.max(1,need));c.fillStyle='rgba(20,10,50,.75)';c.fillRect(x-w/2,y-9,w,18);c.fillStyle=col;c.fillRect(x-w/2,y-9,w*k,18);
@@ -457,7 +438,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       for(let i=0;i<16;i++){const u=r()*1.8-0.9,up=r()<0.5?-1:1,a=(up<0?-Math.PI/2:Math.PI/2)+(r()-0.5)*2.6+(u>0?-up*0.3:up*0.3),segs=[];let x=0,y=0;for(let j=0;j<3;j++){const b=a+(r()-0.5)*1.1;x+=Math.cos(b)*(0.3+r()*0.2);y+=Math.sin(b)*(0.3+r()*0.2);segs.push([x,y]);}const bi=r()<0.6?1+Math.floor(r()*2):0,ba=a+(r()<0.5?-1:1)*(0.6+r()*0.5);sd.cracks.push({u,up,segs,at:r(),bi,br:[Math.cos(ba)*0.35,Math.sin(ba)*0.35]});}
       for(let i=0;i<14;i++)sd.rocks.push([r()*TAU,r(),2+r()*4,r()]);
       tearSeed.set(m.id,sd);if(tearSeed.size>6)tearSeed.delete(tearSeed.keys().next().value);}
-    const sh=hot?2+heat*7:k>0.6?(k-0.6)*4:0,x=P.x+(sh?Math.sin(now/23)*sh:0),y=P.y+(sh?Math.cos(now/29)*sh*0.6:0);
+    const sh=hot?0.8+heat*1.7:0,x=P.x+(sh?Math.sin(now/23)*sh:0),y=P.y+(sh?Math.cos(now/29)*sh*0.6:0);
     const edgeY=(i,top)=>{const u=i/NE,t=Math.pow(Math.sin(u*Math.PI),0.8),j=sd.edge[i][top?0:1];return (top?-1:1)*Hh*t*j;};
     const lens=()=>{c.beginPath();for(let i=0;i<=NE;i++){const px=x-L+i*2*L/NE;i?c.lineTo(px,y+edgeY(i,true)):c.moveTo(px,y+edgeY(i,true));}for(let i=NE;i>=0;i--)c.lineTo(x-L+i*2*L/NE,y+edgeY(i,false));c.closePath();},lensS=()=>{lens();c.stroke();};
     // Codex's pictures: the five stages cross-fade (stage i under, stage i+1 fading in on top); without all five, the program drawing below
@@ -517,7 +498,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     if(m.bv==='rift'){
       const T=riftTear(c,m,P,e,V,now);
       // its own lightning: more and longer as it opens
-      if(!P.hid)for(let i=0;i<(T.art?1+Math.round(T.o*(LITE?0:2)):(LITE?1:2)+Math.round(T.o*(LITE?1:3)));i++){const sd=Math.floor(now/90)+i*13,r=R.rng(sd+m.id),side=i%2?1:-1,x0=T.x+side*(60+r()*90),y0=T.y+(r()-0.5)*30;
+      if(!P.hid&&!T.art)for(let i=0;i<(LITE?1:2)+Math.round(T.o*(LITE?1:3));i++){const sd=Math.floor(now/90)+i*13,r=R.rng(sd+m.id),side=i%2?1:-1,x0=T.x+side*(60+r()*90),y0=T.y+(r()-0.5)*30;
         bolt(c,x0,y0,x0+side*(40+r()*(60+80*T.o)),y0+(r()-0.5)*(60+80*T.o),sd,T.hot?'#ff6b9a':i%3?'#7fe8ff':'#ff6bf0',2.2,now,6);}
       return P;}
     if(m.bv==='mother'){
@@ -679,7 +660,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     shape(Wd*0.45);c.fillStyle='#fff';c.fill();
     c.globalCompositeOperation='source-over';shape(Wd*0.2);c.fillStyle='#120326';c.fill();}
     c.restore();
-    if(!LITE&&Math.floor(now/110+m.id)%2===0){const i=Math.floor(now/110)%pts.length,[ox,v]=pts[i],y=P.y+v*H2,sg=i%2?1:-1;bolt(c,P.x+ox,y,P.x+ox+sg*(30+k*30),y+(i%3-1)*18,m.id+i,COL.v,1.6,now,4);}
+    if(!LITE&&!mp&&Math.floor(now/110+m.id)%2===0){const i=Math.floor(now/110)%pts.length,[ox,v]=pts[i],y=P.y+v*H2,sg=i%2?1:-1;bolt(c,P.x+ox,y,P.x+ox+sg*(30+k*30),y+(i%3-1)*18,m.id+i,COL.v,1.6,now,4);}
     if(m.big)return;   // the giant rift (a boss) draws its own countdown
     const sec=Math.ceil(left/1000),hot=sec<=3&&m.vs!=='m';
     if(m.vs){const bw=m.vs==='m'?54:36,by=P.y+Math.max(H2,(m.vs==='m'?50:32)*(0.8+0.4*k))+8,f=Math.max(0,m.hp)/Math.max(1,m.max);c.save();c.fillStyle='rgba(20,8,50,.7)';rrect(c,P.x-bw/2,by,bw,6,3);c.fill();
@@ -818,8 +799,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     else if(f.k==='rift'){if(age<500){c.globalAlpha=(1-age/500)*0.8;c.fillStyle='#e3c2ff';c.beginPath();c.arc(f.x,f.y,30+age/4,0,TAU);c.fill();c.globalAlpha=1;}
       if(age<1600)text(c,'时空裂缝！快打碎它',f.x,f.y-110,{size:24,color:'#f0d9ff',alpha:Math.min(1,(1600-age)/400)});}
     else if(f.k==='riftopen'){const k=age/1100,kw=age/850;if(kw<1){c.save();c.strokeStyle='#f3d6ff';c.globalAlpha=(1-kw)*0.85;c.lineWidth=14*(1-kw)+2;c.beginPath();c.ellipse(f.x,f.y,80+kw*1000,50+kw*720,0,0,TAU);c.stroke();c.globalAlpha=(1-kw)*0.35;c.lineWidth=40*(1-kw)+4;c.strokeStyle='#b45cff';c.stroke();c.restore();}spr('fx-rift',80,420,1100);if(k<1){c.globalAlpha=(1-k)*0.55;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,40+k*360,0,TAU);c.fill();
-        c.globalAlpha=1-k;c.strokeStyle='#ff6bf0';c.lineWidth=6*(1-k)+1;c.beginPath();c.arc(f.x,f.y,30+k*300,0,TAU);c.stroke();
-        for(let i=0;i<6;i++){const a=i*TAU/6+f.id;c.globalAlpha=1-k;bolt(c,f.x,f.y,f.x+Math.cos(a)*(60+k*200),f.y+Math.sin(a)*(60+k*200),f.id+i,COL.v,2.4*(1-k)+0.6,now,5);}c.globalAlpha=1;}
+        c.globalAlpha=1-k;c.strokeStyle='#ff6bf0';c.lineWidth=6*(1-k)+1;c.beginPath();c.arc(f.x,f.y,30+k*300,0,TAU);c.stroke();c.globalAlpha=1;}
       if(age<1800)text(c,'裂缝打开了！',f.x,f.y<260?f.y+110+age/50:f.y-70-age/50,{size:34,color:'#ff7bf2',alpha:1-age/1800});}
     else if(f.k==='riftok'){const k=age/800;if(k<1){c.globalAlpha=1-k;c.strokeStyle='#ffe53d';c.lineWidth=5;c.beginPath();c.arc(f.x,f.y,160*(1-k)+6,0,TAU);c.stroke();
         c.fillStyle='#fff';c.globalAlpha=(1-k)*0.6;c.beginPath();c.arc(f.x,f.y,60*(1-k),0,TAU);c.fill();c.globalAlpha=1;}
@@ -890,10 +870,9 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       if(f.k==='ring'&&age<450)shake=Math.max(shake,(1-age/450)*(Number(f.w)>=20?12:Number(f.w)>=10?7:4));
       if(f.k==='boom'&&age<700&&(f.w==='b'||f.w==='l'))shake=Math.max(shake,(1-age/700)*(f.w==='b'?16:6));
       if(f.k==='blast'&&age<600)shake=Math.max(shake,(1-age/600)*9);
-      if(f.k==='riftopen'&&age<1100)shake=Math.max(shake,(1-age/1100)*20);}
+      if(f.k==='riftopen'&&age<700)shake=Math.max(shake,(1-age/700)*6);}
     // the giant rift (2026-12-08, pressure): the whole picture trembles as it opens, hard in the last 3 s
     const RS=riftPressure(V.ms,V.ct),RB=RS&&V.ms.find(m=>m.k==='b'&&m.bv==='rift'&&m.hp>0),RP=RB&&R.ePos(RB,V.ct);
-    if(RS)shake=Math.max(shake,RS.hot?2.5+RS.heat*6:RS.o>0.6?(RS.o-0.6)*5:0);
     const draw=sx=>{
       ctx.setTransform(scale,0,0,scale,ox*dpr+sx.x*scale,oy*dpr+sx.y*scale);
       ctx.drawImage(bg,0,0,W,H);

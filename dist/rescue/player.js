@@ -186,7 +186,7 @@
       else if(f.k==='rift'){R.sfx.rift();note('时空裂缝！10 秒内打碎它','bad');buzz([60,40,60]);}
       else if(f.k==='riftopen'){R.sfx.riftopen();note('裂缝打开了！怪陨石冲出来了','bad');buzz([300,80,200]);}
       else if(f.k==='riftok'){R.sfx.riftok();note('封印成功！全员 +'+(f.w||2)+' 发','gold');}
-      else if(f.k==='minirift'){if(f.w==='m'){R.sfx.rift();note('中裂缝！大裂缝有护盾，先打掉它','bad');buzz([40,30,40]);}}
+      else if(f.k==='minirift'){if(f.w==='m'){R.sfx.rift();note('中裂缝！打掉它全班 +1 发','bad');buzz([40,30,40]);}}
       else if(f.k==='shield'){R.sfx.shield();note('护盾机来了！先打护盾机，陨石才打得动','bad');buzz(60);}
       else if(f.k==='thief'){R.sfx.thief();if(mineFx){note('⚠ 偷弹飞碟锁定你了！快打它','bad');buzz([80,60,80]);}else{const who=S.p.find(p=>p.id===f.by);note('偷弹飞碟锁定 '+(who?who.name:'同学')+'！帮忙打它','bad');}}
       else if(f.k==='steal'){if(mineFx&&Number(f.w)>0){R.sfx.steal();note('被偷走 '+f.w+' 发子弹！','bad');buzz(150);}}
@@ -395,7 +395,7 @@
     $('#pips').innerHTML=Array.from({length:C.AMMO.MAX},(_,i)=>`<i class="${i<a?'on':''}"></i>`).join('');
     $('#reload').classList.toggle('glow',a===0&&!sk);
     $('#boss').classList.toggle('hidden',!B);if(B){setText($('#bossName'),bossName());$('#boss i').style.width=(B.hp/B.max*100)+'%';setText($('#bossHp'),`${B.hp}/${B.max}`);}
-    const ban=S.ph==='play'&&S.ct<C.WARM&&!S.ts?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ '+(S.bv==='?'?'神秘 Boss':bossName())+'正在接近！':S.st==='boss'&&B&&B.bv==='eye'&&R.ePos(B,gameNow()).open?'魔眼睁开了！快打':S.st==='boss'&&B&&B.bv==='mother'&&Array.isArray(B.cg)?'母舰充能中！一起打断它':S.st==='boss'&&B&&B.bv==='whale'&&R.whaleAt(B,gameNow()).open?'鲸鱼张嘴了！别打嘴巴':S.st==='boss'&&B&&B.bv==='snake'?'只打头！身体会挡子弹':S.st==='boss'&&B&&B.bv==='rift'&&S.m.some(m=>m.k==='v'&&m.vs==='m')?'大裂缝有护盾！先打中裂缝':'';
+    const ban=S.ph==='play'&&S.ct<C.WARM&&!S.ts?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ '+(S.bv==='?'?'神秘 Boss':bossName())+'正在接近！':S.st==='boss'&&B&&B.bv==='eye'&&R.ePos(B,gameNow()).open?'魔眼睁开了！快打':S.st==='boss'&&B&&B.bv==='mother'&&Array.isArray(B.cg)?'母舰充能中！一起打断它':S.st==='boss'&&B&&B.bv==='whale'&&R.whaleAt(B,gameNow()).open?'鲸鱼张嘴了！别打嘴巴':S.st==='boss'&&B&&B.bv==='snake'?'只打头！身体会挡子弹':'';
     setText($('#banner'),ban);$('#banner').classList.toggle('hidden',!ban);$('#banner').classList.toggle('hot',S.st==='warn');$('#banner').classList.toggle('low',!!B);
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
   }

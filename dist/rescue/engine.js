@@ -201,7 +201,6 @@
   /* The drone shielding an enemy at M (time t), if any. Not shielded: orbs, drones, UFOs, the Meteor King. */
   const BARE={k:1,q:1,u:1,t:1,b:1,v:1};
   function shieldOf(m,M,t,ms){
-    if(m.k==='b'&&m.bv==='rift'){for(const v of ms)if(v.k==='v'&&v.vs==='m'&&v.hp>0&&t>=v.t0)return v;return null;}   // a medium rift shields the giant one
     if(BARE[m.k])return null;
     for(const q of ms){if(q.k!=='q'||q.hp<=0||t<q.t0)continue;const Q=qPos(q,t);if(!Q.on)continue;
       const r=C.SHIELD.R+C.KIND[m.k].r*0.5;if((Q.x-M.x)**2+(Q.y-M.y)**2<=r*r)return q;}

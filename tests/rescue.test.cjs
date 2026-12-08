@@ -543,21 +543,19 @@ test('space whale escort fish (2026-12-07): they circle it and block bullets; on
   // the whale lets out new ones
   const n=fish().length;run(g,F.REFILL+200);assert.ok(fish().length>n,'refilled');void others;
 });
-test('giant rift small and medium rifts (2026-12-08): small ones open and let out a meteor; a medium one shields the giant rift, phones know it, breaking it gives bullets', () => {
+test('giant rift small and medium rifts (2026-12-08): small ones open and let out a meteor; a medium one comes after a burst (no shield since 2026-12-09), breaking it gives bullets', () => {
   const g=game(13);for(let i=0;i<10;i++)g.join('s'+i,'S'+i);g.bossPick='rift';g.test=true;g.start();run(g,C.COUNT+C.TEST.IN+200);
   const M=C.BV.rift.MINI;g.boss.hp=g.boss.max=999;
   run(g,M.S.FIRST+300);let small=g.ms.find(m=>m.k==='v'&&m.vs==='s');assert.ok(small,'a small rift opened');assert.equal(small.hp,M.S.HP);
   assert.ok(g.fx.some(f=>f.k==='minirift'&&f.w==='s'));
   const n=g.ms.length;g.ms=[g.boss,small];run(g,small.t1-g.ct+100);assert.ok(!g.ms.includes(small),'it closed');assert.ok(g.ms.some(m=>m.k!=='b'&&m.k!=='v'),'and let out a meteor');void n;
-  // the first burst brings a medium one: the giant rift is shielded while it is open
+  // the first burst brings a medium one; it does not shield the giant rift (the user: not needed)
   run(g,C.BV.rift.BURST-(g.ct-g.boss.t0)+200);const mid=g.ms.find(m=>m.k==='v'&&m.vs==='m');assert.ok(mid,'a medium rift');
-  const P=R.ePos(g.boss,g.ct);assert.equal(R.shieldOf(g.boss,P,g.ct,g.ms),mid);
+  const P=R.ePos(g.boss,g.ct);assert.equal(R.shieldOf(g.boss,P,g.ct,g.ms),null);
   const S=R.unpack(JSON.parse(JSON.stringify(g.snapshot())));const q=S.m.find(x=>x.id===mid.id);assert.equal(q.vs,'m');
-  assert.ok(R.shieldOf(S.m.find(x=>x.k==='b'),P,g.ct,S.m),'the phone sees the shield too');
-  // break it: everyone gets bullets, the shield is gone
+  // break it: everyone gets bullets
   for(const p of g.players.values()){p.bot=false;p.ammo=0;}g.players.get('s0').ammo=1;g.ms=g.ms.filter(m=>m===g.boss||m===mid);mid.hp=1;
   const Q=R.vPos(mid,g.ct);assert.equal(R.touch({by:'s0'},Q,g.ct,g.ms,'')[0],mid);
   assert.ok(shootAt(g,'s0',mid));run(g,1500);assert.ok(!g.ms.includes(mid),'broken');
   assert.equal(g.players.get('s1').ammo,M.M.AMMO,'everyone got bullets');assert.ok(g.fx.some(f=>f.k==='riftok'&&f.w===String(M.M.AMMO)));
-  assert.equal(R.shieldOf(g.boss,R.ePos(g.boss,g.ct),g.ct,g.ms),null,'no shield now');
 });
