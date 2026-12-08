@@ -439,7 +439,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     const B=ms.find(m=>m.k==='b'&&m.hp>0&&ct>=m.t0);if(!B)return null;const bv=B.bv||'king',P=R.ePos(B,ct);
     if(bv==='rift'){const S=riftState(B,ct);return Object.assign(S,{bv,x:P.x,y:P.y,hid:P.hid,dark:0.12+0.5*S.o,hum:S.o});}
     if(bv==='king'){const k=R.clamp((ct-B.t0)/Math.max(1,B.t1-B.t0),0,1),left=B.t1-ct,hot=left<15000;
-      return {bv,x:P.x,y:P.y,o:k,hot,heat:hot?R.clamp(1-left/15000,0,1):0,dark:0.04+0.26*k,hum:k*k,tx:B.x1,ty:B.y1,r0:C.KIND.b.r*1.15,la:R.clamp((k-0.45)/0.3,0,1)};}
+      return {bv,x:P.x,y:P.y,o:k,hot,heat:hot?R.clamp(1-left/15000,0,1):0,dark:0.04+0.26*k,hum:k*k};}   // no red line for the King (2026-12-09, the user: ugly; it is plain where it is going)
     if(bv==='mother'){const cg=Array.isArray(B.cg)?B.cg:null;if(!cg)return null;const p=R.clamp((ct-cg[0])/C.BV.mother.CH,0,1);
       return {bv,x:P.x,y:P.y+48,o:p,hot:true,heat:p,dark:0.08+0.22*p,hum:0.4+0.6*p,tx:cg[3],ty:R.ringY(cg[3])-6,r0:0,la:1};}
     if(bv==='eye'){const V=C.BV.eye,e=ct-B.t0;if(!P.open||e<1500)return null;const i=Math.floor(e/R.bossCyc()),got=Array.isArray(B.og)&&B.og[0]===i?B.og[1]:0;
