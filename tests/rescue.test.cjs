@@ -565,8 +565,18 @@ test('black hole eye (2026-12-09): it stares where the red warning line points (
   for(const p of g.players.values())p.bot=false;
   assert.ok(g.boss&&g.boss.bv==='eye');g.boss.hp=g.boss.max=999;g.ms=[g.boss];
   const c=R.bossCyc(),i=Math.floor((g.ct-g.boss.t0)/c)+1;run(g,(i+1)*c-(g.ct-g.boss.t0)+200);
-  const st=g.fx.filter(f=>f.k==='stare');assert.ok(st.length,'it stared');
+  const st=g.fx.filter(f=>f.k==='ewave');assert.ok(st.length,'it stared');
   const S=R.unpack(JSON.parse(JSON.stringify(g.snapshot()))),B=S.m.find(m=>m.k==='b');
   assert.ok(st.some(f=>f.w===String(R.eyeTarget(B,Math.floor((f.at-g.boss.t0)/c)))),'at the spot the phones work out');
   const t=R.eyeTarget(B,3);assert.ok(t>=150&&t<=1050);assert.equal(t,R.eyeTarget(g.boss,3));
+});
+
+test('black hole eye (2026-12-09): every time it shuts it lets out small black holes; its shockwave hurts the base when it gets there', () => {
+  const g=game(22);for(let i=0;i<6;i++)g.join('s'+i,'S'+i);g.bossPick='eye';g.test=true;g.start();run(g,C.COUNT+C.TEST.IN+200);
+  for(const p of g.players.values())p.bot=false;g.boss.hp=g.boss.max=999;g.ms=[g.boss];
+  const V=C.BV.eye,c=R.bossCyc(),e=g.ct-g.boss.t0,i=Math.floor(e/c);run(g,i*c+V.OPEN-e+60,20);
+  const holes=g.ms.filter(m=>m.k==='h');assert.equal(holes.length,V.HOLES.N);assert.equal(holes[0].hp,V.HOLES.HP);
+  const w=g.fx.find(f=>f.k==='ewave');assert.ok(w,'a shockwave');const hull=g.hull;
+  assert.ok(!g.fx.some(f=>f.k==='ring'&&f.at>=w.at),'the base is not hit yet');
+  run(g,V.WAVE+60,20);assert.equal(g.hull,hull-V.DMG,'then it is');
 });

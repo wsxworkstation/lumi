@@ -91,7 +91,10 @@
         //  A class under FULL students gets them less often (× crew/FULL, at least LOW) and at most 1 + crew/PER small ones.
         MINI:{FULL:10,LOW:0.4,PER:7,S:{EVERY:8000,FIRST:5000,T:5000,HP:2,R:24,MAX:3},M:{HP:0.2,N:[1,2],SPIT:3000,T:30000,R:34,MAX:2,AMMO:1}}},
       mother:{n:'外星母舰',e:'MOTHERSHIP',hp:1,MISSILE:2600,MINI:9000,MINIS:2,LASER:9000,CH:3000,DMG:7,NEED:0.5},
-      eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:0.65,BIG:1.1,OPEN:3200,SHUT:2600,DMG:3,NEED:0.25,ORB:{T:6000,N:2,HP:0.15}},
+      eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:0.58,BIG:1.1,OPEN:3200,SHUT:2600,DMG:3,NEED:0.25,ORB:{T:6000,N:2,HP:0.15},
+        // (2026-12-09 the teacher: too plain) every time it shuts it lets out N small black hole meteors (k 'h', +1 from BIG students):
+        // HP hits (they warp after the first), DMG on the ring, SPEED × the usual time to fall; under FEW students only every other time
+        HOLES:{N:1,BIG:15,FEW:6,HP:2,DMG:3,SPEED:0.85},WAVE:650},   // WAVE: ms for its shockwave to reach the base
       snake:{n:'太空巨蛇王',e:'SERPENT KING',hp:0.75,SEG:12,LAG:260,SPIT:3500,R:46,BODY:30},
       whale:{n:'太空鲸',e:'SPACE WHALE',hp:1.5,GOLD:12000,MOUTH:11000,OPEN:3200,GULP:210,R:110,
         // (2026-12-07 the teacher's idea) escort fish (j) circle the whale (an ellipse RX×RY, once per ORBIT ms) and take the bullets
@@ -527,9 +530,11 @@
         return;}
       if(m.bv==='eye'){
         const c=bossCyc(),i=Math.floor(e/c),ph=e-i*c;
+        if(m.ew&&t>=m.ew[0]){hurt(V.DMG,m.ew[1]);m.ew=0;}   // its shockwave reaches the base
         // it just shut: was it hit enough while open?
         if(e>=1500&&ph>=V.OPEN&&(m.di??-1)<i){m.di=i;const got=m.og&&m.og[0]===i?m.og[1]:0;
-          if(got<need(V.NEED)){const tx=eyeTarget(m,i);hurt(V.DMG,tx);fx('stare',P.x,P.y,'',String(tx));}else fx('bstop',P.x,P.y);
+          if(got<need(V.NEED)){const tx=eyeTarget(m,i);m.ew=[t+V.WAVE,tx];fx('ewave',P.x,P.y,'',String(tx));}else fx('bstop',P.x,P.y);
+          if(crew()>=V.HOLES.FEW||i%2===0){const Hh=V.HOLES;for(let j=0;j<Hh.N+(crew()>=Hh.BIG?1:0);j++){const h=spawn('h',{x:P.x+(j%2?40:-40),y:P.y+20});h.hp=h.max=Hh.HP;h.dm=Hh.DMG;h.t1=Math.round(h.t0+(h.t1-h.t0)*Hh.SPEED);}}
           const O=V.ORB,hp=clamp(Math.round(crew()*O.HP),2,6);
           for(let j=0;j<O.N+(crew()>=8?1:0);j++){const side=j%2?1:-1,ox=clamp(P.x+side*(150+Math.floor(j/2)*80),70,1130),oy=clamp(P.y+30+(rnd()-0.5)*60,110,330);
             const c=spawn('c',{x:ox,y:oy},ox);Object.assign(c,{x1:ox,y1:oy,t1:Math.round(t+O.T+j*400),hp,max:hp,tx:Math.round(150+rnd()*900)});}}
@@ -732,7 +737,7 @@
         if(m.k==='k')continue;                           // a skill orb nobody broke just drifts away
         if(m.k==='g'){fx('away',m.x1,m.y1);continue;}
         if(m.k==='c'){hurt(C.KIND.c.dmg,m.tx||600);fx('stare',m.x0,m.y0,'',String(m.tx||600));continue;}   // a golden meteor nobody broke just flies past
-        hurt(C.KIND[m.k].dmg,m.x1);
+        hurt(m.dm||C.KIND[m.k].dmg,m.x1);
         if(m.k==='z')shock(m.x1);
         if(m.k==='b')return finish('breach');
       }

@@ -862,6 +862,18 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     else if(f.k==='laser'){const tx=Number(f.w)||f.x,ty=R.ringY(tx),k=age/420;if(k<1){const beam=()=>{c.beginPath();c.moveTo(f.x,f.y+8);c.lineTo(tx,ty);c.stroke();};
         c.globalAlpha=1-k;glow(c,beam,'#ff3d5a',6*(1-k)+1);c.strokeStyle='#fff';c.lineWidth=2;c.globalAlpha=(1-k)*0.9;beam();c.globalAlpha=1;}
       const g2={...f,x:tx,y:ty};effect(c,{...g2,k:'spark'},ct,now);}
+    else if(f.k==='ewave'){   // (2026-12-09) the eye shuts hard: it breathes in, then a gravity wave rolls out to the base (it hurts it after WAVE ms)
+      const tx=Number(f.w)||f.x,ty=R.ringY(tx),WV=C.BV.eye.WAVE;
+      if(age<250){const k=age/250;c.save();c.globalAlpha=0.55*(1-k*0.4);c.strokeStyle='#1a0633';c.lineWidth=26*(1-k)+6;c.beginPath();c.ellipse(f.x,f.y,220*(1-k)+40,150*(1-k)+30,0,0,TAU);c.stroke();
+        c.globalCompositeOperation='lighter';c.strokeStyle='#c86bff';c.globalAlpha=0.7*k;c.lineWidth=3;c.stroke();c.restore();}
+      const k=(age-250)/800;if(k>=0&&k<1){const e=1-Math.pow(1-k,2),reach=(ty-f.y)/0.62,rx=60+e*reach*1.6,ry=40+e*reach;
+        c.save();c.globalAlpha=(1-k)*0.5;c.strokeStyle='#12052a';c.lineWidth=60*(1-k)+10;c.beginPath();c.ellipse(f.x,f.y,rx,ry,0,0,TAU);c.stroke();
+        c.globalCompositeOperation='lighter';c.globalAlpha=(1-k)*0.9;c.strokeStyle='#b45cff';c.lineWidth=10*(1-k)+3;c.beginPath();c.ellipse(f.x,f.y,rx+18,ry+12,0,0,TAU);c.stroke();
+        c.strokeStyle='#ffd0ff';c.lineWidth=2.5;c.globalAlpha=1-k;c.beginPath();c.ellipse(f.x,f.y,rx+22,ry+15,0,0,TAU);c.stroke();
+        c.globalAlpha=(1-k)*0.5;c.strokeStyle='#ff6bf0';c.lineWidth=2;c.beginPath();c.ellipse(f.x,f.y,rx*0.82,ry*0.82,0,0,TAU);c.stroke();c.restore();}
+      const h=(age-WV)/700;if(h>=0&&h<1){c.save();c.lineCap='round';const half=70,seg=(w,col,al)=>{c.globalAlpha=al;c.strokeStyle=col;c.lineWidth=w;c.beginPath();
+          for(let i=0;i<=16;i++){const x=tx-half+2*half*i/16;i?c.lineTo(x,R.ringY(x)-2):c.moveTo(x,R.ringY(x)-2);}c.stroke();};
+        seg(24,'rgba(255,40,60,.6)',0.7*(1-h));seg(8,'#ff3326',1-h);c.globalCompositeOperation='lighter';seg(2.5,'#ffd6d0',1-h);c.restore();}}
     else if(f.k==='stare'){const tx=Number(f.w)||f.x,ty=R.ringY(tx),k=age/600;if(k<1){const beam=()=>{c.beginPath();c.moveTo(f.x,f.y+10);c.lineTo(tx,ty);c.stroke();};
         c.globalAlpha=1-k;glow(c,beam,'#c86bff',12*(1-k)+2);c.strokeStyle='#ff3d5a';c.lineWidth=4;c.globalAlpha=(1-k);beam();c.globalAlpha=1;}
       effect(c,{...f,x:tx,y:ty,k:'spark'},ct,now);}

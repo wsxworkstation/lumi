@@ -197,6 +197,7 @@
       else if(f.k==='charge'){R.sfx.warn();note('母舰在充能！一起打它就能打断','bad');buzz(80);}
       else if(f.k==='bstop'){R.sfx.riftok();R.sfx.big();note('打断了！','gold');}
       else if(f.k==='stare'){R.sfx.zap();buzz(120);}
+      else if(f.k==='ewave'){R.sfx.riftopen();buzz([60,40,160]);note('魔眼的冲击波打中基地！睁眼时要打够','bad');}
       else if(f.k==='gulp'){if(f.by===myId()||Math.random()<0.3)R.sfx.warp();}
       else if(f.k==='spit'){R.sfx.riftopen();note('太空鲸把子弹吐成陨石了！','bad');}
       else if(f.k==='fish'){if(now()-fishAt>20000){fishAt=now();R.sfx.warp();note('护卫小鱼会挡子弹，先打开缺口！','bad');}}

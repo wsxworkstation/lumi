@@ -248,7 +248,7 @@
   // the new enemies say what to do on the big screen when they come
   function newEnemy(f,g){const who=g.players.get(f.by);
     newTxt=f.k==='rift'?'<b>时空裂缝</b> 10 秒内打碎它，不然怪陨石会冲出来！':f.k==='snake'?'<b>太空蛇</b> 一节一节打掉它！':f.k==='shield'?'<b>护盾机</b> 先打护盾机，陨石才打得动！':'<b>偷弹飞碟</b> 锁定 '+esc(who?who.name:'同学')+'，快帮忙打它！';newAt=performance.now();}
-  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp',snake:'snake',shield:'shield',thief:'thief',steal:'steal',ice:'ice',chain:'chain',shock:'shock',rift:'rift',riftopen:'riftopen',riftok:'riftok',minirift:'rift',minipop:'warp',stare:'zap',bstop:'riftok',bjump:'warp',charge:'warn',minis:'ufo',tail:'snake',spout:'gold',gulp:'warp',spit:'riftopen',fish:'warp',dive:'thief'};
+  const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp',snake:'snake',shield:'shield',thief:'thief',steal:'steal',ice:'ice',chain:'chain',shock:'shock',rift:'rift',riftopen:'riftopen',riftok:'riftok',minirift:'rift',minipop:'warp',stare:'zap',ewave:'riftopen',bstop:'riftok',bjump:'warp',charge:'warn',minis:'ufo',tail:'snake',spout:'gold',gulp:'warp',spit:'riftopen',fish:'warp',dive:'thief'};
   // what each wave brings (the big words in the middle when it starts)
   // (2026-12-09) when a boss appears: a card in the middle for 3 s with its picture, name and its one rule
   const BOSS_CARD={king:['b','在它撞到基地前打碎它！'],rift:['rift-tear-2','越撕越开，张到最大就爆发！一直打它'],mother:['boss-mother','它充能时全班一起打，打断大炮！'],
