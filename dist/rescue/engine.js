@@ -84,7 +84,7 @@
     BV:{king:{n:'陨石王',e:'METEOR KING',hp:1},
       rift:{n:'巨大时空裂缝',e:'GIANT RIFT',hp:1.05,SPIT:2800,BURST:17000,BN:[6,10],JUMP:700},
       mother:{n:'外星母舰',e:'MOTHERSHIP',hp:1,MISSILE:2600,MINI:9000,MINIS:2,LASER:9000,CH:3000,DMG:7,NEED:0.5},
-      eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:0.52,OPEN:3200,SHUT:2600,DMG:5,NEED:0.35,ORB:{T:6000,N:1,HP:0.22}},
+      eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:0.65,BIG:0.85,OPEN:3200,SHUT:2600,DMG:3,NEED:0.25,ORB:{T:6000,N:2,HP:0.15}},
       snake:{n:'太空巨蛇王',e:'SERPENT KING',hp:0.75,SEG:12,LAG:260,SPIT:3500,R:46,BODY:30},
       whale:{n:'太空鲸',e:'SPACE WHALE',hp:1.8,GOLD:12000,MOUTH:11000,OPEN:3200,GULP:210,R:110,
         // (2026-12-07 the teacher's idea) escort fish (j) circle the whale (an ellipse RX×RY, once per ORBIT ms) and take the bullets
@@ -508,7 +508,7 @@
         if(e>=1500&&ph>=V.OPEN&&(m.di??-1)<i){m.di=i;const got=m.og&&m.og[0]===i?m.og[1]:0;
           if(got<need(V.NEED)){const tx=Math.round(150+rnd()*900);hurt(V.DMG,tx);fx('stare',P.x,P.y,'',String(tx));}else fx('bstop',P.x,P.y);
           const O=V.ORB,hp=clamp(Math.round(crew()*O.HP),2,6);
-          for(let j=0;j<O.N+(crew()>=15?1:0);j++){const side=j%2?1:-1,ox=clamp(P.x+side*(150+Math.floor(j/2)*80),70,1130),oy=clamp(P.y+30+(rnd()-0.5)*60,110,330);
+          for(let j=0;j<O.N+(crew()>=8?1:0);j++){const side=j%2?1:-1,ox=clamp(P.x+side*(150+Math.floor(j/2)*80),70,1130),oy=clamp(P.y+30+(rnd()-0.5)*60,110,330);
             const c=spawn('c',{x:ox,y:oy},ox);Object.assign(c,{x1:ox,y1:oy,t1:Math.round(t+O.T+j*400),hp,max:hp,tx:Math.round(150+rnd()*900)});}}
         return;}
       if(m.bv==='snake'){
@@ -550,7 +550,7 @@
       if(k==='d')x1=clamp(x0,60,1140);
       let T=k==='d'?Math.max(800,(ringY(x1)-y0)/C.FLEET.BOMB*1000):K.T[0]+rnd()*(K.T[1]-K.T[0]);if(g.ct<C.WARM&&k==='s')T*=1.3;
       // the Meteor King: about what this class hit in the last minute (answering pace and aim both count), plus a few each
-      const hp=k==='l'?bigHp():k==='b'?clamp(Math.round(((g.test?crew()*C.TEST.HITS:hitsLastMinute())*C.BOSS.RATE+crew()*C.BOSS.PER)*(C.BOSS.DIFF[g.diff]||C.BOSS.DIFF.std)*(C.BV[g.bv]||C.BV.king).hp),12,600):K.hp;
+      const hp=k==='l'?bigHp():k==='b'?clamp(Math.round(((g.test?crew()*C.TEST.HITS:hitsLastMinute())*C.BOSS.RATE+crew()*C.BOSS.PER)*(C.BOSS.DIFF[g.diff]||C.BOSS.DIFF.std)*(C.BV[g.bv]||C.BV.king).hp*(crew()>=20&&(C.BV[g.bv]||{}).BIG||1)),12,600):K.hp;
       const m={id:g.id++,k,x0,y0,x1,y1:ringY(x1),t0:g.ct,t1:g.ct+T,s,hp,max:hp};if(k==='b'){m.bv=g.bv;m.jt=0;m.cg=0;m.og=0;m.s=Math.round(m.s*1000)/1000;}
       g.ms.push(m);if(k!=='f'&&k!=='d')g.last=g.ct;if(k==='g')g.lastGold=g.ct;return m;
     }
