@@ -185,7 +185,8 @@
       else if(f.k==='shock'){if(String(f.w||'').split(',').includes(myId())){R.sfx.shock();note('⚡ 被闪电陨石电到了！2 秒不能开枪','bad');buzz([100,50,100]);}}
       else if(f.k==='rift'){R.sfx.rift();note('时空裂缝！10 秒内打碎它','bad');buzz([60,40,60]);}
       else if(f.k==='riftopen'){R.sfx.riftopen();note('裂缝打开了！怪陨石冲出来了','bad');buzz(250);}
-      else if(f.k==='riftok'){R.sfx.riftok();note('封印成功！全员 +2 发','gold');}
+      else if(f.k==='riftok'){R.sfx.riftok();note('封印成功！全员 +'+(f.w||2)+' 发','gold');}
+      else if(f.k==='minirift'){if(f.w==='m'){R.sfx.rift();note('中裂缝！大裂缝有护盾，先打掉它','bad');buzz([40,30,40]);}}
       else if(f.k==='shield'){R.sfx.shield();note('护盾机来了！先打护盾机，陨石才打得动','bad');buzz(60);}
       else if(f.k==='thief'){R.sfx.thief();if(mineFx){note('⚠ 偷弹飞碟锁定你了！快打它','bad');buzz([80,60,80]);}else{const who=S.p.find(p=>p.id===f.by);note('偷弹飞碟锁定 '+(who?who.name:'同学')+'！帮忙打它','bad');}}
       else if(f.k==='steal'){if(mineFx&&Number(f.w)>0){R.sfx.steal();note('被偷走 '+f.w+' 发子弹！','bad');buzz(150);}}
@@ -379,10 +380,13 @@
     ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>'
     :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/></svg>';};
   $('#mute').onclick=()=>{if(!RA)return;RA.unlock();RA.mode=RA.mode==='off'?'all':'off';showMute();};showMute();
-  let hudKey='';
+  let hudKey='',riftBuzz=0;
+  // the giant rift's burst: the seconds left when 5 or fewer (0 otherwise); the phone buzzes in the last 3
+  function riftLeft(B){if(!B||B.bv!=='rift')return 0;const e=gameNow()-B.t0,V=C.BV.rift;if(e<1500)return 0;const left=V.BURST-(e%V.BURST),s=Math.ceil(left/1000);
+    if(s<=3&&s!==riftBuzz){riftBuzz=s;buzz(40);}if(s>3)riftBuzz=0;return s<=5?s:0;}
   function drawHud(){
     const a=ammo(),col=C.COLORS[mine?.col]||'#2ef2ff',B=S.m.find(m=>m.k==='b'),sk=mySkill();
-    const key=[Math.ceil(S.hull),S.sc,a,col,S.st,S.wv,now()-waveAt<4000,B?B.hp:'',S.ph,$('#ask').classList.contains('hidden'),sk,B&&B.bv==='eye'&&R.ePos(B,gameNow()).open,Array.isArray(B?.cg),B&&B.bv==='whale'&&R.whaleAt(B,gameNow()).open].join('|');if(key===hudKey)return;hudKey=key;
+    const key=[Math.ceil(S.hull),S.sc,a,col,S.st,S.wv,now()-waveAt<4000,B?B.hp:'',S.ph,$('#ask').classList.contains('hidden'),sk,B&&B.bv==='eye'&&R.ePos(B,gameNow()).open,Array.isArray(B?.cg),B&&B.bv==='whale'&&R.whaleAt(B,gameNow()).open,riftLeft(B),S.m.some(m=>m.k==='v'&&m.vs==='m')].join('|');if(key===hudKey)return;hudKey=key;
     waveBar();
     const h=$('#hHull');h.querySelector('i').style.width=R.clamp(S.hull,0,100)+'%';setText(h.querySelector('b'),Math.ceil(S.hull)+'%');h.className='mini'+(S.hull<=30?' low':S.hull<=60?' mid':'');
     setText($('#hKills'),String(S.sc||0));
@@ -391,8 +395,8 @@
     $('#pips').innerHTML=Array.from({length:C.AMMO.MAX},(_,i)=>`<i class="${i<a?'on':''}"></i>`).join('');
     $('#reload').classList.toggle('glow',a===0&&!sk);
     $('#boss').classList.toggle('hidden',!B);if(B){setText($('#bossName'),bossName());$('#boss i').style.width=(B.hp/B.max*100)+'%';setText($('#bossHp'),`${B.hp}/${B.max}`);}
-    const ban=S.ph==='play'&&S.ct<C.WARM&&!S.ts?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ '+(S.bv==='?'?'神秘 Boss':bossName())+'正在接近！':S.st==='boss'&&B&&B.bv==='eye'&&R.ePos(B,gameNow()).open?'魔眼睁开了！快打':S.st==='boss'&&B&&B.bv==='mother'&&Array.isArray(B.cg)?'母舰充能中！一起打断它':S.st==='boss'&&B&&B.bv==='whale'&&R.whaleAt(B,gameNow()).open?'鲸鱼张嘴了！别打嘴巴':S.st==='boss'&&B&&B.bv==='snake'?'只打头！身体会挡子弹':'';
-    setText($('#banner'),ban);$('#banner').classList.toggle('hidden',!ban);$('#banner').classList.toggle('hot',S.st==='warn');
+    const ban=S.ph==='play'&&S.ct<C.WARM&&!S.ts?'练习：拖动瞄准，放开发射':S.st==='warn'?'⚠ '+(S.bv==='?'?'神秘 Boss':bossName())+'正在接近！':S.st==='boss'&&B&&B.bv==='eye'&&R.ePos(B,gameNow()).open?'魔眼睁开了！快打':S.st==='boss'&&B&&B.bv==='mother'&&Array.isArray(B.cg)?'母舰充能中！一起打断它':S.st==='boss'&&B&&B.bv==='whale'&&R.whaleAt(B,gameNow()).open?'鲸鱼张嘴了！别打嘴巴':S.st==='boss'&&B&&B.bv==='snake'?'只打头！身体会挡子弹':S.st==='boss'&&B&&B.bv==='rift'&&S.m.some(m=>m.k==='v'&&m.vs==='m')?'大裂缝有护盾！先打中裂缝':'';
+    setText($('#banner'),ban);$('#banner').classList.toggle('hidden',!ban);$('#banner').classList.toggle('hot',S.st==='warn');$('#banner').classList.toggle('low',!!B);
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
   }
 

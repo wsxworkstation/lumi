@@ -82,11 +82,18 @@
     //  mini UFOs (y) instead of a fleet; the eye, while shut, grows charge orbs (c) beside it that hit the base when full unless broken.)
     BOSSES:['king','rift','mother','eye','snake','whale'],
     BV:{king:{n:'陨石王',e:'METEOR KING',hp:1},
-      rift:{n:'巨大时空裂缝',e:'GIANT RIFT',hp:1.05,SPIT:2800,BURST:17000,BN:[6,10],JUMP:700},
+      rift:{n:'巨大时空裂缝',e:'GIANT RIFT',hp:0.95,SPIT:3600,BURST:17000,BN:[4,10],JUMP:700,
+        // (2026-12-08 the teacher's idea) smaller rifts open around it (k 'v' with vs 's'/'m'):
+        //  S small: every EVERY ms (at most MAX open), HP hits, R radius; not broken in T ms it lets out one meteor and closes.
+        //  M medium: after every burst (N[0], N[1] from 12 students; at most MAX open); hits crew×HP (2–8); lets out a meteor
+        //    every SPIT ms while open (T ms at most, then two more and it closes). While one is open the giant rift is
+        //    shielded (bullets bounce off). Broken: everyone gets AMMO bullets.
+        //  A class under FULL students gets them less often (× crew/FULL, at least LOW) and at most 1 + crew/PER small ones.
+        MINI:{FULL:10,LOW:0.4,PER:7,S:{EVERY:8000,FIRST:5000,T:5000,HP:2,R:24,MAX:3},M:{HP:0.2,N:[1,2],SPIT:3000,T:30000,R:34,MAX:2,AMMO:1}}},
       mother:{n:'外星母舰',e:'MOTHERSHIP',hp:1,MISSILE:2600,MINI:9000,MINIS:2,LASER:9000,CH:3000,DMG:7,NEED:0.5},
       eye:{n:'黑洞魔眼',e:'BLACK HOLE EYE',hp:0.65,BIG:1.1,OPEN:3200,SHUT:2600,DMG:3,NEED:0.25,ORB:{T:6000,N:2,HP:0.15}},
       snake:{n:'太空巨蛇王',e:'SERPENT KING',hp:0.75,SEG:12,LAG:260,SPIT:3500,R:46,BODY:30},
-      whale:{n:'太空鲸',e:'SPACE WHALE',hp:1.8,GOLD:12000,MOUTH:11000,OPEN:3200,GULP:210,R:110,
+      whale:{n:'太空鲸',e:'SPACE WHALE',hp:1.5,GOLD:12000,MOUTH:11000,OPEN:3200,GULP:210,R:110,
         // (2026-12-07 the teacher's idea) escort fish (j) circle the whale (an ellipse RX×RY, once per ORBIT ms) and take the bullets
         // meant for it; every DIVE ms one or two flash red for WARN ms, then leave the ring and dive at a turret in T ms;
         // the whale lets out a new one every REFILL ms (N, +1 from 8 students, +2 from 15)
@@ -194,6 +201,7 @@
   /* The drone shielding an enemy at M (time t), if any. Not shielded: orbs, drones, UFOs, the Meteor King. */
   const BARE={k:1,q:1,u:1,t:1,b:1,v:1};
   function shieldOf(m,M,t,ms){
+    if(m.k==='b'&&m.bv==='rift'){for(const v of ms)if(v.k==='v'&&v.vs==='m'&&v.hp>0&&t>=v.t0)return v;return null;}   // a medium rift shields the giant one
     if(BARE[m.k])return null;
     for(const q of ms){if(q.k!=='q'||q.hp<=0||t<q.t0)continue;const Q=qPos(q,t);if(!Q.on)continue;
       const r=C.SHIELD.R+C.KIND[m.k].r*0.5;if((Q.x-M.x)**2+(Q.y-M.y)**2<=r*r)return q;}
@@ -234,7 +242,7 @@
   /* The bosses: where each one is (the same on the phones: from its start, its health and the jump time jt). */
   const bossCyc=()=>C.BV.eye.OPEN+C.BV.eye.SHUT;
   function riftSpot(m,q){return {x:Math.round(260+hash(m.s,q*3+1)*680),y:Math.round(140+hash(m.s,q*3+2)*130)};}
-  const rOf=m=>m.k==='b'?(C.BV[m.bv]?.R||C.KIND.b.r):C.KIND[m.k].r;
+  const rOf=m=>m.k==='b'?(C.BV[m.bv]?.R||C.KIND.b.r):m.k==='v'&&m.vs?C.BV.rift.MINI[m.vs==='s'?'S':'M'].R:C.KIND[m.k].r;
   // the serpent king: where its head was at time t (its body follows the same way, LAG ms behind each)
   function snakeAt(m,t){const e=t-m.t0,k=clamp(e/Math.max(1,m.t1-m.t0),0,1);
     return {x:600+430*Math.sin(e/9500*TAU+m.s*TAU),y:Math.min(150,-120+e/1500*270)+80*Math.sin(e/4300*TAU)+240*Math.pow(k,1.3),k};}
@@ -443,7 +451,7 @@
       if(m.k==='x')blast(M,by);
       if(m.k==='i')freeze(M,by);
       if(m.k==='z')chain(M,by);
-      if(m.k==='v'){for(const q of g.players.values())q.ammo=Math.min(C.AMMO.MAX,(q.ammo||0)+C.RIFT.AMMO);fx('riftok',M.x,M.y,by);}
+      if(m.k==='v'&&m.vs!=='s'){const n=m.vs==='m'?C.BV.rift.MINI.M.AMMO:C.RIFT.AMMO;for(const q of g.players.values())q.ammo=Math.min(C.AMMO.MAX,(q.ammo||0)+n);fx('riftok',M.x,M.y,by,String(n));}
       if(m.k==='u'){fx('aliens',M.x,M.y,by);for(const d of [-1,1])spawn('e',{x:M.x+d*16,y:M.y+8},M.x+d*(90+rnd()*140));}
       if(m.k==='b'){g.finisher=by;finish('win');}
     }
@@ -474,6 +482,15 @@
       for(let i=0;i<n;i++){const k=R.KINDS[Math.floor(rnd()*R.KINDS.length)],e=spawn(k,{x:m.x0+(rnd()-0.5)*50,y:m.y0+(rnd()-0.5)*20},150+rnd()*900),d=i*260;
         e.t1=Math.round(g.ct+d+(e.t1-e.t0)*1.5);e.t0=Math.round(g.ct+d);g.acc-=2*(C.COST[k]||2);}
       fx('riftopen',m.x0,m.y0,'',String(n));}
+    // the giant rift's small and medium rifts
+    function miniRift(vs,B){const V=C.BV.rift.MINI[vs==='s'?'S':'M'],t=Math.round(g.ct);let x0=600,y0=200;
+      for(let i=0;i<12;i++){x0=Math.round(120+rnd()*960);y0=Math.round(110+rnd()*220);if(Math.hypot(x0-B.x,(y0-B.y)*1.6)>260&&!g.ms.some(o=>o.k==='v'&&Math.hypot(o.x0-x0,o.y0-y0)<120))break;}
+      const hp=vs==='s'?V.HP:clamp(Math.round(crew()*V.HP),2,8);
+      const m={id:g.id++,k:'v',vs,x0,y0,x1:x0,y1:y0,t0:t,t1:t+V.T,s:rnd(),hp,max:hp,sp:t+1200};g.ms.push(m);fx('minirift',x0,y0,'',vs);return m;}
+    g.miniRift=miniRift;
+    function miniOut(m,P,d){const k=C.RIFT.KINDS[Math.floor(rnd()*C.RIFT.KINDS.length)],s=spawn(k,{x:P.x+(rnd()-0.5)*30,y:P.y+10},150+rnd()*900);
+      s.t1=Math.round(g.ct+d+(s.t1-s.t0)*1.4);s.t0=Math.round(g.ct+d);return s;}
+    function miniOpen(m){const P=vPos(m,g.ct),n=m.vs==='s'?1:2;for(let i=0;i<n;i++)miniOut(m,P,i*250);fx('minipop',P.x,P.y,'',String(n));}
     // A bomb meteor's blast: two hits to everything near it (other bomb meteors go off too).
     function blast(M,by){fx('blast',M.x,M.y,by);
       for(const e of [...g.ms]){if(e.k==='k')continue;const P=ePos(e,g.ct);if(P.hid||shieldOf(e,P,g.ct,g.ms))continue;if(Math.hypot(P.x-M.x,P.y-M.y)<=C.BLAST.R+C.KIND[e.k].r)damage(e,C.BLAST.DMG,by,P,false);}}
@@ -492,7 +509,12 @@
         const i=Math.floor(e/V.BURST);if(i>(m.bi||0)){m.bi=i;const n=clamp(V.BN[0]+Math.round(crew()/6),V.BN[0],V.BN[1]);
           for(let j=0;j<n;j++){const k=C.RIFT.KINDS[Math.floor(rnd()*C.RIFT.KINDS.length)],s=spawn(k,{x:P.x+(rnd()-0.5)*80,y:P.y+(rnd()-0.5)*30},120+rnd()*960),d=j*220;
             s.t1=Math.round(t+d+(s.t1-s.t0)*1.5);s.t0=Math.round(t+d);}
-          fx('riftopen',P.x,P.y,'',String(n));}
+          fx('riftopen',P.x,P.y,'',String(n));
+          const M=V.MINI.M,open=g.ms.filter(o=>o.k==='v'&&o.vs==='m').length;for(let j=0;j<Math.min(M.MAX-open,crew()>=12?M.N[1]:M.N[0]);j++)miniRift('m',P);}
+        // (a small class gets them less often: robot games with 3–6 students lost most of the time at the full rate)
+        const S=V.MINI.S,few=clamp(crew()/V.MINI.FULL,V.MINI.LOW,1),smax=Math.min(S.MAX,1+Math.floor(crew()/V.MINI.PER));
+        if(e>=S.FIRST&&t-(m.mr||0)>=S.EVERY/few&&g.ms.filter(o=>o.k==='v'&&o.vs==='s').length<smax){m.mr=t;miniRift('s',P);}
+        for(const o of g.ms)if(o.k==='v'&&o.vs==='m'&&t>=o.sp){o.sp=t+V.MINI.M.SPIT/few;miniOut(o,vPos(o,t),0);fx('mspit',o.x0,o.y0);}
         return;}
       if(m.bv==='mother'){
         if(e>2500&&t-(m.mt||0)>=V.MISSILE){m.mt=t;const list=order(),tx=list.length?turretAt(Math.floor(rnd()*list.length),list.length).x:200+rnd()*800;
@@ -523,7 +545,7 @@
         if(m.fi&&t>=g.nextDive&&ring.length){g.nextDive=t+F.DIVE*(0.85+rnd()*0.3);const n=Math.min(ring.length,crew()>=15?2:rnd()<0.35?2:1),list=order();
           for(let j=0;j<n;j++){const f=ring.splice(Math.floor(rnd()*ring.length),1)[0],tx=list.length?turretAt(Math.floor(rnd()*list.length),list.length).x:200+rnd()*800;
             f.dv=Math.round(t+F.WARN);f.t1=f.dv+F.T;f.x1=Math.round(clamp(tx+(rnd()-0.5)*60,110,1090));f.y1=Math.round(ringY(f.x1));const Q=jPos(f,t);fx('dive',Math.round(Q.x),Math.round(Q.y),'',String(f.x1));}}
-        if(e>3000&&t-g.spit>=V.GOLD){g.spit=t;spawn('g',{x:P.x-P.dir*40,y:P.y-30});fx('spout',P.x-P.dir*30,P.y-50);}
+        if(e>3000&&t-g.spit>=V.GOLD){g.spit=t;for(const d of [-1,1])spawn('g',{x:P.x-P.dir*40+d*30,y:P.y-30},P.x+d*(150+rnd()*250));fx('spout',P.x-P.dir*30,P.y-50);}   // two golden meteors at a time (2026-12-08 the teacher)
         const i=Math.floor(e/V.MOUTH);if(!P.open&&(m.mi??0)<i&&m.gulp){const n=Math.min(7,Math.ceil(m.gulp/2));
           for(let j=0;j<n;j++)spawn(rnd()<0.5?'m':'s',{x:P.mx,y:P.my},150+rnd()*900);fx('spit',P.mx,P.my,'',String(n));m.gulp=0;}
         if(!P.open)m.mi=i;
@@ -701,7 +723,7 @@
           if(!m.done&&t>=m.t0+C.THIEF.IN+C.THIEF.LOCK){m.done=1;const p=g.players.get(m.tg),P=tPos(m,t);
             if(p){const n=Math.min(C.THIEF.STEAL,Math.max(0,p.ammo||0));p.ammo-=n;fx('steal',P.x,P.y,p.id,String(n));}}
           if(t>=m.t1)g.ms.splice(g.ms.indexOf(m),1);continue;}
-        if(m.k==='v'){if(t>=m.t1){g.ms.splice(g.ms.indexOf(m),1);riftOpen(m);}continue;}   // a space rift nobody broke opens
+        if(m.k==='v'){if(t>=m.t1){g.ms.splice(g.ms.indexOf(m),1);if(m.vs)miniOpen(m);else riftOpen(m);}continue;}   // a space rift nobody broke opens
         if(m.k==='a'){const P=aPos(m,t);   // an alien reaching the ring crashes into the base
           if(P.y>=ringY(P.x)-C.KIND.a.r){g.ms.splice(g.ms.indexOf(m),1);hurt(C.KIND.a.dmg,P.x);}else if(t>=m.t1)g.ms.splice(g.ms.indexOf(m),1);continue;}
         if(frz(m,t)<m.t1)continue;
@@ -746,7 +768,7 @@
       if(m.k==='h')return P.hid?-9:P.k+0.3;
       if(m.k==='o')return P.hid?-9:P.k+0.1;
       if(m.k==='n')return P.hid?-9:P.k+0.15;
-      if(m.k==='v')return 1.3+P.k;
+      if(m.k==='v')return m.vs==='m'?1.6:1.3+P.k;
       if(m.k==='c')return 1.2+P.k;
       if(m.k==='j')return P.dive?0.9+P.k:P.wn?0.8:0.35;   // a diving fish first; the others are in the way
       if(m.k==='w'||m.k==='y')return P.k+0.3;                    // the rift first: it is a race
@@ -777,7 +799,7 @@
     }
 
     /* ── Snapshot for the phones (compact arrays) ── */
-    const extra=m=>m.k==='b'?[m.bv||'king',m.jt||0,m.cg||0,m.og||0]:m.k==='u'?[m.st,m.nf]:m.k==='a'?[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]:m.k==='k'?[m.sk]:m.k==='n'?[m.sn,m.i]:m.k==='q'?[m.cx,m.cy]:m.k==='j'?[m.bt0,m.bt1,m.bs,m.oa,m.dv||0]:
+    const extra=m=>m.k==='v'&&m.vs?[m.vs]:m.k==='b'?[m.bv||'king',m.jt||0,m.cg||0,m.og||0]:m.k==='u'?[m.st,m.nf]:m.k==='a'?[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]:m.k==='k'?[m.sk]:m.k==='n'?[m.sn,m.i]:m.k==='q'?[m.cx,m.cy]:m.k==='j'?[m.bt0,m.bt1,m.bs,m.oa,m.dv||0]:
       m.k==='t'?[m.tg,m.tx,m.ty,m.hx,m.hy,m.done]:m.w?[Math.round(m.w.t),m.w.ox1,m.w.oy1,Math.round(m.w.ot1),m.w.nx,m.w.ny]:m.rt?[Math.round(m.to),Math.round(m.rt),Math.round(m.rk*1000)/1000]:0;
     g.snapshot=()=>{
       const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),hull:Math.round(g.hull*10)/10,len:g.len,st:g.stage,wv:g.wave,ba:Math.round(g.bossAt),nq:g.qs.length,bv:g.stage==='main'&&g.bossPick==='random'?'?':g.bv,ts:g.test?1:0,pz:g.ph==='pause'?g.paused:'',
@@ -798,7 +820,7 @@
   function unpack(s){
     return {...s,
       m:(s.m||[]).map(a=>{const m={id:a[0],k:a[1],x0:a[2],y0:a[3],x1:a[4],y1:a[5],t0:a[6],t1:a[7],s:a[8],hp:a[9],max:a[10]},e=a[11];if(Array.isArray(a[12]))m.fz=a[12];
-        if(Array.isArray(e)){if(m.k==='u'){m.st=e[0];m.nf=e[1];}else if(m.k==='b')[m.bv,m.jt,m.cg,m.og]=e;else if(m.k==='a')[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]=e;else if(m.k==='k')m.sk=e[0];else if(m.k==='n')[m.sn,m.i]=e;else if(m.k==='q')[m.cx,m.cy]=e;else if(m.k==='j')[m.bt0,m.bt1,m.bs,m.oa,m.dv]=e;
+        if(Array.isArray(e)){if(m.k==='u'){m.st=e[0];m.nf=e[1];}else if(m.k==='b')[m.bv,m.jt,m.cg,m.og]=e;else if(m.k==='a')[m.gx,m.gy,m.ga,m.gw,m.gv,m.ox,m.oy,m.fl]=e;else if(m.k==='k')m.sk=e[0];else if(m.k==='n')[m.sn,m.i]=e;else if(m.k==='q')[m.cx,m.cy]=e;else if(m.k==='j')[m.bt0,m.bt1,m.bs,m.oa,m.dv]=e;else if(m.k==='v')m.vs=e[0];
         else if(m.k==='t')[m.tg,m.tx,m.ty,m.hx,m.hy,m.done]=e;else if(m.k==='h'){const [t,ox1,oy1,ot1,nx,ny]=e;m.w={t,ox1,oy1,ot1,nx,ny};}else [m.to,m.rt,m.rk]=e;}
         return m;}),
       b:(s.b||[]).map(a=>{const b={id:a[0],by:a[1],x:a[2],y:a[3],a:a[4],t0:a[5],te:a[6]},e=a[7];

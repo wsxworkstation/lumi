@@ -100,6 +100,7 @@ button:disabled{cursor:default;opacity:.45}
 #flip{display:none}body.turned #flip{display:block}
 .banner{position:absolute;left:50%;top:8px;transform:translateX(-50%);padding:6px 16px;border-radius:999px;background:rgba(20,26,80,.82);font:800 13px var(--read);white-space:nowrap;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 #game .banner{top:50px}   /* below the phone's top row (base, wave, kills) */
+#game .banner.low{top:82px}   /* below a boss's bar */
 .banner.hot{background:#e0284f;color:#fff;animation:blink .4s infinite alternate}
 #game #boss{position:absolute;left:50%;top:44px;transform:translateX(calc(-50% - 59px));width:min(46%,420px);z-index:3}
 #side{position:absolute;right:0;top:0;bottom:0;width:118px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 8px calc(10px + env(safe-area-inset-bottom));

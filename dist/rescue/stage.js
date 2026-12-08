@@ -294,9 +294,10 @@
   }
   // The shields: a bubble on every enemy a drone protects, and a thin beam from the drone to it
   function shields(c,ms,ct,now){
+    riftShield(c,ms,ct,now);
     const drones=ms.filter(m=>m.k==='q'&&ct>=m.t0&&R.qPos(m,ct).on);if(!drones.length)return;
     c.save();c.globalCompositeOperation='lighter';
-    for(const e of ms){if(ct<e.t0||e.k==='q')continue;const P=R.ePos(e,ct);if(P.hid)continue;const q=R.shieldOf(e,P,ct,ms);if(!q)continue;const Q=R.qPos(q,ct),r=C.KIND[e.k].r+9;
+    for(const e of ms){if(ct<e.t0||e.k==='q')continue;const P=R.ePos(e,ct);if(P.hid)continue;const q=R.shieldOf(e,P,ct,ms);if(!q||q.k!=='q')continue;const Q=R.qPos(q,ct),r=C.KIND[e.k].r+9;
       c.strokeStyle=COL.q;c.globalAlpha=0.28;c.lineWidth=1.5;c.beginPath();c.moveTo(Q.x,Q.y);c.lineTo(P.x,P.y);c.stroke();
       const hex=()=>{c.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6+now/900;i?c.lineTo(P.x+Math.cos(a)*r,P.y+Math.sin(a)*r):c.moveTo(P.x+Math.cos(a)*r,P.y+Math.sin(a)*r);}c.closePath();};
       c.globalAlpha=0.16;c.fillStyle=COL.q;hex();c.fill();c.globalAlpha=0.75;glow(c,hex,COL.q,1.6);}
@@ -406,6 +407,18 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
   // the space rift: a jagged tear in the sky, white-hot inside, purple fire around it, stars pulled into it; it grows and
   // trembles as its countdown runs out; the seconds left above it, its strength below
   const riftPts=new Map();
+  // while a medium rift is open the giant rift wears a shield: a turning hexagon bubble, a beam from each medium rift to it
+  function riftShield(c,ms,ct,now){
+    const B=ms.find(m=>m.k==='b'&&m.bv==='rift'&&m.hp>0);if(!B)return;const mids=ms.filter(m=>m.k==='v'&&m.vs==='m'&&m.hp>0&&ct>=m.t0);if(!mids.length)return;
+    const P=R.ePos(B,ct);if(P.hid)return;const col='#4dd2ff',pul=0.5+0.5*Math.sin(now/220);
+    c.save();c.globalCompositeOperation='lighter';
+    for(const v of mids){const Q=R.vPos(v,ct);c.globalAlpha=0.35+pul*0.3;c.setLineDash([10,8]);c.lineDashOffset=-now/30;c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.moveTo(Q.x,Q.y);c.lineTo(P.x,P.y);c.stroke();}
+    c.setLineDash([]);
+    const hex=()=>{c.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6+now/1400,x=P.x+Math.cos(a)*235,y=P.y+Math.sin(a)*120;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();};
+    c.globalAlpha=0.12+pul*0.06;c.fillStyle=col;hex();c.fill();c.globalAlpha=0.8;glow(c,hex,col,2.4);
+    c.restore();
+    text(c,'护盾！先打中裂缝',P.x,P.y+178,{size:22,color:'#bff4ff',weight:900});
+  }
   /* The other bosses (2026-12-03): program-drawn, cooler; Codex's pictures (boss-*.png) are used when they come. */
   const meter=(c,x,y,got,need,col,label)=>{c.save();c.globalCompositeOperation='source-over';c.font=`900 16px ${FONT}`;c.textAlign='center';c.textBaseline='middle';
     const w=150,k=Math.min(1,got/Math.max(1,need));c.fillStyle='rgba(20,10,50,.75)';c.fillRect(x-w/2,y-9,w,18);c.fillStyle=col;c.fillRect(x-w/2,y-9,w*k,18);
@@ -413,16 +426,25 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
   const pic2=(c,p,x,y,w,h,flip)=>{c.save();c.translate(x,y);if(flip)c.scale(-1,1);c.drawImage(p,-w/2,-h/2,w,h);c.restore();};
   // a sci-fi countdown ring: ticks, segments filling, a turning outer arc; colour goes violet → hot pink at the end
   function hudRing(c,x,y,R,k,left,now){
-    const hot=left<5000,col=hot?'#ff2d7a':'#c86bff',col2=hot?'#ffd23f':'#4dd2ff',rp=art('fx-ring-cool');
+    const hot=left<5000,col=k<0.5?'#4dd2ff':k<0.75?'#ffd23f':'#ff2d7a',col2=hot?'#ffd23f':'#4dd2ff',rp=art('fx-ring-cool');
+    if(left<3000&&Math.floor(now/160)%2){c.save();c.globalCompositeOperation='lighter';c.globalAlpha=0.35;c.fillStyle='#ff2d7a';c.beginPath();c.arc(x,y,R+30,0,TAU);c.arc(x,y,R-14,0,TAU,true);c.fill();c.restore();}
     c.save();c.globalCompositeOperation='lighter';
     if(rp){c.save();c.globalAlpha=0.9;c.translate(x,y);c.rotate(now/2400);c.drawImage(tinted('fx-ring-cool',col)||rp,-R*1.25,-R*1.25,R*2.5,R*2.5);c.restore();}
     else{for(let i=0;i<48;i++){const a=i/48*TAU,l=i%4?6:12;c.strokeStyle=col;c.globalAlpha=0.45;c.lineWidth=2;c.beginPath();c.moveTo(x+Math.cos(a)*(R+8),y+Math.sin(a)*(R+8));c.lineTo(x+Math.cos(a)*(R+8+l),y+Math.sin(a)*(R+8+l));c.stroke();}
       c.globalAlpha=0.7;c.strokeStyle=col2;c.lineWidth=3;for(let i=0;i<3;i++){const a=now/900+i*TAU/3;c.beginPath();c.arc(x,y,R+26,a,a+0.7);c.stroke();}}
     const n=24;for(let i=0;i<n;i++){const a0=-Math.PI/2+i/n*TAU+0.02,on=i/n<k;c.globalAlpha=on?0.95:0.18;glow(c,()=>{c.beginPath();c.arc(x,y,R,a0,a0+TAU/n-0.05);c.stroke();},on?col:'#ffffff',hot&&on?5:3.5);}
     c.restore();
-    if(hot){const s=Math.ceil(left/1000),p=1+0.25*(1-(left%1000)/1000);c.save();c.font=`900 ${Math.round(40*p)}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=6;c.strokeStyle='#ff2d7a';c.fillStyle='#fff';
-      c.strokeText(String(s),x,y+R+44);c.fillText(String(s),x,y+R+44);c.restore();}
   }
+  // the seconds to the giant rift's next burst: big, in its middle (white with a dark edge; red and beating in the last 5 s)
+  function burstNum(c,x,y,left,now){
+    const s=Math.ceil(left/1000),hot=left<5000,p=hot?1+0.3*(1-(left%1000)/1000):1,sz=Math.round((hot?92:64)*p);
+    c.save();c.fillStyle='rgba(18,4,40,.55)';c.beginPath();c.arc(x,y+2,sz*0.62,0,TAU);c.fill();
+    c.font=`900 ${sz}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+    c.lineWidth=14;c.strokeStyle='rgba(18,4,40,.85)';c.strokeText(String(s),x,y+4);
+    c.lineWidth=5;c.strokeStyle=hot?'#ff2d7a':'#4dd2ff';c.strokeText(String(s),x,y+4);
+    c.fillStyle=hot?'#fff3f6':'#fff';c.fillText(String(s),x,y+4);
+    c.font=`900 18px ${FONT}`;c.lineWidth=6;c.strokeStyle='rgba(18,4,40,.85)';const lab=hot?'⚠ 大爆发':'爆发倒数';c.strokeText(lab,x,y-sz/2-10);c.fillStyle=hot?'#ff7b9c':'#bff4ff';c.fillText(lab,x,y-sz/2-10);
+    c.restore();}
   function bossDraw(c,m,ct,now){
     const P=R.ePos(m,ct),V=C.BV[m.bv],e=ct-m.t0;
     if(m.bv==='rift'){
@@ -436,6 +458,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       // its own lightning: bolts jumping out of both ends and the edges
       if(!P.hid)for(let i=0;i<(LITE?2:4);i++){const sd=Math.floor(now/90)+i*13,r=R.rng(sd+m.id),side=i%2?1:-1,x0=P.x+side*(70+r()*80),y0=P.y+(r()-0.5)*30;
         bolt(c,x0,y0,x0+side*(40+r()*90),y0+(r()-0.5)*120,sd,i%3?'#7fe8ff':'#ff6bf0',2.2,now,6);}
+      if(e>1500&&!P.hid)burstNum(c,P.x,P.y,left,now);
       return P;}
     if(m.bv==='mother'){
       const x=P.x,y=P.y,cg=Array.isArray(m.cg)?m.cg:null,p=art('boss-mother');
@@ -579,7 +602,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     const f=Math.max(0,m.hp)/Math.max(1,m.max);c.save();c.fillStyle='rgba(20,8,50,.7)';rrect(c,P.x-30,P.y+r+10,60,7,3);c.fill();c.fillStyle='#ff3df0';rrect(c,P.x-30,P.y+r+10,Math.max(1,60*f),7,3);c.fill();c.restore();
     return P;}
   function riftDraw(c,m,ct,now){
-    const P=R.vPos(m,ct),k=P.k,left=Math.max(0,m.t1-ct),H2=58+k*34,Wd=7+k*16;
+    const sc=m.vs==='s'?0.42:m.vs==='m'?0.6:1,P=R.vPos(m,ct),k=P.k,left=Math.max(0,m.t1-ct),H2=(58+k*34)*sc,Wd=(7+k*16)*sc;
     let pts=riftPts.get(m.id);if(!pts){const r=R.rng(Math.floor(m.s*1e6));pts=[];for(let i=0;i<=9;i++)pts.push([(r()-0.5)*(i%2?26:16),-1+i*2/9]);riftPts.set(m.id,pts);if(riftPts.size>20)riftPts.delete(riftPts.keys().next().value);}
     const side=(sgn,w)=>pts.map(([ox,v],i)=>{const taper=Math.sin(((v+1)/2)*Math.PI);return [P.x+ox+sgn*w*taper*(0.85+0.15*Math.sin(now/80+i)),P.y+v*H2];});
     const shape=w=>{const a=side(1,w),b=side(-1,w).reverse();c.beginPath();a.concat(b).forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();};
@@ -597,11 +620,13 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     c.restore();
     if(!LITE&&Math.floor(now/110+m.id)%2===0){const i=Math.floor(now/110)%pts.length,[ox,v]=pts[i],y=P.y+v*H2,sg=i%2?1:-1;bolt(c,P.x+ox,y,P.x+ox+sg*(30+k*30),y+(i%3-1)*18,m.id+i,COL.v,1.6,now,4);}
     if(m.big)return;   // the giant rift (a boss) draws its own countdown
-    const sec=Math.ceil(left/1000),hot=sec<=3;
-    text(c,String(sec),P.x,P.y-H2-24,{size:hot?40:32,color:hot?'#ff4d6d':'#fff',weight:900});
-    text(c,'时空裂缝',P.x,P.y+H2+16,{size:15,color:'#f0d9ff'});
-    const bw=90,f=Math.max(0,m.hp)/Math.max(1,m.max);c.save();c.fillStyle='rgba(20,8,50,.7)';rrect(c,P.x-bw/2,P.y+H2+28,bw,8,4);c.fill();
-    c.fillStyle=hot?'#ff4d6d':COL.v;rrect(c,P.x-bw/2,P.y+H2+28,Math.max(1,bw*f),8,4);c.fill();c.restore();
+    const sec=Math.ceil(left/1000),hot=sec<=3&&m.vs!=='m';
+    if(m.vs){const rr=H2+14,f=left/Math.max(1,m.t1-m.t0),col=m.vs==='m'?'#4dd2ff':hot?'#ff4d6d':'#ffd23f';c.save();c.lineWidth=4;c.strokeStyle='rgba(20,8,50,.55)';c.beginPath();c.arc(P.x,P.y,rr,0,TAU);c.stroke();
+      c.strokeStyle=col;c.beginPath();c.arc(P.x,P.y,rr,-Math.PI/2,-Math.PI/2+TAU*f);c.stroke();c.restore();}
+    text(c,String(sec),P.x,P.y-H2-(m.vs?30:24),{size:m.vs?(hot?34:26):hot?40:32,color:hot?'#ff4d6d':'#fff',weight:900});
+    text(c,m.vs==='s'?'小裂缝':m.vs==='m'?'中裂缝 · 护盾':'时空裂缝',P.x,P.y+H2+(m.vs?24:16),{size:m.vs?14:15,color:m.vs==='m'?'#bff4ff':'#f0d9ff'});
+    const bw=m.vs?60:90,by=P.y+H2+(m.vs?36:28),f=Math.max(0,m.hp)/Math.max(1,m.max);c.save();c.fillStyle='rgba(20,8,50,.7)';rrect(c,P.x-bw/2,by,bw,8,4);c.fill();
+    c.fillStyle=hot?'#ff4d6d':COL.v;rrect(c,P.x-bw/2,by,Math.max(1,bw*f),8,4);c.fill();c.restore();
     return {x:P.x,y:P.y,k};
   }
   function meteor(c,m,ct,now,who){
@@ -737,7 +762,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       if(age<1800)text(c,'裂缝打开了！',f.x,f.y-70-age/50,{size:34,color:'#ff7bf2',alpha:1-age/1800});}
     else if(f.k==='riftok'){const k=age/800;if(k<1){c.globalAlpha=1-k;c.strokeStyle='#ffe53d';c.lineWidth=5;c.beginPath();c.arc(f.x,f.y,160*(1-k)+6,0,TAU);c.stroke();
         c.fillStyle='#fff';c.globalAlpha=(1-k)*0.6;c.beginPath();c.arc(f.x,f.y,60*(1-k),0,TAU);c.fill();c.globalAlpha=1;}
-      if(age<1500)text(c,'封印成功！全员 +2 发',f.x,f.y-50-age/30,{size:28,color:'#ffe53d',alpha:1-age/1500});}
+      if(age<1500)text(c,'封印成功！全员 +'+(f.w||2)+' 发',f.x,f.y-50-age/30,{size:28,color:'#ffe53d',alpha:1-age/1500});}
     else if(f.k==='boom'){const big={b:5,l:2.2,u:1.8,t:1.7,q:1.6,m:1.5,p:1.3,a:1.2,n:0.8}[f.w]||1,col=COL[f.w]||'#fff';
       if(age<120){c.globalAlpha=(1-age/120)*0.8;c.fillStyle='#fff';c.beginPath();c.arc(f.x,f.y,22*big,0,TAU);c.fill();c.globalAlpha=1;}
       const r=(C.KIND[f.w]||{r:20}).r,pk=f.w==='b'||f.w==='l'?'fx-big':f.w==='u'||f.w==='t'||f.w==='q'?'fx-ufo':f.w==='a'||f.w==='e'||f.w==='d'?'fx-alien':'fx-boom';
@@ -757,6 +782,10 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       if(age<1200)text(c,'打断了！',f.x,f.y-110-age/30,{size:28,color:'#3dffb5',alpha:1-age/1200});}
     else if(f.k==='gulp'){const k=age/500;if(k<1){c.globalAlpha=1-k;c.strokeStyle='#7fe8ff';c.lineWidth=4;for(let i=0;i<3;i++){c.beginPath();c.arc(f.x,f.y,60*(1-k)+i*14,now/150+i,now/150+i+2.4);c.stroke();}c.globalAlpha=1;}
       if(age<900)text(c,'吞掉子弹！',f.x,f.y-60-age/30,{size:20,color:'#7fe8ff',alpha:1-age/900});}
+    else if(f.k==='minirift'){const k=age/600;if(k<1){c.globalAlpha=(1-k)*0.8;c.strokeStyle=f.w==='m'?'#4dd2ff':'#e3c2ff';c.lineWidth=4;c.beginPath();c.arc(f.x,f.y,10+k*70,0,TAU);c.stroke();c.globalAlpha=1;}
+      if(f.w==='m'&&age<1600)text(c,'中裂缝！先打掉它',f.x,f.y-70,{size:22,color:'#bff4ff',alpha:Math.min(1,(1600-age)/400)});}
+    else if(f.k==='minipop'){const k=age/700;if(k<1){c.globalAlpha=(1-k)*0.5;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,20+k*110,0,TAU);c.fill();c.globalAlpha=1;}}
+    else if(f.k==='mspit'){const k=age/450;if(k<1){c.globalAlpha=(1-k)*0.6;c.fillStyle='#c86bff';c.beginPath();c.arc(f.x,f.y,12+k*50,0,TAU);c.fill();c.globalAlpha=1;}}
     else if(f.k==='spit'){const k=age/600;if(k<1){c.globalAlpha=1-k;c.fillStyle='#7fe8ff';c.beginPath();c.arc(f.x,f.y,20+k*90,0,TAU);c.fill();c.globalAlpha=1;}}
     else if(f.k==='spout'){const k=age/900;if(k<1){c.fillStyle='#bff4ff';for(let i=0;i<9;i++){const a=-Math.PI/2+(i-4)*0.2,d=k*90;c.globalAlpha=(1-k)*0.9;c.beginPath();c.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d+k*k*40,3,0,TAU);c.fill();}c.globalAlpha=1;}}
     else if(f.k==='fish'){const k=age/700;if(k<1){c.save();c.globalCompositeOperation='lighter';c.strokeStyle=COL.j;c.globalAlpha=1-k;c.lineWidth=3;c.beginPath();c.ellipse(f.x,f.y,40+k*150,24+k*90,0,0,TAU);c.stroke();c.restore();}}
