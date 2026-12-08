@@ -429,7 +429,25 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
   function riftState(B,ct){const V=C.BV.rift,e=ct-B.t0,ph=e%V.BURST,k=ph/V.BURST,snap=e>=V.BURST&&ph<450;
     return {e,ph,k,snap,o:snap?1-0.92*(ph/450):0.08+0.92*Math.pow(k,1.35),hot:e>1500&&V.BURST-ph<3000,heat:e>1500&&V.BURST-ph<3000?1-(V.BURST-ph)/3000:0};}
   // for host.js / player.js (the hum and the heartbeat): the rift's state, or null when there is no giant rift
-  function riftPressure(ms,ct){const B=ms.find(m=>m.k==='b'&&m.bv==='rift'&&m.hp>0&&ct>=m.t0);return B?riftState(B,ct):null;}
+  /* The danger moment of each boss (2026-12-09, the same signals for all of them so students learn them: the edges
+     darken, a heartbeat, a red warning line to where it will hit; no shaking). Returns null when there is no danger now.
+     o 0..1 how strong; hot = heartbeat now, heat 0..1 inside the hot part; dark = how dark the edges get; tx,ty = where
+     the red line points (r0 = where it starts, out from the boss's middle; la = how strong it is); hum = the low drone.
+     King: the whole fight, as it comes down (hot: last 15 s). Mothership: while its cannon charges. Eye: while it is open
+     and the class has not hit it enough yet (hot: its last 1.6 s). Rift: as it tears open (riftState). */
+  function bossPressure(ms,ct,n){
+    const B=ms.find(m=>m.k==='b'&&m.hp>0&&ct>=m.t0);if(!B)return null;const bv=B.bv||'king',P=R.ePos(B,ct);
+    if(bv==='rift'){const S=riftState(B,ct);return Object.assign(S,{bv,x:P.x,y:P.y,hid:P.hid,dark:0.12+0.5*S.o,hum:S.o});}
+    if(bv==='king'){const k=R.clamp((ct-B.t0)/Math.max(1,B.t1-B.t0),0,1),left=B.t1-ct,hot=left<15000;
+      return {bv,x:P.x,y:P.y,o:k,hot,heat:hot?R.clamp(1-left/15000,0,1):0,dark:0.04+0.26*k,hum:k*k,tx:B.x1,ty:B.y1,r0:C.KIND.b.r*1.15,la:R.clamp((k-0.45)/0.3,0,1)};}
+    if(bv==='mother'){const cg=Array.isArray(B.cg)?B.cg:null;if(!cg)return null;const p=R.clamp((ct-cg[0])/C.BV.mother.CH,0,1);
+      return {bv,x:P.x,y:P.y+48,o:p,hot:true,heat:p,dark:0.08+0.22*p,hum:0.4+0.6*p,tx:cg[3],ty:R.ringY(cg[3])-6,r0:0,la:1};}
+    if(bv==='eye'){const V=C.BV.eye,e=ct-B.t0;if(!P.open||e<1500)return null;const i=Math.floor(e/R.bossCyc()),got=Array.isArray(B.og)&&B.og[0]===i?B.og[1]:0;
+      if(got>=R.clamp(Math.round(Math.max(1,n||1)*V.NEED),2,14))return null;   // hit enough: it will not stare
+      const p=R.clamp(P.ph/V.OPEN,0,1),tx=R.eyeTarget(B,i);
+      return {bv,x:P.x,y:P.y,o:p,hot:P.ph>V.OPEN-1600,heat:R.clamp(1-(V.OPEN-P.ph)/1600,0,1),dark:0.04+0.2*p,hum:0.3*p,tx,ty:R.ringY(tx)-6,r0:60,la:0.4+0.6*p};}
+    return null;
+  }
   function riftTear(c,m,P,e,V,now){
     const {ph,k,snap,o,hot,heat}=riftState(m,m.t0+e);   // snap: it has just burst and is slamming shut
     const L=165+75*o,Hh=4+48*o,NE=26;
@@ -503,9 +521,6 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       return P;}
     if(m.bv==='mother'){
       const x=P.x,y=P.y,cg=Array.isArray(m.cg)?m.cg:null,p=art('boss-mother');
-      if(cg){const k=Math.min(1,(ct-cg[0])/V.CH),tx=cg[3],ty=R.ringY(tx)-10;
-        c.save();c.globalCompositeOperation='lighter';c.strokeStyle='#ff3d5a';c.globalAlpha=0.25+0.6*k*(0.6+0.4*Math.sin(now/50));c.lineWidth=2+k*8;c.setLineDash([14,10]);c.lineDashOffset=-now/20;
-        c.beginPath();c.moveTo(x,y+48);c.lineTo(tx,ty);c.stroke();c.setLineDash([]);c.restore();}
       // engine glow under it
       c.save();c.globalCompositeOperation='lighter';const EG=c.createRadialGradient(x,y+30,10,x,y+30,170);EG.addColorStop(0,'rgba(61,255,181,.35)');EG.addColorStop(1,'rgba(61,255,181,0)');c.fillStyle=EG;c.beginPath();c.ellipse(x,y+30,170,70,0,0,TAU);c.fill();c.restore();
       if(p)pic2(c,p,x,y,330,155);
@@ -537,7 +552,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       c.restore();}
       else{c.save();c.globalCompositeOperation='lighter';const AG=c.createRadialGradient(x,y,60,x,y,150);AG.addColorStop(0,open?'rgba(255,61,90,.35)':'rgba(200,107,255,.25)');AG.addColorStop(1,'rgba(80,0,200,0)');
         c.fillStyle=AG;c.beginPath();c.arc(x,y,150,0,TAU);c.fill();c.restore();}
-      if(!LITE&&Math.floor(now/180)%3===0)for(let i=0;i<2;i++){const r=R.rng(Math.floor(now/180)+i*7),a=r()*TAU;bolt(c,x+Math.cos(a)*80,y+Math.sin(a)*52,x+Math.cos(a)*150,y+Math.sin(a)*100,Math.floor(now/90)+i,'#ff6bf0',2,now,5);}
+      if(!p&&!LITE&&Math.floor(now/180)%3===0)for(let i=0;i<2;i++){const r=R.rng(Math.floor(now/180)+i*7),a=r()*TAU;bolt(c,x+Math.cos(a)*80,y+Math.sin(a)*52,x+Math.cos(a)*150,y+Math.sin(a)*100,Math.floor(now/90)+i,'#ff6bf0',2,now,5);}
       if(p){c.save();c.translate(x,y);c.rotate(Math.sin(now/1400)*0.04);const s=1+0.03*Math.sin(now/300);c.drawImage(p,-110*s,-110*s,220*s,220*s);c.restore();}
       else{c.save();
         const SG=c.createRadialGradient(x,y,10,x,y,90);SG.addColorStop(0,'#2a0b3e');SG.addColorStop(1,'#0e0620');c.fillStyle=SG;c.beginPath();c.ellipse(x,y,92,60,0,0,TAU);c.fill();
@@ -688,7 +703,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     if(m.k==='a')return alien(c,m,ct,now);
     if(m.k==='e')return diver(c,m,ct,now);
     if(m.k==='h')return hole(c,m,ct,now);
-    const P=R.mPos(m,ct),K=C.KIND[m.k],r=K.r,raging=m.k==='r'&&m.rt&&ct>=m.rt,col=raging?'#ff4040':COL[m.k],rot=m.s*TAU+ct/1000*SPIN[m.k]*(raging?3:1),sh=shapeOf(m);
+    const P=R.mPos(m,ct),K=C.KIND[m.k],kk=m.k==='b'?R.clamp((ct-m.t0)/Math.max(1,m.t1-m.t0),0,1):0,r=K.r*(1+0.15*kk),raging=m.k==='r'&&m.rt&&ct>=m.rt,col=raging?'#ff4040':COL[m.k],rot=m.s*TAU+ct/1000*SPIN[m.k]*(raging?3:1),sh=shapeOf(m);
     const pic=art(m.k);
     if(m.k==='d'&&pic){c.drawImage(pic,P.x-8,P.y-12,16,24);return P;}
     if(m.k==='d'){c.save();c.globalCompositeOperation='lighter';   // an alien's bomb: a red diamond falling
@@ -699,9 +714,13 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     let tr=col;if(!LITE){tr=c.createLinearGradient(Q.x,Q.y,P.x,P.y);tr.addColorStop(0,'rgba(0,0,0,0)');tr.addColorStop(1,col);}
     c.strokeStyle=tr;c.globalAlpha=(raging?0.85:0.5)*(LITE?0.55:1);c.lineWidth=r*(raging?1.3:0.9);c.lineCap='round';c.beginPath();c.moveTo(Q.x+(Q.x-P.x)*(raging?3:1.5),Q.y+(Q.y-P.y)*(raging?3:1.5));c.lineTo(P.x,P.y);c.stroke();c.restore();
     const path=()=>{c.beginPath();sh.forEach(([a,d],i)=>{const x=P.x+Math.cos(a+rot)*r*d,y=P.y+Math.sin(a+rot)*r*d;i?c.lineTo(x,y):c.moveTo(x,y);});c.closePath();};
+    if(m.k==='b'){const p=0.75+0.25*Math.sin(now/(kk>0.8?110:260)),g=c.createRadialGradient(P.x,P.y,r*0.6,P.x,P.y,r*1.9);   // the King: a red glow, stronger as it comes down
+      g.addColorStop(0,`rgba(255,40,70,${((0.12+0.45*kk)*p).toFixed(3)})`);g.addColorStop(1,'rgba(255,0,40,0)');c.save();c.globalCompositeOperation='lighter';c.fillStyle=g;c.beginPath();c.arc(P.x,P.y,r*1.9,0,TAU);c.fill();c.restore();}
     if(pic){   // Codex's picture: turning; a raging one still glows red
       if(raging){const g=c.createRadialGradient(P.x,P.y,0,P.x,P.y,r*1.7);g.addColorStop(0,`rgba(255,60,60,${0.5+0.3*Math.sin(now/60)})`);g.addColorStop(1,'rgba(255,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(P.x,P.y,r*1.7,0,TAU);c.fill();}
-      c.save();c.translate(P.x,P.y);c.rotate(rot);c.drawImage(pic,-r*1.3,-r*1.3,r*2.6,r*2.6);c.restore();c.save();}
+      c.save();c.translate(P.x,P.y);c.rotate(rot);c.drawImage(pic,-r*1.3,-r*1.3,r*2.6,r*2.6);
+      if(m.k==='b'&&kk>0.05){const S=sil('b','#ff1f3a');if(S){c.globalAlpha=0.4*kk;c.drawImage(S,-r*1.3,-r*1.3,r*2.6,r*2.6);c.globalAlpha=1;}}
+      c.restore();c.save();}
     else{
     path();c.fillStyle='#21183f';c.fill();
     // what makes the special ones easy to tell apart (not only by colour)
@@ -819,8 +838,9 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     else if(f.k==='stare'){const tx=Number(f.w)||f.x,ty=R.ringY(tx),k=age/600;if(k<1){const beam=()=>{c.beginPath();c.moveTo(f.x,f.y+10);c.lineTo(tx,ty);c.stroke();};
         c.globalAlpha=1-k;glow(c,beam,'#c86bff',12*(1-k)+2);c.strokeStyle='#ff3d5a';c.lineWidth=4;c.globalAlpha=(1-k);beam();c.globalAlpha=1;}
       effect(c,{...f,x:tx,y:ty,k:'spark'},ct,now);}
-    else if(f.k==='bstop'){const k=age/700;if(k<1){c.globalAlpha=1-k;c.strokeStyle='#3dffb5';c.lineWidth=6;c.beginPath();c.arc(f.x,f.y,40+k*160,0,TAU);c.stroke();c.globalAlpha=1;}
-      if(age<1200)text(c,'打断了！',f.x,f.y-110-age/30,{size:28,color:'#3dffb5',alpha:1-age/1200});}
+    else if(f.k==='bstop'){const k=age/700;spr('fx-blast',50,300,750);spr('fx-ring',40,320,650,{col:'#3dffb5'});
+      if(k<1){c.globalAlpha=1-k;c.strokeStyle='#3dffb5';c.lineWidth=8*(1-k)+2;c.beginPath();c.arc(f.x,f.y,40+k*220,0,TAU);c.stroke();c.globalAlpha=1;}
+      if(age<1400)text(c,'打断了！',f.x,f.y-110-age/30,{size:38,color:'#3dffb5',alpha:1-age/1400});}
     else if(f.k==='gulp'){const k=age/500;if(k<1){c.globalAlpha=1-k;c.strokeStyle='#7fe8ff';c.lineWidth=4;for(let i=0;i<3;i++){c.beginPath();c.arc(f.x,f.y,60*(1-k)+i*14,now/150+i,now/150+i+2.4);c.stroke();}c.globalAlpha=1;}
       if(age<900)text(c,'吞掉子弹！',f.x,f.y-60-age/30,{size:20,color:'#7fe8ff',alpha:1-age/900});}
     else if(f.k==='minirift'){const k=age/600;if(k<1){c.globalAlpha=(1-k)*0.8;c.strokeStyle=f.w==='m'?'#4dd2ff':'#e3c2ff';c.lineWidth=4;c.beginPath();c.arc(f.x,f.y,10+k*70,0,TAU);c.stroke();c.globalAlpha=1;}
@@ -870,9 +890,10 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       if(f.k==='ring'&&age<450)shake=Math.max(shake,(1-age/450)*(Number(f.w)>=20?12:Number(f.w)>=10?7:4));
       if(f.k==='boom'&&age<700&&(f.w==='b'||f.w==='l'))shake=Math.max(shake,(1-age/700)*(f.w==='b'?16:6));
       if(f.k==='blast'&&age<600)shake=Math.max(shake,(1-age/600)*9);
-      if(f.k==='riftopen'&&age<700)shake=Math.max(shake,(1-age/700)*6);}
-    // the giant rift (2026-12-08, pressure): the whole picture trembles as it opens, hard in the last 3 s
-    const RS=riftPressure(V.ms,V.ct),RB=RS&&V.ms.find(m=>m.k==='b'&&m.bv==='rift'&&m.hp>0),RP=RB&&R.ePos(RB,V.ct);
+      if(f.k==='riftopen'&&age<700)shake=Math.max(shake,(1-age/700)*6);
+      if(f.k==='bstop'&&age<400)shake=Math.max(shake,(1-age/400)*4);}
+    // a boss's danger moment (bossPressure): the edges darken, a red warning line; the rift also pulls in star dust
+    const RS=bossPressure(V.ms,V.ct,V.ps.filter(p=>!p.away).length),RP=RS&&RS.bv==='rift'?RS:null;
     const draw=sx=>{
       ctx.setTransform(scale,0,0,scale,ox*dpr+sx.x*scale,oy*dpr+sx.y*scale);
       ctx.drawImage(bg,0,0,W,H);
@@ -915,10 +936,19 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
       ctx.restore();
     };
     draw(shake?{x:Math.sin(now/23)*shake,y:Math.cos(now/29)*shake}:{x:0,y:0});
-    // the giant rift darkens everything around it as it opens; in the last 3 s a red light pulses on the base and the turrets
-    if(RS&&RP){ctx.setTransform(scale,0,0,scale,ox*dpr,oy*dpr);
-      const D=ctx.createRadialGradient(RP.x,RP.y,180,RP.x,RP.y,1150);D.addColorStop(0,'rgba(8,2,24,0)');D.addColorStop(1,`rgba(8,2,24,${(0.12+0.5*RS.o).toFixed(3)})`);
+    // a boss's danger moment darkens everything around it; when hot a red light pulses on the base and the turrets
+    if(RS){ctx.setTransform(scale,0,0,scale,ox*dpr,oy*dpr);
+      const D=ctx.createRadialGradient(RS.x,RS.y,180,RS.x,RS.y,1150);D.addColorStop(0,'rgba(8,2,24,0)');D.addColorStop(1,`rgba(8,2,24,${RS.dark.toFixed(3)})`);
       ctx.fillStyle=D;ctx.fillRect(-60,-60,W+120,H+120);
+      // the red warning line to where it will hit, and a target on the ring there
+      if(RS.tx!=null&&RS.la>0){const a=RS.la*(0.6+0.4*Math.sin(now/(RS.hot?70:170))),dx=RS.tx-RS.x,dy=RS.ty-RS.y,L=Math.hypot(dx,dy)||1,s0=Math.min(RS.r0||0,L*0.5),
+          x0=RS.x+dx/L*s0,y0=RS.y+dy/L*s0,tx=RS.tx,ty=RS.ty,rr=24+6*Math.sin(now/120);
+        ctx.save();ctx.lineCap='round';ctx.strokeStyle='#ff2a48';
+        ctx.globalAlpha=a*0.9;ctx.lineWidth=3+4*RS.heat;ctx.setLineDash([16,11]);ctx.lineDashOffset=-now/18;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
+        ctx.globalAlpha=a;ctx.lineWidth=3.5;ctx.beginPath();ctx.ellipse(tx,ty,rr*1.7,rr*0.62,0,0,TAU);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(tx-rr*2.6,ty);ctx.lineTo(tx-rr*1.2,ty);ctx.moveTo(tx+rr*1.2,ty);ctx.lineTo(tx+rr*2.6,ty);ctx.stroke();
+        const G=ctx.createRadialGradient(tx,ty,0,tx,ty,rr*2);G.addColorStop(0,`rgba(255,60,90,${(0.35*a).toFixed(3)})`);G.addColorStop(1,'rgba(255,0,40,0)');ctx.fillStyle=G;ctx.globalAlpha=1;ctx.globalCompositeOperation='lighter';
+        ctx.beginPath();ctx.ellipse(tx,ty,rr*2.4,rr,0,0,TAU);ctx.fill();ctx.restore();}
       if(RS.hot){const p=0.6+0.4*Math.sin(now/(140-60*RS.heat)),G=ctx.createLinearGradient(0,H,0,H-300);G.addColorStop(0,`rgba(255,30,70,${(0.12+0.22*RS.heat)*p})`);G.addColorStop(1,'rgba(255,30,70,0)');
         ctx.fillStyle=G;ctx.fillRect(-60,H-300,W+120,360);
         const E=ctx.createRadialGradient(W/2,H/2,H*0.45,W/2,H/2,W*0.75);E.addColorStop(0,'rgba(255,0,50,0)');E.addColorStop(1,`rgba(255,0,50,${(0.12+0.25*RS.heat)*p})`);ctx.fillStyle=E;ctx.fillRect(-60,-60,W+120,H+120);}}
@@ -941,5 +971,5 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     turret(c,{x:0,y:0},col,a,false,false,now,fired,1);
     c.restore();
   }
-  root.RescueStage={render,viewport,preview,governor,COL,SKILL,riftPressure};
+  root.RescueStage={render,viewport,preview,governor,COL,SKILL,bossPressure};
 })(globalThis);

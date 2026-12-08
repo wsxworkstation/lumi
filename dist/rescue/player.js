@@ -154,7 +154,7 @@
     if(ph==='lobby'){closeAsk();myShots=[];}
   }
   /* What happened that this student should hear about. */
-  let lastFx=-1,waveAt=-1e9,tingAt=0,fishAt=-1e9,diveAt=-1e9;const sparks=[];
+  let lastFx=-1,waveAt=-1e9,bossAt=-1e9,tingAt=0,fishAt=-1e9,diveAt=-1e9;const sparks=[];
   const WAVE_NOTE={1:'第 1 波：陨石来袭！',2:'第 2 波：飞碟、黑洞陨石、太空蛇来袭！',3:'第 3 波：外星舰队、护盾机、幽灵陨石来袭！'};
   function events(s){
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
@@ -192,9 +192,10 @@
       else if(f.k==='steal'){if(mineFx&&Number(f.w)>0){R.sfx.steal();note('被偷走 '+f.w+' 发子弹！','bad');buzz(150);}}
       else if(f.k==='ting'&&mineFx){if(now()-tingAt>150){tingAt=now();R.sfx.ting();}}
       else if(f.k==='warn'){note('⚠ '+(S.bv==='?'?'神秘 Boss':bossName())+'正在接近！','bad');R.sfx.warn();buzz(300);}
-      else if(f.k==='king'){note(bossName()+'出现！全员集中火力！','bad');R.sfx.king();}
+      else if(f.k==='king'){bossAt=now();const bv=(s.m||[]).find(m=>m.k==='b')?.bv||s.bv;if(!$('#ask').classList.contains('hidden'))note((C.BV[bv]||C.BV.king).n+'：'+(BOSS_CARD[bv]||BOSS_CARD.king)[1],'bad');   // (with the card closed the big boss card says it)
+        R.sfx.king();}
       else if(f.k==='charge'){R.sfx.warn();note('母舰在充能！一起打它就能打断','bad');buzz(80);}
-      else if(f.k==='bstop'){R.sfx.riftok();note('打断了！','gold');}
+      else if(f.k==='bstop'){R.sfx.riftok();R.sfx.big();note('打断了！','gold');}
       else if(f.k==='stare'){R.sfx.zap();buzz(120);}
       else if(f.k==='gulp'){if(f.by===myId()||Math.random()<0.3)R.sfx.warp();}
       else if(f.k==='spit'){R.sfx.riftopen();note('太空鲸把子弹吐成陨石了！','bad');}
@@ -418,6 +419,10 @@
 
   /* The wave bar (1 · 2 · 3 · King) and the big words in the middle: WAVE N when a wave starts, a countdown in the calm
      seconds before the next one (the same as the big screen, from the game clock). */
+  // (2026-12-09) when a boss appears: a card in the middle for 3 s with its picture, name and its one rule
+  const BOSS_CARD={king:['b','在它撞到基地前打碎它！'],rift:['rift-tear-2','越撕越开，张到最大就爆发！一直打它'],mother:['boss-mother','它充能时全班一起打，打断大炮！'],
+    eye:['boss-eye-open','睁眼才打得到！闭眼时打旁边的能量球'],snake:['boss-snake-head','只打头！身体会挡子弹'],whale:['boss-whale','张嘴时别打，子弹会被吞掉！']};
+  const bossCard=bv=>{const [pic,rule]=BOSS_CARD[bv]||BOSS_CARD.king;return `<img class="bimg" src="img/${pic}.png" alt="" onerror="this.remove()"><b class="in boss">${(R.C.BV[bv]||R.C.BV.king).n}</b><span>${rule}</span>`;};
   const WAVE_BIG={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞、太空蛇、冰冻、闪电、时空裂缝！'],3:['WAVE 3','外星舰队、护盾机、幽灵陨石来袭！']};
   function waveBar(){
     const t=gameNow(),B=R.waveBounds(S.len),wi=R.waveInfo(t,S.len),segs=$('#hWaves').children;
@@ -427,6 +432,7 @@
     if(S.ph==='play'&&S.st==='main'&&$('#ask').classList.contains('hidden')){
       if(wi.calm){const n=Math.ceil(wi.left/1000),nx=wi.wave+1;big=`<small>${nx<=3?'下一波':'最后'}</small><b>${nx<=3?'WAVE '+nx:'陨石王'}</b><em>${n}</em>`;}
       else if(now()-waveAt<2600&&WAVE_BIG[S.wv]){const [a,b]=WAVE_BIG[S.wv];big=`<b class="in">${a}</b><span>${b}</span>`;}}
+    else if(S.ph==='play'&&S.st==='boss'&&now()-bossAt<2800&&$('#ask').classList.contains('hidden'))big=bossCard(S.m.find(m=>m.k==='b')?.bv||S.bv);
     const el=$('#waveBig');if(el.dataset.h!==big){el.dataset.h=big;el.innerHTML=big;el.classList.toggle('hidden',!big);el.classList.toggle('calm',big.includes('<em>'));}
   }
 
@@ -489,8 +495,8 @@
     window.RescueStage.render(ctx,GW(),GH(),dpr,{ct:t,hull:S.hull,st:S.st,ms:S.m,bs:S.b.filter(b=>b.by!==myId()),ps:order(),fx:S.fx.concat(sparks)},t0,
       {padR:SIDE,me:myId(),aim:aim?aim.a:null,mine:myShots,lk:S.lk,lite:GOV.lite(S.p.length)});
     if(GOV.track(now()-t0,t0))resize();
-    // the giant rift: the hum (quieter on the phone) and the heartbeat in its last 3 s
-    {const RS=S.ph==='play'?window.RescueStage.riftPressure(S.m,t):null;RA?.riftHum?.(RS?RS.o:0,RS?RS.heat:0,true);
+    // a boss's danger moment: the hum (quieter on the phone) and the heartbeat
+    {const RS=S.ph==='play'?window.RescueStage.bossPressure(S.m,t,S.p.filter(p=>!p.away).length):null;RA?.riftHum?.(RS?RS.hum:0,RS?RS.heat:0,true);
       if(RS&&RS.hot&&t0-beatAt>620-360*RS.heat){beatAt=t0;R.sfx.beat();}}
   }
   let beatAt=0;

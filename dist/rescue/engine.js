@@ -240,6 +240,8 @@
   function vPos(m,t){const k=clamp((t-m.t0)/Math.max(1,m.t1-m.t0),0,1),e=t-m.t0,sh=k*k*5;return {x:m.x0+Math.sin(e/37)*sh,y:m.y0+Math.cos(e/53)*sh,k};}
   /* The bosses: where each one is (the same on the phones: from its start, its health and the jump time jt). */
   const bossCyc=()=>C.BV.eye.OPEN+C.BV.eye.SHUT;
+  // (2026-12-09) where the eye stares in cycle i: worked out from its seed, so the phones can draw the red warning line ahead of time
+  const eyeTarget=(m,i)=>{const v=Math.sin((i+1)*12.9898+(m.s||0)*78.233)*43758.5453;return Math.round(150+900*(v-Math.floor(v)));};
   function riftSpot(m,q){return {x:Math.round(260+hash(m.s,q*3+1)*680),y:Math.round(140+hash(m.s,q*3+2)*130)};}
   const rOf=m=>m.k==='b'?(C.BV[m.bv]?.R||C.KIND.b.r):m.k==='v'&&m.vs?C.BV.rift.MINI[m.vs==='s'?'S':'M'].R:C.KIND[m.k].r;
   // the serpent king: where its head was at time t (its body follows the same way, LAG ms behind each)
@@ -527,7 +529,7 @@
         const c=bossCyc(),i=Math.floor(e/c),ph=e-i*c;
         // it just shut: was it hit enough while open?
         if(e>=1500&&ph>=V.OPEN&&(m.di??-1)<i){m.di=i;const got=m.og&&m.og[0]===i?m.og[1]:0;
-          if(got<need(V.NEED)){const tx=Math.round(150+rnd()*900);hurt(V.DMG,tx);fx('stare',P.x,P.y,'',String(tx));}else fx('bstop',P.x,P.y);
+          if(got<need(V.NEED)){const tx=eyeTarget(m,i);hurt(V.DMG,tx);fx('stare',P.x,P.y,'',String(tx));}else fx('bstop',P.x,P.y);
           const O=V.ORB,hp=clamp(Math.round(crew()*O.HP),2,6);
           for(let j=0;j<O.N+(crew()>=8?1:0);j++){const side=j%2?1:-1,ox=clamp(P.x+side*(150+Math.floor(j/2)*80),70,1130),oy=clamp(P.y+30+(rnd()-0.5)*60,110,330);
             const c=spawn('c',{x:ox,y:oy},ox);Object.assign(c,{x1:ox,y1:oy,t1:Math.round(t+O.T+j*400),hp,max:hp,tx:Math.round(150+rnd()*900)});}}
@@ -915,7 +917,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,frz,frozen,vPos,mPos,snakeAt,snakeBody,whaleAt,jPos,rOf,uState,aPos,ePos,qPos,tPos,shieldOf,ghostSeen,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,bundleMs,resultTable,
+  const api={C,W,H,RING,ringY,waveBounds,waveInfo,clamp,rng,pickRoom,frz,frozen,vPos,mPos,snakeAt,snakeBody,whaleAt,jPos,rOf,eyeTarget,bossCyc,uState,aPos,ePos,qPos,tPos,shieldOf,ghostSeen,fireAt,bPos,offScreen,turretAt,muzzle,aimLimit,shape,lead,botValue,createGame,unpack,snapGaps,bundleMs,resultTable,
     makeShots,homeCurve,touch,beam,lenMs,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

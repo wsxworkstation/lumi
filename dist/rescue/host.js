@@ -244,12 +244,16 @@
   addEventListener('resize',resize);resize();
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
   const setHtml=(el,h)=>{if(el.innerHTML!==h)el.innerHTML=h;};
-  let lastFx=0,lastCount=-1,lastTick=0,lastBullet=0,laserAt=0,waveAt=-1e9,fleetAt=-1e9,newAt=-1e9,newTxt='';
+  let lastFx=0,lastCount=-1,lastTick=0,lastBullet=0,laserAt=0,waveAt=-1e9,bossAt=-1e9,fleetAt=-1e9,newAt=-1e9,newTxt='';
   // the new enemies say what to do on the big screen when they come
   function newEnemy(f,g){const who=g.players.get(f.by);
     newTxt=f.k==='rift'?'<b>时空裂缝</b> 10 秒内打碎它，不然怪陨石会冲出来！':f.k==='snake'?'<b>太空蛇</b> 一节一节打掉它！':f.k==='shield'?'<b>护盾机</b> 先打护盾机，陨石才打得动！':'<b>偷弹飞碟</b> 锁定 '+esc(who?who.name:'同学')+'，快帮忙打它！';newAt=performance.now();}
   const SND={ring:'ring',gold:'gold',warn:'warn',king:'king',wave:'wave',ufo:'ufo',fleet:'fleet',laser:'zap',blast:'blast',rage:'rage',orb:'orb',skill:'power',nova:'cannon',aliens:'fleet',warp:'warp',snake:'snake',shield:'shield',thief:'thief',steal:'steal',ice:'ice',chain:'chain',shock:'shock',rift:'rift',riftopen:'riftopen',riftok:'riftok',minirift:'rift',minipop:'warp',stare:'zap',bstop:'riftok',bjump:'warp',charge:'warn',minis:'ufo',tail:'snake',spout:'gold',gulp:'warp',spit:'riftopen',fish:'warp',dive:'thief'};
   // what each wave brings (the big words in the middle when it starts)
+  // (2026-12-09) when a boss appears: a card in the middle for 3 s with its picture, name and its one rule
+  const BOSS_CARD={king:['b','在它撞到基地前打碎它！'],rift:['rift-tear-2','越撕越开，张到最大就爆发！一直打它'],mother:['boss-mother','它充能时全班一起打，打断大炮！'],
+    eye:['boss-eye-open','睁眼才打得到！闭眼时打旁边的能量球'],snake:['boss-snake-head','只打头！身体会挡子弹'],whale:['boss-whale','张嘴时别打，子弹会被吞掉！']};
+  const bossCard=bv=>{const [pic,rule]=BOSS_CARD[bv]||BOSS_CARD.king;return `<img class="bimg" src="img/${pic}.png" alt="" onerror="this.remove()"><b class="in boss">${(R.C.BV[bv]||R.C.BV.king).n}</b><span>${rule}</span>`;};
   const WAVE_TXT={1:['WAVE 1','陨石来袭！'],2:['WAVE 2','飞碟、黑洞、太空蛇、冰冻、闪电、时空裂缝！'],3:['WAVE 3','外星舰队、护盾机、幽灵陨石来袭！']};
   /* The wave bar (1 · 2 · 3 · King, each filling up) and the big words: WAVE N when a wave starts, a countdown in the calm
      seconds before the next one. Shared look with the phones (they draw the same from the game clock). */
@@ -261,6 +265,7 @@
     if(ph==='play'&&g.stage==='main'){
       if(wi.calm){const n=Math.ceil(wi.left/1000),nx=wi.wave+1;big=`<small>${nx<=3?'下一波':'最后'}</small><b>${nx<=3?'WAVE '+nx:'陨石王'}</b><em>${n}</em>`;}
       else if(now()-waveAt<2600&&WAVE_TXT[g.wave]){const [a,b]=WAVE_TXT[g.wave];big=`<b class="in">${a}</b><span>${b}</span>`;}}
+    else if(ph==='play'&&g.stage==='boss'&&now()-bossAt<2800)big=bossCard(g.bv);
     const el=$('#waveBig');if(el.dataset.h!==big){el.dataset.h=big;el.innerHTML=big;el.classList.toggle('hidden',!big);el.classList.toggle('calm',big.includes('<em>'));}
   }
   const now=()=>performance.now();let beatAt=0;
@@ -272,11 +277,11 @@
     window.RescueStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,
       {ct:g.ct,hull:g.hull,st:g.stage,ms:g.ms,bs:g.bs,ps:[...g.players.values()].sort((a,b)=>a.seq-b.seq),fx:g.fx},now,{top:64,lite:GOV.lite(g.players.size)});
     const took=performance.now()-now;skipNext=took>16;if(GOV.track(took,now))resize();
-    // the giant rift: a hum that grows as it opens, a heartbeat in its last 3 s (faster and faster)
-    {const RS=g.ph==='play'?window.RescueStage.riftPressure(g.ms,g.ct):null;RA?.riftHum?.(RS?RS.o:0,RS?RS.heat:0,false);
+    // a boss's danger moment (RescueStage.bossPressure): a low hum, a heartbeat when it is about to hit (faster and faster)
+    {const RS=g.ph==='play'?window.RescueStage.bossPressure(g.ms,g.ct,[...g.players.values()].filter(p=>p.bot||!p.away).length):null;RA?.riftHum?.(RS?RS.hum:0,RS?RS.heat:0,false);
       if(RS&&RS.hot&&now-beatAt>620-360*RS.heat){beatAt=now;R.sfx.beat();}}
     // sounds: bursts and the ring being hit; lasers (at most a few a second, the class shoots a lot)
-    for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;if(f.k==='fleet')fleetAt=now;if(f.k==='snake'||f.k==='shield'||f.k==='thief'||f.k==='rift')newEnemy(f,g);
+    for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;if(f.k==='wave')waveAt=now;if(f.k==='fleet')fleetAt=now;if(f.k==='snake'||f.k==='shield'||f.k==='thief'||f.k==='rift')newEnemy(f,g);if(f.k==='king')bossAt=now;if(f.k==='bstop')R.sfx.big();
       if(SND[f.k])R.sfx[SND[f.k]]();else if(f.k==='boom')R.sfx[f.w==='b'||f.w==='l'?'big':'boom']();else if(f.k==='hit'&&Math.random()<0.5)R.sfx.hit();}
     for(const b of g.bs)if(b.id>lastBullet){lastBullet=b.id;if(now-laserAt>(b.lz?380:230)){laserAt=now;R.sfx[b.lz?'beam':'laser']();}}
     // music: the same song gets faster and fuller in waves 2 and 3; the Meteor King has its own

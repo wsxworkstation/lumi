@@ -192,6 +192,10 @@ button:disabled{cursor:default;opacity:.45}
 .wave-big em{display:block;font:900 110px/1 var(--read);font-style:normal;color:var(--yel);text-shadow:0 0 24px rgba(255,210,63,.8),0 6px 0 #9a5b00;animation:tick .9s ease-out}
 @keyframes tick{from{transform:scale(1.4);opacity:.4}}
 .wave-big.calm b{font-size:52px}
+/* the boss card (2026-12-09): its picture, name and one rule */
+.wave-big .bimg{display:block;margin:0 auto 6px;height:140px;max-width:440px;object-fit:contain;filter:drop-shadow(0 0 22px rgba(255,61,120,.55));animation:waveIn .6s cubic-bezier(.2,1.4,.4,1)}
+.wave-big b.boss{font-size:76px;text-shadow:0 0 24px rgba(255,61,120,.9),0 6px 0 #6a1040}
+#game .wave-big .bimg{height:62px;max-width:200px;margin-bottom:2px}#game .wave-big b.boss{font-size:36px}
 #game .wave-big{left:calc(50% - 59px)}#game .wave-big b{font-size:50px}#game .wave-big span{font-size:15px;padding:4px 12px}#game .wave-big em{font-size:62px}#game .wave-big.calm b{font-size:30px}#game .wave-big small{font-size:12px}
 /* the student entrance: Codex's cover picture */
 .cover-art{width:100%;height:min(30vh,230px);margin:0 0 6px;border-radius:18px;background:#24357a url('./img/cover.webp') center/cover no-repeat;box-shadow:0 12px 30px rgba(10,14,50,.45)}

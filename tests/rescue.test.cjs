@@ -559,3 +559,14 @@ test('giant rift small and medium rifts (2026-12-08): small ones open and let ou
   assert.ok(shootAt(g,'s0',mid));run(g,1500);assert.ok(!g.ms.includes(mid),'broken');
   assert.equal(g.players.get('s1').ammo,M.M.AMMO,'everyone got bullets');assert.ok(g.fx.some(f=>f.k==='riftok'&&f.w===String(M.M.AMMO)));
 });
+
+test('black hole eye (2026-12-09): it stares where the red warning line points (eyeTarget, known to the phones ahead of time)', () => {
+  const g=game(21);for(let i=0;i<6;i++)g.join('s'+i,'S'+i);g.bossPick='eye';g.test=true;g.start();run(g,C.COUNT+C.TEST.IN+200);
+  for(const p of g.players.values())p.bot=false;
+  assert.ok(g.boss&&g.boss.bv==='eye');g.boss.hp=g.boss.max=999;g.ms=[g.boss];
+  const c=R.bossCyc(),i=Math.floor((g.ct-g.boss.t0)/c)+1;run(g,(i+1)*c-(g.ct-g.boss.t0)+200);
+  const st=g.fx.filter(f=>f.k==='stare');assert.ok(st.length,'it stared');
+  const S=R.unpack(JSON.parse(JSON.stringify(g.snapshot()))),B=S.m.find(m=>m.k==='b');
+  assert.ok(st.some(f=>f.w===String(R.eyeTarget(B,Math.floor((f.at-g.boss.t0)/c)))),'at the spot the phones work out');
+  const t=R.eyeTarget(B,3);assert.ok(t>=150&&t<=1050);assert.equal(t,R.eyeTarget(g.boss,3));
+});
