@@ -81,7 +81,7 @@
   async function useQuestions(list,label){
     game.setQuestions(list);
     pack=await Promise.all(list.map(async q=>({type:q.type,text:q.text,options:q.options||[],img:q.image?await shrink(q.image):''})));
-    setQMsg(`✓ ${esc(label)}：${list.length} 题${list.some(q=>q.image)?'（有图片）':''}${list.length<8?'<br>题目少的话会重复得比较快，建议 10 题以上。':''}`);
+    setQMsg(`✓ ${esc(label)}：${list.length} 题${(n=>n?`（${n} 题有图片）`:'')(list.filter(q=>q.image).length)}${list.length<8?'<br>题目少的话会重复得比较快，建议 10 题以上。':''}`);
     drawPlayers();
   }
   $('#demo').onclick=()=>useQuestions(DEMO,'示范题目');

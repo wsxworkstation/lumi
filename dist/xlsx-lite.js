@@ -59,17 +59,23 @@
   }
   /* Pictures in a sheet, each with the 0-based row and column it sits on:
      floating pictures (drawings), WPS in-cell pictures (=DISPIMG) and Excel in-cell pictures (rich values). */
+  // A picture linked to the web (not stored in the file) keeps its address.
   const relsOf=async(get,path)=>{const dir=path.slice(0,path.lastIndexOf('/')),xml=await get(`${dir}/_rels/${path.slice(dir.length+1)}.rels`),out={};
-    for(const m of xml.matchAll(/<Relationship\b([^>]*?)\/?>/g)){const a=attrs(m[1]);out[a.Id]=normalizePath(dir,a.Target);}return out;};
-  const mime=p=>({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',bmp:'image/bmp'})[p.split('.').pop().toLowerCase()]||'';
-  async function media(zip,path){const f=zip.file(path),type=mime(path);if(!f||!type)return null;return {type,base64:await f.async('base64')};}
+    for(const m of xml.matchAll(/<Relationship\b([^>]*?)\/?>/g)){const a=attrs(m[1]);out[a.Id]=/^https?:\/\//i.test(a.Target)?a.Target:normalizePath(dir,a.Target);}return out;};
+  const mime=p=>({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',jfif:'image/jpeg',gif:'image/gif',webp:'image/webp',bmp:'image/bmp',svg:'image/svg+xml'})[p.split(/[?#]/)[0].split('.').pop().toLowerCase()]||'';
+  /* {type,base64}, {url} for a web link, or {bad:'emf'} for a picture a web page cannot show (EMF, WMF, TIFF…). */
+  async function media(zip,path){
+    if(/^https?:\/\//i.test(path))return {url:path};
+    const f=zip.file(path);if(!f)return null;const type=mime(path);
+    return type?{type,base64:await f.async('base64')}:{bad:path.split('.').pop().toLowerCase()};
+  }
   async function sheetImages(zip,get,sheetPath,sheetXml){
     const out=[],rels=await relsOf(get,sheetPath);
     for(const m of sheetXml.matchAll(/<(?:\w+:)?drawing\b[^>]*r:id="([^"]+)"/g)){
       const drawPath=rels[m[1]];if(!drawPath)continue;
       const xml=await get(drawPath),drels=await relsOf(get,drawPath);
       for(const anchor of xml.matchAll(/<(?:\w+:)?(?:twoCellAnchor|oneCellAnchor)\b[\s\S]*?<\/(?:\w+:)?(?:twoCellAnchor|oneCellAnchor)>/g)){
-        const from=anchor[0].match(/<(?:\w+:)?from>[\s\S]*?<(?:\w+:)?col>(\d+)<\/(?:\w+:)?col>[\s\S]*?<(?:\w+:)?row>(\d+)<\/(?:\w+:)?row>/),embed=anchor[0].match(/r:embed="([^"]+)"/);
+        const from=anchor[0].match(/<(?:\w+:)?from>[\s\S]*?<(?:\w+:)?col>(\d+)<\/(?:\w+:)?col>[\s\S]*?<(?:\w+:)?row>(\d+)<\/(?:\w+:)?row>/),embed=anchor[0].match(/r:embed="([^"]+)"/)||anchor[0].match(/r:link="([^"]+)"/);
         if(!from||!embed||!drels[embed[1]])continue;
         const img=await media(zip,drels[embed[1]]);if(img)out.push({row:Number(from[2]),col:Number(from[1]),...img});
       }

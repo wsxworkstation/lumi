@@ -347,6 +347,7 @@ html[data-theme=dark] .hw-sum-hint{color:#9da5b3}
 html[data-theme=dark] .quiz-preview li{border:1px solid #2d2f32;background:#222222}
 html[data-theme=dark] .quiz-q{color:#bac6da}
 html[data-theme=dark] .quiz-q small{color:#9ba5b7}
+html[data-theme=dark] .quiz-bad-pic{background:#1b1414;color:#f88574}
 html[data-theme=dark] .quiz-opt{background:#131415;color:#a1adc1}
 html[data-theme=dark] .quiz-opt.right{background:#131715;color:#81bd9f}
 html[data-theme=dark] .quiz-bar{border:1px solid #2d313c;background:#131418;color:#a2b6dc}

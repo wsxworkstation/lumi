@@ -382,11 +382,19 @@
       const url=canvas.toDataURL('image/jpeg',0.82);return {type:'image/jpeg',base64:url.split(',')[1]};
     }catch{return img;}
   }
+  /* A picture that will not load (a link to a web page, a private Drive file…) is marked in red instead of a broken icon. */
+  function quizBrokenPics(box){
+    box.querySelectorAll('.quiz-preview img').forEach(img=>{
+      const bad=()=>{const p=document.createElement('p');p.className='quiz-bad-pic';
+        p.textContent=t('这张图打不开，学生也看不到。Image Link 要放图片本身的网址（右键图片 →「复制图片地址」），或直接把图贴在这一行。','This picture does not load, so students will not see it. Use the address of the picture itself, or paste the picture on this row.');img.replaceWith(p);};
+      img.addEventListener('error',bad);if(img.complete&&!img.naturalWidth&&img.src)bad();
+    });
+  }
   function quizPreview(r){
     const list=items=>items.map(x=>`<p>${esc(x)}</p>`).join('');
     return `${r.errors.length?`<div class="import-message error-list"><strong>${t(`有 ${r.errors.length} 个问题要改`,`${r.errors.length} problems to fix`)}</strong>${list(r.errors)}</div>`:''}${r.warnings.length?`<div class="import-message ok-list">${list(r.warnings)}</div>`:''}
-      ${r.questions.length?`<p class="help">${t(`共 ${r.questions.length} 题。绿色是正确答案。`,`${r.questions.length} questions. Green marks the correct answer.`)}</p>`:''}
-      <ol class="quiz-preview">${r.questions.map(q=>`<li><div class="quiz-q">${esc(q.text)}<small>${({mc:t('选择题','Multiple choice'),multi:t('多选（全选对才算对）','Multi-select'),fill:t('填空','Fill in')})[q.type]}</small></div>${q.image?`<img src="${esc(imgSrc(q.image))}" alt="" loading="lazy">`:''}${q.type==='fill'?`<p class="quiz-opt right">${t('答案','Answer')}：${esc(q.accept.join(' / '))}</p>`:q.options.map((o,i)=>`<p class="quiz-opt ${q.answer.includes(i+1)?'right':''}">${q.answer.includes(i+1)?'✓ ':''}${esc(o)}</p>`).join('')}</li>`).join('')}</ol>`;
+      ${r.questions.length?`<p class="help">${(n=>t(`共 ${r.questions.length} 题${n?`，${n} 题有图片`:''}。绿色是正确答案。`,`${r.questions.length} questions${n?`, ${n} with a picture`:''}. Green marks the correct answer.`))(r.questions.filter(q=>q.image).length)}</p>`:''}
+      <ol class="quiz-preview">${r.questions.map(q=>`<li><div class="quiz-q">${esc(q.text)}<small>${({mc:t('选择题','Multiple choice'),multi:t('多选（全选对才算对）','Multi-select'),fill:t('填空','Fill in')})[q.type]}</small></div>${q.image?`<img src="${esc(imgSrc(q.image))}" alt="">`:''}${q.type==='fill'?`<p class="quiz-opt right">${t('答案','Answer')}：${esc(q.accept.join(' / '))}</p>`:q.options.map((o,i)=>`<p class="quiz-opt ${q.answer.includes(i+1)?'right':''}">${q.answer.includes(i+1)?'✓ ':''}${esc(o)}</p>`).join('')}</li>`).join('')}</ol>`;
   }
   function quizUpload(){
     const a=selectedActivity();if(!a||a.kind!=='homework')return;
@@ -402,7 +410,7 @@
         const r=LumiQuiz.parse(await ExcelWorkbook.read(file));
         for(const q of r.questions)if(q.image)q.image=await shrinkImage(q.image);
         const can=!r.errors.length&&r.questions.length;
-        out.innerHTML=quizPreview(r)+(!can?'':window.StudyCloud?`<div class="quiz-next">${button(a.quiz?t('重新发布（换成这份题目）','Publish again with these questions'):t('发布给学生','Publish to students'),'quiz-publish','primary','type="button"','upload')}<label class="quiz-run-check"><input type="checkbox" id="quiz-run" ${a.quiz?.run===false?'':'checked'}> ${t('学生也可以用「霓虹冲刺」跑酷来做','Students may also do it as the Neon Dash running game')}</label><p class="help">${t('学生选年级、点自己的名字就能做。全部答对才算交，会自动帮你记「已交」。','Students pick their level and name. Finishing with all answers right marks the homework submitted.')}</p></div>`:`<p class="help quiz-next">${t('要登录云端才能发布给学生。','Sign in to the cloud to publish to students.')}</p>`);
+        out.innerHTML=quizPreview(r)+(!can?'':window.StudyCloud?`<div class="quiz-next">${button(a.quiz?t('重新发布（换成这份题目）','Publish again with these questions'):t('发布给学生','Publish to students'),'quiz-publish','primary','type="button"','upload')}<label class="quiz-run-check"><input type="checkbox" id="quiz-run" ${a.quiz?.run===false?'':'checked'}> ${t('学生也可以用「霓虹冲刺」跑酷来做','Students may also do it as the Neon Dash running game')}</label><p class="help">${t('学生选年级、点自己的名字就能做。全部答对才算交，会自动帮你记「已交」。','Students pick their level and name. Finishing with all answers right marks the homework submitted.')}</p></div>`:`<p class="help quiz-next">${t('要登录云端才能发布给学生。','Sign in to the cloud to publish to students.')}</p>`);quizBrokenPics(out);
         modal.querySelector('[data-action=quiz-publish]')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();publishQuiz(a,r.questions,e.currentTarget,modal.querySelector('#quiz-run')?.checked!==false);});
       }catch(e){out.innerHTML=`<div class="import-message error-list"><strong>${t('读不到这个文件','Could not read this file')}</strong><p>${esc(e.message)}</p></div>`;}
       input.value='';

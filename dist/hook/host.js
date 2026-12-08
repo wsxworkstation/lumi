@@ -133,7 +133,7 @@
   async function useQuestions(r,list,label){
     r.game.setQuestions(list);
     r.pack=await Promise.all(list.map(async q=>({type:q.type,text:q.text,options:q.options||[],img:q.image?await shrink(q.image):''})));
-    setQMsg(r,`✓ ${esc(label)}：${list.length} 题${list.some(q=>q.image)?'（有图片）':''}`);
+    setQMsg(r,`✓ ${esc(label)}：${list.length} 题${(n=>n?`（${n} 题有图片）`:'')(list.filter(q=>q.image).length)}`);
     if(r===cur)drawPlayers();
   }
   $('#demo').onclick=()=>useQuestions(cur,DEMO,'示范题目');
