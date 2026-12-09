@@ -28,7 +28,10 @@
     for(let i=0;i<C.AV.TOP;i++)for(const f of 'ab')ART_FILES[`top-${g}-${i}-${f}`]=`av/top-${g}-${i}-${f}.png`;
     for(let i=0;i<C.AV.BOTTOM;i++)for(const f of 'ab')ART_FILES[`bottom-${g}-${i}-${f}`]=`av/bottom-${g}-${i}-${f}.png`;}
   for(let i=0;i<3;i++)ART_FILES['acc-'+i]=`av/acc-${i}.png`;
-  for(const k of ['cop-a','cop-b','cop-stun'])ART_FILES[k]=`av/${k}.png`;
+  for(const k of ['cop-a','cop-b','cop-stun','cop-stun-side','cop-stun-front34'])ART_FILES[k]=`av/${k}.png`;
+  // guard walk: 5 directions × 4 frames, drawn from one 3D reference (docs/night-heist-art-guard.md); facing left = flipped
+  const COP_DIRS=['back','back34','side','front34','front'];
+  for(const d of COP_DIRS)for(let i=0;i<4;i++)ART_FILES[`cop-${d}-${i}`]=`av/cop-${d}-${i}.png`;
   const HAIR_COLS=['#33303a','#6b4329','#f2c14e','#dfe3ee','#e0453a','#3f7bff','#9a5cff','#ff7ab8'];
   const CLOTH_COLS=['#ff4d5e','#ff9a3c','#ffd23f','#4fd17a','#2ec4c4','#3f7bff','#9a5cff','#ff7ab8','#f4f4f4','#4a4e5e'];
   const ART=new Map();let artRev=0;
@@ -344,8 +347,13 @@
     c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.arc(0,0,L,-h,h);c.closePath();c.fill();c.restore();
   }
   function cop(c,P,V,now,o){
-    const st=(P.stun||0)>V.ct,mv=!st&&(P.dx||P.dy),face=(P.fx??1)<0?-1:1,bob=mv?-Math.abs(Math.sin(now/(P.st===1?70:110)))*2.5:0;
-    const pic=art(st?'cop-stun':mv&&Math.floor(now/(P.st===1?120:190))%2?'cop-b':'cop-a');
+    const st=(P.stun||0)>V.ct,mv=!st&&(P.dx||P.dy),face=(P.fx??1)<0?-1:1;
+    // which of the 5 drawn directions: by the way he faces (screen y grows downwards = towards the camera)
+    const ang=Math.atan2(P.fy||0,Math.abs(P.fx??1))*180/Math.PI,dir=COP_DIRS[Math.max(0,Math.min(4,Math.round((ang+90)/45)))];
+    const walk=mv?Math.floor(now/(P.st===1?90:140))%4:1;
+    const nu=art(st?(dir==='front'||dir==='front34'?'cop-stun-front34':'cop-stun-side'):`cop-${dir}-${walk}`);
+    const pic=nu||art(st?'cop-stun':mv&&Math.floor(now/(P.st===1?120:190))%2?'cop-b':'cop-a');
+    const bob=mv&&!nu?-Math.abs(Math.sin(now/(P.st===1?70:110)))*2.5:0;   // the new frames bob by themselves
     if(pic){c.save();c.translate(P.x,P.y);c.fillStyle='rgba(10,12,45,.5)';c.beginPath();c.ellipse(0,17,16,5,0,0,TAU);c.fill();
       if(P.st===1&&!st){c.strokeStyle='#ff3d5a';c.lineWidth=3;c.globalAlpha=0.6+0.4*Math.sin(now/90);c.beginPath();c.ellipse(0,17,20,7,0,0,TAU);c.stroke();c.globalAlpha=1;}
       c.translate(0,17+(st?0:bob*0.6));c.scale(face,1);c.drawImage(pic,-38,-70.1,76,76);c.restore();}
@@ -363,7 +371,7 @@
     // the torch in hand
     c.fillStyle='#ffe066';c.beginPath();c.arc(face*15,-4,4,0,TAU);c.fill();
     c.restore();}
-    if(st){for(let i=0;i<3;i++){const a=now/250+i*TAU/3;label(c,'★',P.x+Math.cos(a)*16,P.y-(pic?58:46)+Math.sin(a)*5,{size:13,color:'#ffe066',stroke:'rgba(60,30,0,.8)',sw:2.5});}}
+    if(st){for(let i=0;i<3;i++){const a=now/250+i*TAU/3;label(c,'★',P.x+Math.cos(a)*16,P.y-(nu?40:pic?58:46)+Math.sin(a)*5,{size:13,color:'#ffe066',stroke:'rgba(60,30,0,.8)',sw:2.5});}}
     else if(P.st===1){const b=Math.sin(now/90)*2;label(c,'!',P.x,P.y-(pic?64:52)+b,{size:24,color:'#ff3d5a',weight:900,stroke:'#fff',sw:4});}
     label(c,'警卫',P.x,P.y+29,{size:11,color:'#c9d4ff'});
   }
