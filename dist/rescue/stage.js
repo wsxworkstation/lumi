@@ -33,7 +33,11 @@
     // (1280×512, centre 640,256), a red copy of the last, glass cracks, rocks, the slam-shut flash, the small and medium rifts
     'rift-tear-0':'rift-tear-0.png','rift-tear-1':'rift-tear-1.png','rift-tear-2':'rift-tear-2.png','rift-tear-3':'rift-tear-3.png','rift-tear-4':'rift-tear-4.png',
     'rift-tear-4-hot':'rift-tear-4-hot.png','rift-debris-1':'rift-debris-1.png','rift-debris-2':'rift-debris-2.png','rift-debris-3':'rift-debris-3.png',
-    'fx-rift-snap':'fx-rift-snap.png','rift-mini':'rift-mini.png','rift-mid':'rift-mid.png'};
+    'fx-rift-snap':'fx-rift-snap.png','rift-mini':'rift-mini.png','rift-mid':'rift-mid.png',
+    // the seventh batch (Codex, 2026-12-09, design-samples/star-ring-warn-2026-12-09/): the boss aim beam, its scan light and
+    // arrows, the danger stretch on the base ring, the lock mark, and the black hole eye's inhale and gravity wave
+    'warn-beam':'warn-beam.png','warn-beam-hot':'warn-beam-hot.png','warn-beam-scan':'warn-beam-scan.png','warn-chevron':'warn-chevron.png',
+    'warn-zone':'warn-zone.png','warn-mark':'warn-mark.png','fx-eye-wave':'fx-eye-wave.png','fx-eye-suck':'fx-eye-suck.png'};
   const ART=new Map();let artRev=0;
   if(typeof Image==='function'&&typeof document!=='undefined'){const src=document.currentScript?.src||location.href,base=new URL('./img/',src),v=new URL(src).searchParams.get('v');
     // a picture that fails (slow classroom Wi-Fi, or the site being published just then) is tried again, up to 6 times
@@ -441,6 +445,7 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
   function warnBeam(c,RS,now){
     const a=RS.la*(0.75+0.25*Math.sin(now/(RS.hot?80:220))),tx=RS.tx,ty=RS.ty,dx=tx-RS.x,dy=ty-RS.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,
       s0=Math.min(RS.r0||0,L*0.5),x0=RS.x+ux*s0,y0=RS.y+uy*s0,len=L-s0-14,h=RS.heat||0;if(len<20)return;
+    if(art('warn-beam')&&art('warn-chevron')&&art('warn-zone')){warnArt(c,RS,now,a,x0,y0,ux,uy,len,h);return;}
     c.save();c.lineCap='round';c.lineJoin='round';
     const G=(r,g,b,k0,k1)=>{const q=c.createLinearGradient(x0,y0,tx,ty);q.addColorStop(0,`rgba(${r},${g},${b},0)`);q.addColorStop(0.35,`rgba(${r},${g},${b},${(k0*a).toFixed(3)})`);q.addColorStop(1,`rgba(${r},${g},${b},${(k1*a).toFixed(3)})`);return q;};
     const seg=()=>{c.beginPath();c.moveTo(x0,y0);c.lineTo(x0+ux*len,y0+uy*len);c.stroke();};
@@ -461,6 +466,25 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     const S=c.createRadialGradient(tx,ty,0,tx,ty,half*1.3);S.addColorStop(0,`rgba(255,80,60,${(0.45*a*p).toFixed(3)})`);S.addColorStop(1,'rgba(255,30,30,0)');
     c.globalAlpha=1;c.fillStyle=S;c.translate(tx,ty);c.scale(1,0.45);c.beginPath();c.arc(0,0,half*1.3,0,TAU);c.fill();
     c.restore();
+  }
+  // the same warning with Codex's pictures (2026-12-09): the beam stretched from the boss to the target, the hot copy on top
+  // near the hit, a scan light running down it, picture arrows, the danger band laid along the ring, a lock mark above it
+  function warnArt(c,RS,now,a,x0,y0,ux,uy,len,h){
+    const tx=RS.tx,ty=RS.ty,ang=Math.atan2(uy,ux),bh=34+12*h,p=0.6+0.4*Math.sin(now/(RS.hot?70:160));
+    c.save();c.translate(x0,y0);c.rotate(ang);
+    c.globalAlpha=a;c.drawImage(art('warn-beam'),0,-bh/2,len+10,bh);c.globalAlpha=a*0.45;c.drawImage(art('warn-beam'),0,-bh*0.3,len+10,bh*0.6);   // a second, thinner pass: a brighter core
+    const hp=art('warn-beam-hot');if(RS.hot&&hp){c.globalAlpha=a*Math.min(1,0.3+h)*(0.85+0.15*Math.sin(now/60));c.drawImage(hp,0,-bh/2,len+10,bh);}
+    const sc=art('warn-beam-scan');if(sc){const per=RS.hot?520:1100,u=(now%per)/per,sw=Math.min(110,len*0.4);
+      c.globalCompositeOperation='lighter';c.globalAlpha=a*0.9*Math.sin(u*Math.PI);c.drawImage(sc,u*(len-sw*0.5)-sw*0.5,-bh/2,sw,bh);c.globalCompositeOperation='source-over';}
+    const ch=art('warn-chevron'),gap=54,sp=RS.hot?0.42:0.18,off=(now*sp)%gap,cs=18+6*h;
+    for(let d=gap-off;d<len-12;d+=gap){const f=d/len;c.globalAlpha=a*Math.min(1,f*2.2)*(0.4+0.6*f);c.drawImage(ch,d-cs/2,-cs/2,cs,cs);}
+    c.restore();
+    // the band on the ring: centred on the target, turned to the ring's slope there
+    const half=72+16*h,sl=Math.atan2(R.ringY(tx+12)-R.ringY(tx-12),24);
+    c.save();const S=c.createRadialGradient(tx,ty,0,tx,ty,half*1.2);S.addColorStop(0,`rgba(255,80,60,${(0.3*a*p).toFixed(3)})`);S.addColorStop(1,'rgba(255,30,30,0)');
+    c.fillStyle=S;c.translate(tx,ty);c.scale(1,0.45);c.beginPath();c.arc(0,0,half*1.2,0,TAU);c.fill();c.restore();
+    c.save();c.translate(tx,R.ringY(tx)-2);c.rotate(sl);c.globalAlpha=a*(0.75+0.25*p);const zh=half*0.5;c.drawImage(art('warn-zone'),-half,-zh/2,half*2,zh);c.restore();
+    const mk=art('warn-mark');if(mk){const ms=26+6*h,bob=Math.sin(now/(RS.hot?90:240))*4;c.save();c.globalAlpha=a*(0.7+0.3*p);c.drawImage(mk,tx-ms/2,ty-48-ms/2+bob,ms,ms);c.restore();}
   }
   function bossPressure(ms,ct,n){
     const B=ms.find(m=>m.k==='b'&&m.hp>0&&ct>=m.t0);if(!B)return null;const bv=B.bv||'king',P=R.ePos(B,ct);
@@ -863,10 +887,13 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
         c.globalAlpha=1-k;glow(c,beam,'#ff3d5a',6*(1-k)+1);c.strokeStyle='#fff';c.lineWidth=2;c.globalAlpha=(1-k)*0.9;beam();c.globalAlpha=1;}
       const g2={...f,x:tx,y:ty};effect(c,{...g2,k:'spark'},ct,now);}
     else if(f.k==='ewave'){   // (2026-12-09) the eye shuts hard: it breathes in, then a gravity wave rolls out to the base (it hurts it after WAVE ms)
-      const tx=Number(f.w)||f.x,ty=R.ringY(tx),WV=C.BV.eye.WAVE;
-      if(age<250){const k=age/250;c.save();c.globalAlpha=0.55*(1-k*0.4);c.strokeStyle='#1a0633';c.lineWidth=26*(1-k)+6;c.beginPath();c.ellipse(f.x,f.y,220*(1-k)+40,150*(1-k)+30,0,0,TAU);c.stroke();
+      const tx=Number(f.w)||f.x,ty=R.ringY(tx),WV=C.BV.eye.WAVE,SU=art('fx-eye-suck'),WA=art('fx-eye-wave');
+      if(SU&&age<330){const k=age/330,d=360*(1-k)+110;c.save();c.globalAlpha=Math.min(1,age/60)*(1-Math.pow(k,3)*0.7);c.translate(f.x,f.y);c.rotate(-k*2.2);c.drawImage(SU,-d/2,-d/2,d,d);c.restore();}
+      else if(!SU&&age<250){const k=age/250;c.save();c.globalAlpha=0.55*(1-k*0.4);c.strokeStyle='#1a0633';c.lineWidth=26*(1-k)+6;c.beginPath();c.ellipse(f.x,f.y,220*(1-k)+40,150*(1-k)+30,0,0,TAU);c.stroke();
         c.globalCompositeOperation='lighter';c.strokeStyle='#c86bff';c.globalAlpha=0.7*k;c.lineWidth=3;c.stroke();c.restore();}
-      const k=(age-250)/800;if(k>=0&&k<1){const e=1-Math.pow(1-k,2),reach=(ty-f.y)/0.62,rx=60+e*reach*1.6,ry=40+e*reach;
+      const k=(age-250)/800;if(WA&&k>=0&&k<1){const e=1-Math.pow(1-k,2),reach=(ty-f.y)/0.62,dd=Math.max(80,ty-f.y),rx=70+e*dd*1.5,ry=46+e*dd*1.15;   // the picture's band grows with it: it reaches the base when it hurts
+        c.save();c.globalAlpha=Math.min(1,k*6)*0.8*Math.pow(1-k,1.8);c.drawImage(WA,f.x-rx,f.y-ry,rx*2,ry*2);c.restore();}
+      else if(k>=0&&k<1){const e=1-Math.pow(1-k,2),reach=(ty-f.y)/0.62,rx=60+e*reach*1.6,ry=40+e*reach;
         c.save();c.globalAlpha=(1-k)*0.5;c.strokeStyle='#12052a';c.lineWidth=60*(1-k)+10;c.beginPath();c.ellipse(f.x,f.y,rx,ry,0,0,TAU);c.stroke();
         c.globalCompositeOperation='lighter';c.globalAlpha=(1-k)*0.9;c.strokeStyle='#b45cff';c.lineWidth=10*(1-k)+3;c.beginPath();c.ellipse(f.x,f.y,rx+18,ry+12,0,0,TAU);c.stroke();
         c.strokeStyle='#ffd0ff';c.lineWidth=2.5;c.globalAlpha=1-k;c.beginPath();c.ellipse(f.x,f.y,rx+22,ry+15,0,0,TAU);c.stroke();
