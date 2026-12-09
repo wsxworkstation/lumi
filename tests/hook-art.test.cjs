@@ -12,16 +12,16 @@ function preload(mode='ok'){
   const ctx=vm.createContext({URL,Map,Object,Promise,Image,document:{currentScript:{src:'https://example.test/lumi/hook/art.js?v=abc1234'}},setTimeout:f=>{timers.push(f);return timers.length;},clearTimeout(){}});
   vm.runInContext(source('art.js'),ctx);return {ctx,timers,made,art:ctx.HookArt};
 }
-test('complete transparent artwork pack stays below the 400KB mobile budget',async()=>{
+test('complete transparent artwork pack stays below the 450KB mobile budget',async()=>{
   const {art}=preload();await art.ready;
   const dir=path.join(__dirname,'../dist/hook/img');let total=0;
-  assert.equal(Object.keys(art.files).length,46);
+  assert.equal(Object.keys(art.files).length,55);
   assert.deepEqual(fs.readdirSync(dir).sort(),Object.values(art.files).sort());
   for(const [key,file] of Object.entries(art.files)){
     const bytes=fs.readFileSync(path.join(dir,file));total+=bytes.length;
     if(file.endsWith('.png')){
       assert.equal(bytes.subarray(1,4).toString(),'PNG');
-      const expected=key.startsWith('animal')?[128,128]:key.startsWith('fish')?[96,64]:key==='card-mystery'?[64,80]:[64,64];
+      const expected=key.startsWith('ev-')?[128,128]:key==='king-fish'?[256,176]:key==='shark'?[256,112]:key==='shark-fin'?[96,96]:key==='bolt'?[128,384]:key.startsWith('animal')?[128,128]:key.startsWith('fish')?[96,64]:key==='card-mystery'?[64,80]:[64,64];
       assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],expected);
       assert.ok(bytes.includes(Buffer.from('tRNS'))||bytes[25]===6,'sprite alpha preserved');
     }else{
@@ -33,7 +33,7 @@ test('complete transparent artwork pack stays below the 400KB mobile budget',asy
       }
     }
   }
-  assert.ok(total<=400000,`pack is ${total} bytes`);
+  assert.ok(total<=450000,`pack is ${total} bytes`);
   const added=Object.entries(art.files).filter(([key])=>key.startsWith('fx-')||key==='card-slow').reduce((n,[,file])=>n+fs.statSync(path.join(dir,file)).size,0);
   // The dust picture is live (knock-back flight trail); the hook burst and kitten pose stay only as references.
   const samples=['hook-caught-sample','hook-hit-sample'];let futureBytes=0;
@@ -42,7 +42,7 @@ test('complete transparent artwork pack stays below the 400KB mobile budget',asy
 });
 test('preloader waits for decoding and versions every artwork URL',async()=>{
   const {art,made}=preload();assert.equal(art.revision,0);await art.ready;
-  assert.equal(art.revision,46);assert.ok(art.get('animal-9'));assert.ok(art.get('fish-special'));assert.ok(art.get('card-slow'));assert.equal(art.get('missing'),null);
+  assert.equal(art.revision,55);assert.ok(art.get('animal-9'));assert.ok(art.get('fish-special'));assert.ok(art.get('card-slow'));assert.equal(art.get('missing'),null);
   for(const image of made){assert.ok(image.url.startsWith('https://example.test/lumi/hook/img/'));assert.ok(image.url.endsWith('?v=abc1234'));}
 });
 test('errors, decode failures, timeouts and late loads safely retain procedural fallbacks',async()=>{

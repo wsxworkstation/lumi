@@ -213,11 +213,13 @@
   /* Events on the big screen: a banner in the middle (3-2-1 warning, then what to do) and a tag under the scores. */
   const EV_TXT={big:['大王鱼来了！','碰到它就答题，先答对的队拉上来 +5'],shark:['鲨鱼出没！','它碰到钓线就会咬断，看准时机甩竿'],
     tide:['宝箱潮！','湖里冒出很多「?」宝箱'],storm:['暴风雨！','鱼被浪冲来冲去，答对分数 ×2'],final:['最后 60 秒！','每条鱼 ×2 · 比分隐藏到最后']};
+  // Codex's event icon above the title (nothing when the picture did not load).
+  const evPic=k=>{const im=globalThis.HookArt?.get('ev-'+k);return im?`<img class="ev-pic" src="${im.src}" alt="">`:'';};
   let bannerTimer=0;
   function banner(k,mode){
     const T=EV_TXT[k];if(!T)return;const el=$('#evBanner');clearTimeout(bannerTimer);
-    if(mode==='warn'){let n=3;const show=()=>{el.innerHTML=`<b>${T[0]}</b><span>${T[1]}</span><i>${n}</i>`;el.className='ev-banner host-banner';G.sfx.tick();if(--n>0)bannerTimer=setTimeout(show,1000);else bannerTimer=setTimeout(()=>{el.className='ev-banner host-banner hidden';},1000);};show();}
-    else{el.innerHTML=`<b>${T[0]}</b><span>${T[1]}</span>`;el.className='ev-banner host-banner go';G.sfx.rush();bannerTimer=setTimeout(()=>{el.className='ev-banner host-banner hidden';},2500);}
+    if(mode==='warn'){let n=3;const show=()=>{el.innerHTML=`${evPic(k)}<b>${T[0]}</b><span>${T[1]}</span><i>${n}</i>`;el.className='ev-banner host-banner';G.sfx.tick();if(--n>0)bannerTimer=setTimeout(show,1000);else bannerTimer=setTimeout(()=>{el.className='ev-banner host-banner hidden';},1000);};show();}
+    else{el.innerHTML=`${evPic(k)}<b>${T[0]}</b><span>${T[1]}</span>`;el.className='ev-banner host-banner go';G.sfx.rush();bannerTimer=setTimeout(()=>{el.className='ev-banner host-banner hidden';},2500);}
   }
   function evTag(g,t){
     const e=g.ev,el=$('#evTag');let txt='';
