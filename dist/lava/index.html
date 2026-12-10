@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <script src="../touch-guard.js?v=__V__"></script>
+  <meta name="theme-color" content="#3a120c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="lava-version" content="__V__">
+  <title>地板是岩浆 FLOOR IS LAVA</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./lava.css?v=__V__">
+</head>
+<body class="phone">
+  <div id="game" class="hidden">
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <div class="hud-l"><b class="clock" id="hClock"></b><span class="rank" id="hRank"></span></div>
+      <div class="hud-r"><button class="icon-btn" id="flip" data-quiet aria-label="画面翻转 Flip" title="画面上下颠倒就按这里"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg></button><button class="icon-btn" id="mute" data-quiet aria-label="声音 Sound"></button></div>
+    </div>
+    <div id="side">
+      <div class="score-box"><small>分数 SCORE</small><b id="scoreN">0</b></div>
+      <div class="acts">
+        <button class="act item hidden" id="itemBtn" data-quiet></button>
+        <button class="act ask" id="askBtn" data-quiet><span>答题</span><small>答对拿道具</small></button>
+        <button class="act shove" id="shoveBtn" data-quiet><span>撞!</span><small>推开旁边的人</small><i id="shoveCd"></i></button>
+      </div>
+    </div>
+    <div id="stageTag" class="stage-tag hidden"></div>
+    <div id="joy" class="joy hidden"><i></i></div>
+    <div id="ask" class="hidden"></div>
+    <div id="count" class="hidden"></div>
+    <div id="pause" class="pause-cover hidden"><div><b>老师暂停了</b><small>Paused by the teacher</small></div></div>
+    <div id="bigWord"></div>
+    <div id="note"></div>
+    <div id="net" class="hidden">连线中… Reconnecting</div>
+  </div>
+  <div id="ui"></div>
+  <div id="ver"></div>
+  <script src="../cloud-config.js?v=__V__"></script>
+  <script src="./audio.js?v=__V__"></script>
+  <script src="./engine.js?v=__V__"></script>
+  <script src="./stage.js?v=__V__"></script>
+  <script src="./player.js?v=__V__"></script>
+</body>
+</html>

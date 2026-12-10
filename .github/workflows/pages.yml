@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       - run: npm test
       - name: Stamp asset versions so browsers fetch new files after each deploy
-        run: sed -i "s/__V__/${GITHUB_SHA::7}/g" dist/index.html dist/quiz.html dist/hook/index.html dist/hook/host.html dist/hook/sound.html dist/rescue/index.html dist/rescue/host.html dist/rescue/sound.html dist/heist/index.html dist/heist/host.html dist/heist/sound.html dist/paint/index.html dist/paint/host.html dist/pirate/index.html dist/pirate/host.html dist/pirate/sound.html dist/run/index.html
+        run: sed -i "s/__V__/${GITHUB_SHA::7}/g" dist/index.html dist/quiz.html dist/hook/index.html dist/hook/host.html dist/hook/sound.html dist/rescue/index.html dist/rescue/host.html dist/rescue/sound.html dist/heist/index.html dist/heist/host.html dist/heist/sound.html dist/lava/index.html dist/lava/host.html dist/paint/index.html dist/paint/host.html dist/pirate/index.html dist/pirate/host.html dist/pirate/sound.html dist/run/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
