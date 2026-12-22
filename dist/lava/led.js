@@ -53,7 +53,7 @@
     }else if(L.st==='fail'){   // the lava runs in from the edges
       const e=(t-L.ts)/1000;for(let i=0;i<N;i++){const d=V.ring(i);if(e*3.2>d)put('red',i,G.clamp(e*3.2-d,0,1)*(0.75+0.25*Math.sin(now/180+i)));}
     }else if(!live){   // the level's number, then 3-2-1, written on the floor
-      const left=L.t0-t,sec=Math.ceil(left/1000),num=left>3000?L.lv:Math.max(1,sec),k=left>3000?'blue':'gold',a=left>3000?1:0.45+0.55*(left%1000)/1000;
+      const left=L.t0-t,sec=Math.ceil(left/1000),num=left>3000?L.k:Math.max(1,sec),k=left>3000?'blue':'gold',a=left>3000?1:0.45+0.55*(left%1000)/1000;
       const w=(now/45)%40;for(let i=0;i<N;i++){const d=(V.col(i)+V.row(i))-w%26;if(d<0&&d>-3)put('violet',i,0.35);}
       for(const i of digits(num))put(k,i,a);
       if(L.lv===4)for(let r=0;r<ROWS;r++)put('green',lay.home+r*COLS,0.7);

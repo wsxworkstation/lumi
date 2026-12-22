@@ -41,12 +41,12 @@
       <section class="panel how">
         <h2>怎么玩</h2>
         <ol class="how-level">
-          <li>全班合作，手机横拿，左手在画面上拖动走路。<b>踩灭所有蓝格，不要碰红格</b>，踩完几波就过关，一共 10 关，越来越难。</li>
+          <li>全班合作，手机横拿，左手在画面上拖动走路。<b>踩灭所有蓝格，不要碰红格</b>，踩完几波就过关。分 <b>Easy、Medium、Hard</b> 三个难度，每个三关；过完可以直接挑战下一个难度。</li>
           <li>全班<b>共用一排心</b>（人越多心越多）。有人被烫到就少一颗，那个人手机出题，<b>答对一题就回来</b>（不限时，答错等 3 秒）。</li>
           <li>没被烫到也可以按「答题」：<b>答对全班 +1 颗心</b>，答题时不会被烫。</li>
           <li>心用完或时间到：<b>同一关再来一次</b>，每次会容易一点。</li>
-          <li>第 8 关「答案地板」：大屏幕出题，<b>不限时</b>，全班跑去站在答案上，都站好了才揭晓。要用单选题；有人一直不站，老师按「揭晓」。</li>
-          <li>第 10 关打<b>岩浆巨人</b>。太难可以按「跳过这关」。</li>
+          <li>Medium 第 3 关「答案地板」：大屏幕出题，<b>不限时</b>，全班跑去站在答案上，都站好了才揭晓。要用单选题（没有单选题会换成「雷射」）；有人一直不站，老师按「揭晓」。</li>
+          <li>Hard 第 3 关打<b>岩浆巨人</b>。哪一关太难，可以按「跳过这关」。</li>
         </ol>
         <ol class="how-score">
           <li>每个学生是地板上的一颗小球，个人赛。手机横拿，左手在画面上拖动走路。</li>
@@ -66,8 +66,8 @@
       </div>
       <div id="players"></div>
       <p class="msgs">玩法</p>
-      <div class="seg" id="mode"><button data-md="level" class="on">闯关<small>全班合作，10 关</small></button><button data-md="score">抢分<small>个人赛，抢格子</small></button></div>
-      <div id="lvPick"><p class="msgs">从第几关开始</p><div class="seg lv-seg" id="startLv"></div><p class="msgs" id="lvBest"></p></div>
+      <div class="seg" id="mode"><button data-md="level" class="on">闯关<small>全班合作，三个难度</small></button><button data-md="score">抢分<small>个人赛，抢格子</small></button></div>
+      <div id="lvPick"><p class="msgs">难度（每个三关）</p><div class="seg diff" id="diff"></div></div>
       <button class="big-btn" id="start" disabled>开始 START</button>
       <p class="msgs" id="startHint"></p>
       <p class="msgs" id="lastResults"></p>

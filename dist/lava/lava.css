@@ -433,8 +433,13 @@ body.host{height:auto;min-height:100vh}
 .boss-bar{width:min(260px,20vw);height:16px;border-radius:99px;background:rgba(0,0,0,.45);border:2px solid #ff9a3d;overflow:hidden}
 .boss-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff3d5a,#ffb02e);transition:width .15s}
 .hurry{color:#ff8a9c}
-.lv-seg button{flex:1 1 60px;padding:7px 2px;white-space:nowrap}
-.lv-seg button small{font-size:10px}
+.diff button{border-width:2px;border-color:var(--d);text-align:left;padding:10px 12px}
+.diff b{display:block;margin-bottom:4px;font:400 21px var(--disp);color:var(--d)}
+.diff span{display:block;font-size:14px;white-space:nowrap}
+.diff small{margin-top:5px}
+.df-easy{--d:#14804a}.df-medium{--d:#a86500}.df-hard{--d:#cf2f3f}
+.diff button.on{border-color:var(--d);background:var(--d);color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--d) 30%,transparent)}
+.diff .on b,.diff .on small{color:#fff}
 #setup.md-level #lenPick,#setup.md-level .how-score,#setup:not(.md-level) #lvPick,#setup:not(.md-level) .how-level{display:none}
 .lv-stars{display:flex;justify-content:center;gap:7px;margin:14px 0 0}
 .lv-stars i{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;font:400 15px var(--disp);font-style:normal;color:#ffffff80;background:rgba(255,255,255,.1)}

@@ -6,7 +6,7 @@
    the lava: −1 and out; a right answer (no time limit) brings you back, from the edge of the floor.
    Surprises (one a round, after the first): fake tiles that go dark, tiles that jump somewhere else, a tile that slides
    across the floor, and gold tiles (+3, room for one). The last round counts double.
-   There are two modes: this one ('score', everyone for themselves) and 'level' (闯关: ten co-operative levels), whose
+   There are two modes: this one ('score', everyone for themselves) and 'level' (闯关: co-operative levels, three to a difficulty), whose
    rules live in levels.js; players, questions, results and the network are shared.
    The teacher's computer is the referee: it runs createGame, checks every answer (phones never get the answers), moves
    the robots, decides who stands where and who burns. A phone walks its own explorer and is trusted with where it is; it
@@ -68,7 +68,7 @@
   /* ── The game (runs on the teacher's computer) ── */
   function createGame(opt={}){
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
-    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,mode:'score',startLv:1,cleared:0,L:null,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,
+    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,mode:'score',diff:'easy',won:[],L:null,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,
       round:null,tiles:[],items:[],traps:[],nextItem:0,bag:[],qStat:[],end:null,tally:{safe:0,burn:0,right:0,items:0}};
     const here=p=>p.bot||!p.away;
     const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
@@ -262,7 +262,7 @@
       const real=pool.filter(p=>!p.bot),award=(k,list=real.length?real:pool)=>{const b=list.reduce((a,p)=>!a||p[k]>a[k]?p:a,null);return b&&b[k]>0?b.id:'';};
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
-      g.end={outcome,mode:g.mode,cleared:levels()?g.cleared:0,from:g.startLv,players:pool,hard,survivor:award('safe'),golden:award('golds'),tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
+      g.end={outcome,mode:g.mode,cleared:levels()?g.won.length:0,won:levels()?g.won.slice():[],df:g.diff,players:pool,hard,survivor:award('safe'),golden:award('golds'),tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
       for(const p of g.players.values()){p.dx=p.dy=0;p.tile=0;}
       g.round=null;g.L=null;g.tiles=[];g.ph='end';
     }
@@ -343,7 +343,7 @@
           p.kb||0,p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),ms(p.cwait),p.away?1:0,p.bot?1:0,p.dev||'',p.mseq||0,p.safe||0,p.burns||0,ms(p.shv),r2(p.fx??1),r2(p.fy??0),p.tm||1,ms(p.prot),p.bub||0,p.done||0]),
         i:g.items.map(i=>[i.id,i.k,i.x,i.y]),tr:g.traps.map(b=>[b.id,b.x,b.y,b.by,Math.round(b.t1)]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
-      if(g.end){const e=g.end;s.end={o:e.outcome,md:e.mode,cl:e.cleared,sv:e.survivor,gd:e.golden,ta:e.tally,
+      if(g.end){const e=g.end;s.end={o:e.outcome,md:e.mode,cl:e.cleared,df:e.df,sv:e.survivor,gd:e.golden,ta:e.tally,
         r:e.players.map(p=>[p.id,p.rank,p.score,p.safe,p.golds,p.burns,p.firstOk,p.firstN,p.right,p.fixed,p.name,p.col,p.bot?1:0])};}
       return s;
     };

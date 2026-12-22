@@ -103,15 +103,17 @@
   /* ── Settings ── */
   const LV=window.LavaLevels,store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch{}return null;};
   game.mode=store('lumi-lava-mode')==='score'?'score':'level';
-  $('#startLv').innerHTML=LV.LEVELS.map((D,i)=>D?`<button data-lv="${i}" title="${esc(D.name)}：${esc(D.how)}">${i}<small>${esc(D.name)}</small></button>`:'').join('');
+  const DF=LV.DIFFS,bests=()=>{try{return JSON.parse(store('lumi-lava-bests'))||{};}catch{return {};}};
+  game.diff=DF[store('lumi-lava-diff')]?store('lumi-lava-diff'):'easy';
+  const setDiff=d=>{game.diff=d;store('lumi-lava-diff',d);};
   function showMode(){
     const lvl=game.mode==='level';$('#setup').classList.toggle('md-level',lvl);
     $('#mode').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.md===game.mode));
-    $('#startLv').querySelectorAll('button').forEach(b=>b.classList.toggle('on',Number(b.dataset.lv)===game.startLv));
-    const best=Number(store('lumi-lava-best'))||0;$('#lvBest').textContent=best?`这台电脑的最高纪录：从第 1 关闯过第 ${best} 关`:'';
+    const best=bests();
+    $('#diff').innerHTML=Object.entries(DF).map(([k,D])=>`<button data-df="${k}" class="df-${k} ${k===game.diff?'on':''}"><b>${D.name}</b>${D.lvs.map((l,i)=>`<span>${i+1} ${esc(LV.LEVELS[l].name)}</span>`).join('')}<small>${best[k]?`最高纪录 ${best[k]}/3 关`:'还没有纪录'}</small></button>`).join('');
   }
   $('#mode').onclick=e=>{const b=e.target.closest('[data-md]');if(!b||game.ph!=='lobby')return;game.mode=b.dataset.md;store('lumi-lava-mode',game.mode);showMode();dirty=true;};
-  $('#startLv').onclick=e=>{const b=e.target.closest('[data-lv]');if(!b||game.ph!=='lobby')return;game.startLv=Number(b.dataset.lv);showMode();};
+  $('#diff').onclick=e=>{const b=e.target.closest('[data-df]');if(!b||game.ph!=='lobby')return;setDiff(b.dataset.df);showMode();};
   showMode();
   $('#skip').onclick=()=>{game.skip();dirty=true;};$('#reveal').onclick=()=>{game.reveal();dirty=true;};
   const showLen=()=>$('#len').querySelectorAll('button').forEach(b=>b.classList.toggle('on',Number(b.dataset.l)===Number(game.len)));
@@ -160,16 +162,16 @@
 
   /* ── Results ── */
   function showEnd(quiet){
-    const e=game.end;if(!e)return;const lvl=e.mode==='level',all=e.outcome==='clear';
-    if(lvl&&!quiet&&e.from===1&&e.cleared>(Number(store('lumi-lava-best'))||0)){store('lumi-lava-best',String(e.cleared));e.record=true;}
+    const e=game.end;if(!e)return;const lvl=e.mode==='level',all=lvl&&e.cleared>=3,name=DF[e.df]?.name,next=all&&{easy:'medium',medium:'hard'}[e.df];
+    if(lvl&&!quiet){const b=bests();if(e.cleared>(b[e.df]||0)){b[e.df]=e.cleared;store('lumi-lava-bests',JSON.stringify(b));e.record=true;}}
     const real=e.players.filter(p=>!p.bot),top=e.players.slice(0,3),sv=e.players.find(p=>p.id===e.survivor),gd=e.players.find(p=>p.id===e.golden);
     const pct=p=>p.firstN?Math.round(p.firstOk/p.firstN*100)+'%':'—',t=e.tally;
     const tile=(n,label)=>`<div class="st"><b data-n="${n}">0</b><small>${label}</small></div>`;
     const podium=[1,0,2].map(i=>top[i]).filter(Boolean).map(p=>`<div class="pod p${Math.min(3,p.rank)}" style="--c:${colorOf(p)}"><span class="pod-ball"></span>
       <b>${esc(p.name)}</b><span class="pts">${p.score} 分</span><em>${p.rank}</em></div>`).join('');
     $('#end').innerHTML=`<div class="res">
-      <div class="res-ribbon"><b>${lvl?all?'全部通关！':`闯过第 ${e.cleared} 关`:e.outcome==='stop'?'结束':'火山平静了'}</b><span>${lvl?all?'ALL CLEAR':e.record?'NEW RECORD':'GAME OVER':e.outcome==='stop'?'GAME OVER':'SURVIVED'}</span></div>
-      ${lvl?`<p class="lv-stars">${LV.LEVELS.map((D,i)=>D?`<i class="${i<=e.cleared&&i>=e.from?'on':''}">${i}</i>`:'').join('')}</p><p class="sub">出力最多的三个人</p>`:''}
+      <div class="res-ribbon"><b>${lvl?all?`${name} 通关！`:`${name} 闯过 ${e.cleared} 关`:e.outcome==='stop'?'结束':'火山平静了'}</b><span>${lvl?all?'ALL CLEAR':e.record?'NEW RECORD':'GAME OVER':e.outcome==='stop'?'GAME OVER':'SURVIVED'}</span></div>
+      ${lvl?`<p class="lv-stars">${[1,2,3].map(i=>`<i class="${e.won.includes(i)?'on':''}">${i}</i>`).join('')}</p><p class="sub">出力最多的三个人</p>`:''}
       <div class="podium">${podium}</div>
       <div class="res-stats">${lvl?tile(e.cleared,'闯过几关'):tile(t.rounds,'一共几轮')}${tile(t.safe,lvl?'全班踩灭格子':'站对格子')}${tile(t.burn,'被岩浆烫到')}${tile(t.right,'全班答对')}</div>
       <div class="res-row">
@@ -177,7 +179,7 @@
         ${gd?`<section class="res-card award" style="--c:${colorOf(gd)}"><h3>黄金脚</h3><p class="aw-name">${esc(gd.name)}</p><small>站上黄金格子 <strong>${gd.golds}</strong> 次</small></section>`:''}
       </div>
       ${e.hard.length?`<section class="res-card hard"><h3>最多人第一次答错的题 <small>上课可以讲这几题</small></h3>${e.hard.map((q,i)=>`<div class="hq"><em>${i+1}</em><p>${esc(q.text)}</p><span class="hbar"><i style="width:${Math.round(q.wrong/Math.max(1,q.n)*100)}%"></i></span><small>${q.wrong}/${q.n} 人第一次错</small></div>`).join('')}</section>`:''}
-      <div class="res-actions"><button class="btn primary" id="again">再来一局</button><button class="btn" id="lobby">回到房间（换题目）</button><button class="btn" id="mine">每个人的表现（老师看）</button></div>
+      <div class="res-actions">${next?`<button class="btn primary" id="next">挑战 ${DF[next].name} →</button>`:''}<button class="btn ${next?'':'primary'}" id="again">再来一局</button><button class="btn" id="lobby">回到房间（换题目）</button><button class="btn" id="mine">每个人的表现（老师看）</button></div>
       <div id="who" class="who hidden"><p class="msgs">第一次就答对＝每题第一次作答对了几题（最接近真实程度）；订正＝第一次错、后来答对的题；还不会＝第一次错、之后也没答对（题号）。机器人不列出。</p>
         <table><tr><th>名次</th><th>名字</th><th>分数</th><th>第一次就答对</th><th>一共答对</th><th>答错</th><th>订正</th><th>还不会的题</th><th>${lvl?'踩灭格子':'站对'}</th><th>被烫</th></tr>
         ${real.map(p=>`<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.score}</td><td>${p.firstOk}/${p.firstN} <small>${pct(p)}</small>${p.firstN&&p.firstN<5?' <small class="few">资料少</small>':''}</td><td>${p.right}</td><td>${p.wrong}</td><td>${p.fixed}</td><td>${p.still.map(i=>i+1).join('、')||'—'}</td><td>${p.safe}</td><td>${p.burns}</td></tr>`).join('')||'<tr><td colspan="10">（只有机器人）</td></tr>'}</table>
@@ -187,6 +189,7 @@
       $('#end').querySelectorAll('.st b').forEach(b=>{b.textContent=String(Math.round(Number(b.dataset.n)*ease));});if(k<1)requestAnimationFrame(count);};
     requestAnimationFrame(count);
     $('#end').classList.remove('hidden');
+    if(next)$('#next').onclick=()=>{setDiff(next);startGame();};
     $('#again').onclick=()=>startGame();$('#lobby').onclick=()=>{game.toLobby();snapNow();view();};
     $('#mine').onclick=()=>$('#who').classList.toggle('hidden');
     $('#copy').onclick=async()=>{const tsv=G.resultTable(e);try{await navigator.clipboard.writeText(tsv);$('#copied').textContent='已复制';}
@@ -196,7 +199,7 @@
   function save(){
     const e=game.end;if(!e||e.outcome==='stop'&&!e.tally.right)return;
     try{const list=JSON.parse(localStorage.getItem('lumi-lava-results')||'[]');
-      list.push({at:Date.now(),game:'floor-is-lava',mode:e.mode,cleared:e.cleared,room:code,outcome:e.outcome,questions:game.qs.map(q=>q.text),
+      list.push({at:Date.now(),game:'floor-is-lava',mode:e.mode,diff:e.df,cleared:e.cleared,room:code,outcome:e.outcome,questions:game.qs.map(q=>q.text),
         players:e.players.filter(p=>!p.bot).map(({bot,col,...p})=>p),hard:e.hard});
       localStorage.setItem('lumi-lava-results',JSON.stringify(list.slice(-10)));}catch{}
   }
@@ -251,18 +254,18 @@
     if(st!==lvSt){lvSt=st;
       if(L.st==='intro')G.sfx.lvintro();
       if(L.st==='go')G.sfx.go();
-      if(L.st==='win'){G.sfx.lvwin();if(!L.sk)big(`<b>过关！</b><small>第 ${L.lv} 关 ${esc(D.name)}</small>`);}
+      if(L.st==='win'){G.sfx.lvwin();if(!L.sk)big(`<b>过关！</b><small>第 ${L.k} 关 ${esc(D.name)}</small>`);}
       if(L.st==='fail'){G.sfx.lvfail();shake();big(`<b>${L.late?'时间到！':'心用完了！'}</b><small>这一关再来一次，会容易一点</small>`);}}
     if(w!==lvW){lvW=w;lvGot=L.got;if(L.w){G.sfx.wave();addFeed(`🌊 第 ${L.w+1} 波`);}}
     if(L.got!==lvGot){lvGot=L.got;if(L.lv!==4)G.sfx[L.lv===10?'hit':'step']();}
     if(L.st==='go'){
       const m=L.lv===10&&LV.slam(L,t),h=m?m.i+(m.hot?'h':'w'):'';if(h!==lvHot){lvHot=h;if(h){if(m.hot){G.sfx.slam();shake();}else if(m.i%3===0)G.sfx.roar();}}
       const c=s.call?s.text:'';if(c!==lvCall){lvCall=c;if(c){G.sfx.call();big(`<b class="call" style="color:${s.call.col}">${s.call.sym} ${s.call.name}</b>`);}}}
-    setHtml($('#clock'),`第 ${L.lv} 关`);$('#clock').classList.remove('hot');
+    setHtml($('#clock'),`${DF[L.df].name} ${L.k}/3`);$('#clock').classList.remove('hot');
     setHtml($('#phase'),g.ph==='pause'?'暂停中':`${esc(D.name)}${s.time?` · <span class="${s.time<15000&&L.st==='go'?'hurry':''}">${mmss(s.time)}</span>`:''}`);
     setHtml($('#board'),`<span class="hearts ${L.hp<=3?'low':''}"><i>❤</i>${L.hp}</span><span class="lv-prog">${esc(s.text)}</span>${L.b?`<span class="boss-bar"><i style="width:${L.b[0]/L.b[1]*100}%"></i></span>`:''}`);
     $('#pause').textContent=g.ph==='pause'?'继续':'暂停';$('#count3').classList.add('hidden');
-    setHtml($('#lvCard'),`<em>LEVEL ${L.lv}</em><b>${esc(D.name)}</b><span>${esc(D.how)}</span>`);
+    setHtml($('#lvCard'),`<em>${DF[L.df].name.toUpperCase()} ${L.k}/3</em><b>${esc(D.name)}</b><span>${esc(D.how)}</span>`);
     if(L.q){const q=g.qs[L.q[0]],p=pack[L.q[0]];if($('#lvQ').dataset.q!==String(L.q[0])){$('#lvQ').dataset.q=String(L.q[0]);$('#lvQ').innerHTML=`${p?.img?`<img src="${esc(p.img)}" alt="">`:''}<p>${esc(q.text)}</p>`;}}
     const out=[...g.players.values()].filter(p=>p.out===1).length;
     const show=L.st!=='go'?'':s.call?`<b>${s.call.sym} ${s.call.name}</b>${s.call.left?` ${(s.call.left/1000).toFixed(1)}`:' 🔥'}`:L.lv===8?L.an?`<b>答案是 ${'ABCDE'[L.an-1]}</b>`:L.qt?`<b>揭晓 ${Math.max(1,Math.ceil((L.qt-t)/1000))}</b>`:`站好了 <b>${(L.rdy||[0,0]).join('/')}</b> 人 · 不限时，全班站好就揭晓`:out?`${out} 人在答题复活`:'';
@@ -276,7 +279,7 @@
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph,r=g.round,stg=g.ph==='play'||g.ph==='pause'?G.stage(r,g.ct):'';
     window.LavaStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,r,tiles:g.tiles,ps:[...g.players.values()],items:g.items,traps:g.traps,fx:g.fx,L:g.L,quiz:g.L?.q?g.qs[g.L.q[0]]:null},now,{top:g.L?.lv===8?64+$('#lvQ').offsetHeight:64,host:true});
     // the music plays while everyone runs, and stops dead when it is time to find a tile
-    LA?.music(g.L?g.ph==='play'&&g.L.st==='go'?(g.L.lv===10?'boss':g.L.lv<4?'lv1':g.L.lv<7?'lv2':'lv3'):null:g.ph==='play'&&stg==='run'?(r?.last?'last':'main'):null);
+    LA?.music(g.L?g.ph==='play'&&g.L.st==='go'?(g.L.lv===10?'boss':{easy:'lv1',medium:'lv2',hard:'lv3'}[g.L.df]):null:g.ph==='play'&&stg==='run'?(r?.last?'last':'main'):null);
     levelFrame(g,ph);
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;
       if(g.L){   // 闯关

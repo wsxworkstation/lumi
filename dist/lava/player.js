@@ -175,7 +175,7 @@
     if(L.st!==lv.st){const was=lv.st;lv.st=L.st;
       if(L.st==='intro'){closeAsk();G.sfx.lvintro();}
       if(was&&(L.st==='win'||L.st==='fail')){lv.dead=0;closeAsk();G.sfx[L.st==='win'?'lvwin':'lvfail']();buzz(L.st==='win'?[60,40,60,40,160]:[300,100,300]);
-        bigWord(L.st==='win'?`<b>过关！</b><small>第 ${L.lv} 关 ${esc(LV.LEVELS[L.lv].name)}</small>`:`<b>${L.late?'时间到！':'心用完了！'}</b><small>这一关再来一次，会容易一点</small>`);}}
+        bigWord(L.st==='win'?`<b>过关！</b><small>第 ${L.k} 关 ${esc(LV.LEVELS[L.lv].name)}</small>`:`<b>${L.late?'时间到！':'心用完了！'}</b><small>这一关再来一次，会容易一点</small>`);}}
   }
   // stepping on tiles, being burned, and telling the teacher's computer
   function levelStep(t,qx,qy,tn){
@@ -364,7 +364,7 @@
   function drawLevelHud(){
     const t=gameNow(),L=lv.L,D=LV.LEVELS[L.lv],s=LV.status(L,t),team=L.tms?LV.TEAMS[mine.tm-1]:null;
     $('#game').style.setProperty('--me',C.COLORS[mine?.col]||'#fff');
-    setText($('#hClock'),`第 ${L.lv} 关`);setText($('#hRank'),`${D.name}${s.time?' · '+mmss(s.time):''} · ${s.text}`);
+    setText($('#hClock'),`${LV.DIFFS[L.df].name} ${L.k}/3`);setText($('#hRank'),`${D.name}${s.time?' · '+mmss(s.time):''} · ${s.text}`);
     setText($('#scoreL'),'全班的心');setText($('#scoreN'),`❤${L.hp}`);$('#scoreN').classList.toggle('low',L.hp<=3);
     let tag='',hot=false;
     if(L.st==='go'){
@@ -385,7 +385,7 @@
     if(S.ph==='play'&&L.st==='go'&&downed()&&!asking())openAsk();
   }
   function lvCard(el,L,t,team){const on=L.st==='intro';el.classList.toggle('hidden',!on);if(!on)return;
-    const D=LV.LEVELS[L.lv],h=`<em>LEVEL ${L.lv}</em><b>${esc(D.name)}</b><span>${esc(D.how)}</span>${team?`<span class="team" style="--t:${team.col}">你是 ${team.sym} ${team.name}</span>`:''}`;if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}}
+    const D=LV.LEVELS[L.lv],h=`<em>${LV.DIFFS[L.df].name.toUpperCase()} ${L.k}/3</em><b>${esc(D.name)}</b><span>${esc(D.how)}</span>${team?`<span class="team" style="--t:${team.col}">你是 ${team.sym} ${team.name}</span>`:''}`;if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}}
   function drawHud(){
     lvMode(levels());if(levels())return drawLevelHud();
     setText($('#scoreL'),'分数 SCORE');$('#scoreN').classList.remove('low');$('#shoveBtn').classList.remove('hidden');$('#lvCard').classList.add('hidden');$('#lvQ').classList.add('hidden');
@@ -436,9 +436,9 @@
     const e=S.end;if(!e)return;const m=e.r.find(p=>p.id===myId()),col=C.COLORS[mine?.col]||'#ffb02e';
     const tile=(n,label,sub='')=>`<div class="st"><b>${n}</b><small>${label}</small>${sub?`<em>${sub}</em>`:''}</div>`;
     const podium=e.r.slice(0,3).map(p=>`<div class="pd" style="--c:${C.COLORS[p.col]||'#fff'}"><em>${p.rank}</em><b>${esc(p.name)}</b><span>${p.score}</span></div>`).join('');
-    if(e.md==='level'){const all=e.o==='clear';
+    if(e.md==='level'){const all=e.cl>=3,name=LV.DIFFS[e.df]?.name||'';
       screen(`<div class="res res-phone" style="--c:${col}">
-        <div class="res-ribbon"><b>${all?'全部通关！':`闯过 ${e.cl} 关`}</b><span>${all?'ALL CLEAR':'GAME OVER'}</span></div>
+        <div class="res-ribbon"><b>${all?`${name} 通关！`:`${name} 闯过 ${e.cl} 关`}</b><span>${all?'ALL CLEAR':'GAME OVER'}</span></div>
         ${m?`<p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(m.safe,'踩灭格子')}${tile(m.burns,'被烫')}${tile(m.right,'一共答对')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
         <div class="res-top"><h3>出力最多</h3>${podium}</div>
         <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:lv:'+e.cl+(m?m.score:''));return;}

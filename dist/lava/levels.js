@@ -1,4 +1,4 @@
-/* 地板是岩浆 — 闯关 (level mode): ten co-operative levels on a 16×9 floor of light tiles. The whole class shares the
+/* 地板是岩浆 — 闯关 (level mode): co-operative levels on a 16×9 floor of light tiles, three to a difficulty (DIFFS). The whole class shares the
    hearts: put out every blue tile, stay off the red ones. Burned: one heart less, and a right answer brings you back.
    Hearts gone or time up: the same level again, a little easier each time.
    Everything dangerous is worked out from the level's seed and the game clock by the same functions on the teacher's
@@ -9,9 +9,9 @@
   'use strict';
   const G=root.LavaGame||(typeof require!=='undefined'?require('./engine.js'):null),{rng,clamp}=G;
   const COLS=16,ROWS=9,N=COLS*ROWS,T=64,OX=88,OY=50,PR=16;
-  const LEVELS=[null,
-    {name:'热身',how:'踩灭所有蓝色格子！',waves:3,time:60},
-    {name:'小心红格',how:'踩灭蓝格，不要碰红格',waves:3,time:75},
+  // L.lv is the kind of floor (index here); what people see is the difficulty and its level 1–3 (L.df, L.k)
+  const LEVELS=[null,null,
+    {name:'小心红格',how:'踩灭蓝格！第 2 波开始有红格，别碰',waves:3,time:75},
     {name:'岩浆波浪',how:'红色岩浆扫过来，从缺口穿过去！',waves:3,time:80},
     {name:'记忆地板',how:'记住发亮的路，走到对面去',waves:2,time:100},
     {name:'找自己的颜色',how:'只踩你自己的颜色！踩错会被烫',waves:3,time:90},
@@ -21,6 +21,7 @@
     {name:'岩浆蛇',how:'蛇会追人！地板也会越来越小',waves:3,time:90},
     {name:'岩浆巨人',how:'踩蓝格攻击它，躲开它的拳头！',waves:99,time:150}
   ];
+  const DIFFS={easy:{name:'Easy',lvs:[2,5,6],hearts:1.25},medium:{name:'Medium',lvs:[4,3,8],hearts:1},hard:{name:'Hard',lvs:[7,9,10],hearts:0.85}};
   const TEAMS=[{name:'蓝色',col:'#2fa8ff',sym:'●'},{name:'黄色',col:'#ffd23f',sym:'▲'},{name:'绿色',col:'#4dff88',sym:'■'},{name:'粉色',col:'#ff6bd6',sym:'★'}];
   const INTRO=6000,AFTER=4500,PROT=2500,WAVE=1300,SHOW=3500,ISLES=6,ASKS=3,SNAKE=7;
   const col=i=>i%COLS,row=i=>Math.floor(i/COLS);
@@ -46,7 +47,7 @@
     while(q.length)for(const j of near(q.pop()))if(open[j]&&!seen[j]){seen[j]=1;n++;q.push(j);}
     let all=0;for(const v of open)all+=v;return n===all;}
   // a big class clears a floor in seconds: more waves for them
-  const WAVES={1:[3,5,8],2:[3,6,7],3:[3,5,4],5:[2,4,5],7:[3,3,4],9:[3,5,5]};
+  const WAVES={2:[3,6,7],3:[3,5,4],5:[2,4,5],7:[3,3,4],9:[3,5,5]};
   const wavesFor=(lv,n)=>WAVES[lv]?.[n<=5?0:n<=14?1:2]||LEVELS[lv].waves;
   const targets=L=>({9:clamp(Math.round(7+L.n*1.3),10,42),10:clamp(Math.round(6+L.n*1.2),9,44),5:clamp(Math.round(8+L.n*1.4),12,46)}[L.lv]||clamp(Math.round(9+L.n*2),14,66));
   const memo=new Map();
@@ -56,7 +57,7 @@
     const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
     const cells=mix([...Array(N).keys()]),want=targets(L);
     if(L.lv===2){   // red tiles that never cut the floor in two
-      const open=new Uint8Array(N).fill(1);let k=Math.round(N*(0.22+w*0.04-(L.ez||0)*0.03));
+      const open=new Uint8Array(N).fill(1);let k=w?Math.round(N*(0.22+w*0.04-(L.ez||0)*0.03)):0;   // (the first wave is a warm-up without red)
       for(const i of cells){if(!k)break;open[i]=0;if(connected(open)){red[i]=1;k--;}else open[i]=1;}
     }
     if(L.lv===4){   // a winding path between the two ends
@@ -142,7 +143,7 @@
   function isTarget(L,i,tm,t){if(!live(L,t)||t<L.wt)return false;const b=layout(L).blue[i];return !!b&&(L.lv!==5||b===tm)&&!has(L.got,i);}
   // level 4: the way shows at the start, and again for a second every nine
   const pathShown=(L,t)=>{const e=t-L.wt;return e<SHOW+(L.ez||0)*900||e%9000>7900;};
-  const heartsFor=(n,ez=0)=>clamp(Math.round(4+n*0.7),6,28)+ez*(1+Math.round(n/8));
+  const heartsFor=(n,ez=0,df='medium')=>Math.round(clamp(4+n*0.7,6,28)*DIFFS[df].hearts)+ez*(1+Math.round(n/8));
 
   /* What both screens say: the time left, how far, and (level 6) the colour being called */
   function status(L,t){
@@ -158,7 +159,7 @@
     const H={},inn=()=>order().filter(p=>here(p));
     const single=()=>g.qs.map((q,i)=>i).filter(i=>g.qs[i].type==='mc'&&g.qs[i].answer?.length===1&&g.qs[i].options?.length>=2);
     let fails=0,asked=[];
-    H.reset=()=>{fails=0;asked=[];g.cleared=g.startLv-1;g.L=null;};
+    H.reset=()=>{fails=0;asked=[];g.won=[];g.L=null;};
     function spawn(p,k=0){
       const L=g.L;let i;
       if(L.lv===4){const {home}=layout(L);i=home+(k%ROWS)*COLS;}
@@ -169,14 +170,14 @@
       const q=confine(cx(i)+(rnd()-0.5)*26,cy(i)+(rnd()-0.5)*26);p.x=q.x;p.y=q.y;p.dx=p.dy=0;p.pn++;p.kb=null;
     }
     H.spawn=p=>{p.out=0;p.done=0;p.tm=1+p.seq%(g.L?.tms||1);if(g.L){spawn(p,p.seq);p.prot=Math.max(g.ct,g.L.t0)+PROT;}};
-    function begin(lv){
-      const n=Math.max(1,inn().length),ez=Math.min(3,fails),base=heartsFor(n,ez),cap=Math.round(base*1.5),had=fails||!g.L?0:g.L.hp;
-      if(lv===8&&!single().length)lv=9;   // no multiple-choice question in the list
+    function begin(k){   // level k (1–3) of the chosen difficulty
+      const df=g.diff;let lv=DIFFS[df].lvs[k-1];if(lv===8&&!single().length)lv=7;   // no multiple-choice question in the list: the lasers instead
+      const n=Math.max(1,inn().length),ez=Math.min(3,fails),base=heartsFor(n,ez,df),cap=Math.round(base*1.5),had=fails||!g.L?0:g.L.hp;
       const t0=g.ct+INTRO,D=LEVELS[lv];
-      const L=g.L={id:g.id++,lv,seed:1+Math.floor(rnd()*1e6),n,ez,st:'intro',t0,tE:D.time?t0+Math.round(D.time*1000*(1+0.15*ez)):0,w:0,wt:t0,got:none(),hp:clamp(Math.max(base,had),1,cap),cap,ts:g.ct,tms:0,nw:wavesFor(lv,n)};
+      const L=g.L={id:g.id++,df,k,lv,seed:1+Math.floor(rnd()*1e6),n,ez,st:'intro',t0,tE:D.time?t0+Math.round(D.time*1000*(1+0.15*ez)):0,w:0,wt:t0,got:none(),hp:clamp(Math.max(base,had),1,cap),cap,ts:g.ct,tms:0,nw:wavesFor(lv,n)};
       if(lv===5)L.tms=n<2?1:n<=6?2:n<=14?3:4;
       if(lv===8)ask();
-      if(lv===9){const k=n<=10?1:n<=22?2:3;L.sn=Array.from({length:k},(_,j)=>({t0:t0+1500,ms:Math.round(345/pace(L)),c:[[0,N-1,COLS-1][j]]}));}
+      if(lv===9){L.sn=Array.from({length:n<=10?1:n<=22?2:3},(_,j)=>({t0:t0+1500,ms:Math.round(345/pace(L)),c:[[0,N-1,COLS-1][j]]}));}
       if(lv===10){const hp=Math.round(18+n*10);L.b=[hp,hp];}
       inn().forEach((p,i)=>{p.out=0;p.done=0;p.bub=0;p.cwait=0;p.tm=1+i%(L.tms||1);spawn(p,i);p.prot=t0+PROT;if(p.bt)p.bt.path=null;});
     }
@@ -184,7 +185,7 @@
       asked.push(q);L.q=[q,Math.min(5,g.qs[q].options.length)];L.qt=0;L.an=0;for(const p of order()){p.still=g.ct;p.pick=0;}}
     function end(st){const L=g.L;if(L.st!=='go')return;L.st=st;L.ts=g.ct;
       for(const p of order()){p.out=0;p.bub=0;}
-      if(st==='win'){g.cleared=Math.max(g.cleared,L.lv);fails=0;}else fails++;}
+      if(st==='win'){g.won.push(L.k);fails=0;}else fails++;}
     H.skip=()=>{const L=g.L;if(!L||g.ph!=='play')return;if(L.st==='intro')L.st='go';if(L.st==='go'){L.st='win';L.sk=1;L.ts=g.ct-AFTER+800;fails=0;}};
     H.reveal=()=>{const L=g.L;if(L?.lv===8&&L.st==='go'&&!L.qt){L.qt=g.ct+3000;return true;}return false;};
     function hurt(k,p){const L=g.L;L.hp=Math.max(0,L.hp-k);if(p)fx('burn',p.x,p.y,p.id,k?k+'❤':'');if(!L.hp)end('fail');}
@@ -226,14 +227,14 @@
       if(t<L.qt)return;
       if(!L.an){L.an=g.qs[L.q[0]].answer[0];let ok=0;
         for(const p of list){if(p.pick===L.an){ok++;p.score+=2;p.safe++;g.tally.safe++;fx('safe',p.x,p.y,p.id,2);}else{p.burns++;g.tally.burn++;fx('burn',p.x,p.y,p.id,'');}}
-        L.good=ok*2>=list.length?1:0;L.nq=(L.nq||0)+1;if(!L.good)hurt(Math.ceil(heartsFor(L.n)/3));return;}
+        L.good=ok*2>=list.length?1:0;L.nq=(L.nq||0)+1;if(!L.good)hurt(Math.ceil(heartsFor(L.n,0,L.df)/3));return;}
       if(t>=L.qt+3600){if(L.nq>=ASKS)end('win');else{ask();list.forEach((p,i)=>spawn(p,i));}}
     }
     H.tick=dt=>{
-      const t=g.ct;if(!g.L)begin(g.startLv);
+      const t=g.ct;if(!g.L)begin(1);
       let L=g.L;
       if(L.st==='intro'&&t>=L.t0)L.st='go';
-      if(L.st==='win'||L.st==='fail'){if(t>=L.ts+AFTER){if(L.st==='win'&&L.lv>=10)return 'clear';begin(L.st==='win'?L.lv+1:L.lv);}return '';}
+      if(L.st==='win'||L.st==='fail'){if(t>=L.ts+AFTER){if(L.st==='win'&&L.k>=3)return 'clear';begin(L.st==='win'?L.k+1:L.k);}return '';}
       if(L.st==='go'){
         if(L.tE&&t>=L.tE){L.late=1;end('fail');return '';}
         if(L.lv===9)snakes();
@@ -293,7 +294,7 @@
     return H;
   }
 
-  const api={COLS,ROWS,N,T,OX,OY,LEVELS,TEAMS,INTRO,AFTER,ISLES,ASKS,SNAKE,col,row,cx,cy,cellAt,near,walk,confine,has,put,none,live,layout,isle,isles,fans,zoneOf,slam,bossCell,ring,heat,danger,isTarget,pathShown,heartsFor,hash,status,host};
+  const api={COLS,ROWS,N,T,OX,OY,LEVELS,TEAMS,INTRO,AFTER,ISLES,ASKS,SNAKE,DIFFS,col,row,cx,cy,cellAt,near,walk,confine,has,put,none,live,layout,isle,isles,fans,zoneOf,slam,bossCell,ring,heat,danger,isTarget,pathShown,heartsFor,hash,status,host};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.LavaLevels=api;
 })(globalThis);
