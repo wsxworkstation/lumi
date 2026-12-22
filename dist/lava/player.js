@@ -134,7 +134,7 @@
     const s=G.unpack(raw),t=now();lastSnapAt=t;
     if(s.k?.includes(myId())){kicked=true;up='';message('老师把你移出了房间。<br>The teacher removed you.','再加入 Join again',()=>location.reload());return;}
     const was=S?.ph;
-    const cand=s.ct-t;off=s.ph!==was||off==null?cand:Math.max(cand,off-4);
+    const cand=s.ct-t;off=s.ph!==was||off==null||cand<off-5000?cand:Math.max(cand,off-4);   // (far behind: a new game began and I missed the end of the last)
     S=s;if(s.L)syncLevel(s.L);else lv.L=null;
     const m=s.p.find(p=>p.id===myId());
     if(m&&m.dev&&m.dev!==DEV){mine=null;if(!otherDev){otherDev=true;
@@ -167,6 +167,7 @@
   }
 
   function syncLevel(L){
+    if(L.st==='intro'&&S.ph==='play'&&gameNow()>=L.t0)L.st='go';   // starts by my own clock, even if that message is late
     if(L.id!==lv.id||L.w!==lv.w){
       if(L.id!==lv.id){lv.dead=0;lv.st='';}else G.sfx.wave();
       lv.id=L.id;lv.w=L.w;lv.pend.clear();}
@@ -261,18 +262,19 @@
   const asking=()=>!$('#ask').classList.contains('hidden');
   const stunnedNow=()=>!!mine&&(mine.stun||0)>gameNow();
   const canWalk=()=>S&&S.ph==='play'&&mine&&!mine.out&&!myTile&&!asking()&&!stunnedNow()&&(levels()?!downed()&&S.L.st!=='intro':['run','grab'].includes(stg()));
-  cv.addEventListener('pointerdown',e=>{
-    if(!document.body.classList.contains('playing')||joy.id!=null)return;e.preventDefault();G.sfx.unlock();
-    const P=pt(e);joy.id=e.pointerId;joy.bx=P.x;joy.by=P.y;joy.dx=joy.dy=0;cv.setPointerCapture?.(e.pointerId);
-    joyEl.style.left=P.x+'px';joyEl.style.top=P.y+'px';joyEl.classList.remove('hidden');knob.style.transform='';
-  });
-  cv.addEventListener('pointermove',e=>{
+  /* The newest finger steers. A finger already down when the floor comes back (it was on the question card, or its
+     lifting was never reported) takes over as soon as it moves. */
+  const grip=e=>{const P=pt(e);joy.id=e.pointerId;joy.bx=P.x;joy.by=P.y;joy.dx=joy.dy=0;
+    joyEl.style.left=P.x+'px';joyEl.style.top=P.y+'px';joyEl.classList.remove('hidden');knob.style.transform='';};
+  cv.addEventListener('pointerdown',e=>{if(!document.body.classList.contains('playing'))return;e.preventDefault();G.sfx.unlock();try{cv.setPointerCapture(e.pointerId);}catch{}grip(e);});
+  addEventListener('pointermove',e=>{
+    if(joy.id==null&&e.buttons&&canWalk()&&!e.target.closest?.('#side,#hud'))grip(e);
     if(e.pointerId!==joy.id)return;const P=pt(e);let x=P.x-joy.bx,y=P.y-joy.by;const l=Math.hypot(x,y),max=50;
     if(l>max){x*=max/l;y*=max/l;}knob.style.transform=`translate(${x}px,${y}px)`;
     if(l>10){joy.dx=x/Math.min(l,max);joy.dy=y/Math.min(l,max);}else joy.dx=joy.dy=0;
   });
   const endJoy=e=>{if(e.pointerId===joy.id){joy.id=null;joy.dx=joy.dy=0;joyEl.classList.add('hidden');}};
-  cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+  addEventListener('pointerup',endJoy);addEventListener('pointercancel',endJoy);
   const tap=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.sfx.unlock();fn();});
   tap($('#shoveBtn'),()=>doShove());tap($('#itemBtn'),()=>doItem());tap($('#askBtn'),()=>{if(canAsk())openAsk();});
   addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();keys.add(k);if(k==='q')doShove();if(k==='e')doItem();});
@@ -348,6 +350,7 @@
     busyAns=false;qKey='';const revive=m.rk>=10,ok=m.rk%10===1;
     if(ok){buzz(30);if(revive)G.sfx.revive();flash={n:m.rs,ok,revive,wait:m.out===2,until:now()+(revive?1200:1000)};}
     else{buzz([90,50,90]);G.sfx.wrong();flash={n:m.rs,ok,revive,until:now()+1100};}
+    if(ok&&levels()){flash=null;closeAsk();bigWord(revive?'<b>回来了！</b><small>有 2 秒保护，快走</small>':'<b>全班 +1 ❤</b>');return;}   // (no card in the way of the thumb)
     if(!asking())openAsk();
     setTimeout(()=>{if(mine?.out)qKey='';else closeAsk();drawAsk();},flash.until-now()+20);
     drawAsk();
@@ -359,7 +362,7 @@
     :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/></svg>';};
   $('#mute').onclick=()=>{if(!LA)return;LA.unlock();LA.mode=LA.mode==='off'?'sfx':'off';showMute();};showMute();
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
-  let lastTock=0,callKey='';
+  let lastTock=0,callKey='',stillX=0,stillY=0,stillAt=0;
   const lvMode=on=>{document.body.classList.toggle('lv-mode',on);};
   function drawLevelHud(){
     const t=gameNow(),L=lv.L,D=LV.LEVELS[L.lv],s=LV.status(L,t),team=L.tms?LV.TEAMS[mine.tm-1]:null;
@@ -367,13 +370,16 @@
     setText($('#hClock'),`${LV.DIFFS[L.df].name} ${L.k}/3`);setText($('#hRank'),`${D.name}${s.time?' · '+mmss(s.time):''} · ${s.text}`);
     setText($('#scoreL'),'全班的心');setText($('#scoreN'),`❤${L.hp}`);$('#scoreN').classList.toggle('low',L.hp<=3);
     let tag='',hot=false;
+    if(L.st==='intro'){tag=`准备！${Math.max(1,Math.ceil((L.t0-t)/1000))} 秒后可以走`;}
     if(L.st==='go'){
+      if(pos.x!==stillX||pos.y!==stillY||asking()||downed()){stillX=pos.x;stillY=pos.y;stillAt=now();}
       if(downed()){tag='🔥 被烫到了：答对一题就回来';hot=true;}
       else if(s.call){tag=`快去 ${s.call.sym} ${s.call.name}！${s.call.left?' '+(s.call.left/1000).toFixed(1):''}`;hot=true;
         const k=L.id+'|'+s.text;if(callKey!==k){callKey=k;G.sfx.call();buzz(60);bigWord(`<b style="color:${s.call.col}">${s.call.sym} ${s.call.name}</b><small>快跑过去！</small>`);}}
       else if(team)tag=`你只能踩 ${team.sym} ${team.name}`;
       else if(L.lv===4)tag=mine.done?'✓ 你到了！等同学过来':'走看不见的路，到金色那边';
-      else if(L.lv===8)tag=L.an?`答案是 ${'ABCDE'[L.an-1]}`:L.qt?`揭晓 ${Math.max(1,Math.ceil((L.qt-t)/1000))}`:'站到你的答案上，然后停下来';}
+      else if(L.lv===8)tag=L.an?`答案是 ${'ABCDE'[L.an-1]}`:L.qt?`揭晓 ${Math.max(1,Math.ceil((L.qt-t)/1000))}`:'站到你的答案上，然后停下来';
+      if(!tag&&now()-stillAt>4000)tag='👆 手指按住地板，拖动就会走';}
     const sl=$('#stageTag');setText(sl,tag);sl.classList.toggle('hidden',!tag);sl.classList.toggle('hot',hot);sl.style.setProperty('--tag',s.call?.col||team?.col||'');
     $('#itemBtn').classList.add('hidden');$('#shoveBtn').classList.add('hidden');
     const ab=$('#askBtn');ab.classList.toggle('hidden',downed()||L.lv===8);ab.disabled=!canAsk();

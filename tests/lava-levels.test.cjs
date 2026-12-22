@@ -128,3 +128,8 @@ test('late joiners get in at once; skip and stop work; 抢分 is untouched', () 
   g.skip();run(g,1000);assert.equal(g.L.lv,5);assert.deepEqual(g.won,[],'skipping is not clearing');
   g.stop();assert.equal(g.ph,'end');g.toLobby();g.mode='score';g.start();assert.equal(g.ph,'count');assert.equal(g.L,null);
 });
+
+test('a phone that reloaded its page (its message numbers start again) can walk and step at once', () => {
+  const g=live(2,2),id='s0';for(let k=0;k<9;k++)mv(g,id,[]);g.join(id,'S0',{dev:'d'});const b=blues(g)[0],p=P(g,id);
+  g.input({k:'mv',id,s:1,x:V.cx(b),y:V.cy(b),dx:1,dy:0,t:g.ct,pn:p.pn,L:g.L.id,w:g.L.w,h:[b],a:0});assert.ok(V.has(g.L.got,b));assert.equal(p.x,V.cx(b));
+});

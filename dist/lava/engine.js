@@ -96,7 +96,7 @@
       if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
         p={id,name:String(name||'').trim().slice(0,24)||'?',seq,col:seq%C.COLORS.length,bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0,pn:0};
         g.players.set(id,p);if(g.ph!=='lobby'){ready(p,!levels());if(levels())LV().spawn(p);else place(p,Math.floor(rnd()*30),30);}}   // joining late: in from the next round
-      else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;p.seen=clock();p.away=false;}
+      else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;p.mseq=0;p.seen=clock();p.away=false;}
       g.kicked=g.kicked.filter(k=>k!==id);
       return p;
     };
