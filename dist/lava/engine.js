@@ -6,6 +6,8 @@
    the lava: −1 and out; a right answer (no time limit) brings you back, from the edge of the floor.
    Surprises (one a round, after the first): fake tiles that go dark, tiles that jump somewhere else, a tile that slides
    across the floor, and gold tiles (+3, room for one). The last round counts double.
+   There are two modes: this one ('score', everyone for themselves) and 'level' (闯关: ten co-operative levels), whose
+   rules live in levels.js; players, questions, results and the network are shared.
    The teacher's computer is the referee: it runs createGame, checks every answer (phones never get the answers), moves
    the robots, decides who stands where and who burns. A phone walks its own explorer and is trusted with where it is; it
    tells the computer when it starts, stops or turns, and when it steps onto a glowing tile. */
@@ -66,13 +68,16 @@
   /* ── The game (runs on the teacher's computer) ── */
   function createGame(opt={}){
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
-    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,
+    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,mode:'score',startLv:1,cleared:0,L:null,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,
       round:null,tiles:[],items:[],traps:[],nextItem:0,bag:[],qStat:[],end:null,tally:{safe:0,burn:0,right:0,items:0}};
     const here=p=>p.bot||!p.away;
     const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
     function fx(k,x,y,by='',w=''){g.fx.push({id:g.id++,k,x:Math.round(x),y:Math.round(y),at:g.ct,by,w:String(w)});}
+    // 闯关 (levels.js), made when first needed
+    let lvl=null;const LV=()=>lvl||(lvl=root.LavaLevels.host(g,{rnd,fx,order,here}));const levels=()=>g.mode==='level';
+    g.skip=()=>levels()&&LV().skip();g.reveal=()=>levels()&&LV().reveal();
     const stunned=p=>(p.stun||0)>g.ct;
     const inPlay=p=>!p.out&&here(p);
     g.tile=id=>g.tiles.find(T=>T.id===id);
@@ -80,7 +85,7 @@
 
     function ready(p,out){
       Object.assign(p,{score:0,out:out?2:0,tile:0,item:'',lastItem:'',boost:0,stun:0,shv:0,kbSafe:0,kb:null,pn:(p.pn||0)+1,dx:0,dy:0,fx:1,fy:0,mseq:0,
-        rs:0,rk:-1,cd:0,cwait:0,safe:0,golds:0,burns:0,used:0,got:'',
+        rs:0,rk:-1,cd:0,cwait:0,tm:1,prot:0,bub:0,done:0,safe:0,golds:0,burns:0,used:0,got:'',
         queue:shuffle(g.qs.map((_,k)=>k)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},bt:{next:0,ans:0,goal:null,react:0,k:0.72+rnd()*0.28,use:0}});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -90,7 +95,7 @@
       id=String(id||'');if(!id)return null;let p=g.players.get(id);
       if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
         p={id,name:String(name||'').trim().slice(0,24)||'?',seq,col:seq%C.COLORS.length,bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0,pn:0};
-        g.players.set(id,p);if(g.ph!=='lobby'){ready(p,true);place(p,Math.floor(rnd()*30),30);}}   // joining late: in from the next round
+        g.players.set(id,p);if(g.ph!=='lobby'){ready(p,!levels());if(levels())LV().spawn(p);else place(p,Math.floor(rnd()*30),30);}}   // joining late: in from the next round
       else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;p.seen=clock();p.away=false;}
       g.kicked=g.kicked.filter(k=>k!==id);
       return p;
@@ -105,6 +110,7 @@
         case 'hi':return p;
         case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);else release(p);return p;
         case 'mv':return move(p,m)?p:null;
+        case 'bn':return levels()&&g.ph==='play'&&Number(m.L)===g.L?.id&&(moveLv(p,m),LV().burn(p))?p:null;
         case 'st':return stand(p,m)?p:null;
         case 'ans':return answer(p,m)?p:null;
         case 'use':return useItem(p,m)?p:null;
@@ -122,9 +128,16 @@
     /* ── Walking. The phone is trusted with where it is, unless the message is from before this computer moved the
        player (a knock, a new round): pn tells. Standing on a tile, stunned, or after the lava came: no walking. ── */
     const frozen=p=>p.out||p.tile||stunned(p)||g.ph!=='play'||['lava','cool'].includes(g.stage());
+    // 闯关: where the phone has it, the tiles it stepped on, and whether its question card (a safe bubble) is open
+    function moveLv(p,m){
+      const x=Number(m.x),y=Number(m.y),old=Number(m.pn)!==p.pn;
+      if(!old&&!p.out&&g.L?.st!=='intro'&&Number.isFinite(x)&&Number.isFinite(y)){const q=root.LavaLevels.confine(x,y);p.x=q.x;p.y=q.y;}
+      if(old||p.out)p.dx=p.dy=0;p.bub=m.a?1:0;if(g.ph==='play')LV().steps(p,m);
+    }
     function move(p,m){
       const s=Number(m.s)||0;if(s<=p.mseq)return false;p.mseq=s;
       const [dx,dy]=unit(m.dx,m.dy);p.dx=dx;p.dy=dy;if(dx||dy){p.fx=dx;p.fy=dy;}
+      if(levels()){moveLv(p,m);return true;}
       if(frozen(p)){p.dx=p.dy=0;return true;}
       if(Number(m.pn)===p.pn){const x=Number(m.x),y=Number(m.y);if(Number.isFinite(x)&&Number.isFinite(y)){const q=confine(x,y);p.x=q.x;p.y=q.y;}}
       return true;
@@ -149,16 +162,17 @@
     function answer(p,m){
       if(g.ph!=='play'||p.q<0||Number(m.q)!==p.q||g.ct<(p.cwait||0))return false;
       const revive=p.out===1;
-      if(!revive&&(p.out||p.item||g.stage()!=='run'||g.ct<(p.cd||0)))return false;
+      if(levels()?!(revive?g.L?.st==='go':LV().canAnswer()&&g.ct>=(p.cd||0)):!revive&&(p.out||p.item||g.stage()!=='run'||g.ct<(p.cd||0)))return false;
       const i=p.q,ok=!!check(g.qs[i],m.v),S=g.qStat[i];S.tries++;if(!ok)S.wrong++;
       if(!p.st.first.has(i)){p.st.first.set(i,ok);S.first++;if(!ok)S.firstWrong++;}
       else if(ok&&p.st.first.get(i)===false)p.st.fixed.add(i);
       if(ok){p.st.right++;g.tally.right++;p.queue.push(i);
-        if(revive){p.out=2;if(g.stage()==='run'&&g.ct<g.round.stop-1500){comeBack(p);}fx('revive',p.x,p.y,p.id);}
+        if(levels())LV().answered(p,revive);
+        else if(revive){p.out=2;if(g.stage()==='run'&&g.ct<g.round.stop-1500){comeBack(p);}fx('revive',p.x,p.y,p.id);}
         else giveItem(p,'');}
       else{p.st.wrong++;p.queue.splice(Math.min(3,p.queue.length),0,i);p.cwait=g.ct+C.WRONG;p.cd=g.ct+C.WRONG;}
       p.q=p.queue.length?p.queue.shift():-1;p.rs++;p.rk=(revive?10:0)+(ok?1:0);
-      if(p.q<0&&p.out===1)p.out=2;   // (no question left: let them back)
+      if(p.q<0&&p.out===1)p.out=levels()?0:2;   // (no question left: let them back)
       return true;
     }
     g.answer=(id,q,v)=>{const p=g.players.get(id);return !!p&&answer(p,{q,v});};
@@ -175,7 +189,7 @@
     }
     const target=p=>q=>q!==p&&inPlay(q)&&!(q.kbSafe>g.ct);
     function useItem(p,m){
-      if(g.ph!=='play'||!p.item||p.out||stunned(p)||['lava','cool'].includes(g.stage()))return false;
+      if(levels()||g.ph!=='play'||!p.item||p.out||stunned(p)||['lava','cool'].includes(g.stage()))return false;
       const k=p.item,t=g.ct;p.item='';p.used++;g.tally.items++;
       if(k==='boots')p.boost=t+C.BOOTS.T;
       else if(k==='banana')g.traps.push({id:g.id++,x:Math.round(p.x),y:Math.round(p.y+8),by:p.id,t1:t+C.BANANA.LIFE});
@@ -190,7 +204,7 @@
     g.useItem=(id,a)=>{const p=g.players.get(id);return !!p&&useItem(p,{a});};
     // the shove (everyone, every 4 s): the nearest one right next to you
     function shove(p){
-      if(g.ph!=='play'||p.out||stunned(p)||g.ct<(p.shv||0)||['lava','cool'].includes(g.stage()))return false;
+      if(levels()||g.ph!=='play'||p.out||stunned(p)||g.ct<(p.shv||0)||['lava','cool'].includes(g.stage()))return false;
       p.shv=g.ct+C.SHOVE.COOL;let best=null,bd=C.SHOVE.REACH+C.R;
       for(const q of g.players.values()){if(!target(p)(q))continue;const d=dist(p,q);if(d<bd){bd=d;best=q;}}
       if(best)knock(best,p.x,p.y,C.SHOVE.PUSH,C.SHOVE.STUN,p.id);else fx('whiff',p.x,p.y,p.id);
@@ -235,6 +249,7 @@
       Object.assign(g,{ct:0,fx:[],end:null,round:null,tiles:[],items:[],traps:[],bag:[],tally:{safe:0,burn:0,right:0,items:0},
         qStat:g.qs.map(()=>({first:0,firstWrong:0,tries:0,wrong:0}))});
       const list=order();list.forEach((p,i)=>{ready(p,false);place(p,i,list.length);});
+      g.L=null;if(levels()){LV().reset();g.ph='play';LV().tick(0);return true;}
       g.ph='count';g.cd=C.COUNT;return true;
     };
     function finish(outcome){
@@ -247,20 +262,22 @@
       const real=pool.filter(p=>!p.bot),award=(k,list=real.length?real:pool)=>{const b=list.reduce((a,p)=>!a||p[k]>a[k]?p:a,null);return b&&b[k]>0?b.id:'';};
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
-      g.end={outcome,players:pool,hard,survivor:award('safe'),golden:award('golds'),tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
+      g.end={outcome,mode:g.mode,cleared:levels()?g.cleared:0,from:g.startLv,players:pool,hard,survivor:award('safe'),golden:award('golds'),tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
       for(const p of g.players.values()){p.dx=p.dy=0;p.tile=0;}
-      g.round=null;g.tiles=[];g.ph='end';
+      g.round=null;g.L=null;g.tiles=[];g.ph='end';
     }
     g.finish=finish;
     g.stop=()=>{if(g.ph==='pause')g.ph=g.paused;if(g.ph==='lobby'||g.ph==='end')return;finish('stop');};
-    g.toLobby=()=>{g.ph='lobby';g.round=null;g.tiles=[];g.items=[];g.traps=[];g.fx=[];g.end=null;for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);};
+    g.toLobby=()=>{g.ph='lobby';g.round=null;g.L=null;g.tiles=[];g.items=[];g.traps=[];g.fx=[];g.end=null;for(const p of [...g.players.values()])if(!here(p))g.players.delete(p.id);};
     g.pause=()=>{if(g.ph==='play'||g.ph==='count'){g.paused=g.ph;g.ph='pause';}};
     g.resume=()=>{if(g.ph==='pause')g.ph=g.paused;};
 
     g.tick=dt=>{
       if(g.ph==='count'){g.cd-=dt;if(g.cd<=0){g.cd=0;g.ph='play';newRound();}return;}
       if(g.ph!=='play')return;
-      g.ct+=dt;const t=g.ct,r=g.round,list=order();
+      g.ct+=dt;
+      if(levels()){const over=LV().tick(dt);if(over)finish(over);while(g.fx.length&&g.fx[0].at<g.ct-4000)g.fx.shift();return;}
+      const t=g.ct,r=g.round,list=order();
       let st=stage(r,t);
       if(st==='grab'&&!r.told){r.told=true;fx('stop',W/2,H/2,'',r.tw);}
       if(st==='lava'&&!r.hot){r.hot=true;fx('lava',W/2,H/2);}
@@ -319,14 +336,14 @@
     const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,ms=v=>Math.round(v||0);
     g.snapshot=()=>{
       const r=g.round,shown=!!r&&g.ct>=r.stop-C.LEAD;
-      const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),len:g.len,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',
+      const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),len:g.len,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',md:g.mode,L:g.L||0,
         r:r?[r.n,r.t0,shown?r.stop:0,shown?r.t1:0,r.tw&&shown?r.tw:'',r.last?1:0]:0,
         t:shown?g.tiles.map(T=>[T.id,T.c,T.r,T.cap,T.gold,T.on,T.off,T.run||0,T.who.slice()]):[],
         p:order().map(p=>[p.id,p.name,p.col,p.seq,r1(p.x||0),r1(p.y||0),r2(p.dx||0),r2(p.dy||0),p.score||0,p.out||0,p.tile||0,p.item||'',ms(p.boost),ms(p.stun),p.pn||0,
-          p.kb||0,p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),ms(p.cwait),p.away?1:0,p.bot?1:0,p.dev||'',p.mseq||0,p.safe||0,p.burns||0,ms(p.shv),r2(p.fx??1),r2(p.fy??0)]),
+          p.kb||0,p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),ms(p.cwait),p.away?1:0,p.bot?1:0,p.dev||'',p.mseq||0,p.safe||0,p.burns||0,ms(p.shv),r2(p.fx??1),r2(p.fy??0),p.tm||1,ms(p.prot),p.bub||0,p.done||0]),
         i:g.items.map(i=>[i.id,i.k,i.x,i.y]),tr:g.traps.map(b=>[b.id,b.x,b.y,b.by,Math.round(b.t1)]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
-      if(g.end){const e=g.end;s.end={o:e.outcome,sv:e.survivor,gd:e.golden,ta:e.tally,
+      if(g.end){const e=g.end;s.end={o:e.outcome,md:e.mode,cl:e.cleared,sv:e.survivor,gd:e.golden,ta:e.tally,
         r:e.players.map(p=>[p.id,p.rank,p.score,p.safe,p.golds,p.burns,p.firstOk,p.firstN,p.right,p.fixed,p.name,p.col,p.bot?1:0])};}
       return s;
     };
@@ -335,10 +352,10 @@
   /* Unpack a snapshot into objects (phones). */
   function unpack(s){
     const r=Array.isArray(s.r)?{n:s.r[0],t0:s.r[1],stop:s.r[2]||0,t1:s.r[3]||0,tw:s.r[4]||'',last:!!s.r[5]}:null;
-    return {...s,r,
+    return {...s,r,L:s.L||null,
       t:(s.t||[]).map(a=>({id:a[0],c:a[1],r:a[2],cap:a[3],gold:a[4],on:a[5],off:a[6],run:a[7]||null,who:a[8]||[],t1:r?.t1||0})),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],score:a[8],out:a[9],tile:a[10],item:a[11],boost:a[12],stun:a[13],pn:a[14],
-        kb:Array.isArray(a[15])?a[15]:null,q:a[16],rs:a[17],rk:a[18],cd:a[19],cwait:a[20],away:!!a[21],bot:!!a[22],dev:a[23],mseq:a[24],safe:a[25],burns:a[26],shv:a[27],fx:a[28],fy:a[29]})),
+        kb:Array.isArray(a[15])?a[15]:null,q:a[16],rs:a[17],rk:a[18],cd:a[19],cwait:a[20],away:!!a[21],bot:!!a[22],dev:a[23],mseq:a[24],safe:a[25],burns:a[26],shv:a[27],fx:a[28],fy:a[29],tm:a[30]||1,prot:a[31]||0,bub:a[32]||0,done:a[33]||0})),
       i:(s.i||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),tr:(s.tr||[]).map(a=>({id:a[0],x:a[1],y:a[2],by:a[3],t1:a[4]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],safe:a[3],golds:a[4],burns:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],name:a[10],col:a[11],bot:!!a[12]}))}:null};
@@ -350,7 +367,7 @@
 
   /* Results as a table (tab separated, pastes straight into Excel). Robots are left out. */
   function resultTable(end){
-    const head=['名字 Name','名次 Rank','分数 Points','第一次就答对 First try','第一次答对率 %','一共答对 Right','答错 Wrong','订正 Fixed','还不会的题 Still wrong','站对 Safe','被烫 Burned'];
+    const head=['名字 Name','名次 Rank','分数 Points','第一次就答对 First try','第一次答对率 %','一共答对 Right','答错 Wrong','订正 Fixed','还不会的题 Still wrong',end.mode==='level'?'踩灭格子 Tiles':'站对 Safe','被烫 Burned'];
     const rows=end.players.filter(p=>!p.bot).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[p.name,p.rank,p.score,`${p.firstOk}/${p.firstN}`,p.firstN?Math.round(p.firstOk/p.firstN*100):'',
       p.right,p.wrong,p.fixed,p.still.map(i=>i+1).join(' '),p.safe,p.burns]);
     return [head,...rows].map(r=>r.join('\t')).join('\n');

@@ -23,13 +23,15 @@
       <div class="hud-r"><button class="icon-btn" id="flip" data-quiet aria-label="画面翻转 Flip" title="画面上下颠倒就按这里"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg></button><button class="icon-btn" id="mute" data-quiet aria-label="声音 Sound"></button></div>
     </div>
     <div id="side">
-      <div class="score-box"><small>分数 SCORE</small><b id="scoreN">0</b></div>
+      <div class="score-box"><small id="scoreL">分数 SCORE</small><b id="scoreN">0</b></div>
       <div class="acts">
         <button class="act item hidden" id="itemBtn" data-quiet></button>
         <button class="act ask" id="askBtn" data-quiet><span>答题</span><small>答对拿道具</small></button>
         <button class="act shove" id="shoveBtn" data-quiet><span>撞!</span><small>推开旁边的人</small><i id="shoveCd"></i></button>
       </div>
     </div>
+    <div id="lvQ" class="lv-q hidden"></div>
+    <div id="lvCard" class="lv-card hidden"></div>
     <div id="stageTag" class="stage-tag hidden"></div>
     <div id="joy" class="joy hidden"><i></i></div>
     <div id="ask" class="hidden"></div>
@@ -44,6 +46,8 @@
   <script src="../cloud-config.js?v=__V__"></script>
   <script src="./audio.js?v=__V__"></script>
   <script src="./engine.js?v=__V__"></script>
+  <script src="./levels.js?v=__V__"></script>
+  <script src="./led.js?v=__V__"></script>
   <script src="./stage.js?v=__V__"></script>
   <script src="./player.js?v=__V__"></script>
 </body>

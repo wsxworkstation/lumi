@@ -5,7 +5,7 @@
    V: {ct, r (the round), tiles, ps, items, traps, fx}; opts: {top, padR, me, host}. */
 (()=>{
   'use strict';
-  const G=window.LavaGame,C=G.C,W=C.W,H=C.H;
+  const root=window,G=window.LavaGame,C=G.C,W=C.W,H=C.H;
   const FONT='"Noto Sans SC",system-ui,sans-serif';
   const X0=C.OX,Y0=C.OY,FW=C.COLS*C.TW,FH=C.ROWS*C.TH;
   const ITEMS={banana:{ico:'🍌',name:'香蕉皮',tip:'丢在脚下，别人踩到滑倒',col:'#ffd23f'},boots:{ico:'👟',name:'加速鞋',tip:'5 秒跑得超快',col:'#3dd6ff'},glove:{ico:'🥊',name:'拳头手套',tip:'把前面的人打飞',col:'#ff5c7a'}};
@@ -71,7 +71,7 @@
 
   /* ── The whole picture ── */
   function render(ctx,cw,ch,dpr,V,now,o={}){
-    const {k,ox,oy}=viewport(cw,ch,o),s=k*dpr,t=V.ct,r=V.r,st=G.stage(r,t);
+    const {k,ox,oy}=viewport(cw,ch,o),s=k*dpr,t=V.ct,L=V.L,r=L?null:V.r,st=G.stage(r,t);
     if(!cache.s||Math.abs(cache.s-s)>0.01)build(s);
     ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#160a08';ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
     const X=ox*dpr,Y=oy*dpr,ww=W*s,hh=H*s;
@@ -87,6 +87,7 @@
     if(flood>0){ctx.save();ctx.beginPath();ctx.rect(X+X0*s,Y+Y0*s,FW*s,FH*s);ctx.clip();ctx.globalAlpha=flood;
       ctx.drawImage(cache.lava,X+Math.sin(now/500)*6*s,Y+Math.cos(now/650)*5*s,ww,hh);ctx.restore();ctx.globalAlpha=1;}
     ctx.setTransform(s,0,0,s,X,Y);
+    if(L)root.LavaLed.draw(ctx,s,{...V,k},now,o);   // 闯关: the floor of lights
     // the safe tiles: stone slabs out of the lava, glowing (gold: +3), with how many fit
     const tiles=(V.tiles||[]).filter(T=>t>=T.on-10&&(!T.off||t<T.off+250)&&(st==='grab'||st==='lava'||st==='cool'&&t<r.t1+C.LAVA+300));
     for(const T of tiles){
@@ -113,15 +114,17 @@
     // everyone (standing ones behind the ones in front)
     const ps=(V.ps||[]).filter(p=>!p.away||p.bot).slice().sort((a,b)=>a.y-b.y),spots=[];
     for(const p of ps){const at=body(ctx,p,t,p.id===o.me,o);if(at)spots.push([p,at]);}
+    if(L)root.LavaLed.over(ctx,s,{...V,k},now,spots,o);
     // effects
     for(const f of V.fx||[]){const e=(t-f.at)/1000;if(e<0||e>1.6)continue;
       if(f.k==='burn'){ctx.globalAlpha=1-e/1.6;for(let i=0;i<8;i++){const a=i/8*6.28,d=10+e*50;ctx.fillStyle=i%2?'#ffb02e':'#ff3d00';ctx.beginPath();ctx.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d-e*30,7*(1-e/1.6)+2,0,7);ctx.fill();}
-        ctx.font=`900 26px ${FONT}`;ctx.fillStyle='#ff3d5a';ctx.strokeStyle='#2a0a06';ctx.lineWidth=5;ctx.strokeText(`-${f.w}`,f.x,f.y-30-e*40);ctx.fillText(`-${f.w}`,f.x,f.y-30-e*40);ctx.globalAlpha=1;}
+        ctx.font=`900 26px ${FONT}`;ctx.fillStyle='#ff3d5a';ctx.strokeStyle='#2a0a06';ctx.lineWidth=5;if(f.w){ctx.strokeText(`-${f.w}`,f.x,f.y-30-e*40);ctx.fillText(`-${f.w}`,f.x,f.y-30-e*40);}ctx.globalAlpha=1;}
       else if(f.k==='safe'){ctx.globalAlpha=1-e/1.6;ctx.font=`900 26px ${FONT}`;ctx.fillStyle=Number(f.w)>=3?'#ffd23f':'#5effe0';ctx.strokeStyle='#08302a';ctx.lineWidth=5;
         ctx.strokeText(`+${f.w}`,f.x,f.y-30-e*40);ctx.fillText(`+${f.w}`,f.x,f.y-30-e*40);ctx.globalAlpha=1;}
       else if(f.k==='claim'&&e<0.5){ctx.strokeStyle=`rgba(94,255,224,${1-e*2})`;ctx.lineWidth=4;ctx.beginPath();ctx.arc(f.x,f.y,C.R+e*60,0,7);ctx.stroke();}
       else if(f.k==='knock'&&e<0.7){ctx.globalAlpha=1-e/0.7;ctx.font=`900 ${24+e*20}px ${FONT}`;ctx.fillStyle='#fff';ctx.strokeStyle='#ff3d5a';ctx.lineWidth=5;ctx.strokeText('砰!',f.x,f.y-26);ctx.fillText('砰!',f.x,f.y-26);ctx.globalAlpha=1;}
       else if(f.k==='slip'&&e<1){ctx.globalAlpha=1-e;ctx.font=`900 22px ${FONT}`;ctx.fillStyle='#ffd23f';ctx.strokeStyle='#3a2000';ctx.lineWidth=4;ctx.strokeText('滑倒!',f.x,f.y-28);ctx.fillText('滑倒!',f.x,f.y-28);ctx.globalAlpha=1;}
+      else if(f.k==='heart'){ctx.globalAlpha=1-e/1.6;ctx.font=`900 26px ${FONT}`;ctx.fillStyle='#ff5c7a';ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.strokeText('+1 ❤',f.x,f.y-30-e*50);ctx.fillText('+1 ❤',f.x,f.y-30-e*50);ctx.globalAlpha=1;}
       else if((f.k==='back'||f.k==='revive')&&e<1){ctx.strokeStyle=`rgba(125,255,107,${1-e})`;ctx.lineWidth=4;ctx.beginPath();ctx.arc(f.x,f.y,C.R+e*40,0,7);ctx.stroke();}
       else if(f.k==='drop'&&e<0.8){ctx.globalAlpha=1-e/0.8;ctx.font=`900 20px ${FONT}`;ctx.fillStyle='#fff';ctx.strokeStyle='#5a1020';ctx.lineWidth=4;ctx.strokeText('假的!',f.x,f.y-30);ctx.fillText('假的!',f.x,f.y-30);ctx.globalAlpha=1;}}
     // names (and the item someone holds) in screen pixels, so they stay readable on a small phone

@@ -32,15 +32,23 @@
       </section>
       <section class="panel">
         <h2>设定</h2>
-        <p class="msgs">一局几分钟</p>
-        <div class="seg" id="len"><button data-l="3">3<small>分钟</small></button><button data-l="4">4<small>分钟</small></button><button data-l="5" class="on">5<small>分钟</small></button><button data-l="6">6<small>分钟</small></button><button data-l="7">7<small>分钟</small></button></div>
+        <div id="lenPick"><p class="msgs">一局几分钟</p>
+        <div class="seg" id="len"><button data-l="3">3<small>分钟</small></button><button data-l="4">4<small>分钟</small></button><button data-l="5" class="on">5<small>分钟</small></button><button data-l="6">6<small>分钟</small></button><button data-l="7">7<small>分钟</small></button></div></div>
         <p class="msgs">声音（这台电脑）</p>
         <div class="seg" id="sound"><button data-m="all" class="on">音乐＋音效</button><button data-m="sfx">只有音效</button><button data-m="off">静音</button></div>
         <div class="row" style="margin-top:10px"><span class="msgs" style="margin:0">音乐大小</span><input id="musicVol" type="range" min="0" max="100" value="50" style="flex:1"></div>
       </section>
       <section class="panel how">
         <h2>怎么玩</h2>
-        <ol>
+        <ol class="how-level">
+          <li>全班合作，手机横拿，左手在画面上拖动走路。<b>踩灭所有蓝格，不要碰红格</b>，踩完几波就过关，一共 10 关，越来越难。</li>
+          <li>全班<b>共用一排心</b>（人越多心越多）。有人被烫到就少一颗，那个人手机出题，<b>答对一题就回来</b>（不限时，答错等 3 秒）。</li>
+          <li>没被烫到也可以按「答题」：<b>答对全班 +1 颗心</b>，答题时不会被烫。</li>
+          <li>心用完或时间到：<b>同一关再来一次</b>，每次会容易一点。</li>
+          <li>第 8 关「答案地板」：大屏幕出题，<b>不限时</b>，全班跑去站在答案上，都站好了才揭晓。要用单选题；有人一直不站，老师按「揭晓」。</li>
+          <li>第 10 关打<b>岩浆巨人</b>。太难可以按「跳过这关」。</li>
+        </ol>
+        <ol class="how-score">
           <li>每个学生是地板上的一颗小球，个人赛。手机横拿，左手在画面上拖动走路。</li>
           <li><b>音乐响的时候</b>自由跑：捡地上的道具（🍌 香蕉皮、👟 加速鞋、🥊 拳头手套），按「撞!」把旁边的人推开，或按「答题」——<b>答对随机拿一个道具</b>（不限时，答错等 3 秒）。</li>
           <li><b>音乐随机停下</b>（每轮 15–25 秒），有些格子<b>发亮</b>，岩浆快要涌上来。每个格子上写「1/3」＝<b>最多站几人</b>，满了就站不上。</li>
@@ -57,6 +65,9 @@
         <div class="row" style="margin:0"><button class="btn" id="bot1">+1 机器人</button><button class="btn" id="bot5">+5 机器人</button><button class="btn" id="nobots">清除机器人</button></div>
       </div>
       <div id="players"></div>
+      <p class="msgs">玩法</p>
+      <div class="seg" id="mode"><button data-md="level" class="on">闯关<small>全班合作，10 关</small></button><button data-md="score">抢分<small>个人赛，抢格子</small></button></div>
+      <div id="lvPick"><p class="msgs">从第几关开始</p><div class="seg lv-seg" id="startLv"></div><p class="msgs" id="lvBest"></p></div>
       <button class="big-btn" id="start" disabled>开始 START</button>
       <p class="msgs" id="startHint"></p>
       <p class="msgs" id="lastResults"></p>
@@ -67,8 +78,10 @@
     <div class="bar">
       <div class="bar-left"><div class="clock" id="clock"></div><div class="phase" id="phase"></div></div>
       <div class="board" id="board"></div>
-      <div class="ctrl"><span class="rate" id="rate"></span><button class="btn" id="hsound" data-quiet></button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
+      <div class="ctrl"><span class="rate" id="rate"></span><button class="btn" id="hsound" data-quiet></button><button class="btn hidden" id="reveal">揭晓</button><button class="btn hidden" id="skip">跳过这关</button><button class="btn" id="pause">暂停</button><button class="btn danger" id="stop">结束</button></div>
     </div>
+    <div id="lvQ" class="lv-q hidden"></div>
+    <div id="lvCard" class="lv-card hidden"></div>
     <div id="banner" class="banner hidden"></div>
     <div id="feed" class="feed"></div>
     <div id="count3" class="count-big hidden"></div>
@@ -83,6 +96,8 @@
   <script src="../cloud-config.js?v=__V__"></script>
   <script src="./audio.js?v=__V__"></script>
   <script src="./engine.js?v=__V__"></script>
+  <script src="./levels.js?v=__V__"></script>
+  <script src="./led.js?v=__V__"></script>
   <script src="./stage.js?v=__V__"></script>
   <script src="./host.js?v=__V__"></script>
 </body>

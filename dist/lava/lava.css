@@ -407,3 +407,37 @@ body.host{height:auto;min-height:100vh}
 .card-top.hot{background:linear-gradient(90deg,#e0284f,#ff7a2d)}
 .card-top.hot b{color:#fff}
 @media (max-height:430px){.score-box b{font-size:26px}.act.item b{font-size:24px}.act.item span{font-size:15px}.act.shove{padding:13px 4px}}
+
+/* ── 闯关 (level mode) ── */
+.lv-card{position:absolute;left:50%;bottom:4%;z-index:4;transform:translateX(-50%);display:grid;justify-items:center;gap:4px;padding:8px 34px 10px;border-radius:24px;text-align:center;pointer-events:none;
+  background:rgba(24,18,58,.92);border:3px solid #5ee7ff;box-shadow:0 0 44px rgba(94,231,255,.5);animation:lvIn .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes lvIn{from{transform:translateX(-50%) translateY(60px) scale(.7);opacity:0}}
+.lv-card em{font:400 20px var(--disp);letter-spacing:.2em;color:#5ee7ff}
+.lv-card b{font:900 38px/1.15 var(--read);letter-spacing:.06em;color:#fff}
+.lv-card span{font:800 23px var(--read);color:#ffe9a8;white-space:nowrap}
+.lv-card .team{margin-top:4px;padding:3px 16px;border-radius:999px;background:var(--t);color:#161033}
+#game .lv-card{left:calc(50% - 62px);padding:8px 22px 10px;border-radius:18px;bottom:5%}
+#game .lv-card em{font-size:12px}#game .lv-card b{font-size:26px}#game .lv-card span{font-size:15px}
+.lv-q{position:absolute;z-index:2;color:var(--ink);background:#fff}
+.host .lv-q{left:0;right:0;top:64px;display:flex;align-items:center;justify-content:center;gap:20px;min-height:84px;max-height:32vh;padding:10px 26px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.host .lv-q p{margin:0;font:900 clamp(22px,2.6vw,38px)/1.35 var(--read);white-space:pre-wrap;word-break:break-word}
+.host .lv-q img{max-height:28vh;max-width:36vw;border-radius:10px}
+.host #lvQ:not(.hidden)~#banner{top:auto;bottom:18px}
+#game .lv-q{left:6px;top:4px;right:216px;max-height:44px;overflow:auto;padding:3px 12px;border-radius:12px;font:800 14px/1.35 var(--read);touch-action:pan-y}
+#lvQ:not(.hidden)~#hud .hud-l,.lv-mode:has(#lvQ:not(.hidden)) .hud-l{visibility:hidden}
+#scoreN.low,.hearts.low{color:#ff8a9c;animation:blink .4s infinite alternate}
+.lv-mode #scoreN{color:#ff8fa3}
+.hearts{display:flex;align-items:center;gap:8px;font:400 32px var(--disp);color:#fff}
+.hearts i{font-style:normal;color:#ff4d6d;filter:drop-shadow(0 0 10px rgba(255,77,109,.8))}
+.lv-prog{font:900 19px var(--read);color:#bff0ff;white-space:nowrap}
+.boss-bar{width:min(260px,20vw);height:16px;border-radius:99px;background:rgba(0,0,0,.45);border:2px solid #ff9a3d;overflow:hidden}
+.boss-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff3d5a,#ffb02e);transition:width .15s}
+.hurry{color:#ff8a9c}
+.lv-seg button{flex:1 1 60px;padding:7px 2px;white-space:nowrap}
+.lv-seg button small{font-size:10px}
+#setup.md-level #lenPick,#setup.md-level .how-score,#setup:not(.md-level) #lvPick,#setup:not(.md-level) .how-level{display:none}
+.lv-stars{display:flex;justify-content:center;gap:7px;margin:14px 0 0}
+.lv-stars i{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;font:400 15px var(--disp);font-style:normal;color:#ffffff80;background:rgba(255,255,255,.1)}
+.lv-stars i.on{color:#06304f;background:linear-gradient(135deg,#bff0ff,#1aa6ff);box-shadow:0 0 14px rgba(26,166,255,.7)}
+.host #bigWord .call{font-size:.62em}
+#game .lv-card b{font-size:22px}#game .lv-card{gap:1px;padding:5px 20px 7px;bottom:3%}
