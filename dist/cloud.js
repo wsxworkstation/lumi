@@ -223,6 +223,16 @@
       catch(e){if(e.status!==400)throw e;return request(`/rest/v1/lumi_quiz_progress?select=quiz_id,student_id,step,wrong,done_at&${q}`);}},
     quizSetRun:(id,run)=>request(`/rest/v1/lumi_quizzes?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({run:!!run})}),
     quizDetail:id=>request(`/rest/v1/lumi_quizzes?select=questions,answers&id=eq.${encodeURIComponent(id)}`).then(r=>r[0]||null),
+    /* Students hand in homework (photos / PDF): publish, read submissions, pass or send back. */
+    hwPublish:p=>request('/rest/v1/rpc/lumi_hw_publish',{method:'POST',body:JSON.stringify(p)}),
+    hwSet:(id,patch)=>request(`/rest/v1/lumi_homework?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(patch)}),
+    hwSubs:ids=>request(`/rest/v1/lumi_hw_sub?select=id,hw,student_id,files,round,status,feedback,history,submitted_at,checked_at,reviewed_at&hw=in.(${ids.map(encodeURIComponent).join(',')})`),
+    hwReview:(id,round,patch)=>request(`/rest/v1/lumi_hw_sub?id=eq.${encodeURIComponent(id)}&round=eq.${Number(round)}`,{method:'PATCH',body:JSON.stringify(patch)}),
+    hwNewKey:()=>request('/rest/v1/rpc/lumi_hw_newkey',{method:'POST',body:'{}'}),
+    hwUpload:async(name,blob)=>{await ensureFresh();
+      const res=await fetch(`${cfg.url}/storage/v1/object/lumi-hw/${name}`,{method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+session.access_token,'Content-Type':blob.type||'application/octet-stream'},body:blob});
+      if(!res.ok)throw Error('upload '+res.status);},
+    hwFile:name=>`${cfg.url}/storage/v1/object/public/lumi-hw/${name}`,
     runBest:ids=>request(`/rest/v1/lumi_run_best?select=quiz_id,student_id,best,runs&quiz_id=in.(${ids.map(encodeURIComponent).join(',')})`),
     get state(){return state;},
     get dirty(){return !!meta.dirty;},

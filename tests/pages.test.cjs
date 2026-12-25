@@ -19,7 +19,7 @@ function boot(saved,view,cloud){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist/core.js'),'utf8'),ctx);
   const source=fs.readFileSync(path.join(__dirname,'../dist/app.js'),'utf8').replace(
     '  persist();render();\n})();',
-    '  globalThis.testApp={state,render,selectClass,onClick,validateBackup,recordDate,studentNameLines,applyResults,undoLast,stat,parentMessage,applyQuizProgress,quizBar,quizTag,rosterLevels,tidyQuizzes,classless,quizDetailHtml,getData:()=>data};persist();render();\n})();'
+    '  globalThis.testApp={state,render,selectClass,onClick,validateBackup,recordDate,studentNameLines,applyResults,undoLast,stat,parentMessage,applyQuizProgress,quizBar,quizTag,rosterLevels,tidyQuizzes,classless,quizDetailHtml,syncHomework,hwBar,hwTag,tidyHomework,getData:()=>data};persist();render();\n})();'
   );
   vm.runInContext(source,ctx);
   return {ctx,elements,stored,api:ctx.testApp};
@@ -317,4 +317,33 @@ test('practices in the cloud that no live homework points to are closed',async()
   a.quiz={id:'live',count:1,open:true,rosterSig:'x'};
   await api.tidyQuizzes();
   assert.deepEqual(calls,[['gone',false]],'only the orphan is closed');
+});
+
+test('收功课: hand-ins mark 已交 / 迟交 by the first hand-in, show their state, and follow the class like practices',async()=>{
+  let rows=[];const calls=[];
+  const cloud={label:()=>'',changed(){},hwSubs:async()=>rows,hwSet:async(id,p)=>calls.push([id,p]),quizSetRoster:async()=>{},quizSetOpen:async()=>{},quizList:async()=>[]};
+  const {api}=boot(undefined,undefined,cloud),d=api.getData(),a=d.activities.find(a=>a.kind==='homework'),c=d.classes.find(x=>x.id===a.classId);
+  const [s1,s2,s3]=a.students;
+  a.students.forEach(id=>{a.results[id]={status:'unrecorded',score:null,note:''};});
+  a.results[s3].status='missing';a.due='2027-03-10';a.hw={id:'h1',open:true,rosterSig:'old'};
+  rows=[{id:'x1',hw:'h1',student_id:s1,files:['a/1.jpg'],round:1,status:'checked',history:[],submitted_at:'2027-03-10T15:00:00Z'},
+    {id:'x2',hw:'h1',student_id:s2,files:['b/1.jpg'],round:2,status:'new',history:[{round:1,submitted_at:'2027-03-11T02:00:00Z'}],submitted_at:'2027-03-12T02:00:00Z'},
+    {id:'x3',hw:'h1',student_id:s3,files:['c/1.jpg'],round:1,status:'pass',history:[],submitted_at:'2027-03-01T00:00:00Z'},
+    {id:'x4',hw:'other',student_id:s1,files:[],round:1,status:'new',history:[],submitted_at:'2027-03-01T00:00:00Z'}];
+  await api.syncHomework(true);
+  assert.equal(a.results[s1].status,'submitted','11pm Malaysia on the due date is on time');
+  assert.equal(a.results[s2].status,'late','first hand-in after the due date is late');
+  assert.equal(a.results[s3].status,'submitted','未交 becomes handed in');
+  assert.match(api.hwBar(a),/3 人交了 · <b>1 等你看<\/b> · 1 等 Claude 改 · 1 过关/);
+  assert.match(api.hwTag(a,s2),/等 Claude 改 · 第 2 次/);assert.equal(api.hwTag(a,a.students[4]),'');
+  await api.tidyHomework();assert.equal(calls[0][0],'h1');assert.ok(Array.isArray(calls[0][1].roster),'name list, title and due date are sent');calls.length=0;
+  await api.tidyHomework();assert.equal(calls.length,0,'nothing to do twice');
+  c.archived=true;await api.tidyHomework();assert.equal(JSON.stringify(calls[0]),'["h1",{"open":false}]');calls.length=0;
+  c.archived=false;await api.tidyHomework();assert.equal(JSON.stringify(calls[0]),'["h1",{"open":true}]','restoring the class reopens it');
+});
+test('every cloud function the student page calls exists in setup.sql',()=>{
+  const sql=fs.readFileSync(path.join(__dirname,'../supabase/setup.sql'),'utf8'),js=fs.readFileSync(path.join(__dirname,'../dist/quiz-app.js'),'utf8');
+  const names=[...new Set([...js.matchAll(/rpc\('(\w+)'/g)].map(m=>m[1]))];
+  assert.ok(names.includes('lumi_hw_submit')&&names.includes('lumi_hw_slot'));
+  for(const n of names)assert.match(sql,new RegExp(`function public\\.${n}\\(`),n);
 });

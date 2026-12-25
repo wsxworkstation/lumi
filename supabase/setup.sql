@@ -520,5 +520,240 @@ grant execute on function public.lumi_run_finish(uuid, text, int, boolean) to an
 grant execute on function public.lumi_run_board(uuid, text) to anon, authenticated;
 grant execute on function public.lumi_run_buy(text, int) to anon, authenticated;
 
+
+-- ============================================================
+-- 学生交功课（2026-12-25）：学生拍照／PDF 上传 → Claude 改（老师说「改功课」时）→ 老师看过才「过关」或「退回订正」。
+-- 文件放在 Storage 的 lumi-hw（网址是随机编号，猜不到；匿名不能列出文件）。
+-- ============================================================
+create table if not exists public.lumi_homework (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  activity_id text not null,
+  class_id text not null,
+  level text not null,
+  subject text not null default '',
+  title text not null,
+  due date,
+  roster jsonb not null default '[]'::jsonb,
+  open boolean not null default true,
+  skema text not null default '',
+  skema_files jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner, activity_id)
+);
+-- status：new 等 Claude 改；checked Claude 改好、等老师看；pass 过关；redo 退回订正
+create table if not exists public.lumi_hw_sub (
+  id uuid primary key default gen_random_uuid(),
+  hw uuid not null references public.lumi_homework(id) on delete cascade,
+  student_id text not null,
+  files jsonb not null default '[]'::jsonb,
+  round int not null default 1,
+  status text not null default 'new' check (status in ('new','checked','pass','redo')),
+  feedback jsonb,
+  history jsonb not null default '[]'::jsonb,
+  submitted_at timestamptz not null default now(),
+  checked_at timestamptz,
+  reviewed_at timestamptz,
+  unique (hw, student_id)
+);
+create table if not exists public.lumi_hw_slots (
+  id uuid primary key default gen_random_uuid(),
+  hw uuid not null references public.lumi_homework(id) on delete cascade,
+  student_id text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.lumi_hw_keys (
+  owner uuid primary key references auth.users(id) on delete cascade,
+  hash text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.lumi_homework enable row level security;
+alter table public.lumi_hw_sub enable row level security;
+alter table public.lumi_hw_slots enable row level security;
+alter table public.lumi_hw_keys enable row level security;
+revoke all on public.lumi_homework, public.lumi_hw_sub, public.lumi_hw_slots, public.lumi_hw_keys from anon, authenticated;
+grant select, update on public.lumi_homework to authenticated;
+grant select, update on public.lumi_hw_sub to authenticated;
+drop policy if exists "own homework" on public.lumi_homework;
+create policy "own homework" on public.lumi_homework for all to authenticated
+  using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
+drop policy if exists "own homework subs" on public.lumi_hw_sub;
+create policy "own homework subs" on public.lumi_hw_sub for all to authenticated
+  using (exists (select 1 from public.lumi_homework h where h.id = hw and h.owner = (select auth.uid())))
+  with check (exists (select 1 from public.lumi_homework h where h.id = hw and h.owner = (select auth.uid())));
+
+-- 文件桶：每个文件最大 10MB，只收图片和 PDF
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('lumi-hw', 'lumi-hw', true, 10485760, array['image/jpeg','image/png','image/webp','application/pdf'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- 学生只能上传到刚领到的「交功课位置」（3 小时内有效，每次最多 15 个文件）
+create or replace function public.lumi_hw_slot_ok(p_name text)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare
+  folder text := split_part(p_name, '/', 1);
+begin
+  if folder !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or p_name !~ '^[^/]+/[A-Za-z0-9_.-]{1,40}$' then return false; end if;
+  if not exists (select 1 from public.lumi_hw_slots s where s.id = folder::uuid and s.created_at > now() - interval '3 hours') then return false; end if;
+  return (select count(*) from storage.objects o where o.bucket_id = 'lumi-hw' and o.name like folder || '/%') < 15;
+end;
+$$;
+revoke all on function public.lumi_hw_slot_ok(text) from public;
+grant execute on function public.lumi_hw_slot_ok(text) to anon, authenticated;
+drop policy if exists "lumi hw student upload" on storage.objects;
+create policy "lumi hw student upload" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'lumi-hw' and public.lumi_hw_slot_ok(name));
+-- 老师上传答案（skema）文件，放在 k/ 底下
+drop policy if exists "lumi hw teacher upload" on storage.objects;
+create policy "lumi hw teacher upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'lumi-hw' and name like 'k/%');
+
+-- 老师开始收功课（或更新名单、截止日期、答案）。同一份功课再发一次＝更新。
+create or replace function public.lumi_hw_publish(p_activity text, p_class text, p_level text, p_subject text, p_title text,
+  p_due date, p_roster jsonb, p_skema text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  hid uuid;
+begin
+  if uid is null then raise exception 'STUDYLOG_AUTH'; end if;
+  if jsonb_typeof(p_roster) <> 'array' or coalesce(p_title, '') = '' then raise exception 'LUMI_HW_INVALID'; end if;
+  insert into public.lumi_homework as h (owner, activity_id, class_id, level, subject, title, due, roster, skema)
+  values (uid, p_activity, p_class, p_level, coalesce(p_subject, ''), p_title, p_due, p_roster, coalesce(p_skema, ''))
+  on conflict (owner, activity_id) do update set class_id = excluded.class_id, level = excluded.level, subject = excluded.subject,
+    title = excluded.title, due = excluded.due, roster = excluded.roster, skema = excluded.skema, open = true, updated_at = now()
+  returning h.id into hid;
+  return jsonb_build_object('id', hid);
+end;
+$$;
+
+-- 学生的功课清单（老师过关或退回以后才看得到 Claude／老师的评语）
+create or replace function public.lumi_student_homework(p_level text, p_student text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', h.id, 'title', h.title, 'subject', h.subject, 'due', h.due,
+    'status', s.status, 'round', s.round, 'submitted_at', s.submitted_at, 'files', coalesce(s.files, '[]'::jsonb),
+    'feedback', case when s.status in ('pass','redo') then s.feedback end
+  ) order by h.due nulls last, h.created_at), '[]'::jsonb)
+  from public.lumi_homework h
+  left join public.lumi_hw_sub s on s.hw = h.id and s.student_id = p_student
+  where h.open and h.level = p_level and h.roster @> jsonb_build_array(jsonb_build_object('id', p_student));
+$$;
+
+-- 学生要交（或交订正）：先领一个上传位置
+create or replace function public.lumi_hw_slot(p_hw uuid, p_student text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  sid uuid;
+begin
+  if not exists (select 1 from public.lumi_homework h where h.id = p_hw and h.open
+      and h.roster @> jsonb_build_array(jsonb_build_object('id', p_student))) then raise exception 'LUMI_HW_CLOSED'; end if;
+  if exists (select 1 from public.lumi_hw_sub s where s.hw = p_hw and s.student_id = p_student and s.status = 'pass') then
+    raise exception 'LUMI_HW_DONE'; end if;
+  if (select count(*) from public.lumi_hw_slots s where s.hw = p_hw and s.student_id = p_student and s.created_at > now() - interval '1 day') >= 20 then
+    raise exception 'LUMI_HW_MANY'; end if;
+  delete from public.lumi_hw_slots s where s.created_at < now() - interval '1 day';
+  insert into public.lumi_hw_slots (hw, student_id) values (p_hw, p_student) returning id into sid;
+  return sid;
+end;
+$$;
+
+-- 上传完了，按「交出去」。之前交过的放进 history（订正时 Claude 看得到上一次的评语）。
+create or replace function public.lumi_hw_submit(p_slot uuid, p_files jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  sl public.lumi_hw_slots;
+  old public.lumi_hw_sub;
+  n int;
+begin
+  select * into sl from public.lumi_hw_slots s where s.id = p_slot and s.created_at > now() - interval '3 hours';
+  if sl.id is null then raise exception 'LUMI_HW_SLOT'; end if;
+  if jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) not between 1 and 15 then raise exception 'LUMI_HW_INVALID'; end if;
+  select count(*) into n from jsonb_array_elements_text(p_files) f(name)
+    where f.name like p_slot::text || '/%' and exists (select 1 from storage.objects o where o.bucket_id = 'lumi-hw' and o.name = f.name);
+  if n <> jsonb_array_length(p_files) then raise exception 'LUMI_HW_FILES'; end if;
+  if not exists (select 1 from public.lumi_homework h where h.id = sl.hw and h.open) then raise exception 'LUMI_HW_CLOSED'; end if;
+  select * into old from public.lumi_hw_sub s where s.hw = sl.hw and s.student_id = sl.student_id for update;
+  if old.id is null then
+    insert into public.lumi_hw_sub (hw, student_id, files) values (sl.hw, sl.student_id, p_files);
+  elsif old.status = 'pass' then
+    raise exception 'LUMI_HW_DONE';
+  else
+    update public.lumi_hw_sub s set files = p_files, round = s.round + 1, status = 'new', feedback = null,
+      history = s.history || jsonb_build_array(jsonb_build_object('round', old.round, 'files', old.files, 'status', old.status,
+        'feedback', old.feedback, 'submitted_at', old.submitted_at)),
+      submitted_at = now(), checked_at = null, reviewed_at = null
+    where s.id = old.id;
+  end if;
+  delete from public.lumi_hw_slots s where s.id = p_slot;
+  return jsonb_build_object('ok', true, 'round', coalesce(old.round + 1, 1));
+end;
+$$;
+
+-- 给 Claude 改功课用的钥匙：老师在设置页按一下产生，钥匙只显示一次，这里只存它的指纹。
+create or replace function public.lumi_hw_newkey()
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  k text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  if uid is null then raise exception 'STUDYLOG_AUTH'; end if;
+  insert into public.lumi_hw_keys (owner, hash) values (uid, encode(sha256(convert_to(k, 'UTF8')), 'hex'))
+  on conflict (owner) do update set hash = excluded.hash, created_at = now();
+  return k;
+end;
+$$;
+create or replace function public.lumi_hw_keyowner(p_key text)
+returns uuid language sql stable security definer set search_path = '' as $$
+  select k.owner from public.lumi_hw_keys k where length(coalesce(p_key, '')) >= 32 and k.hash = encode(sha256(convert_to(p_key, 'UTF8')), 'hex');
+$$;
+-- Claude 读要改的功课（status new）
+create or replace function public.lumi_hw_pending(p_key text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  uid uuid := public.lumi_hw_keyowner(p_key);
+begin
+  if uid is null then raise exception 'LUMI_HW_KEY'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object(
+    'sub', s.id, 'round', s.round, 'student', coalesce((select r->>'name' from jsonb_array_elements(h.roster) r where r->>'id' = s.student_id limit 1), s.student_id),
+    'files', s.files, 'submitted_at', s.submitted_at, 'history', s.history,
+    'homework', h.title, 'level', h.level, 'subject', h.subject, 'due', h.due, 'skema', h.skema, 'skema_files', h.skema_files
+  ) order by h.title, s.submitted_at), '[]'::jsonb)
+  from public.lumi_hw_sub s join public.lumi_homework h on h.id = s.hw
+  where h.owner = uid and s.status = 'new');
+end;
+$$;
+-- Claude 写回改好的结果（老师看过才给学生看）
+create or replace function public.lumi_hw_mark(p_key text, p_sub uuid, p_round int, p_feedback jsonb)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := public.lumi_hw_keyowner(p_key);
+begin
+  if uid is null then raise exception 'LUMI_HW_KEY'; end if;
+  if jsonb_typeof(p_feedback) <> 'object' then raise exception 'LUMI_HW_INVALID'; end if;
+  update public.lumi_hw_sub s set feedback = p_feedback, status = 'checked', checked_at = now()
+  where s.id = p_sub and s.round = p_round and s.status = 'new'
+    and exists (select 1 from public.lumi_homework h where h.id = s.hw and h.owner = uid);
+  return found;
+end;
+$$;
+
+revoke all on function public.lumi_hw_publish(text, text, text, text, text, date, jsonb, text) from public, anon;
+revoke all on function public.lumi_hw_newkey() from public, anon;
+revoke all on function public.lumi_hw_keyowner(text) from public, anon, authenticated;
+revoke all on function public.lumi_student_homework(text, text) from public;
+revoke all on function public.lumi_hw_slot(uuid, text) from public;
+revoke all on function public.lumi_hw_submit(uuid, jsonb) from public;
+revoke all on function public.lumi_hw_pending(text) from public;
+revoke all on function public.lumi_hw_mark(text, uuid, int, jsonb) from public;
+grant execute on function public.lumi_hw_publish(text, text, text, text, text, date, jsonb, text) to authenticated;
+grant execute on function public.lumi_hw_newkey() to authenticated;
+grant execute on function public.lumi_student_homework(text, text) to anon, authenticated;
+grant execute on function public.lumi_hw_slot(uuid, text) to anon, authenticated;
+grant execute on function public.lumi_hw_submit(uuid, jsonb) to anon, authenticated;
+grant execute on function public.lumi_hw_pending(text) to anon, authenticated;
+grant execute on function public.lumi_hw_mark(text, uuid, int, jsonb) to anon, authenticated;
+
 -- 让 Supabase 马上认得新的表、栏位和函数（不用等）
 notify pgrst, 'reload schema';

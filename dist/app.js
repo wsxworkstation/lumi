@@ -336,8 +336,8 @@
     return heading(t('功课与成绩','Homework & scores'),t('全班一起录入，修改后自动保存到当前浏览器。','Enter a whole class at once. Changes save in this browser.'),button(t('新增记录','New record'),'new-record','primary','','plus'))+classStrip()+
       `<div class="filters"><div class="tab-group"><button class="${state.kind==='homework'?'active':''}" data-action="record-kind" data-kind="homework">${t('功课记录','Homework')}</button><button class="${state.kind!=='homework'?'active':''}" data-action="record-kind" data-kind="exam">${t('考试成绩','Exams')}</button></div><select id="activity-select" aria-label="${t('选择记录','Select record')}">${list.map(r=>`<option value="${r.id}" ${a?.id===r.id?'selected':''}>${esc(label(r))} · ${r.date}</option>`).join('')}</select><select id="record-filter" aria-label="${t('筛选状态','Filter status')}">${[['all',t('全部学生','All students')],['missing',t('只看欠交','Owed only')],['unrecorded',t('只看未记录','Unrecorded only')]].map(([v,l])=>`<option value="${v}" ${state.filter===v?'selected':''}>${l}</option>`).join('')}</select></div>`+
       (!a?empty(t('这个班级还没有记录，新增一份试试看。','No records in this class. Add one to get started.')):`
-      <section class="card"><div class="activity-header"><div class="row between"><div><h2>${esc(label(a))}</h2><p class="help">${typeName(a.kind)} · ${t(a.kind==='homework'?'日期':'考试日期',a.kind==='homework'?'Date':'Exam date')} ${a.date}${a.kind==='homework'&&a.due?` · <b>${t('截止','Due')} ${a.due}</b>`:''}${a.kind==='homework'?'':` · ${t('满分','Out of')} ${a.max}`}${a.topic?` · ${esc(topicShort(a.topic))}`:''}</p>${a.note?`<p class="help">${esc(a.note)}</p>`:''}</div><div class="row">${button(t('编辑','Edit'),'edit-activity','sm',`data-id="${a.id}"`,'edit')}${a.kind==='homework'?button(t('线上练习','Online practice'),'quiz-upload','sm','','upload')+button(t('剩余未记录 → 已交','Mark remaining submitted'),'bulk-submit','soft sm'):button(t('贴成绩','Paste scores'),'paste-scores','sm','','upload')}${button(t('导出 CSV','Export CSV'),'export-csv','sm','','down')}${button(t('回收','Archive'),'archive-activity','sm danger',`data-id="${a.id}"`,'trash')}</div></div></div>
-      ${a.kind==='homework'?hwSummary(a)+quizBar(a):`<div class="info-banner">${icon('info')}${t(a.kind==='homework'?'选择提交状态，需要时填写备注。':'空白不是零分；缺席单独记录。不同满分自动换算为百分比。',a.kind==='homework'?'Select a submission status and optionally add a note.':'Blank is not zero. Absences are separate. Scores are converted to percentages.')}</div>`}
+      <section class="card"><div class="activity-header"><div class="row between"><div><h2>${esc(label(a))}</h2><p class="help">${typeName(a.kind)} · ${t(a.kind==='homework'?'日期':'考试日期',a.kind==='homework'?'Date':'Exam date')} ${a.date}${a.kind==='homework'&&a.due?` · <b>${t('截止','Due')} ${a.due}</b>`:''}${a.kind==='homework'?'':` · ${t('满分','Out of')} ${a.max}`}${a.topic?` · ${esc(topicShort(a.topic))}`:''}</p>${a.note?`<p class="help">${esc(a.note)}</p>`:''}</div><div class="row">${button(t('编辑','Edit'),'edit-activity','sm',`data-id="${a.id}"`,'edit')}${a.kind==='homework'?button(t('线上练习','Online practice'),'quiz-upload','sm','','upload')+(window.StudyCloud?.hwPublish?button(a.hw?t('收功课设定','Hand-in settings'):t('收功课','Collect homework'),'hw-setup','sm','','upload'):'')+button(t('剩余未记录 → 已交','Mark remaining submitted'),'bulk-submit','soft sm'):button(t('贴成绩','Paste scores'),'paste-scores','sm','','upload')}${button(t('导出 CSV','Export CSV'),'export-csv','sm','','down')}${button(t('回收','Archive'),'archive-activity','sm danger',`data-id="${a.id}"`,'trash')}</div></div></div>
+      ${a.kind==='homework'?hwSummary(a)+quizBar(a)+hwBar(a):`<div class="info-banner">${icon('info')}${t(a.kind==='homework'?'选择提交状态，需要时填写备注。':'空白不是零分；缺席单独记录。不同满分自动换算为百分比。',a.kind==='homework'?'Select a submission status and optionally add a note.':'Blank is not zero. Absences are separate. Scores are converted to percentages.')}</div>`}
       <div class="table-wrap record-table-wrap"><table class="record-table"><thead><tr><th>#</th><th>${t('学生','Student')}</th><th>${t('状态','Status')}</th>${a.kind==='homework'?'':`<th>${t('得分','Score')} / ${a.max}</th><th>%</th>`}<th>${t('备注','Notes')}</th><th></th></tr></thead><tbody>${a.students.filter(id=>student(id)).filter(id=>state.filter==='all'||(state.filter==='missing'?C.owed(a.results[id]?.status):(a.results[id]?.status||'unrecorded')===state.filter)).map((id,i)=>recordRow(a,id,i)).join('')}</tbody></table></div>
       <p class="chart-caption">${t('修改自动保存。可复制「姓名＋分数」两列，系统按姓名配对。','Changes save automatically. Paste name and score columns to match students.')}</p></section>`)+footer();
   }
@@ -508,6 +508,7 @@
         if(q.rosterSig!==sig){await StudyCloud.quizSetRoster(q.id,roster);q.rosterSig=sig;changed=true;}
       }catch{}
     }
+    if(await tidyHomework())changed=true;
     if(changed)persist();
   }
   /* Who finished online: fills in 已交 (or 迟交 after the due date) for students not yet marked, and keeps wrong-answer counts. */
@@ -532,8 +533,8 @@
   }
   async function syncQuizzes(force=false){
     if(!window.StudyCloud||(!force&&Date.now()-quizSyncAt<20000))return;
+    quizSyncAt=Date.now();syncHomework();
     const ids=data.activities.filter(a=>a.quiz?.id&&!a.archived).map(a=>a.quiz.id);if(!ids.length)return;
-    quizSyncAt=Date.now();
     try{const changed=applyQuizProgress(await StudyCloud.quizProgress(ids));if(changed)persist();if(changed||state.page==='records')render();}catch{}
   }
   function quizBar(a){
@@ -548,6 +549,165 @@
     if(saved||live?.done)return `<small class="quiz-tag done">✓ ${t('线上完成','Done online')}${(saved?.wrong??live?.wrong)?t(` · 错 ${saved?.wrong??live.wrong} 次`,` · ${saved?.wrong??live.wrong} wrong`):''}${how}</small>`;
     if(live?.step)return `<small class="quiz-tag">${t(`线上做到 ${live.step}/${a.quiz.count}`,`Online ${live.step}/${a.quiz.count}`)}${how}</small>`;
     return '';
+  }
+  /* 收功课 (2026-12-25): students upload photos / PDF on the student page; Claude marks them when the teacher says 「改功课」;
+     the teacher reads (and may edit) Claude's notes, then 过关 or 退回订正. Students only see the notes after that. */
+  const hwLive={};let hwSyncAt=0;
+  const HW_STATE={new:['等 Claude 改','Waiting for Claude'],checked:['等你看','Ready for you'],redo:['退回订正','Sent back'],pass:['过关','Passed']};
+  const hwState=k=>t(...(HW_STATE[k]||['','']));
+  const hwSig=a=>JSON.stringify([quizRoster(a),label(a),a.due||null]);
+  const fullName=id=>{const s=student(id);return s?[s.en,s.name].filter(Boolean).join(' '):id;};
+  async function shrinkFile(f){
+    if(f.type==='application/pdf')return {blob:f,ext:'pdf'};
+    try{const bmp=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');
+      cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+      return {blob:await new Promise(r=>cv.toBlob(r,'image/jpeg',0.8)),ext:'jpg'};}
+    catch{return {blob:f,ext:(f.name.split('.').pop()||'jpg').toLowerCase()};}
+  }
+  function hwSetup(a){
+    if(modal.open)modal.close();
+    const first=!a.hw;
+    showModal(first?t('收功课','Collect homework'):t('收功课设定','Hand-in settings'),`<div class="full"><p class="help">${t('学生打开学生网址，选年级、点名字，就能拍照或上传 PDF 交这份功课，会自动帮你记「已交」（过了截止日期记「迟交」）。你叫 Claude「改功课」，它会一题一题改好；你看过按「过关」或「退回订正」，学生才看得到评语。','Students open the student link, pick their level and name, and hand in photos or a PDF; Lumi marks them submitted (late after the due date). Say “mark homework” to Claude; it marks each question. Students see the notes only after you pass it or send it back.')}</p></div>
+      <label class="form-field full">${t('答案 / skema（可不填）','Answers / skema (optional)')}<textarea name="skema" rows="5" placeholder="${t('例如：1. 24 cm²　2. B　3. …　不填的话 Claude 会自己算答案。','e.g. 1. 24 cm²  2. B …  Leave empty and Claude works out the answers.')}">${esc(a.hw?.skema||'')}</textarea></label>
+      <label class="form-field full">${t('答案的照片或 PDF（可不填）','Answer photos or PDF (optional)')}<input name="skemaFiles" type="file" accept="image/*,application/pdf" multiple>${a.hw?.skemaFiles?.length?`<small>${t(`已经有 ${a.hw.skemaFiles.length} 个文件；再选会换掉。`,`${a.hw.skemaFiles.length} file(s) saved; choosing new ones replaces them.`)}</small>`:''}</label>`,()=>{});
+    const submit=modal.querySelector('button[type=submit]');submit.textContent=first?t('开始收功课','Start collecting'):t('保存','Save');
+    modal.querySelector('form').onsubmit=async e=>{
+      e.preventDefault();const f=new FormData(e.target);submit.disabled=true;submit.textContent=t('上传中…','Uploading…');
+      try{await publishHw(a,String(f.get('skema')||'').trim(),[...modal.querySelector('[name=skemaFiles]').files]);
+        modal.close();render();if(first)quizShare(a);else toast(t('已保存','Saved'));}
+      catch(err){submit.disabled=false;submit.textContent=first?t('开始收功课','Start collecting'):t('保存','Save');
+        modal.querySelector('#form-error').textContent=/function|schema|404|bucket/i.test(err.message)?t('要先在 Supabase 运行最新的 setup.sql','Run the latest setup.sql in Supabase first'):t('连不上云端，请再试一次。','Cannot reach the cloud. Try again.');}
+    };
+  }
+  async function publishHw(a,skema,files){
+    const c=data.classes.find(x=>x.id===a.classId),roster=quizRoster(a);
+    const res=await StudyCloud.hwPublish({p_activity:a.id,p_class:c.id,p_level:c.grade,p_subject:c.subject||'',p_title:label(a),p_due:a.due||null,p_roster:roster,p_skema:skema});
+    const hw=a.hw={...(a.hw||{}),id:res.id,open:true,skema,rosterSig:hwSig(a),publishedAt:a.hw?.publishedAt||new Date().toISOString()};delete hw.autoClosed;
+    if(files.length){
+      const names=[];
+      for(const [i,f] of files.entries()){const b=await shrinkFile(f),n=`k/${res.id}/${Date.now()}-${i}.${b.ext}`;await StudyCloud.hwUpload(n,b.blob);names.push(n);}
+      await StudyCloud.hwSet(res.id,{skema_files:names});hw.skemaFiles=names;
+    }
+    persist();
+  }
+  async function hwSetOpen(a,open){
+    try{await StudyCloud.hwSet(a.hw.id,{open});a.hw.open=open;delete a.hw.autoClosed;persist();render();toast(open?t('学生又可以交了','Open for hand-in again'):t('已关闭，学生看不到这份了','Closed to students'));}
+    catch{toast(t('连不上云端，请再试一次。','Cannot reach the cloud. Try again.'));}
+  }
+  /* Same rules as the practices: a deleted record or class closes it (restoring reopens), name list / title / due date follow the app. */
+  async function tidyHomework(){
+    if(!window.StudyCloud?.hwSet)return false;
+    let changed=false;
+    for(const a of data.activities.filter(a=>a.hw?.id)){
+      const h=a.hw,ok=quizWanted(a);
+      try{
+        if(h.open&&!ok){await StudyCloud.hwSet(h.id,{open:false});h.open=false;h.autoClosed=true;changed=true;continue;}
+        if(!h.open&&h.autoClosed&&ok){await StudyCloud.hwSet(h.id,{open:true});h.open=true;delete h.autoClosed;changed=true;}
+        if(!h.open)continue;
+        const sig=hwSig(a);
+        if(h.rosterSig!==sig){await StudyCloud.hwSet(h.id,{roster:quizRoster(a),title:label(a),due:a.due||null});h.rosterSig=sig;changed=true;}
+      }catch{}
+    }
+    return changed;
+  }
+  /* Who handed in: fills 已交 (迟交 if the first hand-in came after the due date) for students not yet marked. */
+  async function syncHomework(force=false){
+    if(!window.StudyCloud?.hwSubs||(!force&&(modal.open||Date.now()-hwSyncAt<15000)))return;   // not while a window is open: the review keeps unsaved notes
+    const list=data.activities.filter(a=>a.hw?.id&&!a.archived);if(!list.length)return;
+    hwSyncAt=Date.now();
+    let rows;try{rows=await StudyCloud.hwSubs(list.map(a=>a.hw.id));}catch{return;}
+    let changed=false;
+    for(const a of list)hwLive[a.id]={};
+    for(const r of rows){
+      const a=list.find(x=>x.hw.id===r.hw);if(!a||!a.students.includes(r.student_id))continue;
+      hwLive[a.id][r.student_id]=r;
+      const res=a.results[r.student_id]||{status:'unrecorded'};
+      if(['unrecorded','missing'].includes(res.status)){
+        const first=r.history?.[0]?.submitted_at||r.submitted_at;
+        C.updateResult(data,a.id,r.student_id,{status:a.due&&klDate(first)>a.due?'late':'submitted'});changed=true;
+      }
+    }
+    if(changed)persist();
+    if(state.page==='records'&&!modal.open)render();
+  }
+  function hwBar(a){
+    if(!a.hw)return '';
+    const subs=Object.values(hwLive[a.id]||{}),n=k=>subs.filter(x=>x.status===k).length;
+    const parts=[t(`${subs.length} 人交了`,`${subs.length} handed in`),n('checked')&&`<b>${n('checked')} ${hwState('checked')}</b>`,n('new')&&`${n('new')} ${hwState('new')}`,n('redo')&&`${n('redo')} ${hwState('redo')}`,n('pass')&&`${n('pass')} ${hwState('pass')}`].filter(Boolean).join(' · ');
+    return `<div class="quiz-bar hw-bar"><span>📷 ${t('收功课','Hand-in')} · ${a.hw.open?parts:t('已关闭','Closed')}</span>${subs.length?button(t('看功课','Review'),'hw-review','sm primary'):''}${button(t('学生网址','Student link'),'hw-share','sm')}${button(a.hw.open?t('关闭','Close'):t('重新打开','Reopen'),'hw-toggle','sm')}${button(t('刷新','Refresh'),'hw-refresh','sm')}</div>`;
+  }
+  function hwTag(a,sid){
+    const r=hwLive[a.id]?.[sid];if(!r)return '';
+    return `<button type="button" class="hw-tag ${r.status}" data-action="hw-review" data-sid="${esc(sid)}">📷 ${hwState(r.status)}${r.round>1?t(` · 第 ${r.round} 次`,` · try ${r.round}`):''}</button>`;
+  }
+  const hwWhen=iso=>new Date(iso).toLocaleString(state.lang==='en'?'en-GB':'zh-CN',{timeZone:'Asia/Kuala_Lumpur',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  function hwFiles(files){
+    return `<div class="hw-files">${(files||[]).map((n,i)=>/\.pdf$/i.test(n)?`<a class="hw-pdf" href="${esc(StudyCloud.hwFile(n))}" target="_blank" rel="noopener">📄 PDF ${i+1}</a>`:`<a href="${esc(StudyCloud.hwFile(n))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(StudyCloud.hwFile(n))}" alt="${t(`第 ${i+1} 页`,`Page ${i+1}`)}"></a>`).join('')}</div>`;
+  }
+  const HW_ORDER={checked:0,new:1,redo:2,pass:3};
+  async function hwReview(a,sid){
+    if(modal.open)modal.close();
+    showModal(esc(label(a)),`<div class="full" id="hw-review"><p class="help">${t('读取中…','Loading…')}</p></div>`,()=>{});
+    modal.classList.add('wide');modal.addEventListener('close',()=>modal.classList.remove('wide'),{once:true});
+    modal.querySelector('.modal-actions').hidden=true;
+    modal.querySelector('form').onsubmit=e=>e.preventDefault();
+    let filter=null,cur=sid||null;
+    const subs=()=>Object.values(hwLive[a.id]||{}).sort((p,q)=>HW_ORDER[p.status]-HW_ORDER[q.status]||p.submitted_at.localeCompare(q.submitted_at));
+    const shown=()=>subs().filter(r=>!filter||r.status===filter);
+    const draw=()=>{
+      const box=modal.querySelector('#hw-review');if(!box)return;
+      const all=subs(),list=shown();
+      let r=list.find(x=>x.student_id===cur)||list[0];cur=r?.student_id||null;
+      const chip=(k,txt,n)=>`<button type="button" class="hw-chip ${filter===k?'on':''}" data-filter="${k||''}">${txt} <b>${n}</b></button>`;
+      let html=`<div class="hw-chips">${chip(null,t('全部','All'),all.length)}${['checked','new','redo','pass'].map(k=>chip(k,hwState(k),all.filter(x=>x.status===k).length)).join('')}</div>`;
+      if(!r){box.innerHTML=html+`<p class="help">${t('这里没有功课。','Nothing here.')}</p>`;bind(box,null);return;}
+      const fb=r.feedback||{},items=fb.items||[],i=list.indexOf(r);
+      const first=r.history?.[0]?.submitted_at||r.submitted_at,late=a.due&&klDate(first)>a.due;
+      html+=`<div class="hw-who"><div><strong>${esc(fullName(r.student_id))}</strong><small>${r.round>1?t(`第 ${r.round} 次（订正）`,`Try ${r.round} (correction)`)+' · ':''}${hwWhen(r.submitted_at)} ${t('交','handed in')}${late?` · <b class="hw-late">${t('迟交','Late')}</b>`:''}</small></div><span class="hw-pill ${r.status}">${hwState(r.status)}</span></div>
+        <div class="hw-body">${hwFiles(r.files)}
+        <div class="hw-side"><div class="hw-fb">${r.status==='new'&&!r.feedback?`<p class="help">${t('Claude 还没改。可以叫 Claude「改功课」，或者自己写评语直接过关／退回。','Claude has not marked this yet. Ask Claude to mark homework, or write your own note and pass / send back.')}</p>`:''}
+          ${items.length?`<div class="hw-items">${items.map((it,k)=>`<div class="hw-item"><button type="button" class="hw-ok ${it.ok?'yes':'no'}" data-ok="${k}" aria-label="${it.ok?t('对','Right'):t('错','Wrong')}">${it.ok?'✓':'✗'}</button><b>${esc(it.q||k+1)}</b><input data-note="${k}" value="${esc(it.note||'')}" placeholder="${t('评语','Note')}"></div>`).join('')}</div>`:''}
+          <label class="form-field">${t('总评（学生会看到）','Overall note (students see this)')}<textarea data-summary rows="3">${esc(fb.summary||'')}</textarea></label>
+          ${fb.skema==='claude'?`<small class="help">${t('答案是 Claude 自己算的，请看一下对不对。','Claude worked out these answers itself; please check them.')}</small>`:''}</div><div class="hw-actions"><button type="button" class="btn" data-decide="redo">↺ ${t('退回订正','Send back')}</button><button type="button" class="btn primary" data-decide="pass">✓ ${t('过关','Pass')}</button></div></div></div>
+        ${(r.history||[]).length?`<details class="hw-old"><summary>${t('之前交的','Earlier hand-ins')}</summary>${r.history.map(h=>`<p class="help">${t(`第 ${h.round} 次`,`Try ${h.round}`)} · ${hwWhen(h.submitted_at)}${h.feedback?.summary?` · ${esc(h.feedback.summary)}`:''}</p>${hwFiles(h.files)}`).join('')}</details>`:''}
+        <div class="hw-nav"><button type="button" class="btn sm" data-step="-1" ${i<=0?'disabled':''}>← ${t('上一份','Previous')}</button><span>${i+1} / ${list.length}</span><button type="button" class="btn sm" data-step="1" ${i>=list.length-1?'disabled':''}>${t('下一份','Next')} →</button></div>`;
+      box.innerHTML=html;bind(box,r);
+    };
+    const collect=(box,r)=>{
+      const fb={...(r.feedback||{})},items=(fb.items||[]).map((it,k)=>({...it,note:box.querySelector(`[data-note="${k}"]`)?.value.trim()??it.note}));
+      return {...fb,items,summary:box.querySelector('[data-summary]').value.trim()};
+    };
+    const bind=(box,r)=>{
+      box.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter||null;cur=null;draw();});
+      if(!r)return;
+      box.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{r.feedback={...collect(box,r)};const it=r.feedback.items[b.dataset.ok];it.ok=!it.ok;draw();});
+      box.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{const l=shown();r.feedback&&(r.feedback=collect(box,r));cur=l[l.indexOf(r)+Number(b.dataset.step)]?.student_id;draw();});
+      box.querySelectorAll('[data-decide]').forEach(b=>b.onclick=async()=>{
+        const status=b.dataset.decide,feedback=collect(box,r);
+        if(status==='redo'&&!feedback.summary&&!feedback.items.some(x=>!x.ok||x.note)){box.querySelector('[data-summary]').focus();toast(t('退回时写一句要订正什么','Say what to correct'));return;}
+        const l=shown(),next=l[l.indexOf(r)+1]?.student_id;
+        box.querySelectorAll('[data-decide]').forEach(x=>x.disabled=true);
+        try{const out=await StudyCloud.hwReview(r.id,r.round,{status,feedback,reviewed_at:new Date().toISOString()});
+          if(Array.isArray(out)&&!out.length){toast(t('学生刚刚重新交了，请再看一次','The student just handed in again; please look again'));await syncHomework(true);draw();return;}
+          Object.assign(r,{status,feedback});toast(status==='pass'?t(`${fullName(r.student_id)} 过关`,`${fullName(r.student_id)} passed`):t('已退回，学生会看到要订正','Sent back for correction'));
+          cur=filter&&filter!==status?next:(next||r.student_id);draw();}
+        catch{box.querySelectorAll('[data-decide]').forEach(x=>x.disabled=false);toast(t('连不上云端，请再试一次。','Cannot reach the cloud. Try again.'));}
+      });
+    };
+    await syncHomework(true);draw();
+  }
+  async function hwKey(){
+    if(modal.open)modal.close();
+    showModal(t('Claude 改功课钥匙','Claude marking key'),`<div class="full" id="hw-key"><p class="help">${t('产生一把新钥匙给 Claude 改功课用。旧钥匙会马上失效。钥匙只显示这一次，不要给别人。','Make a new key for Claude to mark homework. The old key stops working. The key is shown only once; keep it private.')}</p></div>`,()=>{});
+    const submit=modal.querySelector('button[type=submit]');submit.textContent=t('产生钥匙','Make key');
+    modal.querySelector('form').onsubmit=async e=>{
+      e.preventDefault();
+      if(submit.dataset.key){const box=modal.querySelector('.quiz-link');if(navigator.clipboard?.writeText)navigator.clipboard.writeText(submit.dataset.key).then(()=>{modal.close();toast(t('已复制钥匙','Key copied'));},()=>{box.focus();box.select();});else{box.focus();box.select();}return;}
+      submit.disabled=true;
+      try{const key=await StudyCloud.hwNewKey();submit.dataset.key=key;submit.disabled=false;submit.textContent=t('复制钥匙','Copy key');
+        modal.querySelector('#hw-key').innerHTML=`<p class="help">${t('复制下面这串，贴给 Claude，说「这是改功课钥匙」。只需要给一次。','Copy this and paste it to Claude: “this is the marking key”. Only needed once.')}</p><input class="quiz-link" value="${esc(key)}" readonly>`;}
+      catch{submit.disabled=false;modal.querySelector('#form-error').textContent=t('要先在 Supabase 运行最新的 setup.sql','Run the latest setup.sql in Supabase first');}
+    };
   }
   /* 每题统计 (online practice step 3, 2026-12-06): for each question, who got it wrong and how often; the Neon Dash switch;
      the Neon Dash challenge leaderboard. The wrong counts come from lumi_quiz_progress.wrong (both ways of answering count). */
@@ -637,7 +797,7 @@
   function recordRow(a,id,i){
     const s=student(id),r=a.results[id]||{status:'unrecorded',score:null,note:''},opts=a.kind==='homework'?['unrecorded','submitted','missing','late','incomplete','makeup']:['unrecorded','recorded','absent'];
     return `<tr data-student-row="${id}"><td class="tiny muted" data-label="#">${String(i+1).padStart(2,'0')}</td><td data-label="${t('学生','Student')}"><div class="row">${avatar(s,i)}<button class="student-name" data-action="student" data-id="${id}">${studentNameLines(s)}<small>${esc(s.code)}${s.archived?` · ${t('已归档','Archived')}`:''}</small></button></div></td>
-      <td data-label="${t('状态','Status')}">${a.kind==='homework'?homeworkButtons(id,r.status,label(s))+quizTag(a,id):examButtons(id,r.status,label(s),r.score)}</td>${a.kind==='homework'?'':`<td data-label="${t('得分','Score')} / ${a.max}"><input class="score" inputmode="decimal" type="number" min="0" max="${a.max}" step="any" value="${r.score??''}" data-result="score" data-sid="${id}" aria-label="${esc(label(s))} ${t('分数','score')}"></td><td class="small muted" data-label="%" data-pct="${id}">${percent(C.pct(r,a))}</td>`}<td data-label="${t('备注','Note')}"><details class="row-note"><summary>${r.note?t('查看备注','View note'):t('+备注','+Note')}</summary><input class="note-input" value="${esc(r.note)}" placeholder="${t('添加备注…','Add a note…')}" data-result="note" data-sid="${id}" aria-label="${esc(label(s))} ${t('备注','notes')}"></details></td><td><button class="icon-btn" data-action="history" data-id="${id}" aria-label="${t('查看修改历史','View history')}">${icon('clock')}</button></td></tr>`;
+      <td data-label="${t('状态','Status')}">${a.kind==='homework'?homeworkButtons(id,r.status,label(s))+quizTag(a,id)+hwTag(a,id):examButtons(id,r.status,label(s),r.score)}</td>${a.kind==='homework'?'':`<td data-label="${t('得分','Score')} / ${a.max}"><input class="score" inputmode="decimal" type="number" min="0" max="${a.max}" step="any" value="${r.score??''}" data-result="score" data-sid="${id}" aria-label="${esc(label(s))} ${t('分数','score')}"></td><td class="small muted" data-label="%" data-pct="${id}">${percent(C.pct(r,a))}</td>`}<td data-label="${t('备注','Note')}"><details class="row-note"><summary>${r.note?t('查看备注','View note'):t('+备注','+Note')}</summary><input class="note-input" value="${esc(r.note)}" placeholder="${t('添加备注…','Add a note…')}" data-result="note" data-sid="${id}" aria-label="${esc(label(s))} ${t('备注','notes')}"></details></td><td><button class="icon-btn" data-action="history" data-id="${id}" aria-label="${t('查看修改历史','View history')}">${icon('clock')}</button></td></tr>`;
   }
   function studentList(){
     const list=roster().filter(s=>`${s.name} ${s.en} ${s.code}`.toLowerCase().includes(state.search.toLowerCase()));
@@ -692,7 +852,7 @@
     <div class="dashboard-grid"><section class="card"><div class="card-head"><h2>${t('统计与提醒','Statistics & reminders')}</h2></div><div class="setting-grid">
     <p class="help full">${t('功课统计跟随当前年份和月份，不需要调整参考日期。','Homework statistics follow the selected year and month.')}</p>
     ${[['pass','及格线 (%)','Passing score (%)',0,100],['low','低分提醒 (%)','Low-score alert (%)',0,100],['missing','连续未交次数','Consecutive missing assignments',1,20],['declines','连续下降次数','Consecutive score declines',1,10],['termEnd','第一学期结束月份','Last month of term 1',1,11]].map(([key,zh,en,min,max])=>`<label>${t(zh,en)}<input type="number" min="${min}" max="${max}" step="1" value="${data.settings[key]}" data-setting="${key}"></label>`).join('')}</div><div class="divider"></div><p class="help">${t('功课：补交计入完成率，不计入准时率。分母按截止日期和当次应交名单计算。考试：百分比等权平均，学校与补习分开；缺席和空白不计作 0 分；小考不计入学期平均。排名并列时采用 1、2、2、4。等级 A/B/C 的界线尚未确定。','Homework: made-up work counts as completed, not on-time. Denominator uses due dates and assigned students. Exams: equal-weight percentages, school and tuition separate. Absence and blanks are not zero. Quizzes are excluded from term averages. Ties use competition ranking: 1, 2, 2, 4. Grade boundaries are not configured.')}</p></section>
-    <div class="stack">${window.StudyCloud?.quizList?`<section class="card"><div class="card-head"><h2>${t('线上练习','Online practice')}</h2>${button(t('管理','Manage'),'quiz-manage','sm','','edit')}</div><p class="help">${t('看全部发布过的练习，可以关闭，学生就看不到。','See every practice you published and close any of them.')}</p></section>`:''}<section class="card"><div class="card-head"><h2>${t('重复的学生','Duplicate students')}</h2>${button(t('检查','Check'),'find-dups','sm','','users')}</div><p class="help">${t('同一个学生在不同科目被建立了两次时，可以合并成一个编号，记录都保留。','If a student was added twice for different subjects, merge them into one code. All records stay.')}</p></section>${window.LumiTopics?`<section class="card"><div class="card-head"><h2>${t('章节库','Topic library')}</h2>${button(t('编辑','Edit'),'topic-library','sm','','edit')}</div><p class="help">${t('记功课时可直接选的章节。已放入 KSSM 数学、附加数学、科学 F1–F5，可自己修改。','Chapters you can pick when recording homework. KSSM Maths, Add Maths and Science F1–F5 are included, and you can edit them.')}</p></section>`:''}<section class="card"><div class="card-head"><h2>${t('记录种类','Record types')}</h2>${button(t('新增','Add'),'add-type','sm','','plus')}</div>${data.types.map(type=>`<div class="row between" style="margin:12px 0"><span class="small">${esc(type)}</span>${button(t('移除','Remove'),'remove-type','sm',`data-type="${esc(type)}"`)}</div>`).join('')}<p class="help">${t('种类名称可自定义，每次记录仍需选择功课或考试的计算方式。移除种类不会删除旧记录。','Types are labels; each record also selects a homework or exam calculation. Removing a type keeps historical records.')}</p></section>
+    <div class="stack">${window.StudyCloud?.quizList?`<section class="card"><div class="card-head"><h2>${t('线上练习','Online practice')}</h2>${button(t('管理','Manage'),'quiz-manage','sm','','edit')}</div><p class="help">${t('看全部发布过的练习，可以关闭，学生就看不到。','See every practice you published and close any of them.')}</p></section>`:''}${window.StudyCloud?.hwNewKey?`<section class="card"><div class="card-head"><h2>${t('Claude 改功课钥匙','Claude marking key')}</h2>${button(t('产生钥匙','Make key'),'hw-key','sm','','edit')}</div><p class="help">${t('第一次叫 Claude「改功课」时把钥匙给它。重新产生后，旧钥匙就不能用了。','Give this key to Claude the first time you say “mark homework”. Making a new key stops the old one.')}</p></section>`:''}<section class="card"><div class="card-head"><h2>${t('重复的学生','Duplicate students')}</h2>${button(t('检查','Check'),'find-dups','sm','','users')}</div><p class="help">${t('同一个学生在不同科目被建立了两次时，可以合并成一个编号，记录都保留。','If a student was added twice for different subjects, merge them into one code. All records stay.')}</p></section>${window.LumiTopics?`<section class="card"><div class="card-head"><h2>${t('章节库','Topic library')}</h2>${button(t('编辑','Edit'),'topic-library','sm','','edit')}</div><p class="help">${t('记功课时可直接选的章节。已放入 KSSM 数学、附加数学、科学 F1–F5，可自己修改。','Chapters you can pick when recording homework. KSSM Maths, Add Maths and Science F1–F5 are included, and you can edit them.')}</p></section>`:''}<section class="card"><div class="card-head"><h2>${t('记录种类','Record types')}</h2>${button(t('新增','Add'),'add-type','sm','','plus')}</div>${data.types.map(type=>`<div class="row between" style="margin:12px 0"><span class="small">${esc(type)}</span>${button(t('移除','Remove'),'remove-type','sm',`data-type="${esc(type)}"`)}</div>`).join('')}<p class="help">${t('种类名称可自定义，每次记录仍需选择功课或考试的计算方式。移除种类不会删除旧记录。','Types are labels; each record also selects a homework or exam calculation. Removing a type keeps historical records.')}</p></section>
     ${window.LumiTheme?`<section class="card"><div class="card-head"><h2>${t('显示','Display')}</h2></div><div class="tab-group theme-modes">${[['light',t('浅色','Light')],['dark',t('深色','Dark')],['auto',t('跟随系统','Match device')]].map(([m,l])=>`<button type="button" class="${LumiTheme.mode===m?'active':''}" data-action="theme-mode" data-mode="${m}" aria-pressed="${LumiTheme.mode===m}">${l}</button>`).join('')}</div><p class="help" style="margin-top:10px">${t('只影响这台设备。跟随系统：手机或电脑开了深色模式，就自动变深色。','Applies to this device only. Match device follows your phone or computer setting.')}</p></section>`:''}${window.StudyCloud?`<section class="card"><div class="card-head"><h2>${t('云端同步','Cloud sync')}</h2></div><p class="help">${t('登录账号','Signed in as')}：<strong>${esc(StudyCloud.email)}</strong></p><p class="help">${t('每次修改会自动上传。云端每天自动保留一份旧版本，误删时可以恢复。','Every change uploads automatically. The cloud keeps one older version per day, so mistakes can be undone.')}</p><div class="row wrap" style="margin-top:12px">${button(t('恢复旧版本','Restore an older version'),'cloud-versions','','','restore')}${button(t('退出登录','Sign out'),'cloud-logout','','','back')}</div></section>`:''}<section class="card"><div class="card-head"><h2>${t('备份','Backup')}</h2></div><div class="row wrap">${button(t('下载 JSON 备份','Download JSON'),'backup','','','down')}${button(t('恢复 JSON 备份','Restore JSON'),'restore-backup','','','restore')}</div><input id="backup-file" type="file" accept=".json,application/json" hidden><p class="help" style="margin-top:12px">${t('JSON 保存全部记录；单次功课或考试可在录入页导出 CSV。恢复 JSON 后会同步到云端。','JSON contains all records. Export a record as CSV from Quick entry. A restored JSON syncs to the cloud.')}</p></section></div></div>`+footer();}
   function importsPage(){
     const p=state.importPlan,hasBackup=!!localStorage.getItem(IMPORT_BACKUP_KEY),c=p?.counts||{};
@@ -983,6 +1143,12 @@
     else if(action==='quiz-toggle'){const a=selectedActivity();if(a?.quiz)setQuizOpen(a,!a.quiz.open);}
     else if(action==='quiz-refresh')syncQuizzes(true);
     else if(action==='quiz-manage')quizManage();
+    else if(action==='hw-setup'){const a=selectedActivity();if(a)hwSetup(a);}
+    else if(action==='hw-review'){const a=selectedActivity();if(a?.hw)hwReview(a,el.dataset.sid);}
+    else if(action==='hw-share'){const a=selectedActivity();if(a?.hw)quizShare(a);}
+    else if(action==='hw-toggle'){const a=selectedActivity();if(a?.hw)hwSetOpen(a,!a.hw.open);}
+    else if(action==='hw-refresh')syncHomework(true);
+    else if(action==='hw-key')hwKey();
     else if(action==='quiz-manage-toggle')quizManageToggle(el.dataset.id,el.dataset.open==='1');
     else if(action==='merge-dup')mergeDuplicate(Number(el.dataset.i));
     else if(action==='edit-student')addStudent(true);
