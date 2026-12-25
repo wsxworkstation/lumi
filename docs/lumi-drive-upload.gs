@@ -8,6 +8,10 @@ const LUMI_KEY = '把改功课钥匙贴在这里';
 const ROOT = '微光功课';
 const TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' };
 
+// 第一次：直接按上面的「Run」（执行 setup），Google 会问你准许存档案到 Drive、连接网络，按允许。
+function setup() { DriveApp.getRootFolder(); folder(DriveApp.getRootFolder(), ROOT); return 'ok'; }
+function doGet() { return out({ ok: true, app: 'lumi-drive' }); }
+
 function rpc(name, body) {
   const r = UrlFetchApp.fetch(SUPABASE + '/rest/v1/rpc/' + name, {
     method: 'post', contentType: 'application/json', headers: { apikey: PUBLIC_KEY },
@@ -43,6 +47,3 @@ function doPost(e) {
     return out({ name: name });
   } catch (err) { return out({ error: String((err && err.message) || err) }); }
 }
-function doGet() { return out({ ok: true, app: 'lumi-drive' }); }
-// 第一次：选这个按「执行」，Google 会问你准许存档案到 Drive、连接网络，按允许。
-function setup() { folder(DriveApp.getRootFolder(), ROOT); }
