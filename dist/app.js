@@ -642,7 +642,7 @@
   }
   const hwWhen=iso=>new Date(iso).toLocaleString(state.lang==='en'?'en-GB':'zh-CN',{timeZone:'Asia/Kuala_Lumpur',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
   function hwFiles(files){
-    return `<div class="hw-files">${(files||[]).map((n,i)=>/\.pdf$/i.test(n)?`<a class="hw-pdf" href="${esc(StudyCloud.hwFile(n))}" target="_blank" rel="noopener">📄 PDF ${i+1}</a>`:`<a href="${esc(StudyCloud.hwFile(n))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(StudyCloud.hwFile(n))}" alt="${t(`第 ${i+1} 页`,`Page ${i+1}`)}"></a>`).join('')}</div>`;
+    return `<div class="hw-files">${(files||[]).map((n,i)=>/\.pdf$/i.test(n)?`<a class="hw-pdf" href="${esc(StudyCloud.hwFile(n,true))}" target="_blank" rel="noopener">📄 PDF ${i+1}</a>`:`<a href="${esc(StudyCloud.hwFile(n,true))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(StudyCloud.hwFile(n))}" alt="${t(`第 ${i+1} 页`,`Page ${i+1}`)}"></a>`).join('')}</div>`;
   }
   const HW_ORDER={checked:0,new:1,redo:2,pass:3};
   async function hwReview(a,sid){

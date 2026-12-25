@@ -57,7 +57,8 @@
   }
   /* 交功课: photos or a PDF go to Storage under a one-time folder from lumi_hw_slot, then lumi_hw_submit hands them in.
      The teacher (with Claude's help) marks it; notes show here only after the teacher passes it or sends it back. */
-  const fileUrl=n=>`${cfg.url}/storage/v1/object/public/lumi-hw/${n}`;
+  const fileUrl=(n,open)=>window.LumiHwFile?window.LumiHwFile(n,open):`${cfg.url}/storage/v1/object/public/lumi-hw/${n}`;
+  const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob);});
   const MAX_PAGES=15,MAX_BYTES=10*1024*1024;
   async function shrink(f){
     if(f.type==='application/pdf')return {blob:f,ext:'pdf'};
@@ -73,7 +74,7 @@
       ${fb.summary?`<p class="fb-sum">${esc(fb.summary)}</p>`:''}
       ${(fb.items||[]).length?`<ul class="fb-items">${fb.items.map(it=>`<li class="${it.ok?'ok':'no'}"><span class="mark">${it.ok?'✓':'✗'}</span><span><b>${esc(it.q||'')}</b>${it.note?` ${esc(it.note)}`:''}</span></li>`).join('')}</ul>`:''}</div>`;
   }
-  function thumbs(files){return `<div class="shots">${(files||[]).map((n,i)=>/\.pdf$/i.test(n)?`<a class="shot pdf" href="${esc(fileUrl(n))}" target="_blank" rel="noopener">📄<small>PDF</small></a>`:`<a class="shot" href="${esc(fileUrl(n))}" target="_blank" rel="noopener"><img src="${esc(fileUrl(n))}" alt="第 ${i+1} 页" loading="lazy"><i>${i+1}</i></a>`).join('')}</div>`;}
+  function thumbs(files){return `<div class="shots">${(files||[]).map((n,i)=>/\.pdf$/i.test(n)?`<a class="shot pdf" href="${esc(fileUrl(n,true))}" target="_blank" rel="noopener">📄<small>PDF</small></a>`:`<a class="shot" href="${esc(fileUrl(n,true))}" target="_blank" rel="noopener"><img src="${esc(fileUrl(n))}" alt="第 ${i+1} 页" loading="lazy"><i>${i+1}</i></a>`).join('')}</div>`;}
   function hwOpen(h,replace=false){
     const due=h.due?(()=>{const [,m,d]=h.due.split('-').map(Number);return `${m} 月 ${d} 日要交`;})():'';
     const head=`<div class="top"><button class="link" id="back">← 我的功课</button></div><h1>${esc(h.title)}</h1><p class="sub">${[h.subject,due].filter(Boolean).map(esc).join(' · ')||'拍照交功课 Hand in a photo'}</p>`;
@@ -118,9 +119,15 @@
         const slot=await rpc('lumi_hw_slot',{p_hw:h.id,p_student:me.id}),names=[];
         for(const [i,p] of pages.entries()){
           msg.textContent=`上传中 ${i+1}/${pages.length}…`;
-          const b=await shrink(p.file),name=`${slot}/${i+1}.${b.ext==='pdf'?'pdf':b.ext==='png'?'png':'jpg'}`;
-          const res=await fetch(`${cfg.url}/storage/v1/object/lumi-hw/${name}`,{method:'POST',headers:{apikey:cfg.key,'Content-Type':b.blob.type||'image/jpeg'},body:b.blob});
-          if(!res.ok)throw Error(res.status===413?'BIG':'UP');
+          const b=await shrink(p.file),ext=b.ext==='pdf'?'pdf':b.ext==='png'?'png':'jpg';let name=`${slot}/${i+1}.${ext}`;
+          if(cfg.drive){ // the teacher's Google Drive (Apps Script checks the slot with Supabase, saves, and returns gd:<id>.<ext>)
+            const res=await fetch(cfg.drive,{method:'POST',body:JSON.stringify({slot,ext,data:await b64(b.blob)})});
+            const j=await res.json().catch(()=>({error:'UP'}));
+            if(!res.ok||j.error||!j.name)throw Error(j.error||'UP');name=j.name;
+          }else{
+            const res=await fetch(`${cfg.url}/storage/v1/object/lumi-hw/${name}`,{method:'POST',headers:{apikey:cfg.key,'Content-Type':b.blob.type||'image/jpeg'},body:b.blob});
+            if(!res.ok)throw Error(res.status===413?'BIG':'UP');
+          }
           names.push(name);fill.style.width=`${(i+1)/pages.length*100}%`;
         }
         await rpc('lumi_hw_submit',{p_slot:slot,p_files:names});

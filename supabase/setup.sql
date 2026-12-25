@@ -638,7 +638,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   ) order by h.due nulls last, h.created_at), '[]'::jsonb)
   from public.lumi_homework h
   left join public.lumi_hw_sub s on s.hw = h.id and s.student_id = p_student
-  where h.open and h.level = p_level and h.roster @> jsonb_build_array(jsonb_build_object('id', p_student));
+  -- 不看年级：只要学生在名单里就看得到（F2-F3 这种混合班也对得上）
+  where h.open and h.roster @> jsonb_build_array(jsonb_build_object('id', p_student));
 $$;
 
 -- 学生要交（或交订正）：先领一个上传位置
@@ -659,6 +660,43 @@ begin
 end;
 $$;
 
+-- 照片放在老师的 Google Drive（2026-12-26）：老师 Drive 里的上传小程序（Apps Script）拿着改功课钥匙来登记。
+-- p_file 为空＝只检查这个上传位置可不可以用，并回传资料夹名字；有值＝登记一个已经存进 Drive 的文件（gd:文件编号.副档名）。
+create table if not exists public.lumi_hw_gfiles (
+  slot uuid not null references public.lumi_hw_slots(id) on delete cascade,
+  file text not null,
+  created_at timestamptz not null default now(),
+  primary key (slot, file)
+);
+alter table public.lumi_hw_gfiles enable row level security;
+revoke all on public.lumi_hw_gfiles from anon, authenticated;
+create or replace function public.lumi_hw_gfile(p_key text, p_slot uuid, p_file text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := public.lumi_hw_keyowner(p_key);
+  sl public.lumi_hw_slots;
+  h public.lumi_homework;
+  n int;
+begin
+  if uid is null then raise exception 'LUMI_HW_KEY'; end if;
+  select * into sl from public.lumi_hw_slots s where s.id = p_slot and s.created_at > now() - interval '3 hours';
+  if sl.id is null then raise exception 'LUMI_HW_SLOT'; end if;
+  select * into h from public.lumi_homework x where x.id = sl.hw and x.owner = uid and x.open;
+  if h.id is null then raise exception 'LUMI_HW_CLOSED'; end if;
+  select count(*) into n from public.lumi_hw_gfiles g where g.slot = p_slot;
+  if p_file is not null then
+    if n >= 15 then raise exception 'LUMI_HW_INVALID'; end if;
+    if p_file !~ '^gd:[A-Za-z0-9_-]{10,}\.(jpg|png|webp|pdf)$' then raise exception 'LUMI_HW_INVALID'; end if;
+    insert into public.lumi_hw_gfiles (slot, file) values (p_slot, p_file) on conflict do nothing;
+    n := n + 1;
+  end if;
+  return jsonb_build_object('n', n, 'folder', jsonb_build_array(trim(h.level || ' ' || h.subject), h.title || coalesce(' (' || h.due::text || ')', ''),
+    coalesce((select r->>'name' from jsonb_array_elements(h.roster) r where r->>'id' = sl.student_id limit 1), sl.student_id)));
+end;
+$$;
+revoke all on function public.lumi_hw_gfile(text, uuid, text) from public;
+grant execute on function public.lumi_hw_gfile(text, uuid, text) to anon, authenticated;
+
 -- 上传完了，按「交出去」。之前交过的放进 history（订正时 Claude 看得到上一次的评语）。
 create or replace function public.lumi_hw_submit(p_slot uuid, p_files jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -671,7 +709,8 @@ begin
   if sl.id is null then raise exception 'LUMI_HW_SLOT'; end if;
   if jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) not between 1 and 15 then raise exception 'LUMI_HW_INVALID'; end if;
   select count(*) into n from jsonb_array_elements_text(p_files) f(name)
-    where f.name like p_slot::text || '/%' and exists (select 1 from storage.objects o where o.bucket_id = 'lumi-hw' and o.name = f.name);
+    where (f.name like p_slot::text || '/%' and exists (select 1 from storage.objects o where o.bucket_id = 'lumi-hw' and o.name = f.name))
+       or exists (select 1 from public.lumi_hw_gfiles g where g.slot = p_slot and g.file = f.name);
   if n <> jsonb_array_length(p_files) then raise exception 'LUMI_HW_FILES'; end if;
   if not exists (select 1 from public.lumi_homework h where h.id = sl.hw and h.open) then raise exception 'LUMI_HW_CLOSED'; end if;
   select * into old from public.lumi_hw_sub s where s.hw = sl.hw and s.student_id = sl.student_id for update;
