@@ -457,6 +457,16 @@ html[data-theme=dark] .login-form-foot{color:#ad9eb7}
 /* fonts.css */
 html[data-theme=dark] .brand strong,html[data-theme=dark] .login-brand>span,html[data-theme=dark] .login-mobile-brand>span,html[data-theme=dark] .cloud-brand,html[data-theme=dark] .wm-zh{color:#f898da}
 html[data-theme=dark] .brand small,html[data-theme=dark] .login-brand small,html[data-theme=dark] .login-mobile-brand small,html[data-theme=dark] .cloud-brand span,html[data-theme=dark] .wm-en{color:#f87869}
+html[data-theme=dark] .btn.primary,html[data-theme=dark] .login-scene #cloud-login .btn.primary{background:linear-gradient(100deg,#9a367e,#b8195a 55%,#e02b23);color:#fff;box-shadow:0 4px 12px #0000006f}
+html[data-theme=dark] .btn.primary:hover,html[data-theme=dark] .login-scene #cloud-login .btn.primary:hover{background:linear-gradient(100deg,#9a367e,#b8195a 55%,#e02b23)}
+html[data-theme=dark] .topbar{background-image:linear-gradient(90deg,#953d7c,#ad86c6 50%,#18aca6)}
+html[data-theme=dark] .nav-item.active{background:#181419;color:#f898da;box-shadow:inset 3px 0 #000000ff}
+html[data-theme=dark] .nav-count{background:#101818;color:#5fbab4}
+html[data-theme=dark] .class-pill.active{background:#151215;border-color:#45384c;color:#f898da;box-shadow:inset 0 -3px #000000ff}
+html[data-theme=dark] .btn.soft{background:#101717;color:#5fbab4;border-color:#223735}
+html[data-theme=dark] .text-link,html[data-theme=dark] #undo-last,html[data-theme=dark] .row-note[open] summary{color:#5fbab4}
+html[data-theme=dark] button:focus-visible,html[data-theme=dark] a:focus-visible,html[data-theme=dark] input:focus-visible,html[data-theme=dark] select:focus-visible,html[data-theme=dark] textarea:focus-visible{outline-color:#18aca6}
+html[data-theme=dark] .legend i.school{background:#18aca6}
 /* Lumi: calm deep-plum surfaces (logo colours) and readable recording states. */
 html[data-theme=dark]{--bg:#211925;--paper:#2c2232;--ink:#e5ebf5;--muted:#b9acc2;--line:#4b3c53;--green:#d7a8dc;--pale:#3f2f49;--red:#f0b3bc;--amber:#e2cc9d}
 html[data-theme=dark] body{background:var(--bg);color:var(--ink)}
@@ -500,3 +510,11 @@ html[data-theme=dark] .record-table tr[data-student-row]:focus-within{background
 }
 html[data-theme=dark] .brand strong,html[data-theme=dark] .login-brand>span,html[data-theme=dark] .login-mobile-brand>span,html[data-theme=dark] .cloud-brand,html[data-theme=dark] .wm-zh{color:#f0a6d0}
 html[data-theme=dark] .brand small,html[data-theme=dark] .login-brand small,html[data-theme=dark] .login-mobile-brand small,html[data-theme=dark] .cloud-brand span,html[data-theme=dark] .wm-en{color:#ff7a59}
+html[data-theme=dark] .btn.primary,html[data-theme=dark] .login-scene #cloud-login .btn.primary,html[data-theme=dark] .btn.primary:hover,html[data-theme=dark] .login-scene #cloud-login .btn.primary:hover{background:linear-gradient(100deg,#a0307f,#cf3468 55%,#f2573c);border-color:transparent;color:#fff}
+html[data-theme=dark] .topbar{background-image:linear-gradient(90deg,#b0478f,#C39BDD 50%,#2cc4bd);background-size:100% 3px;background-position:bottom;background-repeat:no-repeat;border-bottom-color:transparent}
+html[data-theme=dark] .nav-item.active{background:#3a2740;color:#f0c6e4;box-shadow:inset 3px 0 #f2c46d}
+html[data-theme=dark] .nav-count{background:#173d3c;color:#74e0d8}
+html[data-theme=dark] .class-pill.active{background:#3a2740;border-color:#9d7bb0;color:#f3dcf7;box-shadow:inset 0 -3px #f2c46d}
+html[data-theme=dark] .btn.soft{background:#173d3c;color:#7fe3dc;border-color:#2a6563}
+html[data-theme=dark] .text-link,html[data-theme=dark] #undo-last,html[data-theme=dark] .row-note[open] summary{color:#74e0d8}
+html[data-theme=dark] .legend i.school{background:#2cc4bd}

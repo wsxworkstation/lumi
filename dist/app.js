@@ -207,7 +207,7 @@
   function examChart(sid) {
     const exams=acts().filter(a=>a.kind!=='homework'&&(state.examFilter==='all'||a.kind===state.examFilter)).slice(-10);
     const kinds=['tuition','school','quiz'].filter(k=>exams.some(a=>a.kind===k));
-    const colors={tuition:'#9840b6',school:'#8298c7',quiz:'#8e7bb5'};
+    const colors={tuition:'#9840b6',school:'#18ACA6',quiz:'#e0a53a'};
     const series=kinds.map(k=>({name:typeName(k),color:colors[k],values:exams.map(a=>a.kind===k?(sid?C.pct(a.results[sid],a):C.examStats(a).average):null)}));
     const g=sid?data.goals.find(g=>!g.archived&&g.studentId===sid&&g.classId===state.classId&&g.status==='progress'&&(state.examFilter==='all'||state.examFilter===g.kind)):null;
     return `${chartLine(series,exams.map(a=>a.date.slice(5).replace('-','/')),'exam-trend',g?.target??null)}<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}${g?`<span><i class="goal"></i>${t('目标参考线','Goal reference')}</span>`:''}</div>`;

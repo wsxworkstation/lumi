@@ -131,6 +131,14 @@ ${PREFIX} .record-table tr[data-student-row]:focus-within{background:#43314f;bor
 }
 ${PREFIX} .brand strong,${PREFIX} .login-brand>span,${PREFIX} .login-mobile-brand>span,${PREFIX} .cloud-brand,${PREFIX} .wm-zh{color:#f0a6d0}
 ${PREFIX} .brand small,${PREFIX} .login-brand small,${PREFIX} .login-mobile-brand small,${PREFIX} .cloud-brand span,${PREFIX} .wm-en{color:#ff7a59}
+${PREFIX} .btn.primary,${PREFIX} .login-scene #cloud-login .btn.primary,${PREFIX} .btn.primary:hover,${PREFIX} .login-scene #cloud-login .btn.primary:hover{background:linear-gradient(100deg,#a0307f,#cf3468 55%,#f2573c);border-color:transparent;color:#fff}
+${PREFIX} .topbar{background-image:linear-gradient(90deg,#b0478f,#C39BDD 50%,#2cc4bd);background-size:100% 3px;background-position:bottom;background-repeat:no-repeat;border-bottom-color:transparent}
+${PREFIX} .nav-item.active{background:#3a2740;color:#f0c6e4;box-shadow:inset 3px 0 #f2c46d}
+${PREFIX} .nav-count{background:#173d3c;color:#74e0d8}
+${PREFIX} .class-pill.active{background:#3a2740;border-color:#9d7bb0;color:#f3dcf7;box-shadow:inset 0 -3px #f2c46d}
+${PREFIX} .btn.soft{background:#173d3c;color:#7fe3dc;border-color:#2a6563}
+${PREFIX} .text-link,${PREFIX} #undo-last,${PREFIX} .row-note[open] summary{color:#74e0d8}
+${PREFIX} .legend i.school{background:#2cc4bd}
 `;
 fs.writeFileSync(process.env.DARK_OUT||path.join(dist,'dark.css'),css);
 console.log('dark.css',css.length,'bytes,',(css.match(/\n/g)||[]).length,'lines');
