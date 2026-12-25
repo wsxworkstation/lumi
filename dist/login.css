@@ -93,3 +93,6 @@
 .login-form-foot{color:#66748b;font-size:10px}
 @media(max-width:850px){.login-form-panel{padding-left:30px;padding-right:30px}}
 @media(max-width:640px){.login-form-panel{padding-left:25px;padding-right:25px}.login-story-copy p{font-size:12px}.login-scene #cloud-login label{font-size:15px}.login-form-heading p{font-size:13px}.login-sync-note{font-size:11px}.login-form-foot{font-size:10px}}
+/* 2026-12-26 新 logo 放大（用户：logo 大个点） */
+.floating-starloop{width:320px}.login-brand img{width:60px;height:60px}
+@media(max-width:640px){.floating-starloop{width:250px}.login-brand img{width:48px;height:48px}.login-mobile-brand img{width:46px;height:46px}}

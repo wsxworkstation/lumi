@@ -12,7 +12,7 @@
     if(!res.ok)throw Error(json?.message||res.statusText);
     return json;
   }
-  const brand=`<div class="brand"><img src="./assets/studylog-starloop-96.png" alt=""><div><b>微光 Lumi</b><small>学生园地 · For students</small></div></div>`;
+  const brand=`<div class="brand"><img src="./assets/studylog-starloop-3d.png" alt=""><div><b>微光 Lumi</b><small>学生园地 · For students</small></div></div>`;
   const show=html=>{root.innerHTML=brand+html;window.scrollTo(0,0);};
   const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。<br>Cannot connect. Please try again.</p><button class="go" id="retry">再试一次 Try again</button>`);root.querySelector('#retry').onclick=retry;};
   const sortLevels=(a,b)=>a.level.localeCompare(b.level,undefined,{numeric:true});
