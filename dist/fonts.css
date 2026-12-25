@@ -27,3 +27,11 @@ h1{font-size:28px;line-height:1.45;letter-spacing:0}h2{font-size:18px;line-heigh
   .form-field,.setting-grid label{font-size:15px}.form-field input,.form-field select,.form-field textarea{font-size:16px}
   .student-name .name-chinese{font-size:16px}.btn.sm{font-size:12px}
 }
+/* 2026-12-26 品牌字：中文龙藏体（梅紫）＋英文 Kaushan Script（朱红），配 logo 颜色。深色版在 tools/build-dark.cjs。 */
+.brand strong,.login-brand>span,.login-mobile-brand>span,.cloud-brand,.wm-zh{font-family:'Long Cang','Zhuque Fangsong (technical preview)',serif;font-weight:400;color:#650C51;letter-spacing:.06em}
+.brand small,.login-brand small,.login-mobile-brand small,.cloud-brand span,.wm-en{font-family:'Kaushan Script','Figtree',cursive;font-weight:400;color:#E02B23;letter-spacing:.04em;text-transform:none}
+.brand strong{font-size:36px;line-height:1}.brand small{font-size:17px;margin-top:2px}
+.login-brand{font-size:40px}.login-brand small{font-size:19px;margin-top:0}
+.login-mobile-brand>span{font-size:32px}.login-mobile-brand small{font-size:16px}
+.cloud-brand{font-size:28px}.cloud-brand span{font-size:15px}
+@media(max-width:640px){.login-brand{font-size:32px}}
