@@ -5,7 +5,7 @@
 .rk{position:absolute;inset:0;--foot:76px;--f:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--rk-ink,#2a1a0c);font-family:var(--f)}
 .rk-cv{position:absolute;left:0;top:0;width:100%;height:calc(100% - var(--foot));display:block}
 .rk-page{position:absolute;inset:0 0 var(--foot);display:none;padding:14px 22px;overflow:auto;text-align:center;background:var(--rk-page,rgba(10,20,40,.9)) center/cover}
-.rk[data-page=rank] .rank,.rk[data-page=aw] .aw,.rk[data-page=hard] .hard{display:flex;flex-direction:column;align-items:center;justify-content:safe center}
+.rk[data-page=rank] .pg-rank,.rk[data-page=aw] .pg-aw,.rk[data-page=hard] .pg-hard{display:flex;flex-direction:column;align-items:center;justify-content:safe center}
 .rk-title{flex:none;margin:0 0 14px;font:900 clamp(28px,2.8vw,38px)/1.2 var(--f);letter-spacing:.06em;color:var(--rk-title,#fff)}
 /* everybody's place: name order runs down the columns; the last place comes first */
 .rk-rows{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);gap:6px 14px;width:min(100%,calc(var(--cols)*430px))}

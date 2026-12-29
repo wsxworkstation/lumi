@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
 const dist=path.join(__dirname,'../dist'),read=f=>fs.readFileSync(path.join(dist,f),'utf8');
 require('../dist/results-kit.js');const K=globalThis.ResultsKit;
-const GAMES={pirate:'PirateResults'};
+const GAMES={pirate:'PirateResults',hook:'HookResults'};
 
 test('prizes: at most three, different people first, robots only when nobody else played',()=>{
   const list={a:{ico:'a',name:'A',v:p=>p.a,say:n=>n},b:{ico:'b',name:'B',v:p=>p.b,say:n=>n},c:{ico:'c',name:'C',v:p=>p.c,min:5,say:n=>n},d:{ico:'d',name:'D',v:p=>p.d,say:n=>n}};

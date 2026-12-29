@@ -176,7 +176,7 @@
     // kb: flying from a knock-back (in any state, even answering); ink: phone covered in ink until then.
     // lock: question card iced by a freeze arrow until then (can't answer).
     // streak: right answers in a row (rod upgrades); bigq: answering a king-fish question.
-    const fresh=()=>({st:0,until:0,q:-1,orb:0,ok:0,bad:0,rk:0,goal:null,cool:800,botAt:0,cards:[],sh:0,x2:0,useAt:0,kb:null,ink:0,lock:0,streak:0,bigq:0});
+    const fresh=()=>({st:0,until:0,q:-1,orb:0,ok:0,bad:0,rk:0,goal:null,cool:800,botAt:0,cards:[],sh:0,x2:0,useAt:0,kb:null,ink:0,lock:0,streak:0,bigq:0,ans:[],pts:0,top:0});
     const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
     const seed=()=>Math.floor(rnd()*2**31);
     // Start positions on the team's picnic blanket, rows far enough apart that names don't cover the animal below.
@@ -428,9 +428,15 @@
       const top=Math.max(...g.sc.slice(0,g.teams)),win=g.sc.slice(0,g.teams).filter(s=>s===top).length>1?-1:g.sc.indexOf(top);
       let hard=-1,most=0;g.qStats.forEach((s,i)=>{if(s.wrong>most){most=s.wrong;hard=i;}});
       g.ph='end';g.hooks=[];
-      g.end={win,reason,hard,hardWrong:most,hardText:hard>=0?g.qs[hard].text:'',
-        // Results also count a student who left during the game after answering (their answers still happened).
-        players:[...g.players.values(),...[...g.gone.values()].filter(p=>p.ok+p.bad>0)].sort((a,b)=>b.ok-a.ok||a.bad-b.bad).map(p=>[p.name,p.team,p.ok,p.bad,p.av])};
+      // Results also count a student who left during the game after answering (their answers still happened).
+      const seen=new Map(),full=[...g.players.values(),...[...g.gone.values()].filter(p=>p.ok+p.bad>0)].sort((a,b)=>b.ok-a.ok||a.bad-b.bad).map(p=>{
+        const first=new Map(),fixed=new Set();for(const [q,ok] of p.ans){if(!first.has(q))first.set(q,ok);else if(ok&&!first.get(q))fixed.add(q);}
+        let firstOk=0;const still=[];for(const [q,ok] of first){const s=seen.get(q)||{n:0,wrong:0};s.n++;if(ok)firstOk++;else{s.wrong++;if(!fixed.has(q))still.push(q);}seen.set(q,s);}
+        return {id:p.id,name:p.name,team:p.team,av:p.av,bot:p.bot,right:p.ok,wrong:p.bad,pts:p.pts,top:p.top,firstOk,firstN:first.size,fixed:fixed.size,still};});
+      full.forEach((p,i)=>{const o=full[i-1];p.rank=o&&o.right===p.right?o.rank:i+1;});
+      g.end={win,reason,hard,hardWrong:most,hardText:hard>=0?g.qs[hard].text:'',full,
+        hards:[...seen].map(([i,s])=>({text:g.qs[i]?.text||'',...s})).filter(s=>s.wrong).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3),
+        players:full.map(p=>[p.name,p.team,p.right,p.wrong,p.av,p.id,p.rank,p.firstOk,p.fixed,p.still.slice(0,3),p.pts,p.top])};
     }
     g.stop=()=>{if(g.ph==='play'||g.ph==='pause'||g.ph==='count')finish('stop');};
     function settle(p,ok,timeout){
@@ -439,10 +445,11 @@
       if(storming())val*=2;if(g.fin)val*=2;   // storm and the last 60 s: double
       if(st)ok?st.right++:st.wrong++;
       g.log.push({t:g.t,id:p.id,q:p.q,ok,timeout:!!timeout});
-      const before=rodOf(p.streak);p.streak=ok?p.streak+1:0;const after=rodOf(p.streak);
+      p.ans.push([p.q,!!ok]);
+      const before=rodOf(p.streak);p.streak=ok?p.streak+1:0;p.top=Math.max(p.top,p.streak);const after=rodOf(p.streak);
       if(after>before)addFx('rod',p,[],{w:String(after)});
       if(ok&&big){p.ok++;p.rk=0;p.rs++;p.orb=0;p.botAt=0;p.st=0;pullBig(p);return;}
-      if(ok){if(p.x2){val*=2;p.x2=0;}g.sc[p.team]+=val;p.ok++;p.rk=val;
+      if(ok){if(p.x2){val*=2;p.x2=0;}g.sc[p.team]+=val;p.pts+=val;p.ok++;p.rk=val;
         if(o){if(o.k==='g'){o.k='n';g.rush=g.t+C.RUSH.LEN;addFx('rush',p);}releaseOrb(o.id,C.RESPAWN);}}
       else{p.bad++;p.rk=-1;g.deck.splice(Math.floor(rnd()*(g.deck.length+1)),0,p.q);if(o)releaseOrb(o.id,300);}
       p.rs++;p.orb=0;p.botAt=0;p.st=0;
@@ -576,7 +583,7 @@
         z:g.zones.map(z=>z.k==='w'&&z.safe.length?[z.id,z.team,z.x,z.y,Math.round(z.from),Math.round(z.until),z.k,z.safe]:[z.id,z.team,z.x,z.y,Math.round(z.from),Math.round(z.until),z.k]),
         fx:g.fx.map(f=>f.w!=null?[f.id,f.k,Math.round(f.at),f.by,f.x,f.y,f.to,f.tx||0,f.ty||0,f.w]:[f.id,f.k,Math.round(f.at),f.by,f.x,f.y,f.to,f.tx||0,f.ty||0]),
         ru:g.rush?Math.round(g.rush):0,it:g.items?1:0,md:g.mode,
-        k:[...g.kicked.keys()],end:g.end};
+        k:[...g.kicked.keys()],end:g.end&&{win:g.end.win,reason:g.end.reason,players:g.end.players,rv:g.end.shown?1:0,pz:g.end.prizes||[]}};
     };
     return g;
   }

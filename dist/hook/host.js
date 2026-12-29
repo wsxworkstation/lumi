@@ -203,7 +203,7 @@
 
   /* ── Game ── */
   function startGame(r){
-    r.revealed=0;r.revealing=0;r.game.start();sendPack(r);snapNow(r);G.sfx.unlock();$('#hear').textContent='试听';
+    r.game.start();sendPack(r);snapNow(r);G.sfx.unlock();$('#hear').textContent='试听';
     if(r===cur)select(r);
   }
   $('#pause').onclick=()=>{const g=cur.game;if(g.ph==='play')g.pause();else if(g.ph==='pause')g.resume();snapNow(cur);};
@@ -229,26 +229,17 @@
     else if(g.fin&&g.ph==='play')txt='最后 60 秒 · 每条鱼 ×2 · 比分隐藏';
     if(el.innerHTML!==txt){el.innerHTML=txt;el.classList.toggle('hidden',!txt);}
   }
+  /* The end: the baskets by the lake (results.js), then the pages (results-kit.js). */
+  const K=window.ResultsKit,HR=window.HookResults;
   function showEnd(r,quiet){
-    const g=r.game,e=g.end,win=e.win>=0?teamOf(e.win):null;
-    // Scores were hidden for the last 60 s: count them up first (drum roll), then the results.
-    if(!quiet&&g.fin&&!r.revealed){r.revealed=1;r.revealing=1;const sc=g.sc.slice(0,g.teams);
-      $('#end').innerHTML=`<div class="reveal"><h2>揭晓！</h2><div class="rv-row">${sc.map((v,i)=>{const T=teamOf(i);return `<div class="rv" style="--tc:${T.color};--ti:${T.ink}"><b data-to="${v}">0</b><small>${T.zh}</small></div>`;}).join('')}</div></div>`;
-      $('#end').classList.remove('hidden');const t0=performance.now(),els=[...$('#end').querySelectorAll('[data-to]')];
-      const step=()=>{const k=Math.min(1,(performance.now()-t0)/2600),e2=1-(1-k)**3;els.forEach(b=>b.textContent=Math.round(Number(b.dataset.to)*e2));if(k<1)requestAnimationFrame(step);};step();
-      for(let i=0;i<6;i++)setTimeout(()=>G.sfx.tick(),i*420);
-      setTimeout(()=>{r.revealing=0;if(r===cur&&r.game.ph==='end')showEnd(r,false);},3400);return;}
-    // Top three stand on a little podium: 2nd, 1st, 3rd.
-    const podium=[1,0,2].map(i=>e.players[i]&&[e.players[i],i]).filter(Boolean)
-      .map(([row,i])=>`<div class="p${i+1}"><img src="${G.animalIcon(row[4],i?64:84,row[1])}" alt=""><span>${esc(row[0])}</span><b>${i+1}</b></div>`).join('');
-    $('#end').innerHTML=`<div class="box"><p class="win-title" style="color:${win?win.ink:'#8d7f9c'}">${win?`${win.zh}赢了！`:'平手！'}</p>
-      <p class="sub">${rooms.length>1?`房间 ${esc(r.code)} · `:''}${g.sc.slice(0,g.teams).map((v,i)=>`${teamOf(i).zh} ${v}`).join(' · ')} · ${e.reason==='time'?'时间到':e.reason==='stop'?'老师结束':`先到 ${g.target} 分`}</p>
-      ${podium?`<div class="podium">${podium}</div>`:''}
-      <table class="rank"><tr class="head"><td></td><td>名字</td><td>答对 / 答错</td></tr>${e.players.map((row,i)=>`<tr><td>${i+1}</td><td><img src="${G.animalIcon(row[4],26,row[1])}" alt="">${esc(row[0])}</td><td>✓ ${row[2]} · ✗ ${row[3]}</td></tr>`).join('')}</table>
-      ${e.hard>=0?`<div class="hard">最多人答错的题（错 ${e.hardWrong} 次）<br><b>${esc(e.hardText)}</b></div>`:''}
-      <div class="row actions"><button class="btn primary" id="again">再来一局</button><button class="btn" id="lobby">回到房间（换题目／分队）</button></div></div>`;
-    $('#end').classList.remove('hidden');$('#again').onclick=()=>startGame(r);$('#lobby').onclick=()=>toLobby(r);
-    if(!quiet){HA?.jingle(win?'win':'lose');if(win)G.confetti($('#end'));}
+    const g=r.game,e=g.end,P=e.full,by=id=>P.find(p=>p.id===id),pet=(p,s)=>`<img src="${G.animalIcon(p.av,s,p.team)}" width="${s}" height="${s}" alt="">`,sum=k=>P.reduce((a,p)=>a+p[k],0);
+    if(!quiet)HA?.music(null);
+    K.open($('#end'),{e,quiet,bg:'#a9ddff',sfx:n=>n==='win'?HA?.jingle('win'):G.sfx[n]?.(),sounds:{rank:'right',prize:'card'},
+      scene:HR.scene({win:e.win,players:P,teams:g.sc.slice(0,g.teams).map((score,i)=>({...teamOf(i),score}))}),
+      rankTitle:`${rooms.length>1?`房间 ${r.code} · `:''}钓鱼榜`,ranks:(sum('right')?P:[]).map(p=>({rank:p.rank,name:p.name,col:teamOf(p.team).color,face:pet(p,44),val:`${p.right} 题`})),
+      list:HR.LIST,prizes:e.prizes,awTitle:'今天的奖',faceOf:id=>{const p=by(id);return {name:p.name,col:teamOf(p.team).color,face:pet(p,132)};},sum:`全班一起答对 <b>${sum('right')}</b> 题`,
+      hard:e.hards,table:{head:['名次','名字','队',...K.BASIC,'最长连对','帮队伍拿分'],rows:P.filter(p=>!p.bot).map(p=>[p.rank,esc(p.name),teamOf(p.team).zh,...K.basic(p),p.top,p.pts])},
+      actions:[{id:'again',label:'再来一局',main:true,go:()=>startGame(r)},{id:'lobby',label:'回到房间（换题目／分队）',go:()=>toLobby(r)}],onShown:()=>snapNow(r)});
   }
 
   /* A teacher page forgotten in the background (hidden 10 minutes, room still empty) stops showing its room to students;
@@ -277,7 +268,7 @@
     for(const r of rooms){
       const g=r.game;let d=dt;
       while(d>0){const s=Math.min(d,50);g.tick(s);d-=s;}
-      if(g.ph!==r.lastPh){r.lastPh=g.ph;if(g.ph==='end'&&r===cur)showEnd(r,false);snapNow(r);tabs();}
+      if(g.ph!==r.lastPh){r.lastPh=g.ph;if(g.ph==='end'){g.end.prizes=K.prizes(HR.LIST,g.end.full);if(r===cur)showEnd(r,false);else g.end.shown=true;}snapNow(r);tabs();}
       if(now-r.lastSnap>=(g.ph==='play'||g.ph==='count'?every:1000))snapNow(r);
       if(asleep(r))nap(r);
       if(r.code&&now-r.lastAnnounce>2000){r.lastAnnounce=now;net.push('hook-lobby','room',{room:r.code,n:phonesIn(r),ph:g.ph,hid:HID,v:VER,vis:document.hidden?0:1,t0:STARTED});}
@@ -322,7 +313,7 @@
     const left=Math.max(0,(game.limit-t)/1000);
     const clock=game.ph==='pause'?'暂停中':`${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')} <small>${game.mode==='time'?'限时赛':`先到 ${game.target} 分`}</small>`;
     if($('#clock').innerHTML!==clock)$('#clock').innerHTML=clock;
-    const hide=game.fin&&(game.ph!=='end'||r.revealing);   // the last 60 s: the scores are a secret until the reveal
+    const hide=game.ph==='end'?!game.end.shown:game.fin;   // the last 60 s: the scores are a secret until the reveal
     const sc=game.sc.slice(0,game.teams).map((v,i)=>{const T=teamOf(i);return `<div class="score" style="--tc:${T.color};--ti:${T.ink}">${hide?'?':v}<small>${T.zh}</small></div>`;}).join('');
     if($('#scores').innerHTML!==sc)$('#scores').innerHTML=sc;
     $('#pause').textContent=game.ph==='pause'?'继续':'暂停';

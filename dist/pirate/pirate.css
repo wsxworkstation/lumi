@@ -371,7 +371,7 @@ body.ended .board-wrap{visibility:hidden}body.ended .board-wrap::after{display:n
 .rk-front .badge{border-radius:6px!important;box-shadow:0 0 0 5px #f9ecc9,0 0 0 8px #6e4a22,0 6px 10px rgba(0,0,0,.35)}.rk-front .badge img{border-radius:0!important}
 .rk-front h3{color:#9d1522}
 .rk-foot{background:repeating-linear-gradient(115deg,#d9b06c 0 7px,#a97a38 7px 13px) top/100% 9px no-repeat,linear-gradient(#5e3517,#3a1d0a)}
-.rk-foot .btn:not(.primary){background:#7a4a24;border-color:#c99a55}.rk .hard>.btn{background:#5e3517;border-color:#c99a55}
+.rk-foot .btn:not(.primary){background:#7a4a24;border-color:#c99a55}.pg-hard>.btn{background:#5e3517;border-color:#c99a55}
 .rkp-board{background:linear-gradient(100deg,#e9cf94,#f8e8bd 25%,#f3dfae 75%,#dfc080);box-shadow:inset 0 0 0 3px rgba(120,72,24,.45),0 6px 14px rgba(30,10,0,.4);border-radius:8px 14px 7px 13px;color:#3a1f0a}
 .rkp-top.won{background:linear-gradient(135deg,#fff3a8,#ffc52e 60%,#e8a01a);box-shadow:0 0 0 4px #fff0a0,0 0 34px rgba(255,205,70,.8)}
 .rkp-top>b{color:#9d1522}.rkp-top p{display:flex;align-items:center;gap:6px}.rkp-best b{color:#8a4a00}

@@ -113,7 +113,7 @@
     if(s.k?.includes(myId)){kicked=true;setPlaying(false);message('老师把你移出了房间。<br>The teacher removed you.','再加入 Join again',()=>location.reload());return;}
     if(s.ph!==lastPh){off=null;phaseChange(lastPh,s.ph,s);lastPh=s.ph;}
     const cand=s.t-t;off=off==null?cand:Math.max(cand,off-4);
-    S=s;recvAt=t;if(s.fn&&s.ph==='play')hadFinal=true;if(s.ph==='count'){hadFinal=false;revealAt=0;}
+    S=s;recvAt=t;
     const m=s.p.find(p=>p.id===myId);
     if(!m){mine=null;return;}
     const first=!mine,wasFlying=!!mine?.kb;mine=m;
@@ -242,7 +242,7 @@
     // Music follows the game: none in the room, on from the countdown, off when paused; at the end my team's tune.
     if(to==='count'||to==='play')HA?.music(s.ru>s.t?'rush':'main');else HA?.music(null);
     if(to==='play'&&from==='count')G.sfx.go();
-    if(to==='end'){const me=s.p.find(p=>p.id===myId);HA?.jingle(s.end&&me&&s.end.win===me.team?'win':'lose');}
+    if(to==='end')HA?.music(null);
     if(to==='play'||to==='count'||to==='pause')setPlaying(true);
     if(to==='count'){myHooks=[];hideQuestion();moveKey='0,0';}
     if(to==='end')setPlaying(false);
@@ -282,22 +282,16 @@
       <p class="how">左手走路，右手「甩竿」钓鱼，钓到就答题，答错冻住 3 秒。${S.it?'<br>湖里的「?」宝箱钓回来是技能卡，泡泡是保护罩（不用答题）。':''}<br>发光金鱼答对 → 金鱼潮，每条鱼都 2 分！</p></div></div></div></div>`;
     $('#mePet').onclick=()=>{G.sfx.unlock();G.sfx.pop();myAv=(myAv+1)%N;store('lumi-hook-av',String(myAv));send({k:'join',name:myName,av:myAv});ui.dataset.key='';lobby();};
   }
-  // Scores were hidden in the last 60 s: the phone waits while the big screen does the reveal.
-  let revealAt=0,hadFinal=false;
+  // The phone waits while the big screen shows who won (results.js), then: my team, my best thing, what to practise.
+  const K=window.ResultsKit;
   function ending(){
-    const e=S.end;if(!e)return;
-    if(hadFinal&&!revealAt){revealAt=now()+3400;setTimeout(()=>{ui.dataset.key='';if(S?.ph==='end')ending();},3450);}
-    if(revealAt&&now()<revealAt){if(ui.dataset.key!=='reveal'){ui.dataset.key='reveal';ui.innerHTML=`<div class="screen"><div class="box"><div class="sheet"><p class="win-title" style="color:#7b5cd6">揭晓中…</p><p class="sub dots">看大屏幕 Look at the big screen</p></div></div></div>`;}return;}
-    const key='end:'+S.t;if(ui.dataset.key===key)return;ui.dataset.key=key;
-    const win=e.win>=0?teamOf(e.win):null,mineRow=e.players.findIndex(r=>r[0]===myName&&r[1]===mine.team),won=win&&e.win===mine.team;
-    ui.innerHTML=`<div class="screen"><div class="box wide"><div class="sheet two end">
-      <div><p class="win-title" style="color:${win?win.ink:'#8d7f9c'}">${win?`${win.zh}赢了！`:'平手！'}</p>
-      <p class="sub">${win?`${win.en} wins`:'Draw'} · ${S.sc.map((v,i)=>`${teamOf(i).zh} ${v}`).join(' · ')}</p>
-      <div class="mine-res"><img src="${pet(myAv,72,mine.team)}" alt=""><p>${won?'你的队赢了！':'辛苦了！'}<br>你答对 <b>${mine.ok}</b> 题 · You got ${mine.ok} right</p></div>
-      ${e.hard>=0?`<div class="hard">最多人答错的题 Hardest question（${e.hardWrong} 次）<br><b>${esc(e.hardText)}</b></div>`:''}</div>
-      <div><table class="rank">${e.players.map((r,i)=>[r,i]).filter(([,i])=>i<5||i===mineRow).map(([r,i])=>`<tr class="${i===mineRow?'me':''}"><td>${i+1}</td><td><img src="${pet(r[4],26,r[1])}" alt="">${esc(r[0])}</td><td>✓ ${r[2]}</td></tr>`).join('')}</table>
-      <p class="sub dots" style="margin:8px 0 0">等老师开下一局</p></div></div></div></div>`;
-    if(win)G.confetti(ui.querySelector('.screen'));
+    const e=S.end;if(!e)return;const key='end:'+e.players.map(r=>r[0]+r[2]+r[3]).join(),face=n=>`<img src="${pet(myAv,n,mine.team)}" width="${n}" height="${n}" alt="">`;
+    if(K.hold(key,e.rv)){if(ui.dataset.key!=='reveal'){ui.dataset.key='reveal';ui.innerHTML=`<div class="screen"><div class="box">${K.waiting(face(110))}</div></div>`;}return;}
+    if(ui.dataset.key===key)return;ui.dataset.key=key;
+    const r=e.players.find(r=>r[5]===myId)||e.players.find(r=>r[0]===myName&&r[1]===mine.team)||[],me={firstOk:r[7],fixed:r[8]},won=e.win===mine.team,m=K.mine(window.HookResults.LIST,e.pz,r[5],me,[[r[2],'🎣',`答对 ${r[2]} 题`]]);
+    ui.innerHTML=`<div class="screen"><div class="box">${K.phone({name:'勾题大作战',big:e.win<0?'平手！':won?'你的队赢了！':`${teamOf(e.win).zh}赢了`,won,col:teamOf(mine.team).color,face:face(110),sub:`${esc(myName)}${r[2]?` · 全班第 ${r[6]} 名`:''}`,...m,
+      todo:r[2]+r[3]?(r[9]||[]).filter(i=>qs[i]).map(i=>qs[i].text):null})}<p class="sub dots">等老师开下一局</p></div></div>`;
+    HA?.jingle(won||m.prize?'win':'lose');if(won)G.confetti(ui.querySelector('.screen'));
   }
 
   /* ── Questions ── */
