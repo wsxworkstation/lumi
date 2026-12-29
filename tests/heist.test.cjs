@@ -166,7 +166,7 @@ test('time up: the most banked gems wins; carried gems do not count; the same ge
   run(g,G.lenMs(3));assert.equal(g.ph,'end');
   const e=g.end;assert.deepEqual(e.players.map(p=>[p.id,p.rank]),[['s1',1],['s0',2],['s2',2],['s3',4]]);
   assert.equal(e.players[3].bag,20,'still carried: not counted');
-  assert.equal(e.thief,'s1');assert.equal(e.opener,'s0');
+  assert.equal(e.players.find(p=>p.id==='s1').stole,5);assert.equal(e.players.find(p=>p.id==='s0').opened,4);
   e.players[3].bot=true;
   const tsv=G.resultTable(e).split('\n');assert.equal(tsv.length,4,'robots are left out');assert.match(tsv[0],/宝石/);
 });

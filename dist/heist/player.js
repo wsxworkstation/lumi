@@ -157,7 +157,7 @@
   function phase(was,ph){
     if(ph==='count'){placed=false;myDash=null;pending=null;heldAns=null;lastDashAt=-1e9;closeAsk();}
     if(ph==='play'&&was==='count')G.sfx.go();
-    if(ph==='end'){closeAsk();myDash=null;if(S.end&&S.end.o!=='stop'){const r=S.end.r.find(x=>x.id===myId());G.sfx[r&&r.rank===1?'win':'end']();}}
+    if(ph==='end'){closeAsk();myDash=null;}
     if(ph==='lobby'){closeAsk();myDash=null;}
   }
 
@@ -477,19 +477,14 @@
     box.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.sw.split(':');setAt(+i,k);});
     box.querySelectorAll('[data-face]').forEach(b=>b.onclick=()=>setAt(7,b.dataset.face));
   }
+  // The phone waits for the big screen, then: my place and gems, my best thing, what to practise.
+  const K=window.ResultsKit;
   function ending(){
-    const e=S.end;if(!e)return;const m=e.r.find(p=>p.id===myId()),col=C.COLORS[mine?.col]||'#5ee7ff',th=e.r.find(p=>p.id===e.th);
-    const tile=(n,label,sub='')=>`<div class="st"><b>${n}</b><small>${label}</small>${sub?`<em>${sub}</em>`:''}</div>`;
-    const podium=e.r.slice(0,3).map(p=>`<div class="pd" style="--c:${C.COLORS[p.col]||'#fff'}"><em>${p.rank}</em><b>${esc(p.name)}</b><span><i class="gem"></i>${p.score}</span></div>`).join('');
-    const drew=screen(`<div class="res res-phone" style="--c:${col}">
-      <div class="res-ribbon"><b>${m?`第 ${m.rank} 名`:'行动结束'}</b><span>${m&&m.rank===1?'BEST THIEF':'HEIST OVER'}</span></div>
-      ${m?`<canvas class="thief-pic mine" data-col="${col}" data-bag="${Math.min(30,m.score)}" data-look="${myLook}"></canvas><p class="res-me">${esc(me?.name||'')}</p>
-        <p class="res-gems"><i class="gem"></i>${m.score} <small>颗宝石</small></p>
-        <div class="res-stats">${tile(m.stole,'抢到')}${tile(m.lost,'被抢')}${tile(m.opened,'开锁')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
-      <div class="res-top"><h3>今晚的大盗</h3>${podium}</div>
-      ${th?`<p class="res-class">神偷：<b>${esc(th.name)}</b>（抢到 ${th.stole} 颗）</p>`:''}
-      <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+(m?m.rank+':'+m.score:'-'));
-    if(drew!==false)startPreviews();
+    const e=S.end;if(!e)return;const m=e.r.find(p=>p.id===myId()),col=C.COLORS[mine?.col]||'#5ee7ff',key='end:'+e.r.map(p=>p.score).join(),face=`<canvas class="thief-pic mine" data-col="${col}" data-bag="${Math.min(30,m?.score||0)}" data-look="${myLook}"></canvas>`;
+    if(K.hold(key,e.rv)){if(screen(`<div style="--c:${col}">${K.waiting(face)}</div>`,'reveal')!==false)startPreviews();return;}
+    const won=m&&m.rank===1&&m.score>0,b=K.mine(window.HeistResults.LIST,e.pz,myId(),m,[[m?.stole,'🧤',`抢到 ${m?.stole} 颗宝石`],[m?.opened,'🗝️',`打开 ${m?.opened} 个保险箱`]]);
+    if(screen(`${K.phone({name:'午夜怪盗',big:won?'头号大盗就是你！':m&&m.score?`第 ${m.rank} 名`:'行动结束',won,col,face,sub:`${esc(m?.name||me?.name||'')} · ${m?.score||0} 颗宝石`,...b,
+      todo:m?.firstN?m.still.filter(i=>qs[i]).map(i=>qs[i].text):null})}<p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p>`,key)!==false){startPreviews();if(e.o!=='stop')G.sfx[won||b.prize?'win':'end']();}
   }
 
   /* ── Every frame while playing: my own walk (and telling the teacher's computer), everyone else smoothed, the picture ── */

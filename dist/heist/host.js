@@ -150,78 +150,24 @@
     if(ph==='lobby'||was==='lobby')view();
   }
 
-  /* ── Results: the podium (top three thieves), the awards, the class's numbers, the hardest questions and (for the
-     teacher) everyone's own numbers. Kept on this computer (last 10 games) until saving to Lumi exists. ── */
+  /* ── The end: the newspaper and the clue wall (results.js), then the pages (results-kit.js). ── */
+  const K=window.ResultsKit,HR=window.HeistResults;
   function showEnd(quiet){
     const e=game.end;if(!e)return;
-    const real=e.players.filter(p=>!p.bot),top=e.players.slice(0,3),th=e.players.find(p=>p.id===e.thief),op=e.players.find(p=>p.id===e.opener);
-    const pct=p=>p.firstN?Math.round(p.firstOk/p.firstN*100)+'%':'—';
-    const t=e.tally;
-    const tile=(n,label)=>`<div class="st"><b data-n="${n}">0</b><small>${label}</small></div>`;
-    const podium=[1,0,2].map(i=>top[i]).filter(Boolean).map(p=>`<div class="pod p${p.rank<=3?p.rank:3}" style="--c:${colorOf(p)}"><canvas class="pod-thief" data-col="${colorOf(p)}" data-bag="${Math.min(30,p.score)}" data-look="${p.av||0}"></canvas>
-      <b>${esc(p.name)}</b><span class="gems"><i class="gem"></i>${p.score}</span><em>${p.rank}</em></div>`).join('');
-    $('#end').innerHTML=`<div class="res">
-      <div class="res-ribbon"><b>${e.outcome==='stop'?'结束':'行动结束'}</b><span>${e.outcome==='stop'?'GAME OVER':'HEIST OVER'}</span></div>
-      <div class="podium">${podium}</div>
-      <div class="res-stats">${tile(t.banked,'全班存进宝石')}${tile(t.opened,'打开保险箱')}${tile(t.steals,'抢劫次数')}${tile(t.right,'全班答对')}</div>
-      <div class="res-row">
-        ${th?`<section class="res-card award" style="--c:${colorOf(th)}"><h3>神偷</h3><p class="aw-name">${esc(th.name)}</p><small>一共抢到 <strong>${th.stole}</strong> 颗</small></section>`:''}
-        ${op?`<section class="res-card award" style="--c:${colorOf(op)}"><h3>开锁王</h3><p class="aw-name">${esc(op.name)}</p><small>打开 <strong>${op.opened}</strong> 个保险箱</small></section>`:''}
-      </div>
-      ${e.hard.length?`<section class="res-card hard"><h3>最多人第一次答错的题 <small>上课可以讲这几题</small></h3>${e.hard.map((q,i)=>`<div class="hq"><em>${i+1}</em><p>${esc(q.text)}</p><span class="hbar"><i style="width:${Math.round(q.wrong/Math.max(1,q.n)*100)}%"></i></span><small>${q.wrong}/${q.n} 人第一次错</small></div>`).join('')}</section>`:''}
-      <div class="res-actions"><button class="btn primary" id="again">再来一局</button><button class="btn" id="lobby">回到房间（换题目）</button><button class="btn" id="mine">每个人的表现（老师看）</button></div>
-      <div id="who" class="who hidden"><p class="msgs">第一次就答对＝每题第一次作答对了几题（最接近真实程度）；订正＝第一次错、后来答对的题；还不会＝第一次错、之后也没答对（题号）。机器人不列出。</p>
-        <table><tr><th>名次</th><th>名字</th><th>宝石</th><th>第一次就答对</th><th>一共答对</th><th>答错</th><th>订正</th><th>还不会的题</th><th>开锁</th><th>抢到</th><th>被抢</th></tr>
-        ${real.map(p=>`<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.score}</td><td>${p.firstOk}/${p.firstN} <small>${pct(p)}</small>${p.firstN&&p.firstN<5?' <small class="few">资料少</small>':''}</td><td>${p.right}</td><td>${p.wrong}</td><td>${p.fixed}</td><td>${p.still.map(i=>i+1).join('、')||'—'}</td><td>${p.opened}</td><td>${p.stole}</td><td>${p.lost}</td></tr>`).join('')||'<tr><td colspan="11">（只有机器人）</td></tr>'}</table>
-        <button class="btn" id="copy">复制表格（可贴到 Excel）</button><span class="msgs" id="copied"></span></div></div>`;
-    const t0=performance.now();
-    const count=()=>{const k=Math.min(1,(performance.now()-t0)/1100),ease=1-Math.pow(1-k,3);
-      $('#end').querySelectorAll('.st b').forEach(b=>{b.textContent=String(Math.round(Number(b.dataset.n)*ease));});if(k<1)requestAnimationFrame(count);};
-    requestAnimationFrame(count);
-    const spin=()=>{if($('#end').classList.contains('hidden'))return;const now=performance.now();
-      $('#end').querySelectorAll('.pod-thief').forEach(cv=>window.HeistStage.preview(cv,cv.dataset.col,now,Number(cv.dataset.bag),window.HeistGame.look(cv.dataset.look)));requestAnimationFrame(spin);};
-    $('#end').classList.remove('hidden');requestAnimationFrame(spin);
-    $('#again').onclick=()=>{replaying?.end();startGame();};$('#lobby').onclick=()=>{game.toLobby();snapNow();view();};
-    $('#mine').onclick=()=>$('#who').classList.toggle('hidden');
-    $('#copy').onclick=async()=>{const tsv=G.resultTable(e);try{await navigator.clipboard.writeText(tsv);$('#copied').textContent='已复制';}
-      catch{const ta=document.createElement('textarea');ta.value=tsv;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');$('#copied').textContent='已复制';}catch{}ta.remove();}};
-    if(!quiet&&e.outcome!=='stop')G.sfx.win();
-  }
-  /* ── 今晚最精彩: before the results, the big screen replays the best robbery, the best escape and the last-second bank
-     (slowed down), from the positions the game kept (engine.js highlight). ── */
-  let replaying=null;
-  function replay(list,done){
-    const box=document.createElement('div');box.id='replay';
-    box.innerHTML=`<div class="rp-head">今晚最精彩 <small id="rpN"></small></div><canvas id="rpCv"></canvas><div class="rp-cap" id="rpCap"></div><button class="btn rp-skip" id="rpSkip">跳过 ›</button>`;
-    document.body.appendChild(box);
-    const rc=box.querySelector('canvas'),c2=rc.getContext('2d'),SLOW=0.6,TAIL=1800;let i=-1,t0=0,stop=false;
-    const end=()=>{if(stop)return;stop=true;box.remove();replaying=null;done();};
-    box.querySelector('#rpSkip').onclick=end;
-    const nm=id=>{const p=game.players.get(id)||game.end.players.find(p=>p.id===id);return p?p.name:'?';};
-    const cap=h=>h.k==='steal'?`<b>最大一抢</b>：${who(h.by)} 抢走 ${who(h.vid)} ${h.n+h.bonus} 颗${h.bonus?'（含赏金）':''}`
-      :h.k==='escape'?`<b>最惊险的逃脱</b>：${who(h.by)} 背着 ${h.n} 颗冲回安全屋`
-      :`<b>最后一刻</b>：${who(h.by)} 在最后 ${Math.max(1,Math.ceil((G.lenMs(game.len)-h.at)/1000))} 秒存进 ${h.n} 颗`;
-    const next=()=>{i++;if(i>=list.length){end();return;}const h=list[i];t0=performance.now();
-      box.querySelector('#rpN').textContent=`${i+1} / ${list.length}`;box.querySelector('#rpCap').innerHTML=cap(h);};
-    const draw=()=>{if(stop)return;requestAnimationFrame(draw);
-      const h=list[i],F=h.frames;if(!F.length){next();return;}
-      const dpr=Math.min(2,devicePixelRatio||1),w=rc.clientWidth,hh=rc.clientHeight;if(rc.width!==Math.round(w*dpr)){rc.width=Math.round(w*dpr);rc.height=Math.round(hh*dpr);}
-      const span=h.at-F[0][0],el=(performance.now()-t0)*SLOW,ct=Math.min(h.at,F[0][0]+el)+Math.max(0,el-span);
-      if(el>span+TAIL){next();return;}
-      // the positions at ct, between two kept frames
-      let a=F[0],b=F[0];for(const f of F){if(f[0]<=ct)a=f;if(f[0]>=ct){b=f;break;}}if(b[0]<ct)b=a;
-      const k=b[0]>a[0]?(ct-a[0])/(b[0]-a[0]):0,bm=new Map(b[1].map(x=>[x[0],x]));
-      const ps=a[1].map(x=>{const y=bm.get(x[0])||x,p=game.players.get(x[0])||{};const m=Math.hypot(y[1]-x[1],y[2]-x[2])>0.5;
-        return {id:x[0],name:nm(x[0]),col:p.col||0,av:p.av||0,seq:p.seq||0,x:x[1]+(y[1]-x[1])*k,y:x[2]+(y[2]-x[2])*k,bag:x[3],fx:y[4],dx:m?1:0,lvl:1};});
-      const fx=h.k==='steal'?[{id:1,k:'steal',x:h.x,y:h.y,at:h.at,by:h.by,w:`${h.vid}|${h.n}|${h.bonus}`}]:[{id:1,k:'bank',x:h.x,y:h.y,at:h.at,by:h.by,w:String(h.n)}];
-      window.HeistStage.render(c2,w,hh,dpr,{ct,vs:game.vaults,ps,fx,ld:'',tr:[],dr:[],cr:[],ev:null,fs:-1},performance.now(),{me:h.by});};
-    replaying={end};next();requestAnimationFrame(draw);
+    const P=e.players,by=id=>P.find(p=>p.id===id),t=e.tally,who=p=>({name:p.name,col:colorOf(p),face:`<img src="${p.face??=HR.face(p,p.col)}" alt="">`});
+    e.prizes??=K.prizes(HR.LIST,P);
+    K.open($('#end'),{e,quiet,bg:'#8a5c38',sfx:n=>G.sfx[n]?.(),sounds:{rank:'tock',prize:'open'},
+      scene:HR.scene({gems:t.banked,steals:t.steals,players:P.map(p=>({name:p.name,score:p.score,ci:p.col,av:p.av,rank:p.rank}))}),
+      rankTitle:'昨晚大盗榜',ranks:(P[0]?.score?P:[]).map(p=>({rank:p.rank,...who(p),val:`<i class="gem"></i>${p.score}`})),
+      list:HR.LIST,prizes:e.prizes,awTitle:'警方的线索墙',faceOf:id=>who(by(id)),sum:`全班存进 <b>${t.banked}</b> 颗 · 打开 <b>${t.opened}</b> 个保险箱 · 答对 <b>${t.right}</b> 题`,
+      hard:e.hard,table:{head:['名次','名字','宝石',...K.BASIC,'开锁','抢到','被抢'],rows:P.filter(p=>!p.bot).map(p=>[p.rank,esc(p.name),p.score,...K.basic(p),p.opened,p.stole,p.lost])},tsv:()=>G.resultTable(e),
+      actions:[{id:'again',label:'再来一局',main:true,go:()=>startGame()},{id:'lobby',label:'回到房间（换题目）',go:()=>{game.toLobby();snapNow();view();}}],onShown(){dirty=true;}});
   }
   function save(){
     const e=game.end;if(!e||e.outcome==='stop'&&!e.tally.right)return;
     try{const list=JSON.parse(localStorage.getItem('lumi-heist-results')||'[]');
       list.push({at:Date.now(),game:'night-heist',room:code,outcome:e.outcome,questions:game.qs.map(q=>q.text),
-        players:e.players.filter(p=>!p.bot).map(({bot,col,...p})=>p),hard:e.hard});
+        players:e.players.filter(p=>!p.bot).map(({bot,col,face,...p})=>p),hard:e.hard});
       localStorage.setItem('lumi-heist-results',JSON.stringify(list.slice(-10)));}catch{}
   }
   function showLast(){
@@ -296,7 +242,7 @@
     setHtml($('#phase'),g.ph==='pause'?'暂停中':ph==='count'?'准备':ph==='end'?'结束':left<=C.LAST?'最后冲刺':'行动中');
     $('#clock').classList.toggle('hot',ph==='play'&&left<=C.LAST);
     const rich=[...g.players.values()].sort((a,b)=>(b.score||0)-(a.score||0)||a.seq-b.seq).slice(0,5);
-    setHtml($('#board'),rich.map((p,i)=>`<span class="rk ${p.id===g.leader?'wanted':''}" style="--c:${colorOf(p)}"><em>${i+1}</em><b>${esc(p.name)}</b>${(p.lvl||1)>1?`<small class="lv lv${p.lvl}">Lv${p.lvl}</small>`:''}<i class="gem"></i>${p.score||0}</span>`).join(''));
+    setHtml($('#board'),rich.map((p,i)=>`<span class="tp ${p.id===g.leader?'wanted':''}" style="--c:${colorOf(p)}"><em>${i+1}</em><b>${esc(p.name)}</b>${(p.lvl||1)>1?`<small class="lv lv${p.lvl}">Lv${p.lvl}</small>`:''}<i class="gem"></i>${p.score||0}</span>`).join(''));
     $('#pause').textContent=g.ph==='pause'?'继续':'暂停';
     let show=ph==='play'&&now-bannerAt<4500?bannerTxt:'';
     if(!show&&ph==='play'&&ev&&g.ct>=ev.t0){const E=EVS[ev.k];show=`<b>${E.ico} ${E.name}</b> ${E.tip} · ${Math.max(0,Math.ceil((ev.t1-g.ct)/1000))}`;}

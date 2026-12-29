@@ -435,10 +435,9 @@
           firstOk,firstN:p.st?.first.size||0,right:p.st?.right||0,wrong:p.st?.wrong||0,fixed:p.st?.fixed.size||0,still};
       }).sort((a,b)=>b.score-a.score||b.right-a.right||a.name.localeCompare(b.name));
       pool.forEach((p,i)=>{p.rank=i&&p.score===pool[i-1].score?pool[i-1].rank:i+1;});   // the same gems, the same place
-      const real=pool.filter(p=>!p.bot),award=(k,list=real.length?real:pool)=>{const b=list.reduce((a,p)=>!a||p[k]>a[k]?p:a,null);return b&&b[k]>0?b.id:'';};
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
-      g.end={outcome,hl:['steal','escape','late'].map(k=>g.hl[k]).filter(Boolean),players:pool,hard,thief:award('stole'),opener:award('opened'),tally:{...g.tally},len:g.ct};
+      g.end={outcome,hl:['steal','escape','late'].map(k=>g.hl[k]).filter(Boolean),players:pool,hard,tally:{...g.tally},len:g.ct};
       for(const p of g.players.values()){p.in=0;p.dash=null;p.dx=p.dy=0;}
       for(const v of g.vaults){if(v.st===1){v.st=0;v.by='';}}
       g.cars=[];g.cops=[];g.ev=null;g.ph='end';for(const p of g.players.values())p.cuff=0;
@@ -537,8 +536,8 @@
         dr:g.drops.map(d=>[d.id,d.x,d.y,Math.round(d.t1),Math.round(d.t0||0)]),
         cr:g.cars.map(c=>[c.id,c.by,c.x0,c.y0,c.x1,c.y1,Math.round(c.at),Math.round(c.t0),Math.round(c.t1)]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
-      if(g.end){const e=g.end;s.end={o:e.outcome,th:e.thief,op:e.opener,ta:e.tally,
-        r:e.players.map(p=>[p.id,p.rank,p.score,p.stole,p.lost,p.opened,p.firstOk,p.firstN,p.right,p.fixed,p.bag,p.name,p.col,p.bot?1:0,p.av||0])};}
+      if(g.end){const e=g.end;s.end={o:e.outcome,rv:e.shown?1:0,pz:e.prizes||[],ta:e.tally,
+        r:e.players.map(p=>[p.id,p.rank,p.score,p.stole,p.lost,p.opened,p.firstOk,p.firstN,p.right,p.fixed,p.bag,p.name,p.col,p.bot?1:0,p.av||0,p.still.slice(0,3)])};}
       return s;
     };
     return g;
@@ -557,7 +556,7 @@
       dr:(s.dr||[]).map(a=>({id:a[0],x:a[1],y:a[2],t1:a[3],t0:a[4]||0})),
       cr:(s.cr||[]).map(a=>({id:a[0],by:a[1],x0:a[2],y0:a[3],x1:a[4],y1:a[5],at:a[6],t0:a[7],t1:a[8]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
-      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],stole:a[3],lost:a[4],opened:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],bag:a[10],name:a[11],col:a[12],bot:!!a[13],av:a[14]||0}))}:null};
+      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],stole:a[3],lost:a[4],opened:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],bag:a[10],name:a[11],col:a[12],bot:!!a[13],av:a[14]||0,still:a[15]||[]}))}:null};
   }
   /* Snapshots: Supabase's free plan allows 100 messages a second, and every phone that receives one counts (and so do
      the phones' own walking messages). Returns [the shortest gap after something happened, the regular gap] in ms. */
