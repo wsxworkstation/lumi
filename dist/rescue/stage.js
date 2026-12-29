@@ -1029,5 +1029,9 @@ c.save();c.translate(P.x,P.y);c.rotate((id%7)*0.21);
     turret(c,{x:0,y:0},col,a,false,false,now,fired,1);
     c.restore();
   }
-  root.RescueStage={render,viewport,preview,governor,COL,SKILL,bossPressure};
+  // One turret on another canvas (the results), and as a small picture (lists)
+  function turretAt(c,x,y,col,a,now,s,fired=0){RES=2*s;LITE=false;turret(c,{x,y},col,a,false,false,now,fired,s);}
+  const icons=new Map();
+  function icon(col){if(!icons.has(col)){const cv=document.createElement('canvas');cv.width=cv.height=132;const c=cv.getContext('2d');c.scale(2,2);turretAt(c,33,42,col,-Math.PI/2+0.3,0,1.15);icons.set(col,cv.toDataURL());}return icons.get(col);}
+  root.RescueStage={render,viewport,preview,turretAt,icon,governor,COL,SKILL,bossPressure};
 })(globalThis);

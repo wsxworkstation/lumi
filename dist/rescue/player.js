@@ -150,7 +150,6 @@
   function phase(was,ph){
     if(ph==='play'&&was==='count'){R.sfx.go();myShots=[];}
     if(ph==='count'){myShots=[];shotN=mine?.ln||shotN;closeAsk();}
-    if(ph==='end'&&S.end&&S.end.o!=='stop')RA?.jingle(S.end.o==='win'?'win':'lose');
     if(ph==='lobby'){closeAsk();myShots=[];}
   }
   /* What happened that this student should hear about. */
@@ -466,24 +465,16 @@
       <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col+':'+S.bv+':'+S.ts);
     if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinTurret);}
   }
-  // (2026-11-29: was a plain list — now like the teacher's results: ribbon, stars, my numbers in tiles, my turret if I broke the King)
+  // The phone waits for the big screen, then: did we hold the base, my best thing, what to practise.
+  const K=window.ResultsKit;
   function ending(){
-    const e=S.end;if(!e)return;const m=e.me.get(myId()),col=C.COLORS[mine?.col]||'#2ef2ff',fin=e.fin&&e.fin===myId();
-    const title={win:'陨石王被击碎了！基地守住了！',breach:'陨石王撞上了基地……',lost:'基地被摧毁了……',stop:'这一局结束了'}[e.o];
-    const RIB={win:['胜利','VICTORY'],breach:['失败','DEFEAT'],lost:['失败','DEFEAT'],stop:['结束','GAME OVER']}[e.o];
-    const acc=m&&m.shots?Math.round(m.hits/m.shots*100):0;
-    const tile=(n,label,sub='')=>`<div class="st"><b>${n}</b><small>${label}</small>${sub?`<em>${sub}</em>`:''}</div>`;
-    const drew=screen(`<div class="res res-phone res-${e.o}" style="--c:${col};--cg:${rgba(col,.35)}">
-      <img class="res-logo" src="./img/logo.png" alt="" onerror="this.remove()"><div class="res-ribbon"><b>${RIB[0]}</b><span>${RIB[1]}</span></div>
-      ${e.o!=='stop'?`<div class="res-stars">${[0,1,2].map(i=>`<i class="${i<e.s?'on':''}" style="--d:${0.35+i*0.28}s"></i>`).join('')}</div>`:''}
-      <h2 class="res-title">${esc(title)}</h2>
-      ${fin?`<div class="res-fin"><canvas class="my-turret" id="myTurret" data-col="${col}"></canvas><p>最后一击是你！</p></div>`:''}
-      ${m?`<p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对')}${tile(m.right,'一共答对',m.fixed?`订正 ${m.fixed} 题`:'')}${tile(m.hits,'命中',m.shots?`命中率 ${acc}%`:'')}${tile(m.kills,'击碎')}</div>`:''}
-      <p class="res-class">全班击碎 <b>${e.ta.kills}</b> · 答对 <b>${e.ta.right}</b> 题 · 基地剩 <b>${e.hull}%</b></p>
-      <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+e.o+e.s+e.ta.kills);
-    if(fin&&drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinTurret);}
+    const e=S.end;if(!e)return;const m=e.me.get(myId()),col=C.COLORS[mine?.col]||'#2ef2ff',key='end:'+e.o+e.s+e.ta.kills+e.ta.right,face=`<img src="${window.RescueStage.icon(col)}" alt="">`;
+    if(K.hold(key,e.rv)){screen(`<div style="--c:${col}">${K.waiting(face)}</div>`,'reveal');return;}
+    const won=e.o==='win',boss=(C.BV[e.bv]||C.BV.king).n,fin=won&&e.fin===myId(),b=K.mine(window.RescueResults.LIST,e.pz,myId(),m,[[m?.hits,'💥',`打中 ${m?.hits} 发`],[m?.kills,'☄️',`亲手打爆 ${m?.kills} 个`]]);
+    if(fin&&!b.prize)b.best={ico:'🏅',say:`最后一击！你打爆了${boss}`};
+    if(screen(`${K.phone({name:'星环防线',big:{win:'基地守住了！',breach:e.bl<=35?'差一点就赢了！':'基地被撞破了…',lost:'基地被攻破了…',stop:'这一局结束'}[e.o],won,col,face,sub:`${won?`${'★'.repeat(e.s)}${'☆'.repeat(3-e.s)}<br>`:''}${esc(me?.name||'')}${m?.hits?` · 火力第 ${m.rank} 名`:''}`,...b,
+      todo:m?.firstN?m.still.filter(i=>qs[i]).map(i=>qs[i].text):null})}<p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p>`,key)!==false&&e.o!=='stop')RA?.jingle(won||b.prize?'win':'lose');
   }
-
 
   /* ── Drawing: every frame while playing ── */
   function frame(){

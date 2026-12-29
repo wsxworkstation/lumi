@@ -700,6 +700,7 @@
         return {id:p.id,name:p.name,col:p.col,bot:p.bot,lv:p.lv,firstOk,firstN:p.st?.first.size||0,right:p.st?.right||0,wrong:p.st?.wrong||0,fixed:p.st?.fixed.size||0,still,
           shots:p.shots||0,hits:p.hits||0,kills:p.kills||0};
       });
+      const top=[...players].sort((a,b)=>b.hits-a.hits);top.forEach((p,i)=>{const o=top[i-1];p.rank=o&&o.hits===p.hits?o.rank:i+1;});
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
       const boss=g.boss?g.boss.hp/g.boss.max:1;   // how much of the Meteor King was left (0 when it was broken)
@@ -816,8 +817,8 @@
         p:order().map(p=>[p.id,p.name,p.col,p.seq,p.ammo??C.AMMO.START,p.q??-1,p.rs||0,p.rk??-1,Math.round(p.cd||0),p.streak||0,p.shots||0,p.hits||0,p.kills||0,
           p.away?1:0,p.bot?1:0,p.dev||'',p.gain||0,Math.round((p.aim??-Math.PI/2)*100)/100,p.ln||0,skillOf(p)?[p.sk.k,Math.round(p.sk.t1)]:0,p.stun&&g.ct<p.stun?Math.round(p.stun):0]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
-      if(g.end){const e=g.end;s.end={o:e.outcome,s:e.stars,hull:e.hull,ta:e.tally,bl:e.bossLeft,fin:e.finisher,bv:e.bv,
-        me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.shots,p.hits,p.kills,p.fixed])};}
+      if(g.end){const e=g.end;s.end={o:e.outcome,s:e.stars,hull:e.hull,ta:e.tally,bl:e.bossLeft,fin:e.finisher,bv:e.bv,rv:e.shown?1:0,pz:e.prizes||[],
+        me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.shots,p.hits,p.kills,p.fixed,p.rank,p.still.slice(0,3)])};}
       return s;
     };
     return g;
@@ -834,7 +835,7 @@
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],ammo:a[4],q:a[5],rs:a[6],rk:a[7],cd:a[8],streak:a[9],shots:a[10],hits:a[11],kills:a[12],away:!!a[13],bot:!!a[14],dev:a[15],gain:a[16]||0,aim:a[17],ln:a[18]||0,
         sk:Array.isArray(a[19])?{k:a[19][0],t1:a[19][1]}:null,stun:a[20]||0})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
-      end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],shots:a[4],hits:a[5],kills:a[6],fixed:a[7]}]))}:null};
+      end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],shots:a[4],hits:a[5],kills:a[6],fixed:a[7],rank:a[8],still:a[9]||[]}]))}:null};
   }
   /* Snapshots: Supabase's free plan allows 100 messages a second, and every phone that receives one counts.
      Returns [the shortest gap after something happened, the regular gap] in ms for this many phones. */
