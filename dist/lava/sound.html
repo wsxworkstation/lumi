@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#3a0f12">
+  <title>地板是岩浆 声音试听</title>
+  <link rel="icon" href="./img/logo-mark.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:linear-gradient(#3a0f12,#7c2312) fixed;font:500 15px "Noto Sans SC",sans-serif;color:#2b1512}
+    main{max-width:900px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:14px}
+    h1{margin:0;font-weight:900;font-size:26px;color:#fff}
+    .note{margin:0;color:#ffe3d2;line-height:1.7}
+    section{background:#fff8f1;border-radius:16px;padding:14px 16px}
+    h2{margin:0 0 6px;font-size:17px;font-weight:900}
+    .item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #f2ddcd}
+    .item b{font-weight:700}.item small{display:block;color:#8a6152;font-size:12.5px}
+    .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    button{min-height:38px;padding:6px 14px;border-radius:999px;border:1.5px solid #e6c3ab;background:#fff;color:#2b1512;font:700 14px "Noto Sans SC",sans-serif;cursor:pointer}
+    button.on{background:#e4571b;border-color:#e4571b;color:#fff}
+    button.bad.on{background:#7a1fd6;border-color:#7a1fd6}
+    #summary{line-height:1.7;background:#fdeadb;border-radius:12px;padding:10px 14px;margin:0 0 10px}
+    @media (max-width:600px){.item{grid-template-columns:1fr}.btns{justify-content:flex-start}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>地板是岩浆 · 声音试听</h1>
+    <p class="note">点「播放」听。不喜欢的按「不喜欢」，最后按「复制」把那行贴给 Claude，就会改。这里只是试听，不会改到游戏。</p>
+    <section><h2>背景音乐（只在老师大屏幕，点一下听，再点停）</h2><div id="music"></div></section>
+    <div id="groups" style="display:grid;gap:14px"></div>
+    <section><h2>要改的声音</h2><p id="summary"></p><button id="copy">复制</button></section>
+  </main>
+  <script src="./audio.js?v=__V__"></script>
+  <script>
+  (()=>{
+    const A=window.LavaAudio,$=s=>document.querySelector(s),bad=new Set();A.setup({key:'lumi-lava-listen',music:0.4});
+    const MUSIC={g9:'岩浆蛇',g12:'火山之眼',g11:'岩浆上升',g13:'一起按',g7:'雷射',g10:'岩浆巨人'},TIER=['Easy','Medium','Hard','Inferno'];
+    const GROUPS={
+      '开始和过关':{tier1:['Easy 开始'],tier2:['Medium 开始'],tier3:['Hard 开始'],tier4:['Inferno 开始','警报'],count:['3、2、1'],go:['开始'],wave:['下一波'],lvwin:['过关'],lvfail:['这关失败'],over:['三次没过，结束'],win:['全部通关'],end:['其他人结束'],lvintro:['混合三关：每关开始']},
+      '答题开门':{gate:['门关上'],charge:['有人答对','越多人越高音'],open:['门打开'],wrong:['答错'],heart:['全班 +1 颗心'],revive:['有人回来（大屏幕）'],back:['我回来了（手机）']},
+      '倒数和提醒':{hurry:['最后 10 秒','每秒一下'],hurry3:['最后 3 秒'],warn:['快要换位置／岩浆要涨']},
+      '踩格子':{step:['踩灭蓝格','连着踩会变成一首歌'],safe:['到了'],gold:['到山顶'],full:['满了'],burn:['被岩浆烫到'],lava:['岩浆涌上来']},
+      '岩浆蛇':{hiss:['蛇来了'],bite:['被蛇咬']},
+      '火山之眼':{wake:['快睁眼了'],eyeopen:['睁眼'],eyeshut:['闭眼'],fake:['假装睁眼'],stare:['动了被看到']},
+      '岩浆上升':{stone:['多一块石头'],crumble:['石头碎掉']},
+      '一起按':{press:['踩上开关'],unlock:['下一个号码'],jump:['开关换位置'],locked:['按错号码']},
+      '雷射':{laseron:['雷射启动'],turn:['突然倒转'],zap:['碰到雷射']},
+      '岩浆巨人':{roar:['巨人吼叫'],slam:['拳头砸下'],hit:['打到巨人'],squash:['被拳头打到']},
+      '抢分模式和其他':{stop:['音乐停，快找格子'],claim:['站稳格子'],round:['新一轮'],last:['最后一轮'],item:['拿到道具'],boots:['加速鞋'],banana:['丢香蕉皮'],slip:['滑倒'],punch:['拳头手套'],shove:['撞人'],whiff:['没撞到'],drop:['假格子掉下去'],call:['喊颜色'],tick:['倒数'],tock:['倒数最后 3 秒'],tap:['按钮']}};
+    const paint=()=>{$('#summary').textContent=bad.size?'地板是岩浆，请改这些声音：'+[...bad].join('、'):'还没有选。';};
+    let on=null;
+    function item(box,key,label,sub,btns){
+      const d=document.createElement('div');d.className='item';d.innerHTML=`<div><b>${label}</b>${sub?`<small>${sub}</small>`:''}</div><div class="btns"></div>`;
+      const row=d.lastChild;for(const [t,f] of btns){const b=document.createElement('button');b.textContent=t;b.onclick=()=>f(b);row.append(b);}
+      const x=document.createElement('button');x.className='bad';x.textContent='不喜欢';x.setAttribute('aria-pressed','false');
+      x.onclick=()=>{const s=`${label}（${key}）`,add=!bad.has(s);add?bad.add(s):bad.delete(s);x.classList.toggle('on',add);x.setAttribute('aria-pressed',add);paint();};
+      row.append(x);box.append(d);
+    }
+    const play=name=>b=>{A.unlock();A.mode='all';const same=on===b;on?.classList.remove('on');A.music(null);on=null;if(same)return;A.music(name);b.classList.add('on');on=b;};
+    for(const g in MUSIC)item($('#music'),g,MUSIC[g],'越难越快、越热闹',TIER.map((t,i)=>[t,play(`${g}:${i}`)]));
+    item($('#music'),'gate','答题开门时','安静，让大家想答案',[['播放',play('gate')]]);
+    for(const [k,l] of [['lv1','混合三关 Easy'],['lv2','混合三关 Medium'],['lv3','混合三关 Hard'],['boss','混合三关 巨人'],['main','抢分模式'],['last','抢分模式 最后一轮']])item($('#music'),k,l,'',[['播放',play(k)]]);
+    for(const g in GROUPS){const s=document.createElement('section');s.innerHTML=`<h2>${g}</h2>`;$('#groups').append(s);
+      for(const k in GROUPS[g])item(s,k,GROUPS[g][k][0],GROUPS[g][k][1],[['播放',()=>{A.unlock();A.mode='all';A.sfx(k);}]]);}
+    window.__listed=Object.values(GROUPS).flatMap(Object.keys);
+    $('#copy').onclick=async()=>{const t=$('#summary').textContent;try{await navigator.clipboard.writeText(t);$('#copy').textContent='已复制 ✓';}catch{getSelection().selectAllChildren($('#summary'));$('#copy').textContent='请按住文字复制';}setTimeout(()=>$('#copy').textContent='复制',1800);};
+    paint();
+  })();
+  </script>
+</body>
+</html>

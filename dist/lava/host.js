@@ -105,7 +105,10 @@
   const LV=window.LavaLevels,store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch{}return null;};
   game.mode=store('lumi-lava-mode')==='score'?'score':'level';
   const DF=LV.DIFFS,bests=()=>{try{return JSON.parse(store('lumi-lava-bests'))||{};}catch{return {};}};
-  game.diff=DF[store('lumi-lava-diff')]?store('lumi-lava-diff'):'easy';
+  game.diff=DF[store('lumi-lava-diff')]?.lvs.length?store('lumi-lava-diff'):'easy';
+  // the mini-game (0: the mix of three) and the difficulty its ladder starts on
+  const KIND_IDS=[9,12,11,13,7,10],ICON={9:'🐍',12:'👁️',11:'🌋',13:'🟡',7:'⚡',10:'👊'},isKind=k=>KIND_IDS.includes(k);
+  {const k=store('lumi-lava-kind');game.kind=k==null?9:isKind(Number(k))?Number(k):0;game.tier=G.clamp(Number(store('lumi-lava-tier'))||0,0,3);if(local&&qp.get('lv'))game.kind=0;}
   // the levels this computer has shown (new ones come first), and, for testing only, ?lv=11,12,13 (which three)
   try{Object.assign(game.seen,JSON.parse(store('lumi-lava-seen')||'{}'));}catch{}
   if(local&&qp.get('lv'))game.plan=qp.get('lv').split(',').map(Number);
@@ -117,22 +120,35 @@
   try{const names=[...new Set((JSON.parse(store('studylog-demo-v1'))?.classes||[]).filter(c=>c&&!c.archived&&c.name).map(c=>c.name))];$('#classes').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');}catch{}
   function className(){const v=$('#className').value.trim();if(v)return v.slice(0,20);const n={};for(const p of game.players.values())if(!p.bot&&p.lv)n[p.lv]=(n[p.lv]||0)+1;return Object.entries(n).sort((a,b)=>b[1]-a[1])[0]?.[0]||'没写班名';}
   function record(e){
+    if(e.kind){   // a mini-game: the highest difficulty passed, then its stars, then the time
+      if(!e.won.length||e.players.some(p=>p.bot))return null;const key='k'+e.kind,B=board(),l=B[key]=B[key]||[],name=className(),tier=Math.max(...e.won),me={name,tier,stars:e.stars[tier-1],el:e.el,at:Date.now()},old=l.find(x=>x.name===name);
+      const cmp=(a,b)=>b.tier-a.tier||b.stars-a.stars||a.el-b.el;if(!old)l.push(me);else if(cmp(me,old)<0)Object.assign(old,me);
+      l.sort(cmp);store('lumi-lava-board',JSON.stringify(B));return {name,rank:l.findIndex(x=>x.name===name)+1,best:!old||old.at===me.at};}
     if(e.mode!=='level'||e.outcome!=='clear'||e.won.length<3||e.players.some(p=>p.bot))return null;
     const B=board(),l=B[e.df]=B[e.df]||[],name=className(),me={name,stars:sum(e.stars),el:e.el,at:Date.now()},old=l.find(x=>x.name===name);
     if(!old)l.push(me);else if(me.stars>old.stars||me.stars===old.stars&&me.el<old.el)Object.assign(old,me);
     rankBoard(l);store('lumi-lava-board',JSON.stringify(B));return {name,rank:l.findIndex(x=>x.name===name)+1,best:!old||old.at===me.at};}
-  const boardHtml=(df,mine,del)=>{const l=(board()[df]||[]).slice(0,8);return l.length?`<ol class="cls">${l.map((x,i)=>`<li class="${x.name===mine?'me':''}"><em>${i+1}</em><b>${esc(x.name)}</b><span>★${x.stars}</span><small>${mmss(x.el)}</small>${del?`<button data-del="${i}" title="删除" aria-label="删除 ${esc(x.name)}">✕</button>`:''}</li>`).join('')}</ol>`:'<p class="msgs">还没有班级过完三关。</p>';};
-  function drawBoard(){$('#boardT').textContent=`班级排行榜 · ${DF[game.diff].name}`;$('#boardL').innerHTML=boardHtml(game.diff,'',true);}
-  $('#boardL').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const B=board(),l=B[game.diff],x=l[Number(b.dataset.del)];if(x&&confirm(`删除「${x.name}」的纪录？`)){l.splice(Number(b.dataset.del),1);store('lumi-lava-board',JSON.stringify(B));drawBoard();}};
+  const boardHtml=(df,mine,del)=>{const l=(board()[df]||[]).slice(0,8);return l.length?`<ol class="cls">${l.map((x,i)=>`<li class="${x.name===mine?'me':''}"><em>${i+1}</em><b>${esc(x.name)}</b>${x.tier?`<i class="tg t-${LV.TIERS[x.tier-1]}">${DF[LV.TIERS[x.tier-1]].name}</i>`:''}<span>★${x.stars}</span><small>${mmss(x.el)}</small>${del?`<button data-del="${i}" title="删除" aria-label="删除 ${esc(x.name)}">✕</button>`:''}</li>`).join('')}</ol>`:`<p class="msgs">${String(df)[0]==='k'?'还没有班级过关。':'还没有班级过完三关。'}</p>`;};
+  const boardKey=()=>game.kind?'k'+game.kind:game.diff;
+  function drawBoard(){$('#boardT').textContent=`班级排行榜 · ${game.kind?LV.LEVELS[game.kind].name:'混合 '+DF[game.diff].name}`;$('#boardL').innerHTML=boardHtml(boardKey(),'',true);}
+  $('#boardL').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const B=board(),l=B[boardKey()],x=l[Number(b.dataset.del)];if(x&&confirm(`删除「${x.name}」的纪录？`)){l.splice(Number(b.dataset.del),1);store('lumi-lava-board',JSON.stringify(B));drawBoard();}};
   const setDiff=d=>{game.diff=d;store('lumi-lava-diff',d);};
   function showMode(){
     const lvl=game.mode==='level';$('#setup').classList.toggle('md-level',lvl);
     $('#mode').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.md===game.mode));
     const best=bests();drawBoard();
-    $('#diff').innerHTML=Object.entries(DF).map(([k,D])=>`<button data-df="${k}" class="df-${k} ${k===game.diff?'on':''}"><b>${D.name}</b><span>${D.lvs.map(l=>esc(LV.LEVELS[l].name)).join('、')}</span>${D.last?`<span>第 3 关：${esc(LV.LEVELS[D.last].name)}</span>`:''}<small>${best[k]?`最高纪录 ${best[k]}/3 关`:'还没有纪录'}</small></button>`).join('');
+    const top=k=>best['k'+k]||0;
+    $('#kinds').innerHTML=KIND_IDS.map(k=>`<button data-k="${k}" class="kd ${game.kind===k?'on':''}"><i>${ICON[k]}</i><b>${esc(LV.LEVELS[k].name)}</b><span class="dots4">${LV.TIERS.map((t,i)=>`<i class="t-${t} ${i<top(k)?'got':''}" title="${DF[t].name}"></i>`).join('')}</span></button>`).join('')
+      +`<button data-k="rnd" class="kd rnd"><i>🎲</i><b>随机</b><span>帮我选一个</span></button><button data-k="0" class="kd ${game.kind?'':'on'}"><i>🎪</i><b>混合三关</b><span>12 种地板，抽三种</span></button>`;
+    $('#diffT').textContent=game.kind?'从哪个难度开始（过了就自动升一级，直到过不了）':'难度（每局抽三关）';
+    $('#diff').innerHTML=game.kind?LV.TIERS.map((t,i)=>`<button data-tier="${i}" class="df-${t} ${game.tier===i?'on':''}"><b>${DF[t].name}</b><span>${esc(LV.KINDS[game.kind][i])}</span><small>${i<top(game.kind)?'✓ 过关过':'还没过'}</small></button>`).join('')
+      :Object.entries(DF).filter(([,D])=>D.lvs.length).map(([k,D])=>`<button data-df="${k}" class="df-${k} ${k===game.diff?'on':''}"><b>${D.name}</b><span>${D.lvs.map(l=>esc(LV.LEVELS[l].name)).join('、')}</span>${D.last?`<span>第 3 关：${esc(LV.LEVELS[D.last].name)}</span>`:''}<small>${best[k]?`最高纪录 ${best[k]}/3 关`:'还没有纪录'}</small></button>`).join('');
   }
   $('#mode').onclick=e=>{const b=e.target.closest('[data-md]');if(!b||game.ph!=='lobby')return;game.mode=b.dataset.md;store('lumi-lava-mode',game.mode);showMode();dirty=true;};
-  $('#diff').onclick=e=>{const b=e.target.closest('[data-df]');if(!b||game.ph!=='lobby')return;setDiff(b.dataset.df);showMode();};
+  const setKind=k=>{game.kind=k;store('lumi-lava-kind',String(k));},setTier=q=>{game.tier=q;store('lumi-lava-tier',String(q));};
+  const anyKind=()=>{const l=KIND_IDS.filter(k=>k!==game.kind);return l[Math.floor(Math.random()*l.length)];};
+  $('#kinds').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||game.ph!=='lobby')return;setKind(b.dataset.k==='rnd'?anyKind():Number(b.dataset.k));showMode();dirty=true;};
+  $('#diff').onclick=e=>{const q=e.target.closest('[data-tier]');if(q&&game.ph==='lobby'){setTier(Number(q.dataset.tier));showMode();return;}const b=e.target.closest('[data-df]');if(!b||game.ph!=='lobby')return;setDiff(b.dataset.df);showMode();};
   showMode();
   $('#skip').onclick=()=>{game.skip();dirty=true;};$('#reveal').onclick=()=>{game.reveal();dirty=true;};
   const showLen=()=>$('#len').querySelectorAll('button').forEach(b=>b.classList.toggle('on',Number(b.dataset.l)===Number(game.len)));
@@ -163,7 +179,7 @@
   $('#start').onclick=()=>startGame();
 
   /* ── Game ── */
-  function startGame(){if(!game.start())return;if(game.mode==='level'&&!game.plan)store('lumi-lava-seen',JSON.stringify(game.seen));newRank=null;$('#bigWord').innerHTML='';sendPack();snapNow();LA?.unlock();view();}
+  function startGame(){if(!game.start())return;if(game.mode==='level'&&!game.kind&&!game.plan)store('lumi-lava-seen',JSON.stringify(game.seen));newRank=null;$('#bigWord').innerHTML='';sendPack();snapNow();LA?.unlock();view();}
   $('#pause').onclick=()=>{if(game.ph==='pause')game.resume();else game.pause();snapNow();};
   $('#stop').onclick=()=>{if(game.ph==='end')return;if(confirm('现在结束这一局？')){game.stop();snapNow();}};
   function snapNow(){lastSnap=performance.now();dirty=false;const s=game.snapshot();s.hid=HID;push('snap',s);}
@@ -182,25 +198,26 @@
   /* ── Results ── */
   let newRank=null;
   function showEnd(quiet){
-    const e=game.end;if(!e)return;const lvl=e.mode==='level',all=lvl&&e.cleared>=3,name=DF[e.df]?.name,next=all&&{easy:'medium',medium:'hard'}[e.df];
-    if(lvl&&!quiet){const b=bests();if(e.cleared>(b[e.df]||0)){b[e.df]=e.cleared;store('lumi-lava-bests',JSON.stringify(b));e.record=true;}newRank=record(e);}
+    const e=game.end;if(!e)return;const lvl=e.mode==='level',kd=lvl&&e.kind,all=lvl&&(kd?e.outcome==='clear':e.cleared>=3),name=kd?LV.LEVELS[kd].name:DF[e.df]?.name,next=!kd&&all&&{easy:'medium',medium:'hard'}[e.df];
+    const topT=kd&&e.won.length?Math.max(...e.won):0,stuck=kd&&!all?Math.min(3,topT||game.tier):0;
+    if(lvl&&!quiet){const b=bests(),key=kd?'k'+kd:e.df,got=kd?topT:e.cleared;if(got>(b[key]||0)){b[key]=got;store('lumi-lava-bests',JSON.stringify(b));e.record=true;}newRank=record(e);}
     const real=e.players.filter(p=>!p.bot),top=e.players.slice(0,3),sv=e.players.find(p=>p.id===e.survivor),gd=e.players.find(p=>p.id===e.golden);
     const pct=p=>p.firstN?Math.round(p.firstOk/p.firstN*100)+'%':'—',t=e.tally;
     const tile=(n,label)=>`<div class="st"><b data-n="${n}">0</b><small>${label}</small></div>`;
     const podium=[1,0,2].map(i=>top[i]).filter(Boolean).map(p=>`<div class="pod p${Math.min(3,p.rank)}" style="--c:${colorOf(p)}"><span class="me-pic" style="${face(p.av)}"></span>
       <b>${esc(p.name)}</b><span class="pts">${p.score} 分</span><em>${p.rank}</em></div>`).join('');
     $('#end').innerHTML=`<div class="res">
-      <div class="res-ribbon"><b>${lvl?all?`${name} 通关！`:`${name} 闯过 ${e.cleared} 关`:e.outcome==='stop'?'结束':'火山平静了'}</b><span>${lvl?all?'ALL CLEAR':e.record?'NEW RECORD':'GAME OVER':e.outcome==='stop'?'GAME OVER':'SURVIVED'}</span></div>
-      ${lvl?`<p class="end-stars">${e.stars.map((n,i)=>`<span><small>第 ${i+1} 关 ${esc(LV.LEVELS[e.lvs[i]]?.name||'')}</small>${stars(n)}</span>`).join('')}</p>${all?`<p class="sub">★ ${sum(e.stars)}/9 · 用了 ${mmss(e.el)}${newRank?` · <b class="rank-new">${esc(newRank.name)} ${newRank.best?`排行榜第 ${newRank.rank} 名！`:'这次没有打破自己的纪录'}</b>`:''}</p>`:''}<p class="sub">出力最多的三个人</p>`:''}
+      <div class="res-ribbon"><b>${lvl?kd?all?`${name} 全部通关！`:topT?`${name} 过到 ${DF[LV.TIERS[topT-1]].name}`:`${name} 差一点！`:all?`${name} 通关！`:`${name} 闯过 ${e.cleared} 关`:e.outcome==='stop'?'结束':'火山平静了'}</b><span>${lvl?all?'ALL CLEAR':e.record?'NEW RECORD':'GAME OVER':e.outcome==='stop'?'GAME OVER':'SURVIVED'}</span></div>
+      ${kd?`<p class="end-stars">${LV.TIERS.map((t,i)=>`<span class="${e.won.includes(i+1)?'':'dim'}"><small class="tg t-${t}">${DF[t].name}</small>${stars(e.stars[i]||0)}</span>`).join('')}</p>${newRank?`<p class="sub">用了 ${mmss(e.el)} · <b class="rank-new">${esc(newRank.name)} ${newRank.best?`排行榜第 ${newRank.rank} 名！`:'这次没有打破自己的纪录'}</b></p>`:''}<p class="sub">出力最多的三个人</p>`:lvl?`<p class="end-stars">${e.stars.map((n,i)=>`<span><small>第 ${i+1} 关 ${esc(LV.LEVELS[e.lvs[i]]?.name||'')}</small>${stars(n)}</span>`).join('')}</p>${all?`<p class="sub">★ ${sum(e.stars)}/9 · 用了 ${mmss(e.el)}${newRank?` · <b class="rank-new">${esc(newRank.name)} ${newRank.best?`排行榜第 ${newRank.rank} 名！`:'这次没有打破自己的纪录'}</b>`:''}</p>`:''}<p class="sub">出力最多的三个人</p>`:''}
       <div class="podium">${podium}</div>
       <div class="res-stats">${lvl?tile(e.cleared,'闯过几关'):tile(t.rounds,'一共几轮')}${tile(t.safe,lvl?'全班踩灭格子':'站对格子')}${tile(t.burn,'被岩浆烫到')}${tile(t.right,'全班答对')}</div>
       <div class="res-row">
-        ${lvl&&(newRank||board()[e.df]?.length)?`<section class="res-card cls-card"><h3>班级排行榜 · ${name}</h3>${boardHtml(e.df,newRank?.name)}</section>`:''}
+        ${lvl&&(newRank||board()[kd?'k'+kd:e.df]?.length)?`<section class="res-card cls-card"><h3>班级排行榜 · ${name}</h3>${boardHtml(kd?'k'+kd:e.df,newRank?.name)}</section>`:''}
         ${sv?`<section class="res-card award" style="--c:${colorOf(sv)}"><h3>${lvl?'踩格子王':'不怕烫'}</h3><p class="aw-name">${esc(sv.name)}</p><small>${lvl?'踩灭':'站对'} <strong>${sv.safe}</strong> ${lvl?'格':'次'}</small></section>`:''}
         ${gd?`<section class="res-card award" style="--c:${colorOf(gd)}"><h3>黄金脚</h3><p class="aw-name">${esc(gd.name)}</p><small>站上黄金格子 <strong>${gd.golds}</strong> 次</small></section>`:''}
       </div>
       ${e.hard.length?`<section class="res-card hard"><h3>最多人第一次答错的题 <small>上课可以讲这几题</small></h3>${e.hard.map((q,i)=>`<div class="hq"><em>${i+1}</em><p>${esc(q.text)}</p><span class="hbar"><i style="width:${Math.round(q.wrong/Math.max(1,q.n)*100)}%"></i></span><small>${q.wrong}/${q.n} 人第一次错</small></div>`).join('')}</section>`:''}
-      <div class="res-actions">${next?`<button class="btn primary" id="next">挑战 ${DF[next].name} →</button>`:''}<button class="btn ${next?'':'primary'}" id="again">再来一局</button><button class="btn" id="lobby">回到房间（换题目）</button><button class="btn" id="mine">每个人的表现（老师看）</button></div>
+      <div class="res-actions">${next?`<button class="btn primary" id="next">挑战 ${DF[next].name} →</button>`:''}${kd&&!all?`<button class="btn primary" id="stuck">再挑战 ${DF[LV.TIERS[stuck]].name}</button>`:''}${kd?'<button class="btn" id="other">🎲 换一个游戏</button>':''}<button class="btn ${next||kd&&!all?'':'primary'}" id="again">${kd?`从 ${DF[LV.TIERS[game.tier]].name} 再来`:'再来一局'}</button><button class="btn" id="lobby">回到房间（换题目）</button><button class="btn" id="mine">每个人的表现（老师看）</button></div>
       <div id="who" class="who hidden"><p class="msgs">第一次就答对＝每题第一次作答对了几题（最接近真实程度）；订正＝第一次错、后来答对的题；还不会＝第一次错、之后也没答对（题号）。机器人不列出。</p>
         <table><tr><th>名次</th><th>名字</th><th>分数</th><th>第一次就答对</th><th>一共答对</th><th>答错</th><th>订正</th><th>还不会的题</th><th>${lvl?'踩灭格子':'站对'}</th><th>被烫</th></tr>
         ${real.map(p=>`<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.score}</td><td>${p.firstOk}/${p.firstN} <small>${pct(p)}</small>${p.firstN&&p.firstN<5?' <small class="few">资料少</small>':''}</td><td>${p.right}</td><td>${p.wrong}</td><td>${p.fixed}</td><td>${p.still.map(i=>i+1).join('、')||'—'}</td><td>${p.safe}</td><td>${p.burns}</td></tr>`).join('')||'<tr><td colspan="10">（只有机器人）</td></tr>'}</table>
@@ -211,16 +228,18 @@
     requestAnimationFrame(count);
     $('#end').classList.remove('hidden');
     if(next)$('#next').onclick=()=>{setDiff(next);startGame();};
+    if(kd&&!all)$('#stuck').onclick=()=>{const keep=game.tier;game.tier=stuck;startGame();game.tier=keep;};
+    if(kd)$('#other').onclick=()=>{setKind(anyKind());setTier(0);startGame();};
     $('#again').onclick=()=>startGame();$('#lobby').onclick=()=>{game.toLobby();snapNow();view();};
     $('#mine').onclick=()=>$('#who').classList.toggle('hidden');
     $('#copy').onclick=async()=>{const tsv=G.resultTable(e);try{await navigator.clipboard.writeText(tsv);$('#copied').textContent='已复制';}
       catch{const ta=document.createElement('textarea');ta.value=tsv;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');$('#copied').textContent='已复制';}catch{}ta.remove();}};
-    if(!quiet&&(e.outcome!=='stop'||e.record))G.sfx.win();
+    if(!quiet&&(e.outcome!=='stop'||e.record))G.sfx[e.outcome==='over'&&!e.won.length?'over':'win']();
   }
   function save(){
     const e=game.end;if(!e||e.outcome==='stop'&&!e.tally.right)return;
     try{const list=JSON.parse(localStorage.getItem('lumi-lava-results')||'[]');
-      list.push({at:Date.now(),game:'floor-is-lava',mode:e.mode,diff:e.df,cleared:e.cleared,room:code,outcome:e.outcome,questions:game.qs.map(q=>q.text),
+      list.push({at:Date.now(),game:'floor-is-lava',mode:e.mode,diff:e.df,kind:e.kind||0,won:e.won,cleared:e.cleared,room:code,outcome:e.outcome,questions:game.qs.map(q=>q.text),
         players:e.players.filter(p=>!p.bot).map(({bot,col,...p})=>p),hard:e.hard});
       localStorage.setItem('lumi-lava-results',JSON.stringify(list.slice(-10)));}catch{}
   }
@@ -240,7 +259,7 @@
     const r=game.round,stg=game.ph==='play'?game.stage():'';
     if(stg!==lastStage){lastStage=stg;dirty=true;}
     if(r&&leadSent!==r.n&&game.ct>=r.stop-C.LEAD){leadSent=r.n;snapNow();}
-    const L=game.L,lk=L?[L.id,L.st,L.w,L.an,L.qt,L.hp,L.nq,L.rk].join():'';if(lk!==lastL){lastL=lk;dirty=true;}
+    const L=game.L,lk=L?[L.id,L.st,L.w,L.an,L.qt,L.hp,L.nq,L.rk,L.gate,L.op,L.gd,L.nx,L.pr].join():'';if(lk!==lastL){lastL=lk;dirty=true;}
     let [minGap,every]=G.snapGaps(phones());if(L&&phones()>12)minGap=every;   // (phones send more in 闯关)
     const live=game.ph!=='lobby'&&game.ph!=='end';
     if((dirty&&now-lastSnap>=minGap)||now-lastSnap>=(live?every:1000))snapNow();
@@ -265,34 +284,37 @@
   const shake=()=>{cv.classList.remove('shake');void cv.offsetWidth;cv.classList.add('shake');};
   function big(html){const el=$('#bigWord');el.innerHTML=html;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');bigAt=performance.now();}
   /* 闯关: the top bar, the level's card, the question of level 8, the call of level 6, and the sounds of what changed */
-  let lvSt='',lvW='',lvGot='',lvHot='',lvCall='',lvEye='',lvPr=0;
+  let lvSt='',lvW='',lvGot='',lvHot='',lvCall='',lvEye='',lvPr=0,lvGate='',lvOp=0;const cue=LV.cues();
   function levelFrame(g,ph){
-    const L=g.L;$('#skip').classList.toggle('hidden',!L);$('#lvCard').classList.toggle('hidden',L?.st!=='intro');
-    $('#reveal').classList.toggle('hidden',!(L?.lv===8&&L.st==='go'&&!L.qt));$('#lvQ').classList.toggle('hidden',!(L?.lv===8&&L.st!=='win'&&L.st!=='fail'));
+    const L=g.L;$('#skip').classList.toggle('hidden',!L);$('#lvCard').classList.toggle('hidden',L?.st!=='intro'||!!L.gate);
+    $('#reveal').classList.toggle('hidden',!(L?.gate&&!L.op||L?.lv===8&&L.st==='go'&&!L.qt));if(L)$('#reveal').textContent=L.gate?'开门':'揭晓';$('#lvQ').classList.toggle('hidden',!(L?.lv===8&&L.st!=='win'&&L.st!=='fail'));
     if(!L){lvSt='';return;}
-    const t=g.ct,D=LV.LEVELS[L.lv],s=LV.status(L,t),st=L.id+L.st,w=L.id+'|'+L.w;
+    const t=g.ct,D=LV.LEVELS[L.lv],s=LV.status(L,t),st=L.id+L.st+(L.st==='intro'&&L.gate?'g':''),w=L.id+'|'+L.w;
     if(st!==lvSt){lvSt=st;
-      if(L.st==='intro')G.sfx.lvintro();
+      if(L.st==='intro'&&!L.gate){if(L.kd)G.sfx['tier'+(L.tr+1)]();else G.sfx.lvintro();}
       if(L.st==='go')G.sfx.go();
       if(L.st==='win'){G.sfx.lvwin();if(!L.sk)big(`<b>过关！</b>${stars(sum(L.star||[1]))}<small>${L.star?[1,2].filter(i=>!L.star[i]).map(i=>i===1?`${L.bn} 人次被烫，少一颗星`:'再快一点就多一颗星').join('<br>')||'完美！':''}</small>`);}
-      if(L.st==='fail'){G.sfx.lvfail();shake();big(`<b>${L.late?'时间到！':'心用完了！'}</b><small class="long">${LV.miss(L,t)}<br>再来一次，会容易一点</small>`);}}
+      if(L.st==='fail'){G.sfx.lvfail();shake();big(`<b>${L.late?'时间到！':'心用完了！'}</b><small class="long">${LV.miss(L,t)}<br>${L.kd&&g.fails()>=3?'三次都没过，看看成绩':'再来一次，会容易一点'}</small>`);}}
     if(w!==lvW){lvW=w;lvGot=L.got;if(L.w){G.sfx.wave();addFeed(`🌊 第 ${L.w+1} 波`);}}
     if(L.got!==lvGot){lvGot=L.got;if(L.lv!==4)G.sfx[L.lv===10?'hit':'step']();}
-    const ek=L.lv===12&&L.st==='go'?LV.eye(L,t).st:'';if(ek!==lvEye){if(ek==='wake')G.sfx.wake();else if(ek==='open'){G.sfx.eyeopen();shake();}else if(ek&&lvEye==='open')G.sfx.eyeshut();lvEye=ek;}
+    if(g.ph==='play'&&cue(L,t,k=>G.sfx[k]())==='open')shake();
+    const ek=L.lv===12&&L.st==='go'&&LV.live(L,t)?LV.eye(L,t).st:'';lvEye=ek;
+    const op=L.op?Math.ceil((L.op-t)/1000):0;if(op!==lvOp){if(op>0)G.sfx.count();lvOp=op;}
     const pr=L.lv===13&&L.pr?L.pr[0]:0;if(pr>lvPr)G.sfx.press();lvPr=pr;
     if(L.st==='go'){
       const m=L.lv===10&&LV.slam(L,t),h=m?m.i+(m.hot?'h':'w'):'';if(h!==lvHot){lvHot=h;if(h){if(m.hot){G.sfx.slam();shake();}else if(m.i%3===0)G.sfx.roar();}}
       const c=s.call?s.text:'';if(c!==lvCall){lvCall=c;if(c){G.sfx.call();big(`<b class="call" style="color:${s.call.col}">${s.call.sym} ${s.call.name}</b>`);}}}
-    setHtml($('#clock'),`${DF[L.df].name} ${L.k}/3`);$('#clock').classList.remove('hot');
-    setHtml($('#phase'),g.ph==='pause'?'暂停中':`${esc(D.name)}${s.time?` · <span class="${s.time<15000&&L.st==='go'?'hurry':''}">${mmss(s.time)}</span>`:''}`);
+    setHtml($('#clock'),L.kd?`<span class="tg t-${L.df}">${DF[L.df].name}</span>`:LV.title(L));$('#clock').classList.remove('hot');
+    setHtml($('#phase'),g.ph==='pause'?'暂停中':`${esc(D.name)}${s.time?` · <span class="${s.time<10500&&L.st==='go'&&!L.gate?'hurry':''}">${mmss(s.time)}</span>`:''}`);
     setHtml($('#board'),`<span class="hearts ${L.hp<=3?'low':''}"><i>❤</i>${L.hp}</span><span class="lv-prog">${esc(s.text)}</span>${L.b?`<span class="boss-bar"><i style="width:${L.b[0]/L.b[1]*100}%"></i></span>`:''}`);
     $('#pause').textContent=g.ph==='pause'?'继续':'暂停';$('#count3').classList.add('hidden');
-    setHtml($('#lvCard'),`<em>${DF[L.df].name.toUpperCase()} ${L.k}/3</em><b>${esc(D.name)}</b><span>${esc(D.how)}</span>`);
+    setHtml($('#lvCard'),LV.cardHtml(L));
     if(L.q){const q=g.qs[L.q[0]],p=pack[L.q[0]];if($('#lvQ').dataset.q!==String(L.q[0])){$('#lvQ').dataset.q=String(L.q[0]);$('#lvQ').innerHTML=`${p?.img?`<img src="${esc(p.img)}" alt="">`:''}<p>${esc(q.text)}</p>`;}}
     const out=[...g.players.values()].filter(p=>p.out===1).length;
-    const show=L.st!=='go'?'':s.call?`<b>${s.call.sym} ${s.call.name}</b>${s.call.left?` ${(s.call.left/1000).toFixed(1)}`:' 🔥'}`:L.lv===8?L.an?`<b>答案是 ${'ABCDE'[L.an-1]}</b>`:L.qt?`<b>揭晓 ${Math.max(1,Math.ceil((L.qt-t)/1000))}</b>`:`站好了 <b>${(L.rdy||[0,0]).join('/')}</b> 人 · 不限时，全班站好就揭晓`:ek&&ek!=='shut'?`<b>${ek==='open'?'👁 别动！！':'眼睛要睁开了…停！'}</b>`:out?`${out} 人在答题复活`:'';
-    setHtml($('#banner'),show);$('#banner').classList.toggle('hidden',!show);$('#banner').classList.toggle('hot',!!s.call||ek==='open');
-    const sec=L.st==='intro'?Math.ceil((L.t0-t)/1000):0;if(sec!==lastTick){lastTick=sec;if(sec&&sec<=3)G.sfx.count();}
+    const sn=LV.soon(L,t),late=[...g.players.values()].filter(p=>p.must&&!p.away&&!p.out).length;
+    const show=L.gate?L.op?'<b>门开了！</b>准备…':`<b>答对一题，开门！</b> ${(L.gd||[0,1]).join('/')} 人答对 · 不限时`:L.st!=='go'?'':sn?`<b>${sn.text} ${Math.ceil(sn.left/1000)}</b>`:s.call?`<b>${s.call.sym} ${s.call.name}</b>${s.call.left?` ${(s.call.left/1000).toFixed(1)}`:' 🔥'}`:L.lv===8?L.an?`<b>答案是 ${'ABCDE'[L.an-1]}</b>`:L.qt?`<b>揭晓 ${Math.max(1,Math.ceil((L.qt-t)/1000))}</b>`:`站好了 <b>${(L.rdy||[0,0]).join('/')}</b> 人 · 不限时，全班站好就揭晓`:ek&&ek!=='shut'?`<b>${ek==='open'?'👁 别动！！':'眼睛要睁开了…停！'}</b>`:out?`${out} 人在答题复活`:late?`${late} 人还在答题，慢慢来`:'';
+    setHtml($('#banner'),show);$('#banner').classList.toggle('hidden',!show);$('#banner').classList.toggle('hot',!!s.call||!!sn||ek==='open');$('#banner').classList.toggle('door',!!L.gate);
+    const sec=L.st==='intro'&&!L.gate?Math.ceil((L.t0-t)/1000):0;if(sec!==lastTick){lastTick=sec;if(sec&&sec<=3)G.sfx.count();}
   }
   function frame(){
     requestAnimationFrame(frame);
@@ -301,11 +323,13 @@
     const g=game,now=performance.now(),ph=g.ph==='pause'?g.paused:g.ph,r=g.round,stg=g.ph==='play'||g.ph==='pause'?G.stage(r,g.ct):'';
     window.LavaStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{ct:g.ct,r,tiles:g.tiles,ps:[...g.players.values()],items:g.items,traps:g.traps,fx:g.fx,L:g.L,quiz:g.L?.q?g.qs[g.L.q[0]]:null},now,{top:g.L?.lv===8?64+$('#lvQ').offsetHeight:64,host:true});
     // the music plays while everyone runs, and stops dead when it is time to find a tile
-    LA?.music(g.L?g.ph==='play'&&g.L.st==='go'&&lvEye!=='open'?(g.L.lv===10?'boss':{easy:'lv1',medium:'lv2',hard:'lv3'}[g.L.df]):null:g.ph==='play'&&stg==='run'?(r?.last?'last':'main'):null);
+    LA?.music(g.L?g.ph==='play'?LV.musicOf(g.L,lvEye==='open'):null:g.ph==='play'&&stg==='run'?(r?.last?'last':'main'):null);
     levelFrame(g,ph);
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;
       if(g.L){   // 闯关
-        if(f.k==='burn'){G.sfx[g.L.lv===7?'zap':'burn']();addFeed(`🔥 ${who(f.by)} 被烫到了 ${f.w?'-'+f.w:''}`);}
+        if(f.k==='burn'){G.sfx[LV.burnSound(g.L,f.x,f.y)]();addFeed(`🔥 ${who(f.by)} 被烫到了 ${f.w?'-'+f.w:''}`);}
+        if(f.k==='gate')G.sfx.gate();if(f.k==='open')G.sfx.open();
+        if(f.k==='charge')G.sfx.charge();
         if(f.k==='heart'){G.sfx.heart();addFeed(`❤️ ${who(f.by)} 答对，全班 +1 颗心`);}
         if(f.k==='back'){G.sfx.revive();addFeed(`✨ ${who(f.by)} 答对了，回来了`);}
         if(f.k==='safe'&&(g.L.lv===4||g.L.lv===11))G.sfx.gold();

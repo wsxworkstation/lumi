@@ -31,8 +31,8 @@
   const stg=()=>S&&S.ph==='play'?G.stage(S.r,gameNow()):'';
   /* 闯关 (level mode, rules in levels.js): this phone judges its own explorer. got = the tiles that are out as I see them
      (the computer's, plus the ones I stepped on that it hasn't confirmed: pend, cell → when last sent). */
-  const LV=window.LavaLevels,lv={L:null,id:0,w:-1,eye:'',pend:new Map(),dead:0,x:0,y:0,bnAt:0,safe:0,st:''};
-  const levels=()=>!!S?.L,lvOn=()=>levels()&&S.ph==='play'&&S.L.st==='go'&&LV.live(S.L,gameNow());
+  const LV=window.LavaLevels,lv={L:null,id:0,w:-1,cue:LV.cues(),pend:new Map(),dead:0,x:0,y:0,bnAt:0,safe:0,st:''};
+  const levels=()=>!!S?.L,lvOn=()=>levels()&&S.ph==='play'&&S.L.st==='go'&&LV.live(S.L,gameNow()),gated=()=>levels()&&S.ph==='play'&&!!S.L.gate,must=()=>levels()&&S.ph==='play'&&!!mine?.must;
   const downed=()=>!!mine&&(mine.out===1||levels()&&!!lv.dead);
 
   /* ── Screens outside the game (room list, name, lobby, end) ── */
@@ -148,14 +148,14 @@
     if(otherDev)return;
     const first=!mine&&!!m;mine=m||null;
     if(s.ph!==lastPh){phase(was,s.ph);lastPh=s.ph;}
-    if(m){if(first||lastRs==null)lastRs=m.rs;if(m.rs!==lastRs){lastRs=m.rs;result(m);}sync(m);}
+    if(m){if(first||lastRs==null)lastRs=m.rs;if(m.rs!==lastRs){lastRs=m.rs;result(m);}wasMust=!!m.must;sync(m);}
     events(s);screens();
   }
   function phase(was,ph){
     if(ph==='count'){myPn=-1;myTile=0;closeAsk();}
     if(ph==='play'&&was==='count')G.sfx.go();
     if(ph==='play'&&was!=='pause'&&levels()){myPn=-1;myTile=0;closeAsk();}
-    if(ph==='end'){closeAsk();if(S.end&&S.end.md==='level'){if(S.end.o==='clear')G.sfx.win();else G.sfx.end();}else if(S.end&&S.end.o!=='stop'){const r=S.end.r.find(x=>x.id===myId());G.sfx[r&&r.rank===1?'win':'end']();}}
+    if(ph==='end'){closeAsk();if(S.end&&S.end.md==='level'){G.sfx[S.end.o==='clear'||S.end.wn?.length?'win':S.end.o==='over'?'over':'end']();}else if(S.end&&S.end.o!=='stop'){const r=S.end.r.find(x=>x.id===myId());G.sfx[r&&r.rank===1?'win':'end']();}}
     if(ph==='lobby')closeAsk();
   }
 
@@ -178,21 +178,22 @@
       lv.id=L.id;lv.w=L.w;lv.pend.clear();}
     let got=L.got;for(const i of [...lv.pend.keys()])if(LV.has(got,i))lv.pend.delete(i);else got=LV.put(got,i);
     lv.L={...L,got};
-    if(L.st!==lv.st){const was=lv.st;lv.st=L.st;
-      if(L.st==='intro'){closeAsk();G.sfx.lvintro();}
+    if(L.gate)lv.dead=0;
+    const st=L.st+(L.st==='intro'&&L.gate?'g':'');
+    if(st!==lv.st){const was=lv.st;lv.st=st;
+      if(L.st==='intro'){if(!L.gate){if(!mine?.must)closeAsk();G.sfx[L.kd?'tier'+(L.tr+1):'lvintro']();}else closeAsk();}
       if(was&&(L.st==='win'||L.st==='fail')){lv.dead=0;closeAsk();G.sfx[L.st==='win'?'lvwin':'lvfail']();buzz(L.st==='win'?[60,40,60,40,160]:[300,100,300]);
-        bigWord(L.st==='win'?`<b>过关！</b>${L.star?stars(L.star[0]+L.star[1]+L.star[2]):''}<small>第 ${L.k} 关 ${esc(LV.LEVELS[L.lv].name)}</small>`:`<b>${L.late?'时间到！':'心用完了！'}</b><small class="long">${LV.miss(L,gameNow())}<br>再来一次，会容易一点</small>`);}}
+        bigWord(L.st==='win'?`<b>过关！</b>${L.star?stars(L.star[0]+L.star[1]+L.star[2]):''}<small>${esc(LV.LEVELS[L.lv].name)} ${LV.DIFFS[L.df].name}</small>`:`<b>${L.late?'时间到！':'心用完了！'}</b><small class="long">${LV.miss(L,gameNow())}<br>再来一次，会容易一点</small>`);}}
   }
   // stepping on tiles, being burned, and telling the teacher's computer
   function levelStep(t,qx,qy,tn){
     const L=lv.L,tm=mine.tm;
-    if(L.lv===12&&S.ph==='play'&&L.st==='go'){const e=LV.eye(L,t);if(e.st!==lv.eye){const was=lv.eye;lv.eye=e.st;   // the eye: heard and felt on time, by my own clock
-      if(e.st==='wake'){G.sfx.wake();buzz(60);}else if(e.st==='open'){G.sfx.eyeopen();buzz([200,60,60]);}else if(was==='open')G.sfx.eyeshut();}}else lv.eye='';
+    if(S.ph==='play'){const e=lv.cue(L,t,k=>{G.sfx[k]();if(k==='warn'||k==='hurry3')buzz(20);});if(e==='wake')buzz(60);else if(e==='open')buzz([200,60,60]);}   // heard and felt on time, by my own clock
     if(lvOn()&&!downed()){
       const i=LV.cellAt(pos.x,pos.y);
       if(!lv.pend.has(i)&&LV.isTarget(L,i,tm,t)){lv.pend.set(i,0);L.got=LV.put(L.got,i);if(L.lv!==4){G.sfx[L.lv===10?'hit':'step']();buzz(12);}}
-      if(!asking()&&t>Math.max(mine.prot||0,lv.safe)&&LV.danger(L,t,pos.x,pos.y,tm,!!(qx||qy))){
-        lv.dead=t;lv.bnAt=0;lv.x=pos.x;lv.y=pos.y;G.sfx[L.lv===7?'zap':'burn']();buzz([300,80,300]);shakeMe();note(L.lv===12&&!LV.eyeCell(i)?'眼睛看到你动了！答对一题就回来':'好烫！答对一题就回来','bad');}
+      if(!asking()&&!mine.must&&t>Math.max(mine.prot||0,lv.safe)&&LV.danger(L,t,pos.x,pos.y,tm,!!(qx||qy))){
+        lv.dead=t;lv.bnAt=0;lv.x=pos.x;lv.y=pos.y;G.sfx[LV.burnSound(L,pos.x,pos.y)]();buzz([300,80,300]);shakeMe();note(L.lv===12&&!LV.eyeCell(i)&&!LV.layout(L).red[i]?'眼睛看到你动了！答对一题就回来':'好烫！答对一题就回来','bad');}
     }
     if(lv.dead){
       if(mine.out===1||S.L.st!=='go'||t-lv.dead>6000)lv.dead=0;   // (the computer knows: mine.out holds from here)
@@ -215,7 +216,8 @@
     const top=s.fx.reduce((a,f)=>Math.max(a,f.id),0);if(lastFx<0){lastFx=top;return;}
     for(const f of s.fx){if(f.id<=lastFx)continue;const mineFx=f.by===myId();
       if(S.L){   // 闯关
-        if(f.k==='heart'){if(mineFx)G.sfx.heart();}
+        if(f.k==='gate'){G.sfx.gate();buzz([80,40,80]);}else if(f.k==='open')G.sfx.open();else if(f.k==='charge'&&mineFx)G.sfx.charge();
+        else if(f.k==='heart'){if(mineFx)G.sfx.heart();}
         else if(f.k==='stone'&&mineFx)G.sfx.stone();
         else if(f.k==='redo'){G.sfx.lava();shakeMe();closeAsk();bigWord('<b>岩浆追上了！</b><small>再爬一次</small>');}
         else if(f.k==='back'&&mineFx){G.sfx.back();note('回来了！有 2 秒保护','good');}
@@ -305,7 +307,7 @@
 
   /* ── The question card: out in the lava (opens by itself: a right answer brings you back), or 答题拿道具 while the
      music plays. No time limit. Redrawn only when it changes, so typing is never lost. ── */
-  const canAsk=()=>levels()?lvOn()&&mine&&!downed()&&LV.canHelp(S.L)&&gameNow()>=(mine.cd||0)&&mine.q>=0:S&&S.ph==='play'&&mine&&!mine.out&&!mine.item&&stg()==='run'&&gameNow()>=(mine.cd||0)&&mine.q>=0;
+  const canAsk=()=>levels()?mine&&!downed()&&(gated()&&!S.L.op||lvOn()&&LV.canHelp(S.L))&&gameNow()>=(mine.cd||0)&&mine.q>=0:S&&S.ph==='play'&&mine&&!mine.out&&!mine.item&&stg()==='run'&&gameNow()>=(mine.cd||0)&&mine.q>=0;
   let qKey='',busyAns=false,ansAt=0,needAt=0,flash=null,armTimer=0;
   function openAsk(){const box=$('#ask');if(!asking()){box.classList.remove('hidden');box.classList.add('arming');clearTimeout(armTimer);armTimer=setTimeout(()=>box.classList.remove('arming'),450);}
     joy.id=null;joy.dx=joy.dy=0;joyEl.classList.add('hidden');qKey='';drawAsk();}
@@ -313,11 +315,11 @@
   function askState(){
     if(flash&&now()<flash.until)return 'flash:'+flash.n;
     if(!mine||mine.q<0)return 'none';
-    if(levels()){if(S.L.st!=='go'||!downed()&&!LV.canHelp(S.L))return 'none';}
+    if(levels()){if(!must()&&!gated()&&(S.L.st!=='go'||!downed()&&!LV.canHelp(S.L)))return 'none';}
     else{if(mine.out===2)return 'wait';if(mine.out!==1&&stg()!=='run')return 'none';}
     if((mine.cwait||0)>gameNow())return 'cwait:'+mine.rs;
     if(!qs[mine.q])return 'load:'+mine.q;
-    return `q:${mine.q}:${mine.rs}`;
+    return `q:${mine.q}:${mine.rs}:${gated()?1:0}`;
   }
   function drawAsk(){
     const box=$('#ask');if(!asking()||!S)return;
@@ -325,8 +327,12 @@
     if(key==='none'){closeAsk();return;}
     if(key.startsWith('load')&&now()-needAt>1500){needAt=now();send({k:'need',q:mine.q});}
     if(key===qKey)return;
+    // (the same question under a new heading, as the door shuts or opens: what was typed or picked stays)
+    const same=key.startsWith('q:')&&key.slice(0,-1)===qKey.slice(0,-1),typed=same?$('#fill')?.value:'',sel=same?[...box.querySelectorAll('.opt.sel')].map(b=>b.dataset.n):[];
     qKey=key;busyAns=false;
-    const lvl=levels(),climb=lvl&&S.L.lv===11,out=downed()||flash?.revive,top=out?`<div class="card-top hot"><b>被岩浆烫到了！</b><span class="reward">答对一题就回来</span></div>`
+    const lvl=levels(),climb=lvl&&S.L.lv===11,out=(downed()||flash?.revive)&&!(gated()&&must()),top=out?`<div class="card-top hot"><b>被岩浆烫到了！</b><span class="reward">答对一题就回来</span></div>`
+      :lvl&&must()?`<div class="card-top door"><b>${gated()?'答对一题，开门！':'慢慢来，答对就回去'}</b><span class="reward">${gated()?`全班 ${(S.L.gd||[0,1]).join('/')} · 不限时`:'你现在很安全 · 不限时'}</span></div>`
+      :lvl&&gated()?`<div class="card-top"><b>再帮全班补心</b><span class="reward">答对全班 +1 ❤</span>${key.startsWith('flash')?'':'<button class="back" id="askLeave">离开 ✕</button>'}</div>`
       :`<div class="card-top"><b>${climb?'帮全班加石头':lvl?'帮全班补心':'答题拿道具'}</b><span class="reward">${climb?'答对多一块石头（你现在很安全）':lvl?'答对全班 +1 ❤（你现在很安全）':'答对随机拿 🍌 👟 🥊'}</span>${key.startsWith('flash')?'':'<button class="back" id="askLeave">离开 ✕</button>'}</div>`;
     if(key==='wait')box.innerHTML=`<div class="card">${top.replace('答对一题就回来','答对了！')}<div class="state ok"><div class="mark">✓</div><h2>答对了！</h2><p>下一轮从边边回来，先看大屏幕</p></div></div>`;
     else if(key.startsWith('flash'))box.innerHTML=flash.ok
@@ -334,7 +340,7 @@
       :`<div class="card">${top}<div class="state bad"><div class="mark">!</div><h2>答错了</h2><p>3 秒后${out?'再来一题':'可以再试'}，这题等一下会再出现</p></div></div>`;
     else if(key.startsWith('cwait'))box.innerHTML=`<div class="card">${top}<div class="state bad"><div class="mark">…</div><h2>等一下</h2><p>马上再来一题</p></div></div>`;
     else if(key.startsWith('load'))box.innerHTML=`<div class="card">${top}<div class="state"><p class="dots">题目加载中 Loading</p></div></div>`;
-    else{const q=qs[mine.q];box.innerHTML=`<div class="card">${top}${questionHtml(q)}</div>`;wireQuestion(q,mine.q);}
+    else{const q=qs[mine.q];box.innerHTML=`<div class="card">${top}${questionHtml(q)}</div>`;wireQuestion(q,mine.q);if(typed)$('#fill').value=typed;for(const n of sel)box.querySelector(`.opt[data-n="${n}"]`)?.click();}
     $('#askLeave')&&($('#askLeave').onclick=closeAsk);
   }
   function questionHtml(q){
@@ -347,7 +353,7 @@
     const box=$('#ask');
     const submit=(v,els)=>{if(busyAns||S?.ph!=='play')return;busyAns=true;ansAt=now();els.forEach(e=>e.classList.add('sent'));box.querySelectorAll('.opt,#send,#fill').forEach(e=>e.disabled=true);
       setText($('#msg'),'检查中… Checking');send({k:'ans',q:i,v});
-      setTimeout(()=>{if(busyAns&&now()-ansAt>=2900&&qKey===`q:${mine?.q}:${mine?.rs}`){busyAns=false;box.querySelectorAll('.opt,#send,#fill').forEach(e=>e.disabled=false);
+      setTimeout(()=>{if(busyAns&&now()-ansAt>=2900&&qKey.startsWith(`q:${mine?.q}:${mine?.rs}:`)){busyAns=false;box.querySelectorAll('.opt,#send,#fill').forEach(e=>e.disabled=false);
         box.querySelectorAll('.sent').forEach(e=>e.classList.remove('sent'));setText($('#msg'),'没收到，再按一次 Try again');}},3000);};
     if(q.type==='fill'){const inp=$('#fill'),go=()=>inp.value.trim()&&submit(inp.value,[inp]);$('#send').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go();};if(!coarse)inp.focus();}
     else if(q.type==='multi'){const send2=$('#send'),opts=[...box.querySelectorAll('.opt')];
@@ -355,13 +361,14 @@
       send2.onclick=()=>{const sel=opts.filter(o=>o.classList.contains('sel'));submit(sel.map(o=>Number(o.dataset.n)),sel);};}
     else box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>submit([Number(b.dataset.n)],[b]));
   }
+  let wasMust=false;
   function result(m){
     busyAns=false;qKey='';const revive=m.rk>=10,ok=m.rk%10===1;
     if(ok){buzz(30);if(revive)G.sfx.revive();flash={n:m.rs,ok,revive,wait:m.out===2,until:now()+(revive?1200:1000)};}
     else{buzz([90,50,90]);G.sfx.wrong();flash={n:m.rs,ok,revive,until:now()+1100};}
-    if(ok&&levels()){flash=null;closeAsk();bigWord(revive?'<b>回来了！</b><small>有 2 秒保护，快走</small>':S.L.lv===11?'<b>多一块石头！</b><small>蓝色那块</small>':'<b>全班 +1 ❤</b>');return;}   // (no card in the way of the thumb)
+    if(ok&&levels()){flash=null;closeAsk();bigWord(revive?'<b>回来了！</b><small>有 2 秒保护，快走</small>':m.rk<10&&wasMust?'<b>答对了！</b><small>'+(gated()?'门快开了，先看好要去哪里':'快走！有保护')+'</small>':S.L.lv===11&&!gated()?'<b>多一块石头！</b><small>蓝色那块</small>':'<b>全班 +1 ❤</b>');return;}   // (no card in the way of the thumb)
     if(!asking())openAsk();
-    setTimeout(()=>{if(mine?.out)qKey='';else closeAsk();drawAsk();},flash.until-now()+20);
+    setTimeout(()=>{if(mine?.out||must())qKey='';else closeAsk();drawAsk();},flash.until-now()+20);
     drawAsk();
   }
 
@@ -376,13 +383,16 @@
   function drawLevelHud(){
     const t=gameNow(),L=lv.L,D=LV.LEVELS[L.lv],s=LV.status(L,t),team=L.tms?LV.TEAMS[mine.tm-1]:null;
     $('#game').style.setProperty('--me',C.COLORS[mine?.col]||'#fff');
-    setText($('#hClock'),`${LV.DIFFS[L.df].name} ${L.k}/3`);setText($('#hRank'),`${D.name}${s.time?' · '+mmss(s.time):''} · ${s.text}`);
+    setText($('#hClock'),L.kd?LV.DIFFS[L.df].name:LV.title(L));setText($('#hRank'),`${D.name}${s.time?' · '+mmss(s.time):''} · ${s.text}`);
     setText($('#scoreL'),'全班的心');setText($('#scoreN'),`❤${L.hp}`);$('#scoreN').classList.toggle('low',L.hp<=3);
     let tag='',hot=false;
-    if(L.st==='intro'){tag=`准备！${Math.max(1,Math.ceil((L.t0-t)/1000))} 秒后可以走`;}
-    if(L.st==='go'){
+    if(L.gate)tag=L.op?`门开了！${Math.max(1,Math.ceil((L.op-t)/1000))}`:must()?'答对一题，开门！':`等同学开门 ${(L.gd||[0,1]).join('/')} · 再答一题 +❤`;
+    else if(L.st==='intro'){tag=`准备！${Math.max(1,Math.ceil((L.t0-t)/1000))} 秒后可以走`;}
+    if(L.st==='go'&&!L.gate){const sn=LV.soon(L,t);
       if(pos.x!==stillX||pos.y!==stillY||asking()||downed()){stillX=pos.x;stillY=pos.y;stillAt=now();}
       if(downed()){tag='🔥 被烫到了：答对一题就回来';hot=true;}
+      else if(sn){tag=`${sn.text} ${Math.ceil(sn.left/1000)}`;hot=true;}
+      else if(s.time&&s.time<10500){tag=`⏰ 剩 ${Math.ceil(s.time/1000)} 秒！`;hot=true;}
       else if(s.call){tag=`快去 ${s.call.sym} ${s.call.name}！${s.call.left?' '+(s.call.left/1000).toFixed(1):''}`;hot=true;
         const k=L.id+'|'+s.text;if(callKey!==k){callKey=k;G.sfx.call();buzz(60);bigWord(`<b style="color:${s.call.col}">${s.call.sym} ${s.call.name}</b><small>快跑过去！</small>`);}}
       else if(team)tag=`你只能踩 ${team.sym} ${team.name}`;
@@ -390,20 +400,21 @@
       else if(L.lv===8)tag=L.an?`答案是 ${'ABCDE'[L.an-1]}`:L.qt?`揭晓 ${Math.max(1,Math.ceil((L.qt-t)/1000))}`:'站到你的答案上，然后停下来';
       else if(L.lv===11)tag=mine.done?'✓ 到山顶了！答题帮同学加石头':'踩着石头往上爬！';
       else if(L.lv===12){const e=LV.eye(L,t).st;tag=e==='open'?'👁 别动！！':e==='wake'?'要睁开了，快停！':'闭着眼：快跑！';hot=e!=='shut';if(hot)stillAt=now();}
-      else if(L.lv===13){const {sw}=LV.layout(L),j=sw.indexOf(LV.cellAt(pos.x,pos.y)),on=j>=0&&j<LV.needs(L).length;tag=on?'✓ 站着别走！':'快去站金色的开关';if(on)stillAt=now();}
+      else if(L.lv===13){const j=LV.swAt(L,t).indexOf(LV.cellAt(pos.x,pos.y)),on=j>=0&&j<LV.needs(L).length;tag=on?'✓ 站着别走！':(L.nx?'照号码站，红色的还不能踩':'快去站金色的开关');if(on)stillAt=now();}
       if(L.lv!==12&&!mine.done&&now()-stillAt>4000)tag='👆 手指按住地板，拖动就会走';}
     const sl=$('#stageTag');setText(sl,tag);sl.classList.toggle('hidden',!tag);sl.classList.toggle('hot',hot);sl.style.setProperty('--tag',s.call?.col||team?.col||'');
     $('#itemBtn').classList.add('hidden');$('#shoveBtn').classList.add('hidden');
     const ab=$('#askBtn');ab.classList.toggle('hidden',downed()||L.lv===8);ab.disabled=!canAsk();
-    setText(ab.querySelector('small'),L.lv===11?'答对多一块石头':L.hp>=L.cap?'心已经满了':'答对全班 +1 ❤');
+    setText(ab.querySelector('small'),L.lv===11&&!L.gate?'答对多一块石头':L.hp>=L.cap?'心已经满了':'答对全班 +1 ❤');
     lvCard($('#lvCard'),L,t,team);
     const q=L.lv===8&&L.st==='go'&&L.q?L.q[0]:-1,box=$('#lvQ');box.classList.toggle('hidden',q<0);
     if(q>=0){if(!qs[q]&&now()-needAt>1500){needAt=now();send({k:'need',q});}setText(box,qs[q]?qs[q].text+(qs[q].img?'（图看大屏幕）':''):'题目加载中…');}
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
-    if(S.ph==='play'&&L.st==='go'&&downed()&&!asking())openAsk();
+    if(L.gate&&must())setText($('#ask .card-top.door .reward'),`全班 ${(L.gd||[0,1]).join('/')} · 不限时`);
+    if(S.ph==='play'&&(must()||L.st==='go'&&!L.gate&&downed())&&!asking())openAsk();
   }
-  function lvCard(el,L,t,team){const on=L.st==='intro';el.classList.toggle('hidden',!on);if(!on)return;
-    const D=LV.LEVELS[L.lv],h=`<em>${LV.DIFFS[L.df].name.toUpperCase()} ${L.k}/3</em><b>${esc(D.name)}</b><span>${esc(D.how)}</span>${team?`<span class="team" style="--t:${team.col}">你是 ${team.sym} ${team.name}</span>`:''}`;if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}}
+  function lvCard(el,L,t,team){const on=L.st==='intro'&&!L.gate;el.classList.toggle('hidden',!on);if(!on)return;
+    const h=`${LV.cardHtml(L)}${team?`<span class="team" style="--t:${team.col}">你是 ${team.sym} ${team.name}</span>`:''}`;if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}}
   function drawHud(){
     lvMode(levels());if(levels())return drawLevelHud();
     setText($('#scoreL'),'分数 SCORE');$('#scoreN').classList.remove('low');$('#shoveBtn').classList.remove('hidden');$('#lvCard').classList.add('hidden');$('#lvQ').classList.add('hidden');
@@ -444,20 +455,20 @@
   function lobby(){
     const n=S.p.length,col=C.COLORS[mine?.col]||'#ffb02e';
     if(screen(`${head()}<div class="me-card" style="--c:${col}"><div class="look-row"><button class="look-btn" id="avL" aria-label="上一只">‹</button><span class="me-pic" id="myPic" style="${face(av)}"></span><button class="look-btn" id="avR" aria-label="下一只">›</button></div><p class="small">按箭头换小动物</p><p class="me-name">${esc(me?.name||'')}</p></div>
-      <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">火山上有 <b>${n}</b> 个人</p>
+      <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p>${S.md==='level'&&S.kd?`<p class="crew">等一下玩 <b>${esc(LV.LEVELS[S.kd]?.name||'')}</b></p>`:''}<p class="crew">火山上有 <b>${n}</b> 个人</p>
       <div class="tips4"><div><i>🕹️</i><b>拖动走路</b><span>左手在画面上拖</span></div>${S.md==='level'?`<div><i>🟦</i><b>踩灭蓝格</b><span>全班一起过关</span></div>
-        <div><i>🟥</i><b>躲开红格</b><span>被烫就扣全班的心</span></div><div><i>❤️</i><b>答题</b><span>答对能回来、能补心</span></div>`:`<div><i>🎵</i><b>音乐停了</b><span>快站上发亮的格子</span></div>
+        <div><i>🟥</i><b>躲开红格</b><span>被烫就扣全班的心</span></div><div><i>🚪</i><b>答题开门</b><span>每一波都有一题，不限时</span></div>`:`<div><i>🎵</i><b>音乐停了</b><span>快站上发亮的格子</span></div>
         <div><i>🔥</i><b>被烫到</b><span>答对一题就回来</span></div><div><i>🥊</i><b>撞人、道具</b><span>答题也能拿道具</span></div>`}</div>
-      <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col+':'+S.md)){$('#avL').onclick=()=>changeAv(-1);$('#avR').onclick=()=>changeAv(1);}
+      <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col+':'+S.md+S.kd)){$('#avL').onclick=()=>changeAv(-1);$('#avR').onclick=()=>changeAv(1);}
   }
   function ending(){
     const e=S.end;if(!e)return;const m=e.r.find(p=>p.id===myId()),col=C.COLORS[mine?.col]||'#ffb02e';
     const tile=(n,label,sub='')=>`<div class="st"><b>${n}</b><small>${label}</small>${sub?`<em>${sub}</em>`:''}</div>`;
     const podium=e.r.slice(0,3).map(p=>`<div class="pd" style="--c:${C.COLORS[p.col]||'#fff'}"><em>${p.rank}</em><i class="face" style="${face(p.av)}"></i><b>${esc(p.name)}</b><span>${p.score}</span></div>`).join('');
-    if(e.md==='level'){const all=e.cl>=3,name=LV.DIFFS[e.df]?.name||'';
+    if(e.md==='level'){const kd=e.kd,top=kd&&e.wn?.length?Math.max(...e.wn):0,all=kd?e.o==='clear':e.cl>=3,name=kd?LV.LEVELS[kd].name:LV.DIFFS[e.df]?.name||'';
       screen(`<div class="res res-phone" style="--c:${col}">
-        <div class="res-ribbon"><b>${all?`${name} 通关！`:`${name} 闯过 ${e.cl} 关`}</b><span>${all?'ALL CLEAR':'GAME OVER'}</span></div>
-        <p class="end-stars">${(e.st||[]).map(n=>stars(n)).join('')}</p>
+        <div class="res-ribbon"><b>${kd?all?`${name} 全部通关！`:top?`${name} 过到 ${LV.DIFFS[LV.TIERS[top-1]].name}`:`${name} 差一点！`:all?`${name} 通关！`:`${name} 闯过 ${e.cl} 关`}</b><span>${all?'ALL CLEAR':'GAME OVER'}</span></div>
+        <p class="end-stars">${(e.st||[]).map((n,i)=>kd?`<span class="${e.wn?.includes(i+1)?'':'dim'}"><small class="tg t-${LV.TIERS[i]}">${LV.DIFFS[LV.TIERS[i]].name}</small>${stars(n)}</span>`:stars(n)).join('')}</p>
         ${m?`<span class="me-pic" style="${face(m.av)}"></span><p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(m.safe,'踩灭格子')}${tile(m.burns,'被烫')}${tile(m.right,'一共答对')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
         <div class="res-top"><h3>出力最多</h3>${podium}</div>
         <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:lv:'+e.cl+(m?m.score:''));return;}

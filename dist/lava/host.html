@@ -36,19 +36,20 @@
         <div class="seg" id="len"><button data-l="3">3<small>分钟</small></button><button data-l="4">4<small>分钟</small></button><button data-l="5" class="on">5<small>分钟</small></button><button data-l="6">6<small>分钟</small></button><button data-l="7">7<small>分钟</small></button></div></div>
         <p class="msgs">声音（这台电脑）</p>
         <div class="seg" id="sound"><button data-m="all" class="on">音乐＋音效</button><button data-m="sfx">只有音效</button><button data-m="off">静音</button></div>
+        <p class="msgs"><a href="./sound.html" target="_blank">试听全部声音</a></p>
         <div class="row" style="margin-top:10px"><span class="msgs" style="margin:0">音乐大小</span><input id="musicVol" type="range" min="0" max="100" value="50" style="flex:1"></div>
       </section>
       <section class="panel how">
         <h2>怎么玩</h2>
         <ol class="how-level">
-          <li>全班合作，手机横拿，左手在画面上拖动走路。<b>踩灭所有蓝格，不要碰红格</b>，踩完几波就过关。分 <b>Easy、Medium、Hard</b> 三个难度，每个三关；过完可以直接挑战下一个难度。每个难度有好几种关，<b>每一局抽三关</b>，少玩过的先出。</li>
-          <li><b>三颗星</b>：过关 1 颗、几乎没人被烫 1 颗、够快 1 颗。三关全过（没有跳过、没有机器人）就进<b>班级排行榜</b>，星多的在前，一样多就比快。</li>
-          <li>新的关：<b>岩浆上升</b>（岩浆涨上来，踩石头爬到山顶，答对会多一块石头）、<b>火山之眼</b>（眼睛睁开时谁都不能动）、<b>一起按</b>（每个开关都要有人站着）。</li>
-          <li>全班<b>共用一排心</b>（人越多心越多）。有人被烫到就少一颗，那个人手机出题，<b>答对一题就回来</b>（不限时，答错等 3 秒）。</li>
-          <li>没被烫到也可以按「答题」：<b>答对全班 +1 颗心</b>，答题时不会被烫。</li>
-          <li>心用完或时间到：<b>同一关再来一次</b>，每次会容易一点。</li>
-          <li>「答案地板」（Medium）：大屏幕出题，<b>不限时</b>，全班跑去站在答案上，都站好了才揭晓。要用单选题（没有单选题会换成「雷射」）；有人一直不站，老师按「揭晓」。</li>
-          <li>Hard 第 3 关打<b>岩浆巨人</b>。哪一关太难，可以按「跳过这关」。</li>
+          <li>全班合作，手机横拿，左手在画面上拖动走路。先选一个小游戏，再选从哪个难度开始：<b>Easy → Medium → Hard → Inferno</b>。过了就自动升一级，一直挑战到过不了为止。</li>
+          <li>每一级开始前有<b>规则卡</b>和 <b>3、2、1</b>。有时间限制的，最后 10 秒会变红、滴答响。</li>
+          <li><b>开门题</b>：每踩完一波，地板停下来，<b>每个人手机都出一题</b>（不限时，答错等 3 秒再来）。大约八成的人答对，门就打开，3、2、1 继续。还没答对的人慢慢答，不会被烫；先答完的人再答对一题，全班 +1 颗心。等太久可以按「开门」。</li>
+          <li>全班<b>共用一排心</b>。有人被烫就少一颗，那个人<b>答对一题就回来</b>。心用完或时间到，同一级再来一次，会容易一点；<b>连续三次没过就结束</b>。</li>
+          <li><b>岩浆蛇</b>：踩灭蓝格，别被咬。<b>火山之眼</b>：眼睛睁开时谁都不能动。<b>岩浆上升</b>：踩石头爬到最上面，答对会多一块石头。</li>
+          <li><b>一起按</b>：每个开关都要有人站着。<b>雷射</b>：躲开旋转的雷射。<b>岩浆巨人</b>：踩蓝格打它，躲开拳头。</li>
+          <li><b>三颗星</b>：过关、几乎没人被烫、够快，各一颗。每个小游戏有自己的<b>班级排行榜</b>，看哪一班过到最难的一级（有机器人就不记）。</li>
+          <li><b>混合三关</b>：从 12 种地板抽三种，玩法和以前一样，也有开门题。「答案地板」要用单选题，站好了才揭晓，老师可以按「揭晓」。</li>
         </ol>
         <ol class="how-score">
           <li>每个学生是地板上的一只小动物（自己选），个人赛。手机横拿，左手在画面上拖动走路。</li>
@@ -68,8 +69,8 @@
       </div>
       <div id="players"></div>
       <p class="msgs">玩法</p>
-      <div class="seg" id="mode"><button data-md="level" class="on">闯关<small>全班合作，三个难度</small></button><button data-md="score">抢分<small>个人赛，抢格子</small></button></div>
-      <div id="lvPick"><p class="msgs">难度（每局抽三关）</p><div class="seg diff" id="diff"></div>
+      <div class="seg" id="mode"><button data-md="level" class="on">闯关<small>全班合作，四个难度</small></button><button data-md="score">抢分<small>个人赛，抢格子</small></button></div>
+      <div id="lvPick"><p class="msgs">选一个小游戏</p><div class="kinds" id="kinds"></div><p class="msgs" id="diffT"></p><div class="seg diff" id="diff"></div>
         <label class="cls-name">这一班 <input id="className" list="classes" maxlength="20" placeholder="例如 F3 数学（不写就用年级）" autocomplete="off"></label><datalist id="classes"></datalist>
         <h3 class="cls-t" id="boardT"></h3><div id="boardL"></div></div>
       <button class="big-btn" id="start" disabled>开始 START</button>

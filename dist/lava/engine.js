@@ -70,7 +70,7 @@
   /* ── The game (runs on the teacher's computer) ── */
   function createGame(opt={}){
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
-    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,mode:'score',diff:'easy',won:[],stars:[0,0,0],el:0,lvs:[],plan:null,seen:{2:1,3:1,4:1,5:1,6:1,7:1,8:1,9:1},L:null,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,
+    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,mode:'score',diff:'easy',kind:0,tier:0,won:[],stars:[0,0,0],el:0,lvs:[],plan:null,seen:{2:1,3:1,4:1,5:1,6:1,7:1,8:1,9:1},L:null,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,
       round:null,tiles:[],items:[],traps:[],nextItem:0,bag:[],qStat:[],end:null,tally:{safe:0,burn:0,right:0,items:0}};
     const here=p=>p.bot||!p.away;
     const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
@@ -87,7 +87,7 @@
 
     function ready(p,out){
       Object.assign(p,{score:0,out:out?2:0,tile:0,item:'',lastItem:'',boost:0,stun:0,shv:0,kbSafe:0,kb:null,pn:(p.pn||0)+1,dx:0,dy:0,fx:1,fy:0,mseq:0,
-        rs:0,rk:-1,cd:0,cwait:0,tm:1,prot:0,bub:0,done:0,safe:0,golds:0,burns:0,used:0,got:'',
+        rs:0,rk:-1,cd:0,cwait:0,tm:1,prot:0,bub:0,must:0,done:0,safe:0,golds:0,burns:0,used:0,got:'',
         queue:shuffle(g.qs.map((_,k)=>k)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},bt:{next:0,ans:0,goal:null,react:0,k:0.72+rnd()*0.28,use:0}});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -165,7 +165,7 @@
     function answer(p,m){
       if(g.ph!=='play'||p.q<0||Number(m.q)!==p.q||g.ct<(p.cwait||0))return false;
       const revive=p.out===1;
-      if(levels()?!(revive?g.L?.st==='go':LV().canAnswer()&&g.ct>=(p.cd||0)):!revive&&(p.out||p.item||g.stage()!=='run'||g.ct<(p.cd||0)))return false;
+      if(levels()?!LV().canAnswer(p):!revive&&(p.out||p.item||g.stage()!=='run'||g.ct<(p.cd||0)))return false;
       const i=p.q,ok=!!check(g.qs[i],m.v),S=g.qStat[i];S.tries++;if(!ok)S.wrong++;
       if(!p.st.first.has(i)){p.st.first.set(i,ok);S.first++;if(!ok)S.firstWrong++;}
       else if(ok&&p.st.first.get(i)===false)p.st.fixed.add(i);
@@ -265,7 +265,7 @@
       const real=pool.filter(p=>!p.bot),award=(k,list=real.length?real:pool)=>{const b=list.reduce((a,p)=>!a||p[k]>a[k]?p:a,null);return b&&b[k]>0?b.id:'';};
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
-      g.end={outcome,mode:g.mode,cleared:levels()?g.won.length:0,won:levels()?g.won.slice():[],stars:levels()?g.stars.slice():[],el:Math.round(g.el),lvs:levels()?g.lvs.slice():[],df:g.diff,players:pool,hard,survivor:award('safe'),golden:award('golds'),tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
+      g.end={outcome,mode:g.mode,kind:levels()?g.kind:0,cleared:levels()?g.won.length:0,won:levels()?g.won.slice():[],stars:levels()?g.stars.slice():[],el:Math.round(g.el),lvs:levels()?g.lvs.slice():[],df:g.diff,players:pool,hard,survivor:award('safe'),golden:award('golds'),tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
       for(const p of g.players.values()){p.dx=p.dy=0;p.tile=0;}
       g.round=null;g.L=null;g.tiles=[];g.ph='end';
     }
@@ -339,14 +339,14 @@
     const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,ms=v=>Math.round(v||0);
     g.snapshot=()=>{
       const r=g.round,shown=!!r&&g.ct>=r.stop-C.LEAD;
-      const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),len:g.len,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',md:g.mode,L:g.L||0,
+      const s={ph:g.ph,ct:Math.round(g.ct),cd:Math.round(g.cd),len:g.len,nq:g.qs.length,pz:g.ph==='pause'?g.paused:'',md:g.mode,kd:g.kind,L:g.L||0,
         r:r?[r.n,r.t0,shown?r.stop:0,shown?r.t1:0,r.tw&&shown?r.tw:'',r.last?1:0]:0,
         t:shown?g.tiles.map(T=>[T.id,T.c,T.r,T.cap,T.gold,T.on,T.off,T.run||0,T.who.slice()]):[],
         p:order().map(p=>[p.id,p.name,p.col,p.seq,r1(p.x||0),r1(p.y||0),r2(p.dx||0),r2(p.dy||0),p.score||0,p.out||0,p.tile||0,p.item||'',ms(p.boost),ms(p.stun),p.pn||0,
-          p.kb||0,p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),ms(p.cwait),p.away?1:0,p.bot?1:0,p.dev||'',p.mseq||0,p.safe||0,p.burns||0,ms(p.shv),r2(p.fx??1),r2(p.fy??0),p.tm||1,ms(p.prot),p.bub||0,p.done||0,p.av]),
+          p.kb||0,p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),ms(p.cwait),p.away?1:0,p.bot?1:0,p.dev||'',p.mseq||0,p.safe||0,p.burns||0,ms(p.shv),r2(p.fx??1),r2(p.fy??0),p.tm||1,ms(p.prot),p.bub||0,p.done||0,p.av,p.must||0]),
         i:g.items.map(i=>[i.id,i.k,i.x,i.y]),tr:g.traps.map(b=>[b.id,b.x,b.y,b.by,Math.round(b.t1)]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
-      if(g.end){const e=g.end;s.end={o:e.outcome,md:e.mode,cl:e.cleared,st:e.stars,df:e.df,sv:e.survivor,gd:e.golden,ta:e.tally,
+      if(g.end){const e=g.end;s.end={o:e.outcome,md:e.mode,kd:e.kind,wn:e.won,cl:e.cleared,st:e.stars,df:e.df,sv:e.survivor,gd:e.golden,ta:e.tally,
         r:e.players.map(p=>[p.id,p.rank,p.score,p.safe,p.golds,p.burns,p.firstOk,p.firstN,p.right,p.fixed,p.name,p.col,p.bot?1:0,p.av])};}
       return s;
     };
@@ -358,7 +358,7 @@
     return {...s,r,L:s.L||null,
       t:(s.t||[]).map(a=>({id:a[0],c:a[1],r:a[2],cap:a[3],gold:a[4],on:a[5],off:a[6],run:a[7]||null,who:a[8]||[],t1:r?.t1||0})),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],score:a[8],out:a[9],tile:a[10],item:a[11],boost:a[12],stun:a[13],pn:a[14],
-        kb:Array.isArray(a[15])?a[15]:null,q:a[16],rs:a[17],rk:a[18],cd:a[19],cwait:a[20],away:!!a[21],bot:!!a[22],dev:a[23],mseq:a[24],safe:a[25],burns:a[26],shv:a[27],fx:a[28],fy:a[29],tm:a[30]||1,prot:a[31]||0,bub:a[32]||0,done:a[33]||0,av:a[34]||0})),
+        kb:Array.isArray(a[15])?a[15]:null,q:a[16],rs:a[17],rk:a[18],cd:a[19],cwait:a[20],away:!!a[21],bot:!!a[22],dev:a[23],mseq:a[24],safe:a[25],burns:a[26],shv:a[27],fx:a[28],fy:a[29],tm:a[30]||1,prot:a[31]||0,bub:a[32]||0,done:a[33]||0,av:a[34]||0,must:a[35]||0})),
       i:(s.i||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),tr:(s.tr||[]).map(a=>({id:a[0],x:a[1],y:a[2],by:a[3],t1:a[4]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
       end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],safe:a[3],golds:a[4],burns:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],name:a[10],col:a[11],bot:!!a[12],av:a[13]||0}))}:null};

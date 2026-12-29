@@ -8,10 +8,13 @@ const {N}=V;
 const qs=Array.from({length:8},(_,i)=>({no:i+1,text:`Q${i+1}`,type:'mc',options:['a','b','c','d'],answer:[1+(i%4)]}));
 const P=(g,id)=>g.players.get(id);
 function run(g,ms,step=50){for(let t=0;t<ms&&g.ph!=='end';t+=step)g.tick(step);}
+// the door after a wave: opened by the teacher
+const door=g=>{if(g.L?.gate){g.reveal();run(g,V.READY+60);}};
 const PLANS=[['easy',[2,5,6]],['medium',[4,3,8]],['hard',[7,9,10]],['medium',[11,12,13]]];
 function at(lv,n=4,seed=7,bots=false,list=qs){const g=G.createGame({rng:G.rng(seed),check:Q.check,now:()=>0});g.setQuestions(list);g.mode='level';
   const [df,plan]=PLANS.find(([,a])=>a.includes(lv)),k=plan.indexOf(lv);g.diff=df;g.plan=plan;   // (a fixed three instead of the draw)
-  for(let i=0;i<n;i++)g.join('s'+i,'S'+i,{bot:bots});g.start();for(let i=0;i<k;i++){g.skip();run(g,900);}assert.equal(g.L.k,k+1);return g;}
+  for(let i=0;i<n;i++)g.join('s'+i,'S'+i,{bot:bots});g.start();for(let i=0;i<k;i++){g.skip();run(g,900);door0(g);}assert.equal(g.L.k,k+1);return g;}
+const door0=g=>{if(g.L?.gate)g.reveal();};   // (before a level: its own countdown follows)
 const live=(...a)=>{const g=at(...a);run(g,V.INTRO+20);assert.equal(g.L.st,'go');return g;};
 let seq=0;
 const mv=(g,id,h,o={})=>{const p=P(g,id);return g.input({k:'mv',id,s:++seq,x:p.x,y:p.y,dx:0,dy:0,t:g.ct,pn:p.pn,L:g.L.id,w:g.L.w,h,a:0,...o});};
@@ -34,9 +37,9 @@ test('stepping out the blue tiles: each counts once; the last one brings the nex
   mv(g,'s0',[all[0]]);mv(g,'s1',[all[0]]);assert.equal(P(g,'s0').score,1);assert.equal(P(g,'s1').score,0,'only the first');
   mv(g,'s0',[all[1]],{w:9});assert.ok(!V.has(g.L.got,all[1]),'a message from another wave is ignored');
   mv(g,'s0',[-1,999,'x',1.5]);
-  for(let w=0;w<g.L.nw;w++){assert.equal(g.L.w,w);const b=blues(g);for(let k=0;k<b.length;k+=40)mv(g,'s0',b.slice(k,k+40));}
+  for(let w=0;w<g.L.nw;w++){assert.equal(g.L.w,w);const b=blues(g);for(let k=0;k<b.length;k+=40)mv(g,'s0',b.slice(k,k+40));door(g);}
   assert.equal(g.L.st,'win');assert.deepEqual(g.won,[1]);
-  run(g,V.AFTER+60);assert.equal(g.L.lv,5);assert.equal(g.L.k,2);assert.equal(g.L.st,'intro');
+  run(g,V.AFTER+60);assert.equal(g.L.lv,5);assert.equal(g.L.k,2);assert.equal(g.L.st,'intro');assert.ok(g.L.gate,'a question before the next level');
 });
 
 test('burned: one heart, once; a right answer brings you back protected; a repeated message costs nothing more', () => {
@@ -72,7 +75,7 @@ test('level 4: off the way is deadly though it looks dark; enough of the class a
   const off=[...Array(N).keys()].find(i=>!blue[i]&&V.col(i)>0&&V.col(i)<15);
   assert.ok(V.danger(L,g.ct,V.cx(off),V.cy(off),1));assert.ok(!V.danger(L,g.ct,V.cx(path[3]),V.cy(path[3]),1));
   for(const id of ['s0','s1','s2']){mv(g,id,[],{x:V.cx(goal),y:V.cy(goal)});g.tick(50);}
-  assert.equal(L.w,1);assert.equal(P(g,'s0').score,3);
+  assert.equal(L.w,1);assert.equal(P(g,'s0').score,3);assert.ok(L.gate);
 });
 
 test('level 5: only your own colour; a colour whose players all left is taken over', () => {
@@ -86,7 +89,7 @@ test('level 5: only your own colour; a colour whose players all left is taken ov
 test('level 6: when the call ends, everything burns except the called colour', () => {
   const g=live(6,4),L=g.L,o=V.isle(L,L.t0+600),{z,call}=V.isles(L,o.k),h=V.heat(L,o.hot+50);
   for(let i=0;i<N;i++)assert.equal(h[i]===2,z[i]!==call);
-  run(g,60000);assert.ok(L.st==='win'||g.ph==='end');
+  for(let k=0;k<4;k++){run(g,20000);door(g);}run(g,30000);assert.ok(L.st==='win'||g.ph==='end');
 });
 
 test('level 8: no time limit; revealed when all stand still, or by the teacher; mostly wrong costs hearts', () => {
@@ -104,13 +107,13 @@ test('level 9: the snake moves one tile at a time and phones know its way at lea
 
 test('level 10: each tile hurts the giant; beating it ends the game', () => {
   const g=live(10,1);const hp=g.L.b[0];mv(g,'s0',[blues(g)[0]]);assert.equal(g.L.b[0],hp-1);
-  let guard=0;while(g.L.st==='go'&&guard++<60){mv(g,'s0',blues(g).slice(0,40));}
+  let guard=0;while(g.L.st==='go'&&guard++<60){door(g);mv(g,'s0',blues(g).slice(0,40));}
   assert.equal(g.L.st,'win');run(g,V.AFTER+100);assert.equal(g.ph,'end');assert.equal(g.end.outcome,'clear');assert.equal(g.end.cleared,1,'the skipped ones do not count');assert.deepEqual(g.end.won,[3]);assert.equal(g.end.df,'hard');
   assert.match(G.resultTable(g.end),/踩灭格子/);
 });
 
 test('every game draws three levels of the difficulty, the ones shown least first; hard always ends with the giant; more hearts on easy', () => {
-  for(const [d,D] of Object.entries(V.DIFFS)){for(const l of D.lvs)assert.ok(V.LEVELS[l].name);
+  for(const [d,D] of Object.entries(V.DIFFS).filter(([,D])=>D.lvs.length)){for(const l of D.lvs)assert.ok(V.LEVELS[l].name);
     const g=G.createGame({rng:G.rng(3),check:Q.check,now:()=>0});g.setQuestions(qs);g.mode='level';g.diff=d;g.join('a','A');const met=new Set();
     for(let k=0;k<4;k++){g.start();run(g,3200);assert.equal(new Set(g.lvs).size,3);if(D.last)assert.equal(g.lvs[2],D.last);g.lvs.forEach(l=>met.add(l));
       if(!k)assert.ok(g.lvs.some(l=>l>10),'a new level in the first game');g.stop();g.toLobby();}
@@ -164,7 +167,7 @@ test('level 13: enough people on the switches at the same time open the next set
 });
 
 test('stars: through, hardly burned, quick; near-miss text; the class total goes to the phones', () => {
-  const g=live(2,2);for(let w=0;w<g.L.nw;w++){const b=blues(g);for(let k=0;k<b.length;k+=40)mv(g,'s0',b.slice(k,k+40));}
+  const g=live(2,2);for(let w=0;w<g.L.nw;w++){const b=blues(g);for(let k=0;k<b.length;k+=40)mv(g,'s0',b.slice(k,k+40));door(g);}
   assert.deepEqual(g.L.star,[1,1,1]);assert.deepEqual(g.stars,[3,0,0]);g.stop();assert.deepEqual(G.unpack(JSON.parse(JSON.stringify(g.snapshot()))).end.st,[3,0,0]);
   const h=live(2,2);bn(h,'s0');h.L.w=h.L.nw-1;const all=blues(h);for(const i of all.slice(3))h.L.got=V.put(h.L.got,i);assert.equal(V.miss(h.L,h.ct),'差一点点！最后一波只剩 3 格');
   mv(h,'s1',all);assert.equal(h.L.star[1],0,'someone was burned');
@@ -175,4 +178,65 @@ test('animals: chosen on the phone, wrong numbers ignored, sent to everyone; eve
   assert.equal(G.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(p=>p.id==='s0').av,7);
   const fs=require('fs'),dir=require('path').join(__dirname,'..','dist','lava','img');
   for(const f of [...Array(G.C.ANIMALS).keys()].map(i=>`animal-${i}.webp`).concat('bg.webp','cover.webp','logo.png','logo-mark.png'))assert.ok(fs.existsSync(dir+'/'+f),f);
+});
+
+
+/* ── The mini-games with four difficulties, and the door ── */
+const KS=Object.keys(V.KINDS).map(Number);
+function kind(lv,tier=0,n=4,bots=false,seed=7){const g=G.createGame({rng:G.rng(seed),check:Q.check,now:()=>0});g.setQuestions(qs);g.mode='level';g.kind=lv;g.tier=tier;
+  for(let i=0;i<n;i++)g.join('s'+i,'S'+i,{bot:bots});g.start();return g;}
+const clear=g=>{g.L.st='go';for(let i=0;i<200&&g.L.st==='go';i++){if(g.L.gate){door(g);continue;}const b=blues(g);if(!b.length)break;mv(g,'s0',b.slice(0,40));}};
+
+test('the door: everything stops; four in five right answers open it; the clock and the hazards go on from where they were', () => {
+  const g=kind(9,1,5);run(g,V.INTRO+4000);const L=g.L;assert.equal(L.st,'go');const left=L.tE-g.ct,snake=Math.floor((g.ct-L.sn[0].t0)/L.sn[0].ms);
+  for(const p of g.players.values())p.prot=1e9;for(const b of [blues(g)])for(let k=0;k<b.length;k+=40)mv(g,'s0',b.slice(k,k+40));
+  assert.ok(L.gate);assert.equal(L.w,1);assert.deepEqual(L.gd,[0,4]);assert.ok([...g.players.values()].every(p=>p.must));
+  assert.ok(V.heat(L,g.ct).every(v=>!v),'nothing burns');P(g,'s0').prot=0;assert.ok(!bn(g,'s0'),'a late burn does not count');
+  run(g,60000);assert.ok(L.gate,'no time limit');assert.ok(!V.isTarget(L,blues(g)[0],1,g.ct));
+  const p=P(g,'s0'),hp=L.hp;g.input({k:'ans',id:'s0',q:p.q,v:[9]});assert.ok(p.must);run(g,G.C.WRONG+60);assert.ok(right(g,'s0'));assert.ok(!p.must);assert.equal(L.hp,hp);
+  assert.ok(right(g,'s0'),'another one');assert.equal(L.hp,Math.min(L.cap,hp+1),'wins a heart');
+  for(const id of ['s1','s2'])right(g,id);run(g,100);assert.equal(L.op,0);right(g,'s3');run(g,100);assert.ok(L.op>g.ct,'3, 2, 1');run(g,V.READY+50);assert.equal(L.gate,0);
+  assert.ok(Math.abs(L.tE-g.ct-left)<200);assert.ok(Math.abs(Math.floor((g.ct-L.sn[0].t0)/L.sn[0].ms)-snake)<=1);
+  assert.ok(P(g,'s4').must,'the last one still answers');assert.ok(right(g,'s4'));assert.ok(!P(g,'s4').must);assert.ok(P(g,'s4').prot>g.ct);
+});
+
+test('the door: a burned player answers once for both; people who left are not waited for; the phones are told', () => {
+  const g=kind(9,0,4);run(g,V.INTRO+100);bn(g,'s0');assert.equal(P(g,'s0').out,1);const b=blues(g);for(let k=0;k<b.length;k+=40)mv(g,'s1',b.slice(k,k+40));
+  assert.ok(right(g,'s0'));assert.equal(P(g,'s0').out,0);assert.ok(!P(g,'s0').must);
+  const s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.ok(s.L.gate);assert.equal(s.p.find(p=>p.id==='s1').must,1);assert.equal(s.p.find(p=>p.id==='s0').must,0);assert.equal(s.kd,9);
+  for(const id of ['s1','s2','s3'])g.input({k:'bye',id});run(g,V.READY+200);assert.equal(g.L.gate,0);
+});
+
+test('a mini-game goes up Easy, Medium, Hard, Inferno; passing Inferno clears it; three failures in a row end it', () => {
+  const g=kind(9,0,2);for(let k=1;k<=4;k++){assert.equal(g.L.k,k);assert.equal(g.L.df,V.TIERS[k-1]);door0(g);run(g,V.INTRO+100);clear(g);assert.equal(g.L.st,'win');run(g,V.AFTER+100);}
+  assert.equal(g.end.outcome,'clear');assert.deepEqual(g.end.won,[1,2,3,4]);assert.equal(g.end.stars.length,4);
+  const h=kind(7,2,2);assert.equal(h.L.k,3);for(let i=0;i<3;i++){run(h,V.INTRO+100);h.L.hp=1;bn(h,'s0');assert.equal(h.L.st,'fail');run(h,V.AFTER+100);}
+  assert.equal(h.end.outcome,'over');assert.deepEqual(h.end.won,[]);assert.equal(h.end.kind,7);
+});
+
+test('every mini-game on every difficulty: rules to show, somewhere to stand, and robots play it without an error', () => {
+  for(const lv of KS)for(let q=0;q<4;q++){assert.ok(V.KINDS[lv][q]);const g=kind(lv,q,6,true,lv+q);assert.match(V.cardHtml(g.L),/<li/);run(g,45000);
+    assert.ok(JSON.stringify(g.snapshot()).length<5000);assert.ok(V.musicOf({...g.L||{lv,tr:q,kd:1,st:'go'}},false)!==undefined);}
+});
+
+test('Inferno floors: red tiles or locked switches never cut anything off; stones crumble with a warning first', () => {
+  for(let seed=1;seed<=25;seed++)for(const lv of [12,13]){const L={seed,lv,w:2,n:20,ez:0,tr:3,m:12},{red,sw,blue}=V.layout(L),shut=i=>red[i]||sw.includes(i)&&lv===13||lv===12&&V.eyeCell(i);
+    const open=[...Array(N).keys()].filter(i=>!shut(i)),seen=new Set([open[0]]),q=[open[0]];while(q.length)for(const j of V.near(q.pop()))if(!shut(j)&&!seen.has(j)){seen.add(j);q.push(j);}
+    assert.equal(seen.size,open.length,`${lv}/${seed}`);if(lv===13)assert.ok(sw.length>=10);else assert.ok(red.some(Boolean)&&!blue.some((b,i)=>b&&red[i]));}
+  const L={id:1,seed:4,lv:11,w:0,n:9,ez:0,tr:3,df:'inferno',wt:0,t0:0,st:'go',xs:[]};let n=0;for(let i=16;i<128;i++)for(let t=0;t<14000;t+=50)if(V.crumble(L,i,t+50)===2&&V.crumble(L,i,t)!==2){n++;assert.equal(V.crumble(L,i,t),1);assert.equal(V.crumble(L,i,t-800),1);}
+  assert.ok(n);
+});
+
+test('numbered switches open in order; moving ones change places on time', () => {
+  const g=kind(13,3,5);run(g,V.INTRO+2000);const L=g.L,{sw}=V.layout(L);assert.equal(L.m,3);assert.equal(L.nx,1);assert.equal(V.heat(L,g.ct)[sw[1]],2,'locked: hot');
+  for(const p of g.players.values())p.prot=1e9;mv(g,'s0',[],{x:V.cx(sw[0]),y:V.cy(sw[0])});run(g,100);assert.equal(L.nx,2);assert.equal(V.heat(L,g.ct)[sw[1]],0);
+  const h=kind(13,2,5);run(h,V.INTRO+1000);const M=h.L,a=V.swAt(M,M.wt+100),b=V.swAt(M,M.wt+9100);assert.ok(!a.some(i=>b.includes(i)));assert.equal(V.soon(M,M.wt+7000).text,'开关要换位置');
+});
+
+test('sounds: every name the game asks for exists; the listening page and the page list know them', () => {
+  const fs=require('fs'),dir=require('path').join(__dirname,'..'),read=f=>fs.readFileSync(dir+'/'+f,'utf8'),audio=read('dist/lava/audio.js'),has=n=>new RegExp('\\b'+n+'\\(\\)\\{').test(audio);
+  const heard=new Set(),cue=V.cues(),L={id:1,w:0,lv:12,seed:5,st:'go',t0:0,wt:0,tE:70000,tr:2,df:'hard',n:4};for(let t=0;t<70000;t+=50)cue(L,t,k=>heard.add(k));
+  for(const k of ['wake','eyeopen','eyeshut','fake','hurry','hurry3'])assert.ok(heard.has(k),k);
+  for(const k of [...heard,'gate','charge','open','tier1','tier2','tier3','tier4','warn','jump','unlock','laseron','turn','crumble',...KS.map(lv=>V.burnSound({lv,seed:1,n:1,w:0,tr:0},100,60))])assert.ok(has(k),k);
+  for(const lv of KS)assert.ok(audio.includes(`g${lv}:{bpm`));assert.ok(read('.github/workflows/pages.yml').includes('dist/lava/sound.html'));
 });
