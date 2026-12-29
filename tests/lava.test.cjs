@@ -145,3 +145,22 @@ test('pages: version stamp, touch-guard first, every script exists, QR code', ()
   assert.ok(fs.existsSync(path.join(__dirname,'../dist/assets/lumi-lava-qr.png')));
   const yml=fs.readFileSync(path.join(__dirname,'../.github/workflows/pages.yml'),'utf8');assert.match(yml,/dist\/lava\/index\.html/);assert.match(yml,/dist\/lava\/host\.html/);
 });
+
+test('awards: three at most, each once, to different people first, never a robot while somebody real played, not always the same ones', () => {
+  const pl=(id,o={})=>({id,bot:false,safe:0,burns:0,right:0,firstOk:0,fixed:0,golds:0,used:0,close:0,...o});
+  const e={mode:'score',players:[pl('a',{safe:9,burns:1,right:6,firstOk:5}),pl('b',{safe:4,burns:7,right:4,fixed:3}),pl('c',{safe:5,golds:2,used:4,close:120}),pl('r',{bot:true,safe:99,right:99,golds:99})]};
+  const seen=new Set();
+  for(let i=0;i<60;i++){const l=G.awards(e,G.rng(i+1));assert.equal(l.length,3);assert.equal(new Set(l.map(a=>a[0])).size,3);assert.equal(new Set(l.map(a=>a[1])).size,3);assert.ok(l.every(a=>a[1]!=='r'));
+    for(const a of l){seen.add(a[0]);const w=G.awardOf(a,false);assert.ok(w.name&&w.ico&&w.say&&!/undefined|NaN/.test(w.say),a[0]);}}
+  assert.ok(seen.size>=8,[...seen].join());
+  assert.deepEqual(G.awards({mode:'level',players:[pl('x')]}),[],'nothing done, no award');
+  assert.ok(G.awards({mode:'level',players:e.players},G.rng(3)).every(a=>!['golds','used','close'].includes(a[0])));
+});
+test('results: the phones wait until the big screen has shown them, and get what to practise', () => {
+  const g=G.createGame();g.setQuestions([{text:'q',type:'mc',options:['1','2'],answer:[1]}]);g.mode='score';g.join('a','Ann');g.start();g.players.get('a').st.first=new Map([[0,false]]);g.finish('time');
+  let s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.end.rv,0);assert.deepEqual(s.end.r[0].still,[0]);
+  g.end.shown=true;s=G.unpack(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(s.end.rv,1);
+  const read=f=>require('fs').readFileSync(require('path').join(__dirname,'..','dist','lava',f),'utf8');
+  assert.ok(read('host.html').indexOf('results.js')<read('host.html').indexOf('host.js'));
+  for(const n of ['sink','drum','hop','erupt','flip'])assert.ok(read('audio.js').includes(`    ${n}(){`)&&read('sound.html').includes(`${n}:[`),n);
+});

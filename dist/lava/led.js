@@ -7,7 +7,7 @@
   const FW=COLS*T,FH=ROWS*T;
   /* Codex's second set of pictures (twice the game's size). im() draws one round its middle; false while it has not loaded
      (or never does), and then the program's own drawing stands in. */
-  const ART={};for(const k of ['eye-shut','eye-half','eye-open','eye-iris','giant-head','giant-head-hurt','giant-head-down','giant-arm','giant-fist','snake-head-a','snake-head-b','snake-body','snake-tail','switch-off','switch-on','stone','stone-new','laser-base','item-banana','item-boots','item-glove']){ART[k]=new Image();ART[k].src=`./img/${k}.png`;}
+  const ART={};for(const k of ['eye-shut','eye-half','eye-open','eye-iris','giant-head','giant-head-hurt','giant-head-down','giant-arm','giant-fist','snake-head-a','snake-body','snake-tail','switch-off','switch-on','stone','stone-new','laser-base','item-banana','item-boots','item-glove']){ART[k]=new Image();ART[k].src=`./img/${k}.png`;}
   const has=k=>ART[k].complete&&ART[k].naturalWidth>0;
   function im(ctx,k,x,y,z=1){if(!has(k))return false;const a=ART[k],w=a.naturalWidth/2*z,h=a.naturalHeight/2*z;ctx.drawImage(a,x-w/2,y-h/2,w,h);return true;}
   // a small dot font for numbers written with tiles
@@ -155,10 +155,10 @@
   /* The lava snake: plates of hot rock that slide from tile to tile, a head with eyes. */
   function snake(ctx,Sn,t,now){
     const f=(t-Sn.t0)/Sn.ms;if(f<0)return;const at=u=>{const a=G.clamp(Math.floor(u),0,Sn.c.length-1),b=Math.min(a+1,Sn.c.length-1),e=G.clamp(u-a,0,1);return [V.cx(Sn.c[a])+(V.cx(Sn.c[b])-V.cx(Sn.c[a]))*e,V.cy(Sn.c[a])+(V.cy(Sn.c[b])-V.cy(Sn.c[a]))*e];};
-    const pics=['snake-head-a','snake-head-b','snake-body','snake-tail'].every(has);
+    const pics=['snake-head-a','snake-body','snake-tail'].every(has);
     for(let j=V.SNAKE-1;j>=0;j-=0.5){const u=f-0.5-j;if(u<0)continue;const [x,y]=at(u),r=j===0?30:27-j*1.9;
       if(pics){const [bx,by]=at(u+0.6);ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(by-y,bx-x)||0);
-        im(ctx,j===0?(Math.sin(now/130)>0?'snake-head-b':'snake-head-a'):j===V.SNAKE-1?'snake-tail':'snake-body',0,0,j===0?1.1:r/27*(j===V.SNAKE-1?1.3:1.1));ctx.restore();continue;}
+        im(ctx,j===0?'snake-head-a':j===V.SNAKE-1?'snake-tail':'snake-body',0,0,j===0?1.1:r/27*(j===V.SNAKE-1?1.3:1.1));ctx.restore();continue;}
       const g=ctx.createRadialGradient(x-r*0.3,y-r*0.4,2,x,y,r);g.addColorStop(0,'#ffe08a');g.addColorStop(0.35,'#ff7a1a');g.addColorStop(1,'#7a1208');
       ctx.fillStyle=g;ctx.strokeStyle='#2a0806';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.stroke();
       if(j===0){const [bx,by]=at(u+0.6),a=Math.atan2(by-y,bx-x)||0;ctx.save();ctx.translate(x,y);ctx.rotate(a);

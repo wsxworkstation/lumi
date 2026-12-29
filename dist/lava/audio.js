@@ -124,6 +124,12 @@
     tick(){tone(1175,0.07,{type:'triangle',v:0.06});},
     tock(){tone(1568,0.08,{type:'triangle',v:0.09});},
     win(){[[60,0],[64,0.12],[67,0.24],[72,0.36],[71,0.56],[72,0.68],[76,0.86]].forEach(([n,at])=>tone(midi(n+12),0.4,{type:'square',v:0.05,at,lp:3000,send:0.35}));},
+    // the results: a stone sinks; the drums before the last one; everybody hops; the volcano; an award turns over
+    sink(){tone(210,0.5,{type:'triangle',v:0.16,f2:70});noise(0.5,{f:900,f2:250,q:0.8,v:0.2,at:0.08});[520,640,780].forEach((f,i)=>tone(f,0.08,{v:0.06,at:0.3+i*0.09,f2:f*1.4}));},
+    drum(){for(let i=0;i<34;i++){const k=i/34;noise(0.06,{f:240+k*200,q:0.9,type:'lowpass',v:0.1+k*0.32,at:i*0.052});}tone(62,2,{v:0.1,f2:92,a:1.4});tone(80,0.7,{v:0.55,f2:36,at:1.85});},
+    hop(){tone(260,0.22,{type:'triangle',v:0.16,f2:620});tone(150,0.16,{v:0.3,f2:80,at:0.42});noise(0.07,{f:800,q:1,v:0.12,at:0.42});},
+    erupt(){noise(2.6,{f:140,f2:700,type:'lowpass',v:0.55});tone(50,2.2,{v:0.5,f2:30});noise(0.5,{f:1600,f2:300,q:0.7,v:0.2});for(let i=0;i<7;i++)noise(0.12,{f:2200+i*500,q:2,v:0.07,at:0.35+i*0.2});},
+    flip(){noise(0.14,{f:700,f2:1700,q:1,v:0.16});tone(130,0.2,{v:0.4,f2:70,at:0.2});[76,81,85,88].forEach((n,i)=>tone(midi(n),0.4,{type:'triangle',v:0.1,at:0.26+i*0.06,send:0.45}));},
     end(){[[69,0],[67,0.3],[64,0.6],[62,0.9],[64,1.3]].forEach(([n,at])=>tone(midi(n),0.6,{type:'triangle',v:0.1,at,send:0.35}));}
   };
   // measured against the music: the short cues need this much more to be heard over it

@@ -155,7 +155,7 @@
     if(ph==='count'){myPn=-1;myTile=0;closeAsk();}
     if(ph==='play'&&was==='count')G.sfx.go();
     if(ph==='play'&&was!=='pause'&&levels()){myPn=-1;myTile=0;closeAsk();}
-    if(ph==='end'){closeAsk();if(S.end&&S.end.md==='level'){G.sfx[S.end.o==='clear'||S.end.wn?.length?'win':S.end.o==='over'?'over':'end']();}else if(S.end&&S.end.o!=='stop'){const r=S.end.r.find(x=>x.id===myId());G.sfx[r&&r.rank===1?'win':'end']();}}
+    if(ph==='end')closeAsk();
     if(ph==='lobby')closeAsk();
   }
 
@@ -462,23 +462,22 @@
         <div><i>🔥</i><b>被烫到</b><span>答对一题就回来</span></div><div><i>🥊</i><b>撞人、道具</b><span>答题也能拿道具</span></div>`}</div>
       <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col+':'+S.md+S.kd)){$('#avL').onclick=()=>changeAv(-1);$('#avR').onclick=()=>changeAv(1);}
   }
+  /* The big screen tells it first; then three things: how it went, what I was best at, what to practise. */
+  let endAt=0,endGame='';
   function ending(){
-    const e=S.end;if(!e)return;const m=e.r.find(p=>p.id===myId()),col=C.COLORS[mine?.col]||'#ffb02e';
-    const tile=(n,label,sub='')=>`<div class="st"><b>${n}</b><small>${label}</small>${sub?`<em>${sub}</em>`:''}</div>`;
-    const podium=e.r.slice(0,3).map(p=>`<div class="pd" style="--c:${C.COLORS[p.col]||'#fff'}"><em>${p.rank}</em><i class="face" style="${face(p.av)}"></i><b>${esc(p.name)}</b><span>${p.score}</span></div>`).join('');
-    if(e.md==='level'){const kd=e.kd,top=kd&&e.wn?.length?Math.max(...e.wn):0,all=kd?e.o==='clear':e.cl>=3,name=kd?LV.LEVELS[kd].name:LV.DIFFS[e.df]?.name||'';
-      screen(`<div class="res res-phone" style="--c:${col}">
-        <div class="res-ribbon"><b>${kd?all?`${name} 全部通关！`:top?`${name} 过到 ${LV.DIFFS[LV.TIERS[top-1]].name}`:`${name} 差一点！`:all?`${name} 通关！`:`${name} 闯过 ${e.cl} 关`}</b><span>${all?'ALL CLEAR':'GAME OVER'}</span></div>
-        <p class="end-stars">${(e.st||[]).map((n,i)=>kd?`<span class="${e.wn?.includes(i+1)?'':'dim'}"><small class="tg t-${LV.TIERS[i]}">${LV.DIFFS[LV.TIERS[i]].name}</small>${stars(n)}</span>`:stars(n)).join('')}</p>
-        ${m?`<span class="me-pic" style="${face(m.av)}"></span><p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(m.safe,'踩灭格子')}${tile(m.burns,'被烫')}${tile(m.right,'一共答对')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
-        <div class="res-top"><h3>出力最多</h3>${podium}</div>
-        <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:lv:'+e.cl+(m?m.score:''));return;}
-    screen(`<div class="res res-phone" style="--c:${col}">
-      <div class="res-ribbon"><b>${m?`第 ${m.rank} 名`:'结束'}</b><span>${m&&m.rank===1?'LAVA KING':'GAME OVER'}</span></div>
-      ${m?`<span class="me-pic" style="${face(m.av)}"></span><p class="res-me">${esc(me?.name||'')}</p><p class="res-gems">${m.score} <small>分</small></p>
-        <div class="res-stats">${tile(m.safe,'站对')}${tile(m.burns,'被烫')}${tile(m.golds,'黄金格子')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
-      <div class="res-top"><h3>前三名</h3>${podium}</div>
-      <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+(m?m.rank+':'+m.score:'-'));
+    const e=S.end;if(!e)return;const m=e.r.find(p=>p.id===myId()),col=C.COLORS[mine?.col]||'#ffb02e',lvl=e.md==='level',g=e.r.map(p=>p.id+p.score).join();
+    if(g!==endGame){endGame=g;endAt=now();}
+    if(e.rv===0&&now()-endAt<40000){screen(`<div class="slab rp-wait"><span class="me-pic" style="${face(m?.av??av)}"></span><b>看大屏幕！</b><small>Look at the big screen<span class="dots"></span></small></div>`,'end:wait');return;}
+    const kd=e.kd,top=kd&&e.wn?.length?Math.max(...e.wn):0,all=kd?e.o==='clear':e.cl>=3,won=lvl?all||top||e.cl:m?.rank<=3;
+    const big=!lvl?m?`第 ${m.rank} 名`:'结束':all?'全部通关！':top?`过到 ${LV.DIFFS[LV.TIERS[top-1]].name}`:e.cl?`闯过 ${e.cl} 关`:'差一点！';
+    const mineAw=(e.aw||[]).filter(a=>a[1]===myId()).map(a=>G.awardOf(a,lvl));
+    const best=!m?null:mineAw[0]||(m.firstOk>=1?G.awardOf(['first','',m.firstOk],lvl):m.fixed?G.awardOf(['never','',m.fixed],lvl):m.safe?G.awardOf(['safe','',m.safe],lvl):null);
+    const todo=(m?.still||[]).filter(i=>qs[i]);
+    if(screen(`<div class="rp" style="--c:${col}">
+      <div class="slab rp-top ${won?'won':''}"><small>${lvl?esc(kd?LV.LEVELS[kd].name:LV.DIFFS[e.df]?.name||''):'地板是岩浆'}</small><b>${big}</b>${m?`<span class="me-pic" style="${face(m.av)}"></span><p>${esc(me?.name||'')}${lvl?'':` · ${m.score} 分`}</p>`:''}</div>
+      ${best?`<div class="slab rp-best"><i>${best.ico}</i><div><small>${mineAw.length?'你得奖了！':'你最厉害的'}</small><b>${mineAw.length?best.name:best.say}</b>${mineAw.length?`<span>${best.say}</span>`:''}</div></div>`:''}
+      ${m&&m.firstN?`<div class="slab rp-todo"><small>${todo.length?'再练这几题':'要再练的题'}</small>${todo.length?`<ul>${todo.map(i=>`<li>${esc(qs[i].text)}</li>`).join('')}</ul>`:'<b>没有，答过的都会了！</b>'}</div>`:''}
+      <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+g)){buzz(mineAw.length?[60,40,60,40,120]:60);G.sfx[won||mineAw.length?'win':'end']?.();}
   }
 
   /* ── Every frame while playing: my own walk (and telling the teacher's computer), standing on a tile, the picture ── */

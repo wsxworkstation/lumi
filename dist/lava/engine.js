@@ -87,7 +87,7 @@
 
     function ready(p,out){
       Object.assign(p,{score:0,out:out?2:0,tile:0,item:'',lastItem:'',boost:0,stun:0,shv:0,kbSafe:0,kb:null,pn:(p.pn||0)+1,dx:0,dy:0,fx:1,fy:0,mseq:0,
-        rs:0,rk:-1,cd:0,cwait:0,tm:1,prot:0,bub:0,must:0,done:0,safe:0,golds:0,burns:0,used:0,got:'',
+        rs:0,rk:-1,cd:0,cwait:0,tm:1,prot:0,bub:0,must:0,done:0,safe:0,golds:0,burns:0,used:0,close:0,got:'',
         queue:shuffle(g.qs.map((_,k)=>k)),st:{first:new Map(),fixed:new Set(),right:0,wrong:0},bt:{next:0,ans:0,goal:null,react:0,k:0.72+rnd()*0.28,use:0}});
       p.q=p.queue.length?p.queue.shift():-1;
     }
@@ -148,7 +148,7 @@
     /* Stepping onto a glowing tile (the phone says when, by its own clock): taken if the tile glowed then, the phone had
        the player on it and there is still room. Messages up to JUDGE ms after the lava came still count, if sent before. */
     function claim(p,T,t,x,y){
-      p.tile=T.id;T.who.push(p.id);p.x=x;p.y=y;p.dx=p.dy=0;const m=tileAt(T,t);p.ox=x-m.x;p.oy=y-m.y;fx('claim',x,y,p.id,T.id);
+      p.tile=T.id;T.who.push(p.id);p.x=x;p.y=y;p.dx=p.dy=0;p.onAt=t;const m=tileAt(T,t);p.ox=x-m.x;p.oy=y-m.y;fx('claim',x,y,p.id,T.id);
     }
     function stand(p,m){
       const r=g.round,T=g.tile(Number(m.tile));if(!r||!T||g.ph!=='play'||p.out||p.tile||stunned(p)||Number(m.pn)!==p.pn)return false;
@@ -156,7 +156,7 @@
       const t=clamp(Number(m.t)||g.ct,r.stop,Math.min(g.ct,r.t1));
       const x=Number(m.x),y=Number(m.y);if(!Number.isFinite(x)||!Number.isFinite(y))return false;
       if(!alive(T,t)||!onTile(T,t,x,y,12)||T.who.length>=T.cap)return false;
-      const at=tileAt(T,g.ct),m0=tileAt(T,t);claim(p,T,g.ct,x+at.x-m0.x,y+at.y-m0.y);return true;
+      const at=tileAt(T,g.ct),m0=tileAt(T,t);claim(p,T,g.ct,x+at.x-m0.x,y+at.y-m0.y);p.onAt=t;return true;
     }
     function release(p){if(!p.tile)return;const T=g.tile(p.tile);if(T)T.who=T.who.filter(x=>x!==p.id);p.tile=0;}
 
@@ -240,7 +240,7 @@
       const r=g.round;if(r.judged)return;r.judged=true;const k=r.last?C.PTS.LAST:1;
       for(const p of order()){
         if(!inPlay(p))continue;const T=p.tile&&g.tile(p.tile);
-        if(T&&alive(T,r.t1)){const n=(T.gold?C.PTS.GOLD:C.PTS.SAFE)*k;p.score+=n;p.safe++;if(T.gold)p.golds++;g.tally.safe++;fx('safe',p.x,p.y,p.id,n);}
+        if(T&&alive(T,r.t1)){const n=(T.gold?C.PTS.GOLD:C.PTS.SAFE)*k;p.score+=n;p.safe++;p.close=Math.min(p.close||1e9,Math.max(50,r.t1-p.onAt));if(T.gold)p.golds++;g.tally.safe++;fx('safe',p.x,p.y,p.id,n);}
         else{p.out=1;p.tile=0;p.dx=p.dy=0;p.cwait=0;p.burns++;g.tally.burn++;p.score=Math.max(0,p.score-C.PTS.BURN*k);fx('burn',p.x,p.y,p.id,C.PTS.BURN*k);}
       }
     }
@@ -258,14 +258,14 @@
     function finish(outcome){
       const pool=order().map(p=>{
         let firstOk=0;const still=[];for(const [i,ok] of p.st?.first||[]){if(ok)firstOk++;else if(!p.st.fixed.has(i))still.push(i);}
-        return {id:p.id,name:p.name,col:p.col,av:p.av,bot:p.bot,lv:p.lv,score:p.score||0,safe:p.safe||0,golds:p.golds||0,burns:p.burns||0,used:p.used||0,
+        return {id:p.id,name:p.name,col:p.col,av:p.av,bot:p.bot,lv:p.lv,score:p.score||0,safe:p.safe||0,golds:p.golds||0,burns:p.burns||0,used:p.used||0,close:p.close||0,
           firstOk,firstN:p.st?.first.size||0,right:p.st?.right||0,wrong:p.st?.wrong||0,fixed:p.st?.fixed.size||0,still};
       }).sort((a,b)=>b.score-a.score||b.safe-a.safe||a.name.localeCompare(b.name));
       pool.forEach((p,i)=>{p.rank=i&&p.score===pool[i-1].score?pool[i-1].rank:i+1;});
-      const real=pool.filter(p=>!p.bot),award=(k,list=real.length?real:pool)=>{const b=list.reduce((a,p)=>!a||p[k]>a[k]?p:a,null);return b&&b[k]>0?b.id:'';};
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
-      g.end={outcome,mode:g.mode,kind:levels()?g.kind:0,cleared:levels()?g.won.length:0,won:levels()?g.won.slice():[],stars:levels()?g.stars.slice():[],el:Math.round(g.el),lvs:levels()?g.lvs.slice():[],df:g.diff,players:pool,hard,survivor:award('safe'),golden:award('golds'),tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
+      g.end={outcome,mode:g.mode,kind:levels()?g.kind:0,cleared:levels()?g.won.length:0,won:levels()?g.won.slice():[],stars:levels()?g.stars.slice():[],el:Math.round(g.el),lvs:levels()?g.lvs.slice():[],df:g.diff,players:pool,hard,tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
+      g.end.awards=awards(g.end,rnd);
       for(const p of g.players.values()){p.dx=p.dy=0;p.tile=0;}
       g.round=null;g.L=null;g.tiles=[];g.ph='end';
     }
@@ -346,8 +346,8 @@
           p.kb||0,p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),ms(p.cwait),p.away?1:0,p.bot?1:0,p.dev||'',p.mseq||0,p.safe||0,p.burns||0,ms(p.shv),r2(p.fx??1),r2(p.fy??0),p.tm||1,ms(p.prot),p.bub||0,p.done||0,p.av,p.must||0]),
         i:g.items.map(i=>[i.id,i.k,i.x,i.y]),tr:g.traps.map(b=>[b.id,b.x,b.y,b.by,Math.round(b.t1)]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
-      if(g.end){const e=g.end;s.end={o:e.outcome,md:e.mode,kd:e.kind,wn:e.won,cl:e.cleared,st:e.stars,df:e.df,sv:e.survivor,gd:e.golden,ta:e.tally,
-        r:e.players.map(p=>[p.id,p.rank,p.score,p.safe,p.golds,p.burns,p.firstOk,p.firstN,p.right,p.fixed,p.name,p.col,p.bot?1:0,p.av])};}
+      if(g.end){const e=g.end;s.end={o:e.outcome,md:e.mode,kd:e.kind,wn:e.won,cl:e.cleared,st:e.stars,df:e.df,ta:e.tally,rv:e.shown?1:0,aw:e.awards,
+        r:e.players.map(p=>[p.id,p.rank,p.score,p.safe,p.golds,p.burns,p.firstOk,p.firstN,p.right,p.fixed,p.name,p.col,p.bot?1:0,p.av,p.still.slice(0,3)])};}
       return s;
     };
     return g;
@@ -361,12 +361,38 @@
         kb:Array.isArray(a[15])?a[15]:null,q:a[16],rs:a[17],rk:a[18],cd:a[19],cwait:a[20],away:!!a[21],bot:!!a[22],dev:a[23],mseq:a[24],safe:a[25],burns:a[26],shv:a[27],fx:a[28],fy:a[29],tm:a[30]||1,prot:a[31]||0,bub:a[32]||0,done:a[33]||0,av:a[34]||0,must:a[35]||0})),
       i:(s.i||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),tr:(s.tr||[]).map(a=>({id:a[0],x:a[1],y:a[2],by:a[3],t1:a[4]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
-      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],safe:a[3],golds:a[4],burns:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],name:a[10],col:a[11],bot:!!a[12],av:a[13]||0}))}:null};
+      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],safe:a[3],golds:a[4],burns:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],name:a[10],col:a[11],bot:!!a[12],av:a[13]||0,still:a[14]||[]}))}:null};
   }
   // where a knocked player is drawn while flying ([x0,y0,x1,y1,t0])
   function kbPos(kb,t){if(!kb||t>=kb[4]+C.KB.T)return null;const k=clamp((t-kb[4])/C.KB.T,0,1),e=1-(1-k)*(1-k);return {x:kb[0]+(kb[2]-kb[0])*e,y:kb[1]+(kb[3]-kb[1])*e,h:Math.sin(k*Math.PI)*26};}
   /* Snapshots: Supabase's free plan allows about 100 messages a second, and every phone that receives one counts. */
   function snapGaps(phones){const min=Math.max(150,Math.round((phones+1)*1000/50));return [min,Math.max(min,180,Math.round((phones+1)*1000/38))];}
+
+  /* The awards of one game: three drawn from everything somebody earned, so it is not the same people every time.
+     [key, player id, number]; the words are in AWARDS. Robots win only when nobody real played. */
+  const AWARDS={
+    safe:{ico:'👣',name:'踩格子王',say:n=>`踩灭 ${n} 格`,ico2:'🗿',name2:'稳如石头',say2:n=>`站对 ${n} 次`},
+    cool:{ico:'🧊',name:'最不怕烫',say:n=>n?`只被烫 ${n} 次`:'一次都没被烫'},
+    phoenix:{ico:'🔥',name:'浴火重生',say:n=>`被烫 ${n} 次，还是回来了`},
+    brain:{ico:'🧠',name:'答题王',say:n=>`答对 ${n} 题`},
+    first:{ico:'🎯',name:'一次就对',say:n=>`${n} 题第一次就答对`},
+    never:{ico:'💪',name:'永不放弃',say:n=>`答错后再答对 ${n} 题`},
+    golds:{ico:'👑',name:'黄金脚',say:n=>`站上黄金格子 ${n} 次`},
+    used:{ico:'🎒',name:'道具大师',say:n=>`用了 ${n} 个道具`},
+    close:{ico:'😱',name:'最惊险',say:n=>`岩浆来前 ${(n/1000).toFixed(1)} 秒才站上`}};
+  const awardOf=([k,,n],level)=>{const a=AWARDS[k];return {ico:!level&&a.ico2||a.ico,name:!level&&a.name2||a.name,say:(!level&&a.say2||a.say)(n)};};
+  function awards(e,rnd=Math.random){
+    const real=e.players.filter(p=>!p.bot),list=real.length?real:e.players,lvl=e.mode==='level',taken=new Set(),out=[];
+    const rules=[['safe',p=>p.safe,1],['phoenix',p=>p.burns,3],['brain',p=>p.right,3],['first',p=>p.firstOk,3],['never',p=>p.fixed,1],
+      ['cool',p=>p.safe>=3?100-p.burns:0,95],...(lvl?[]:[['golds',p=>p.golds,1],['used',p=>p.used,2],['close',p=>p.close&&p.close<1500?2000-p.close:0,1]])];
+    for(let i=rules.length;i>1;){const j=Math.floor(rnd()*i--);[rules[i],rules[j]]=[rules[j],rules[i]];}
+    for(const again of [false,true])for(const [k,v,min] of rules){   // somebody new first; the same person twice only to fill up
+      if(out.length>=3||out.some(a=>a[0]===k))continue;
+      const best=Math.max(0,...list.map(v));if(best<min)continue;
+      const who=list.filter(p=>v(p)===best&&(again||!taken.has(p.id)));if(!who.length)continue;
+      const p=who[Math.floor(rnd()*who.length)];taken.add(p.id);out.push([k,p.id,k==='cool'?p.burns:k==='close'?p.close:best]);}
+    return out;
+  }
 
   /* Results as a table (tab separated, pastes straight into Excel). Robots are left out. */
   function resultTable(end){
@@ -443,7 +469,7 @@
     document.addEventListener('touchstart',()=>{},{passive:true});
   }
 
-  const api={C,W,H,clamp,rng,pickRoom,lenMs,unit,confine,walk,pace,tileAt,alive,onTile,stage,edgeSpot,kbPos,botValue,createGame,unpack,snapGaps,resultTable,
+  const api={C,W,H,clamp,rng,pickRoom,lenMs,unit,confine,walk,pace,tileAt,alive,onTile,stage,edgeSpot,kbPos,botValue,createGame,unpack,snapGaps,resultTable,awards,awardOf,
     createNet,createLocalNet,freshen,latestVersion,pressFeedback,sfx};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.LavaGame=api;

@@ -39,6 +39,7 @@
     const A=window.LavaAudio,$=s=>document.querySelector(s),bad=new Set();A.setup({key:'lumi-lava-listen',music:0.4});
     const MUSIC={g9:'岩浆蛇',g12:'火山之眼',g11:'岩浆上升',g13:'一起按',g7:'雷射',g10:'岩浆巨人',g2:'小心红格',g5:'找自己的颜色',g6:'安全岛',g4:'记忆地板',g3:'岩浆波浪',g8:'答案地板'},TIER=['Easy','Medium','Hard','Inferno'];
     const GROUPS={
+      '结果画面':{sink:['石头沉下去'],drum:['最后两个人，打鼓'],hop:['全班跳上去'],erupt:['火山爆发'],flip:['翻开奖牌']},
       '开始和过关':{tier1:['Easy 开始'],tier2:['Medium 开始'],tier3:['Hard 开始'],tier4:['Inferno 开始','警报'],count:['3、2、1'],go:['开始'],wave:['下一波'],lvwin:['过关'],lvfail:['这关失败'],over:['三次没过，结束'],win:['全部通关'],end:['其他人结束'],lvintro:['混合三关：每关开始']},
       '答题开门':{gate:['门关上'],charge:['有人答对','越多人越高音'],open:['门打开'],wrong:['答错'],heart:['全班 +1 颗心'],revive:['有人回来（大屏幕）'],back:['我回来了（手机）']},
       '倒数和提醒':{hurry:['最后 10 秒','每秒一下'],hurry3:['最后 3 秒'],warn:['快要换位置／岩浆要涨']},
