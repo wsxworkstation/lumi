@@ -207,11 +207,12 @@
   let quiz=null,replay=false,hard=false,run=null,mode='title',paused=false,startStep=0,wallet=null,bestBefore=0,doorRects=[],shake=0,flash=0;
   let zoom=0;        // 0 running … 1 standing at a gate (the camera comes closer so the doors are big)
   let bdShow=C.BD0,lastX=0,lean=0,crushAnim=0;const honked=new Set();
+  const wrongAt=new Set();   // questions answered wrong in this run
   const parts=[];    // little pixel particles in world space
   function beginRun(){
     const questions=quiz.questions.slice(startStep);
     run=E.createRun({questions,hard,seed:E.hash((QUIZ||'demo')+':'+Date.now())});
-    mode='play';paused=false;zoom=0;parts.length=0;bdShow=C.BD0;honked.clear();lastX=0;shownHearts=-1;feverFx=waveFx=0;
+    wrongAt.clear();mode='play';paused=false;zoom=0;parts.length=0;bdShow=C.BD0;honked.clear();lastX=0;shownHearts=-1;feverFx=waveFx=0;
     document.body.classList.add('playing');
     ui.innerHTML='';showHud(true);
     S.setTempo(144);
@@ -318,6 +319,7 @@
     else toast('答对了 · Correct','good');
   }
   function onWrong(e){
+    wrongAt.add(absIdx(e.gate));
     S.play('wrong');S.play('crush');shake=420;flash=160;
     if(e.booth){const m=$('#cardMsg');if(m){m.textContent='答错了！滚石冲过来了 · Try again';m.className='msg no';}cardBusy=false;return;}
     markSlot();showGo(true);toast('答错了！滚石冲过来了 · The boulder is coming!','bad');
@@ -855,27 +857,29 @@
   async function onFinish(sum){
     mode='end';S.music('off');S.play('finish');showHud(false);showGo(false);hideBoard();
     document.body.classList.remove('playing');
-    ui.innerHTML=`<div class="screen end"><h2 class="shine">到终点了！</h2><p class="sub">FINISH · 正在存 Saving…</p></div>`;
+    // the race against my last run of the same length, while the coins are being saved
+    const key='last-'+(QUIZ||'demo'),was=local.get(key,null),old=was&&was.gates===sum.gates?was:null;local.set(key,{coins:sum.coins,gates:sum.gates,skin:wallet.skin});
+    loadRunner(wallet.skin);if(old)loadRunner(old.skin);clearInterval(pvTimer);
+    let isNew=hard&&sum.coins>bestBefore&&sum.coins>0;
+    ui.innerHTML=`<div class="screen end"><canvas id="race" aria-label="到终点了"></canvas><div id="endBoards"><p class="sub">正在存 Saving…</p></div></div>`;ui.scrollTop=0;
+    const raced=new Promise(done=>window.RunResults.race($('#race'),{coins:sum.coins,skin:wallet.skin,old,isNew:()=>isNew,runner:A.runner,play:n=>S.play(n),done}));
     let res=null,board=null;
     try{res=await api.finish(sum.coins,hard);}catch{res=null;}
-    if(res&&!res.local)wallet.coins=res.coins??wallet.coins;else if(res)wallet.coins=res.coins;
-    board=await api.board();
-    const isNew=hard&&res&&sum.coins>(res.before??bestBefore)&&sum.coins>0;
+    if(res)wallet.coins=res.coins??wallet.coins;
+    isNew=hard&&res&&sum.coins>(res.before??bestBefore)&&sum.coins>0;
     if(hard)bestBefore=Math.max(bestBefore,sum.coins);
+    board=await api.board();
     const canAgain=replay||(!DEMO?await api.canReplay():true);
-    const rows=board&&board.top?board.top.map((r,i)=>`<li class="${r.me?'me':''}"><span>${i+1}</span><b>${esc(r.name)}</b><em>${coinIcon()}${r.best}</em></li>`).join(''):'';
-    ui.innerHTML=`<div class="screen end">
-      <h2 class="shine">到终点了！</h2>
-      <div class="big-coins">${coinIcon()}<b>${sum.coins}</b></div>
-      ${isNew?'<p class="newrec">★ 新纪录 NEW BEST ★</p>':hard?`<p class="sub">挑战纪录 Best ${res?.best??bestBefore}</p>`:`<p class="sub">金币 +${sum.coins} 存进钱包 · 想上排行榜？玩挑战模式</p>`}
-      <div class="stats"><div><b>${sum.first}/${sum.gates}</b><small>第一次就答对<br>Right first time</small></div><div><b>${sum.maxCombo}</b><small>最多连对<br>Best streak</small></div><div><b>${sum.hits}</b><small>撞到<br>Bumps</small></div><div><b>${sum.nices}</b><small>NICE 闪过<br>Close dodges</small></div><div><b>${sum.crushes}</b><small>被滚石压<br>Squashed</small></div><div><b>${sum.used}</b><small>用了道具<br>Items used</small></div><div><b>${sum.fevers}</b><small>狂热模式<br>Fever</small></div><div><b class="heart-t">${'♥'.repeat(sum.hearts)||'0'}</b><small>剩下的心<br>Hearts left</small></div></div>
+    await raced;if(mode!=='end'||!$('#endBoards'))return;
+    const [ico,say]=window.RunResults.best(sum),todo=[...wrongAt].sort((a,b)=>a-b).slice(0,3).map(i=>quiz.questions[i]).filter(Boolean);
+    $('#endBoards').innerHTML=`<div class="sign lap"><div><small>金币 Coins</small><b>${coinIcon()}${sum.coins}</b></div><div><small>第一次就答对</small><b>${sum.first}<i>/${sum.gates}</i></b></div></div>
       <p class="hand ${replay||DEMO?'practice':''}">${DEMO?'这是示范，不会记录 · Demo only':replay?'挑战模式：功课不变 · Challenge run':'✓ 功课已经交给老师了 · Homework handed in'}</p>
-      ${rows?`<div class="board"><h3>${esc(quiz.title)} · 排行榜</h3><ol>${rows}</ol>${board.rank>board.top.length?`<p class="sub">你是第 ${board.rank} 名 · You are #${board.rank}</p>`:''}</div>`:''}
-      <p class="sub">${coinIcon()} 一共 ${wallet.coins} 个金币 · ${res?.local?'存在这部手机':'可以买角色'}</p>
-      ${canAgain?`<button class="pbtn big" id="again">${hard?'再挑战一次 Again':'挑战模式 Challenge'}</button><p class="sub">挑战模式：3 颗心用完就从头来，成绩上排行榜</p>`:''}
-      <button class="pbtn alt" id="toShop">换角色 · 商店 Skins</button>
-      ${DEMO?'':'<a class="pbtn ghost" href="../quiz.html#hw">回到我的练习 Back</a>'}
-    </div>`;
+      <div class="sign star"><i>${ico}</i><div><small>你最厉害的</small><b>${say}</b></div></div>
+      <div class="sign todo"><h3>${todo.length?'再练这几题 Practise again':'要再练的题'}</h3>${todo.length?`<ul>${todo.map(q=>`<li>${esc(q.text)}</li>`).join('')}</ul>`:'<b>没有，全部第一次就答对了！</b>'}</div>
+      ${board?.top?.length?`<div class="sign tower"><h3>排行榜 · ${esc(quiz.title)}</h3><ol>${board.top.map((r,i)=>`<li class="r${i+1} ${r.me?'me':''}"><span>${i+1}</span><b>${esc(r.name)}</b><em>${coinIcon()}${r.best}</em></li>`).join('')}</ol>${board.rank>board.top.length?`<p class="sub">你是第 ${board.rank} 名 · You are #${board.rank}</p>`:''}</div>`:''}
+      ${canAgain?`<button class="pbtn big" id="again">${hard?'再挑战一次 Again':'挑战模式 Challenge'}</button><p class="sub">${hard?'追过刚才的自己！':'3 颗心用完就从头来，成绩上排行榜'}</p>`:''}
+      <button class="pbtn alt" id="toShop">换角色 · 商店 Skins</button><p class="sub">${coinIcon()} 一共 ${wallet.coins} 个金币 · ${res?.local?'存在这部手机':res?'可以买角色':'这次没存到，请检查网络'}</p>
+      ${DEMO?'':'<a class="pbtn ghost" href="../quiz.html#hw">回到我的练习 Back</a>'}`;
     const again=$('#again');if(again)again.onclick=()=>{S.play('tap');replay=!DEMO;hard=true;startStep=0;if(DEMO)demoProgress.step=0;beginRun();};
     $('#toShop').onclick=()=>{S.play('tap');shop(title);};
   }

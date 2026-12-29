@@ -26,3 +26,9 @@ for(const [g,name] of Object.entries(GAMES))test(`${g}: prizes, scene and pages 
   const host=read(`${g}/host.js`),player=read(`${g}/player.js`);assert.ok(host.includes('K.open(')&&host.includes('K.prizes('));assert.ok(player.includes('K.hold(')&&player.includes('K.phone('));
   assert.match(read(`${g}/engine.js`),/rv:\w+(\.end)?\.shown\?1:0/);
 });
+test('run: the race against my last run says who won; the best thing is something that really happened',()=>{
+  require('../dist/run/results.js');const R=globalThis.RunResults;
+  assert.equal(R.verdict(50,null,false)[0],'到终点了！');assert.equal(R.verdict(60,{coins:50},false)[1],'+10');assert.equal(R.verdict(40,{coins:50},false)[1],'还差 10');assert.equal(R.verdict(60,{coins:50},true)[0],'新纪录！');
+  const s={gates:6,first:2,hits:4,crushes:1,maxCombo:3,fevers:0,nices:0,used:0};for(const r of [0,.5,.99])assert.match(R.best(s,()=>r)[1],/连对 3 题/);
+  const h=read('run/index.html');assert.ok(h.includes('../results-kit.js?v=__V__')&&h.includes('./results.js?v=__V__'));
+});
