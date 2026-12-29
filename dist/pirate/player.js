@@ -143,7 +143,7 @@
   function phase(was,ph){
     if(ph==='count'){reset();G.sfx.count();}
     if(ph==='play'&&was==='count')G.sfx.go();
-    if(ph==='end'){reset();if(S.end&&S.end.o!=='stop'){const r=S.end.r.find(x=>x.id===myId());G.sfx[r&&r.rank===1?'win':'end']();}}
+    if(ph==='end')reset();
     if(ph==='lobby')reset();
     if(ph==='end'||ph==='lobby')SC?.clear();
   }
@@ -504,17 +504,15 @@
   setInterval(()=>{if(S&&mine&&document.body.classList.contains('playing')&&S.ph==='play'){hud();draw();drawDef();drawRev();evBar();}},250);
 
   /* ── The end ── */
+  const K=window.ResultsKit;
   function endScreen(){
     const e=S.end;if(!e){screen(`${head()}<p class="sub dots">结算中</p>`,'endwait');return;}
-    const r=e.r.find(x=>x.id===myId());if(!r)return;
-    const n=e.r.length,top=r.rank<=3,pct=r.firstN?Math.round(r.firstOk/r.firstN*100):0;
-    screen(`<div class="end ${top?'win':''}">${A.chest(r.rank===1?'c':'g',true)}
-      <p class="end-rank">${e.o==='stop'?'游戏结束':r.rank===1?'你是海盗王！':`第 ${r.rank} 名`}<small>/ ${n}</small></p>
-      <p class="end-gold">${A.coin(30)}${fmt(r.score)}${r.safe?`<small>（保险箱 ${fmt(r.safe)}）</small>`:''}</p>
-      <div class="end-stats"><div><b>${r.firstOk}/${r.firstN}</b><small>第一次就答对</small></div><div><b>${r.right}</b><small>一共答对</small></div>
-        <div><b>${fmt(r.stole)}</b><small>偷到</small></div><div><b>${r.blocks}</b><small>挡住</small></div><div><b>${r.best}</b><small>最长连对</small></div><div><b>${pct}%</b><small>第一次答对率</small></div></div>
-      <p class="sub">等老师开下一局 Waiting for the next game</p></div>`,'end:'+r.rank+':'+r.score);
-    if(top&&e.o!=='stop')confetti(ui);
+    const r=e.r.find(x=>x.id===myId());if(!r)return;const key=e.r.map(p=>p.id+p.score).join(),face=n=>A.badge(r.name,C.COLORS[r.col],n);
+    if(K.hold(key,e.rv)){screen(K.waiting(face(96)),'end:wait');return;}
+    const top=r.rank<=3,m=K.mine(window.PirateResults.LIST,e.pz,r.id,r,[[r.blocks,'🛡️',`挡住 ${r.blocks} 次偷袭`],[r.stole,'🗡️',`偷到 ${fmt(r.stole)} 金币`]]);
+    if(screen(K.phone({name:'海盗金库',big:r.rank===1?'你是海盗王！':`第 ${r.rank} 名`,won:top,col:C.COLORS[r.col],face:face(104),sub:`${esc(r.name)} · ${A.coin(22)} ${fmt(r.score)}`,...m,
+      todo:r.firstN?r.still.filter(i=>qs[i]).map(i=>qs[i].text):null})+'<p class="sub">等老师开下一局 Waiting for the next game</p>','end:'+key)===false)return;
+    G.sfx[top||m.prize?'win':'end']();buzz(m.prize?[60,40,60,40,120]:60);if(top&&e.o!=='stop')confetti(ui);
   }
 
   /* ── Little effects ── */

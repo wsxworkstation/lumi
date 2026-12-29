@@ -239,12 +239,6 @@ body.phone.playing{overflow:hidden}
 .playing #ver{display:none}
 
 /* the end (phone) */
-.end{padding:10px 0}.end .chest-svg{width:130px;height:auto;animation:bob 2.4s infinite}
-.end-rank{margin:4px 0;font:900 36px var(--read)}.end-rank small{font:700 18px var(--num);opacity:.75;margin-left:4px}
-.end.win .end-rank{color:#ffe066;text-shadow:0 3px 0 #7a3d00}
-.end-gold{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 12px;font:700 40px var(--num);color:#ffe066}.end-gold small{font:600 14px var(--read);color:#fff}
-.end-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.end-stats div{padding:10px 4px;border-radius:14px;background:var(--paper);color:var(--ink)}.end-stats b{display:block;font:700 22px var(--num)}.end-stats small{font-size:12px;color:var(--muted)}
 
 /* ── Teacher's console: parchment cards on the sea ── */
 body.host{min-height:100vh}
@@ -357,63 +351,30 @@ body.golden .banner{background:linear-gradient(90deg,#e89a12,#ffd23a,#e89a12);co
 @keyframes bigword{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}15%{transform:translate(-50%,-50%) scale(1.1);opacity:1}75%{opacity:1}100%{transform:translate(-50%,-60%) scale(1);opacity:0}}
 .host .count-big{font-size:240px}
 
-/* the reveal */
-#reveal{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;padding:30px;background:radial-gradient(60% 50% at 50% 30%,rgba(255,220,120,.25),transparent),rgba(10,40,80,.85)}
-#reveal h2{margin:0 0 20px;font:900 54px var(--read);color:#ffe066;text-shadow:0 5px 0 #5c3415}#reveal h2 small{font:600 20px var(--num);color:#fff;letter-spacing:.2em}
-.rv-list{display:flex;flex-direction:column;gap:12px;width:min(760px,90vw)}
-.rv-card{display:flex;align-items:center;gap:18px;padding:12px 24px;border-radius:22px;background:var(--paper);color:var(--ink);box-shadow:0 6px 0 #d8bd84;animation:flipin .6s cubic-bezier(.2,1.4,.4,1)}
-.rv-card em{font:700 44px var(--num);font-style:normal;color:var(--wood);width:50px}
-.rv-card b{flex:1;font:900 32px var(--read)}.rv-card span{display:flex;align-items:center;gap:8px;font:700 38px var(--num);color:#b36b00}
-.rv-card.first{transform:scale(1.06);background:linear-gradient(90deg,#fff3c2,#ffe28a);box-shadow:0 6px 0 #e0b84a,0 0 50px rgba(255,220,100,.9)}
-.rv-skip{position:absolute;right:20px;bottom:20px}
-
-/* the results (big screen) */
-.end-panel{position:absolute;inset:64px 0 0;z-index:15;overflow:auto;display:flex;justify-content:center;padding:20px;background:rgba(10,60,100,.6)}
+/* ── The results (results-kit.js, results.js): old wood, parchment, ropes, wanted posters ── */
 body.ended .board-wrap{visibility:hidden}body.ended .board-wrap::after{display:none}body.ended .right-col,body.ended #banner,body.ended #eventBig{visibility:hidden}
-.end-panel{background:rgba(10,50,90,.82)}
-.res{width:min(1000px,100%);text-align:center}
-.res-ribbon{display:inline-flex;align-items:center;gap:12px;padding:6px 30px;border-radius:16px;background:linear-gradient(180deg,#a8683a,#6e3d18);box-shadow:0 5px 0 #3f200a}
-.res-ribbon .chest-svg{width:60px;height:auto}
-.res-ribbon b{font:900 30px var(--read);color:#ffe066}.res-ribbon span{font:700 14px var(--num);letter-spacing:.2em}
-.podium{display:flex;justify-content:center;align-items:flex-end;gap:0;margin:48px 0 14px}
-.pod{position:relative;width:230px;display:flex;flex-direction:column;align-items:center;color:#fff;animation:podrise .7s cubic-bezier(.2,1.3,.4,1) var(--d,0s) both}
-@keyframes podrise{from{opacity:0;transform:translateY(60px)}}
-.pod-who{display:flex;flex-direction:column;align-items:center;gap:4px;padding-bottom:10px;position:relative}
-.pod-crown{position:absolute;top:-46px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));animation:bob 2.2s ease-in-out infinite}
-.pod-crown img{width:56px}
-.pod-face{position:relative}
-.pod-face .badge{box-shadow:0 0 0 4px #fff,0 8px 18px rgba(0,0,0,.35)}
-.pod.p1 .pod-face .badge{box-shadow:0 0 0 5px #ffd84a,0 0 34px rgba(255,214,80,.8),0 8px 18px rgba(0,0,0,.35)}
-.pod-medal{position:absolute;right:-18px;bottom:-14px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
-.pod-medal .medal{display:block;height:auto}
-.pod-who b{font:900 21px var(--read);text-shadow:0 2px 0 rgba(0,0,0,.35);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:8px}
-.pod-gold{display:flex;align-items:center;gap:6px;font:700 24px var(--num);color:#ffe066;text-shadow:0 2px 0 rgba(0,0,0,.4)}
-.pod-step{width:100%;position:relative;display:flex;align-items:flex-start;justify-content:center;border-radius:10px 10px 0 0;
-  background:repeating-linear-gradient(180deg,#a8662e 0 26px,#8e5223 26px 29px),#a8662e;box-shadow:inset 0 6px 0 var(--trim),inset 0 -10px 18px rgba(0,0,0,.25),inset 8px 0 0 rgba(255,255,255,.08),inset -8px 0 0 rgba(0,0,0,.15),0 10px 24px rgba(0,0,0,.3);border:3px solid #4a2a10;border-bottom:0}
-.pod-step.pic{background:center bottom/100% 100% no-repeat;border:0;box-shadow:none}
-.pod-step em{font:900 64px var(--num);font-style:normal;color:var(--trim);margin-top:18px;-webkit-text-stroke:3px #3b1f08;paint-order:stroke;text-shadow:0 4px 0 rgba(0,0,0,.35)}
-.pod.p1{--trim:#ffd23a;z-index:1}.pod.p2{--trim:#dfe6ee}.pod.p3{--trim:#e89a5a}
-.pod.p1 .pod-step{height:170px}.pod.p2 .pod-step{height:120px}.pod.p3 .pod-step{height:86px}   /* 1st the highest */
-.pod.p3 .pod-step em{font-size:52px;margin-top:10px}
-@media (prefers-reduced-motion:reduce){.pod,.pod-crown{animation:none}}
-.res-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
-.st{padding:12px;border-radius:16px;background:rgba(255,255,255,.14)}.st b{display:block;font:700 34px var(--num);color:#ffe066}.st small{font-size:14px}
-.awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
-.award{padding:12px;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 4px 0 #d8bd84}
-.award h3{margin:0 0 6px;font:900 18px var(--read);color:#c2410c}.award p{margin:6px 0 2px;font:800 17px var(--read)}.award small{color:var(--muted)}.award strong{color:var(--ink)}
-.res-card{margin:10px 0;padding:14px 18px;border-radius:18px;background:var(--paper);color:var(--ink);text-align:left}
-.res-card h3{margin:0 0 8px;font:900 17px var(--read);color:var(--wood)}.res-card h3 small{margin-left:6px;font-weight:600;color:var(--muted)}
-.hq{display:grid;grid-template-columns:30px 1fr 160px 110px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
-.hq em{font:700 20px var(--num);font-style:normal;color:#c2410c}.hq p{margin:0}
-.hbar{height:10px;border-radius:10px;background:#f3e3bd;overflow:hidden}.hbar i{display:block;height:100%;background:#ff4d5e}
-.res-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:16px 0 0}
-.res .btn.primary{padding:12px 30px;font-size:17px}
-.res .who{margin-top:14px;padding:12px;border-radius:14px;background:#fff;color:var(--ink);text-align:left}
-.who table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
-.who th,.who td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
-.who th{color:var(--wood);font-weight:800}
-.who small{color:var(--muted)}.who .few{color:#b86e00}
-.who .btn{color:var(--ink);border-color:var(--line)}
+:root{--rk-off:218px;--rk-disp:"Fredoka","Noto Sans SC",sans-serif;--rk-title:#ffe9a8;--rk-num:#5c3415;--rk-sheet:#f3dfae;
+  --rk-page:radial-gradient(70% 60% at 50% 40%,rgba(255,190,90,.28),transparent),linear-gradient(rgba(30,12,2,.12),rgba(30,12,2,.5)),repeating-linear-gradient(180deg,transparent 0 82px,rgba(30,12,2,.75) 82px 86px),repeating-linear-gradient(91deg,rgba(255,220,160,.05) 0 3px,transparent 3px 17px,rgba(40,16,2,.12) 17px 21px),#74431f}
+.rk-title{padding:.86em 2.6em .5em;background:url(img/wood-sign.png) center/100% 100% no-repeat;text-shadow:0 3px 0 #2a1206}
+.rk-rows li,.rk-hard li,.rk-none{background:linear-gradient(100deg,#e9cf94,#f8e8bd 22%,#f3dfae 70%,#dfc080);box-shadow:inset 0 0 0 2px rgba(120,72,24,.45),0 4px 8px rgba(30,10,0,.45);border-radius:7px 11px 6px 12px}
+.rk-rows li:nth-child(3n+1){border-radius:11px 6px 12px 7px}
+.rk-rows span:last-child{display:flex;align-items:center;gap:6px;color:#8a4a00}
+.rk-rows .r1{background:linear-gradient(135deg,#fff3a8,#ffc52e 55%,#e2920d);box-shadow:0 0 0 3px #fff0a0,0 0 22px rgba(255,205,70,.75)}.rk-rows .r1 em{background:#a80f28}.rk-rows .r1 span{color:#5c2c00}
+.rk-rows .r2{background:linear-gradient(135deg,#fff,#ccd6e4 55%,#96a4ba)}.rk-rows .r3{background:linear-gradient(135deg,#ffdcb4,#e39a5e 55%,#b9692f)}.rk-rows :is(.r2,.r3) span{color:#3a1c04}
+.rk-cards{gap:46px}
+.rk-card{width:min(292px,29vw)}
+.rk-side{background:url(img/parchment.png) center/100% 100% no-repeat;border-radius:0;padding:26px 24px 20px;gap:7px;filter:drop-shadow(0 10px 12px rgba(20,6,0,.55));color:#3a1f0a}
+.rk-side::before{content:"";position:absolute;top:9px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9aa3ad 40%,#3b4148);box-shadow:0 3px 4px rgba(0,0,0,.5)}
+.rk-card:nth-child(1){rotate:-3deg}.rk-card:nth-child(2){rotate:1.6deg}.rk-card:nth-child(3){rotate:3.4deg}
+.rk-back>b{color:#8a1f1f;opacity:.8}
+.rk-front::after{content:"通 缉 令";order:-1;font:900 25px/1 var(--read);color:#9d1522;letter-spacing:.1em;border-bottom:3px double #9d1522;padding-bottom:5px}
+.rk-front .badge{border-radius:6px!important;box-shadow:0 0 0 5px #f9ecc9,0 0 0 8px #6e4a22,0 6px 10px rgba(0,0,0,.35)}.rk-front .badge img{border-radius:0!important}
+.rk-front h3{color:#9d1522}
+.rk-foot{background:repeating-linear-gradient(115deg,#d9b06c 0 7px,#a97a38 7px 13px) top/100% 9px no-repeat,linear-gradient(#5e3517,#3a1d0a)}
+.rk-foot .btn:not(.primary){background:#7a4a24;border-color:#c99a55}.rk .hard>.btn{background:#5e3517;border-color:#c99a55}
+.rkp-board{background:linear-gradient(100deg,#e9cf94,#f8e8bd 25%,#f3dfae 75%,#dfc080);box-shadow:inset 0 0 0 3px rgba(120,72,24,.45),0 6px 14px rgba(30,10,0,.4);border-radius:8px 14px 7px 13px;color:#3a1f0a}
+.rkp-top.won{background:linear-gradient(135deg,#fff3a8,#ffc52e 60%,#e8a01a);box-shadow:0 0 0 4px #fff0a0,0 0 34px rgba(255,205,70,.8)}
+.rkp-top>b{color:#9d1522}.rkp-top p{display:flex;align-items:center;gap:6px}.rkp-best b{color:#8a4a00}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
 /* 巨型宝箱: "+1" after a right answer, and the opening (under the red attack screen, which must stay usable) */
 .ghelp{position:fixed;left:50%;top:27%;z-index:44;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px 8px 8px;border-radius:99px;

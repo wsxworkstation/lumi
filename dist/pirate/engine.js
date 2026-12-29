@@ -379,8 +379,8 @@
           p.def?[p.def.id,p.def.by,p.def.k,p.def.g,p.def.s,p.def.h?1:0,Math.round(p.def.t1)]:0,p.rev?[p.rev.by,p.rev.n,Math.round(p.rev.t1)]:0,p.trap?1:0,p.mag||0,
           Math.round(p.shield||0),p.away?1:0,p.bot?1:0,p.dev||'',p.att||'',Math.round(p.wait||0),p.best||0,p.blocks||0,p.stole||0,p.lost||0,e&&e.k==='tax'&&!e.done?e.grip.get(p.id)||0:0]),
         fx:g.fx.filter(f=>g.ct-f.at<12000||g.ph!=='play').slice(-30).map(f=>[f.id,f.k,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
-      if(g.end){const x=g.end;s.end={o:x.outcome,aw:x.aw,ta:x.tally,hd:x.hard.map(h=>[h.i,h.wrong,h.n]),
-        r:x.players.map(p=>[p.id,p.rank,p.score,p.gold,p.safe,p.stole,p.lost,p.blocks,p.revenged,p.best,p.firstOk,p.firstN,p.right,p.name,p.col,p.bot?1:0])};}
+      if(g.end){const x=g.end;s.end={o:x.outcome,rv:x.shown?1:0,pz:x.prizes||[],aw:x.aw,ta:x.tally,hd:x.hard.map(h=>[h.i,h.wrong,h.n]),
+        r:x.players.map(p=>[p.id,p.rank,p.score,p.gold,p.safe,p.stole,p.lost,p.blocks,p.revenged,p.best,p.firstOk,p.firstN,p.right,p.name,p.col,p.bot?1:0,p.fixed,p.still.slice(0,3)])};}
       return s;
     };
     g.pairsOf=id=>g.players.get(id)?.pairs;
@@ -395,7 +395,7 @@
         def:a[11]?{id:a[11][0],by:a[11][1],k:a[11][2],g:a[11][3],s:a[11][4],h:!!a[11][5],t1:a[11][6]}:null,rev:a[12]?{by:a[12][0],n:a[12][1],t1:a[12][2]}:null,
         trap:!!a[13],mag:a[14],shield:a[15],away:!!a[16],bot:!!a[17],dev:a[18],att:a[19],wait:a[20],best:a[21],blocks:a[22],stole:a[23],lost:a[24],grip:a[25]||0})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],at:a[2],by:a[3],w:a[4]})),
-      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],gold:a[3],safe:a[4],stole:a[5],lost:a[6],blocks:a[7],revenged:a[8],best:a[9],firstOk:a[10],firstN:a[11],right:a[12],name:a[13],col:a[14],bot:!!a[15]}))}:null};
+      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],gold:a[3],safe:a[4],stole:a[5],lost:a[6],blocks:a[7],revenged:a[8],best:a[9],firstOk:a[10],firstN:a[11],right:a[12],name:a[13],col:a[14],bot:!!a[15],fixed:a[16]||0,still:a[17]||[]}))}:null};
   }
   /* Snapshots: every phone that receives one counts against the cloud's ~100 a second, and so do the phones' own
      messages (twice: sent, and received by the teacher's computer). up: what the phones send a second ×2. */

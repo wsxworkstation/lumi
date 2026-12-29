@@ -1,0 +1,58 @@
+/* Layout of the classroom games' results (results-kit.js). Colours, wood, paper, neon…: each game's own css sets the
+   --rk-* values and paints .rk-page, .rk-title, .rk-rows li, .rk-side, .rk-hard li, .rk-foot, .rkp-board. */
+.rk-host{padding:0!important;overflow:hidden!important;display:block!important;inset:var(--rk-top,0) 0 0!important;z-index:30!important;background:none!important}
+.rk-host.hidden{display:none!important}
+.rk{position:absolute;inset:0;--foot:76px;--f:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--rk-ink,#2a1a0c);font-family:var(--f)}
+.rk-cv{position:absolute;left:0;top:0;width:100%;height:calc(100% - var(--foot));display:block}
+.rk-page{position:absolute;inset:0 0 var(--foot);display:none;padding:14px 22px;overflow:auto;text-align:center;background:var(--rk-page,rgba(10,20,40,.9)) center/cover}
+.rk[data-page=rank] .rank,.rk[data-page=aw] .aw,.rk[data-page=hard] .hard{display:flex;flex-direction:column;align-items:center;justify-content:safe center}
+.rk-title{flex:none;margin:0 0 14px;font:900 clamp(28px,2.8vw,38px)/1.2 var(--f);letter-spacing:.06em;color:var(--rk-title,#fff)}
+/* everybody's place: name order runs down the columns; the last place comes first */
+.rk-rows{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);gap:6px 14px;width:min(100%,calc(var(--cols)*430px))}
+.rk-rows li{--h:clamp(32px,calc((100vh - var(--rk-top,0px) - var(--rk-off,190px))/var(--rows) - 6px),58px);height:var(--h);display:flex;align-items:center;gap:9px;padding:0 12px 0 7px;border-radius:12px;background:#fff;text-align:left;min-width:0}
+.rk-rows em{flex:none;min-width:34px;height:min(34px,calc(var(--h) - 6px));padding:0 5px;display:grid;place-items:center;border-radius:9px;background:var(--rk-num,#3a2412);color:var(--rk-num-ink,#ffe066);font:900 19px/1 var(--rk-disp,var(--f));font-style:normal}
+.rk-rows b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:900 clamp(17px,calc(var(--h)*.44),24px)/1.2 var(--f)}
+.rk-rows span:last-child{flex:none;font:800 clamp(17px,calc(var(--h)*.46),25px)/1 var(--rk-disp,var(--f))}
+.rk-rows .rk-tag{flex:none;font:800 13px var(--f);font-style:normal;opacity:.85}
+.rk-rows :is(.badge,canvas,img){flex:none;max-height:calc(var(--h) - 4px);max-width:calc(var(--h) - 4px)}
+.ranking .rk-rows li{animation:rkIn .4s var(--d) cubic-bezier(.2,1.5,.4,1) both}
+@keyframes rkIn{from{opacity:0;transform:translateX(-26px) scale(.9)}}
+/* the prizes turn over one by one */
+.rk-cards{display:flex;justify-content:center;gap:34px;flex-wrap:nowrap;perspective:1200px}
+.rk-card{position:relative;width:min(280px,29vw);height:min(390px,calc(100vh - var(--rk-top,0px) - 270px));min-height:270px;transform-style:preserve-3d}
+.rk-side{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px 16px;backface-visibility:hidden;border-radius:14px;background:#fff}
+.rk-back>b{font:900 110px/1 var(--f);opacity:.55}.rk-back{transform:rotateY(180deg)}
+.rk-front h3{margin:0;font:900 clamp(20px,2vw,27px)/1.2 var(--f)}.rk-front>b{font:900 clamp(20px,2vw,26px)/1.2 var(--f);max-width:100%;overflow-wrap:anywhere}
+.rk-front small{font:800 17px/1.35 var(--f)}.rk-photo{display:grid;place-items:center;min-height:0}
+.turning .rk-card{animation:rkTurn .8s var(--d) cubic-bezier(.3,1.3,.5,1) both}
+@keyframes rkTurn{from{transform:rotateY(180deg)}}
+.rk-sum{margin:16px 0 0;font:800 20px var(--f);color:var(--rk-title,#fff)}.rk-sum b{font-size:1.2em}
+/* questions to go over */
+.rk-hard{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:12px;width:min(940px,96%)}
+.rk-hard li{display:flex;align-items:center;gap:14px;padding:14px 18px;text-align:left;border-radius:12px;background:#fff}
+.rk-hard em{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:var(--rk-num,#3a2412);color:var(--rk-num-ink,#ffe066);font:900 19px var(--rk-disp,var(--f));font-style:normal}
+.rk-hard p{flex:1;margin:0;font:800 clamp(18px,1.9vw,25px)/1.35 var(--f);overflow-wrap:anywhere}.rk-hard span{flex:none;font:800 17px var(--f)}.rk-hard span b{font-size:27px;color:var(--rk-bad,#c0262f)}
+.rk-none{margin:0 0 18px;padding:16px 34px;border-radius:12px;background:#fff;font:900 26px var(--f)}
+/* the strip at the bottom */
+.rk-foot{position:absolute;left:0;right:0;bottom:0;height:var(--foot);display:flex;align-items:center;gap:12px;padding:0 18px;background:#20140c}
+.rk-foot nav{display:flex;gap:7px}.rk-foot nav button{height:46px;padding:0 18px;border:0;border-radius:11px;background:rgba(255,255,255,.14);color:#fff;font:900 17px/1 var(--f);cursor:pointer}
+.rk-foot nav button.on{background:var(--rk-on,#ffcc33);color:var(--rk-on-ink,#3a2412)}
+.rk-act{margin-left:auto;display:flex;gap:9px;white-space:nowrap}.rk-act .primary{padding:12px 24px;font-size:17px}
+.rk-skip{margin-left:auto}.done .rk-skip,.rk:not(.done) :is(.rk-foot nav,.rk-act){display:none}
+.rk-who{position:absolute;inset:0;z-index:3;overflow:auto;padding:20px;background:rgba(0,0,0,.72)}
+.rk-sheet{max-width:1100px;margin:0 auto;padding:16px 20px;border-radius:12px;background:var(--rk-sheet,#fff);color:#2a1a0c;text-align:left}
+.rk-sheet header{display:flex;justify-content:space-between;align-items:center}.rk-sheet h3{margin:0;font:900 24px var(--f)}.rk-sheet p{margin:6px 0;font:500 14px/1.5 var(--f)}
+.rk-sheet table{width:100%;border-collapse:collapse;margin:8px 0 12px;font:500 15px var(--f)}.rk-sheet :is(th,td){padding:7px 8px;border-bottom:1px solid rgba(90,60,30,.25);text-align:left}.rk-sheet th{font-weight:900}
+.rk-sheet small{opacity:.7}.rk-sheet .few{color:#a65400;opacity:1}.rk-sheet .btn{color:#2a1a0c;border:1px solid rgba(90,60,30,.4);background:rgba(255,255,255,.75);box-shadow:none;text-shadow:none}
+@media (max-width:1100px){.rk-foot{gap:7px;padding:0 9px}.rk-foot nav button{padding:0 11px;font-size:15px}.rk-act .btn{padding:9px 10px;font-size:14px}.rk-cards{gap:16px}}
+@media (max-height:619px){.rk{--foot:62px}.rk-page{padding:8px 16px}.rk-title{margin-bottom:8px;font-size:26px}}
+@media (prefers-reduced-motion:reduce){.ranking .rk-rows li,.turning .rk-card{animation:none}}
+/* phone */
+.rkp{display:grid;gap:14px;width:min(420px,100%);margin:0 auto;font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC",sans-serif;text-align:center;color:var(--rk-ink,#2a1a0c)}
+.rkp-board{padding:16px 18px;border-radius:14px;background:#fff}
+.rkp-top,.rkp-wait .rkp-board{display:grid;justify-items:center;gap:6px}.rkp small{font-weight:800;font-size:14px}
+.rkp-top>b{font-weight:900;font-size:40px;line-height:1.15}.rkp-top p{margin:0;font-weight:900;font-size:19px}
+.rkp-best{display:flex;align-items:center;justify-content:center;gap:16px;text-align:left}.rkp-best i{font-size:46px;font-style:normal;line-height:1}.rkp-best :is(small,b,span){display:block}
+.rkp-best b{font-weight:900;font-size:24px;line-height:1.25}.rkp-best span{font-weight:800;font-size:16px}
+.rkp-todo{text-align:left}.rkp-todo b{display:block;font-weight:900;font-size:19px}.rkp-todo ul{margin:5px 0 0;padding-left:20px}.rkp-todo li{margin:4px 0;font-weight:800;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.rkp-wait{margin-top:12vh}.rkp-wait b{font-weight:900;font-size:32px}
