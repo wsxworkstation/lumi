@@ -13,7 +13,9 @@
     return json;
   }
   const brand=`<div class="brand"><img src="./assets/studylog-starloop-3d.png" alt=""><div><b><span class="wm-zh">微光</span> <span class="wm-en">Lumi</span></b><small>学生园地 · For students</small></div></div>`;
-  const show=html=>{root.innerHTML=brand+html;window.scrollTo(0,0);};
+  /* games: the open classroom-game rooms sit on top of the level, name and homework screens (hidden when none is open). */
+  const show=(html,games)=>{root.innerHTML=brand+(games?`<section id="games">${window.LumiLobby?.html('./')||''}</section>`:'')+html;window.scrollTo(0,0);};
+  window.LumiLobby?.start(()=>{const s=root.querySelector('#games');if(s)s.innerHTML=LumiLobby.html('./');});
   const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。<br>Cannot connect. Please try again.</p><button class="go" id="retry">再试一次 Try again</button>`);root.querySelector('#retry').onclick=retry;};
   const sortLevels=(a,b)=>a.level.localeCompare(b.level,undefined,{numeric:true});
   let portal=[];
@@ -27,13 +29,13 @@
     pickLevel();
   }
   function pickLevel(){
-    if(!portal.length){show('<h1>现在没有练习</h1><p class="sub">老师发布练习后，这里就会出现。<br>No practice yet.</p>');return;}
-    show(`<h1>你是哪一年级？</h1><p class="sub">Choose your form</p><div class="grid">${portal.map(p=>`<button class="tile" data-level="${esc(p.level)}">${esc(p.level)}</button>`).join('')}</div>`);
+    if(!portal.length){show('<h1>现在没有练习</h1><p class="sub">老师发布练习后，这里就会出现。<br>No practice yet.</p>',true);return;}
+    show(`<h1>你是哪一年级？</h1><p class="sub">Choose your form</p><div class="grid">${portal.map(p=>`<button class="tile" data-level="${esc(p.level)}">${esc(p.level)}</button>`).join('')}</div>`,true);
     root.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>pickName(b.dataset.level));
   }
   function pickName(level){
     const seen=new Set(),students=(portal.find(p=>p.level===level)?.students||[]).filter(s=>!seen.has(s.id)&&seen.add(s.id)).sort((a,b)=>a.name.localeCompare(b.name));
-    show(`<div class="top"><button class="link" id="back">← 年级 Form</button></div><h1>${esc(level)} · 点你的名字</h1><p class="sub">Tap your name</p><input class="search" id="find" placeholder="找名字 Search" autocomplete="off"><div class="list" id="names"></div>`);
+    show(`<div class="top"><button class="link" id="back">← 年级 Form</button></div><h1>${esc(level)} · 点你的名字</h1><p class="sub">Tap your name</p><input class="search" id="find" placeholder="找名字 Search" autocomplete="off"><div class="list" id="names"></div>`,true);
     const box=root.querySelector('#names'),find=root.querySelector('#find');
     const draw=()=>{const k=find.value.trim().toLowerCase();const list=students.filter(s=>s.name.toLowerCase().includes(k));
       box.innerHTML=list.map(s=>`<button class="name" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')||'<p class="empty">找不到这个名字，请问老师。</p>';
@@ -50,7 +52,7 @@
     const hwCards=hws.map(h=>{const [txt,cls]=HW[h.status||'none'];return `<button class="card hw" data-hw="${esc(h.id)}"><span class="ico">📷</span><span class="grow"><b>${esc(h.title)}</b><small>拍照交功课${due(h.due)}</small></span><span class="pill ${cls}">${txt}</span></button>`;}).join('');
     const qCards=list.map(q=>`<button class="card" data-id="${esc(q.id)}"><span class="ico">📝</span><span class="grow"><b>${esc(q.title)}</b><small>${q.count} 题${due(q.due)}</small></span><span class="pill ${q.done?'done':''}">${q.done?'✓ 完成':q.step?`${q.step}/${q.count}`:'开始'}</span></button>`).join('');
     show(`<div class="top"><span class="me">${esc(me.name)} · ${esc(me.level)}</span><button class="link" id="notme">不是我 Not me</button></div><h1>我的功课</h1><p class="sub">My homework</p>
-      <div class="list">${hwCards+qCards||'<p class="empty">现在没有功课 🎉<br>Nothing to do right now.</p>'}</div>`);
+      <div class="list">${hwCards+qCards||'<p class="empty">现在没有功课 🎉<br>Nothing to do right now.</p>'}</div>`,true);
     root.querySelector('#notme').onclick=()=>{save(null);pickLevel();};
     root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>chooseMode(list.find(q=>q.id===b.dataset.id)));
     root.querySelectorAll('[data-hw]').forEach(b=>b.onclick=()=>hwOpen(hws.find(h=>h.id===b.dataset.hw)));

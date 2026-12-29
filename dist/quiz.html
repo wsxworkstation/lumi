@@ -117,11 +117,29 @@
     @keyframes draw{to{stroke-dashoffset:0}}
     @keyframes fall{to{transform:translateY(110vh) rotate(calc(var(--r) + 540deg))}}
     @media (prefers-reduced-motion:reduce){.opt.wrong,.fill.wrong,.drop-art,.page,.shot,.tick,.confetti i{animation:none}.tick path{stroke-dashoffset:0}.bar i{transition:none}.confetti{display:none}}
+    /* 课堂游戏 rooms (games/lobby.js) */
+    #games:empty{display:none}
+    #games{margin:0 0 22px;padding:14px;border-radius:22px;background:linear-gradient(135deg,#650C51,#9840b6 55%,#18ACA6);box-shadow:0 10px 26px #650c5133;animation:gpop .4s ease-out}
+    .games-h{margin:0 0 10px;color:#fff;font-size:19px}.games-h small{display:block;font-size:13px;font-weight:500;opacity:.88;margin-top:2px}
+    .game-rooms{display:grid;gap:10px}
+    .game-room{display:flex;align-items:stretch;border-radius:16px;overflow:hidden;background:#fff;color:inherit;text-decoration:none;box-shadow:0 4px 12px #0002}
+    .game-room:active{transform:scale(.98)}
+    .gr-cover{position:relative;flex:0 0 38%;min-height:84px;display:grid;place-items:center;overflow:hidden}
+    .gr-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .gr-cover b{position:relative;color:#fff;font-size:15px;text-shadow:0 2px 6px #0009;padding:4px;text-align:center}
+    .gr-cover img+b{display:none}
+    .gr-info{display:grid;align-content:center;gap:2px;padding:8px 12px}
+    .gr-info strong{font-size:17px}.gr-info strong small{font-size:12px;color:var(--muted);font-weight:500}
+    .gr-info span{font-size:14px;color:var(--muted)}.gr-info span b{font-size:18px;color:#9840b6;letter-spacing:.06em}
+    .gr-info em{justify-self:start;font-style:normal;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:#e6f6f5;color:#0e7a75}
+    .gr-info em.on{background:#fff1d6;color:#a35a00}
+    @keyframes gpop{from{opacity:0;transform:translateY(-8px)}}
   </style>
 </head>
 <body>
   <main id="quiz-app"><p class="empty">载入中… Loading…</p></main>
   <script src="./cloud-config.js?v=__V__"></script>
+  <script src="./games/lobby.js?v=__V__"></script>
   <script src="./quiz-app.js?v=__V__"></script>
 </body>
 </html>

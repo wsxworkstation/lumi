@@ -880,10 +880,10 @@
         <span class="game-cover">${k==='lava'||k==='run'?'':`<img src="./${k}/img/cover.webp" alt="" loading="lazy" onerror="this.remove()">`}<b>${zh}</b></span>
         <span class="game-body"><strong>${t(zh,en)}</strong><small class="game-tag">${t(tz,te)}</small><span class="help">${t(dz,de)}</span>
         <span class="game-go">${live?t('打开老师页','Open teacher page'):t('去功课与成绩发布','Publish from Records')} ${icon('arrow')}</span></span></a>`;};
-    return heading(t('课堂游戏','Class games'),t('点一个游戏，就打开它的老师页。学生全部扫同一个 QR。','Tap a game to open its teacher page. Every student scans the same QR.'))+
+    return heading(t('课堂游戏','Class games'),t('点一个游戏，就打开它的老师页。学生扫「我的功课」那个 QR 就能进游戏。','Tap a game to open its teacher page. Students join from the homework QR.'))+
       `<div class="games-wrap"><div class="game-grid">${GAMES.map(card).join('')}</div>
-      <aside class="card games-qr"><h2>${t('学生扫这个','Students scan this')}</h2><div class="quiz-qr"><img src="./assets/lumi-games-qr.png" alt="${t('课堂游戏 QR code','Class games QR code')}" width="220" height="220"><a class="btn sm" href="./assets/lumi-games-qr.png" download="微光-课堂游戏-QR.png">${icon('down')}${t('下载 QR','Download QR')}</a></div>
-      <p class="help">${t('学生会看到所有开着的房间，点自己老师的那间。以前每个游戏的 QR 照样能用。','Students see every open room and tap yours. The old per-game QRs still work.')}</p><input class="quiz-link" value="https://wsxworkstation.github.io/lumi/games" readonly></aside></div>`;
+      <aside class="card games-qr"><h2>${t('学生扫这个','Students scan this')}</h2><div class="quiz-qr"><img src="./assets/lumi-student-qr.png" alt="${t('学生网址 QR code','Student link QR code')}" width="220" height="220"><a class="btn sm" href="./assets/lumi-student-qr.png" download="微光-学生练习-QR.png">${icon('down')}${t('下载 QR','Download QR')}</a></div>
+      <p class="help">${t('就是「我的功课」那个 QR。有游戏房间开着时，学生会在最上面看到，点了就进去。以前每个游戏的 QR 照样能用。','The same homework QR: open game rooms show at the top. The old per-game QRs still work.')}</p><input class="quiz-link" value="https://wsxworkstation.github.io/lumi/quiz" readonly></aside></div>`;
   }
   function trashPage(){
     const groups=[['class',data.classes],['student',data.students],['activity',data.activities],['goal',data.goals]];
