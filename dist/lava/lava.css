@@ -470,7 +470,7 @@ i.face{flex:none;width:30px;height:30px;border-radius:50%;background:color-mix(i
 .rz-rows span{font:400 22px var(--disp);color:#7a1500}
 .rz-page{position:absolute;inset:0 0 var(--foot);display:none;padding:18px 24px;overflow:auto;background:rgba(28,8,4,.8);text-align:center}
 .rz-page h2{margin:0 0 18px;font:900 34px var(--read);letter-spacing:.06em;color:#ffe066;text-shadow:0 3px 0 #7a3a00}
-.rz[data-page=aw] .aw,.rz[data-page=cls] .cls-pg,.rz[data-page=hard] .hard{display:flex;flex-direction:column;align-items:center;justify-content:safe center}
+.rz[data-page=rank] .rank,.rz[data-page=aw] .aw,.rz[data-page=cls] .cls-pg,.rz[data-page=hard] .hard{display:flex;flex-direction:column;align-items:center;justify-content:safe center}
 .tabs3{display:flex;justify-content:center;gap:34px;perspective:1400px}
 .tablet{position:relative;width:min(270px,28vw);height:min(360px,56vh);transform-style:preserve-3d;transform:rotateY(0)}
 .turning .tablet{animation:turn .7s var(--d) cubic-bezier(.3,1.3,.5,1) both}
@@ -513,3 +513,12 @@ i.face{flex:none;width:30px;height:30px;border-radius:50%;background:color-mix(i
 @media (prefers-reduced-motion:reduce){.turning .tablet{animation:none!important;transform:none}}
 /* the class board in the room: the same slabs, smaller */
 #boardL .cls li{height:44px;padding:0 4px;border:10px solid #7d706b;border-image:url(./img/stone.png) 34 fill/10px stretch;background:none;color:#2a120b}#boardL .cls span{color:#7a1500}#boardL .cls small{color:#3a1a10}
+/* everybody's place */
+.rz-page.rank{padding:12px 20px}.rz-page.rank h2{margin-bottom:12px}
+.rz-rows.all{grid-auto-flow:column;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);gap:6px 14px;width:min(100%,calc(var(--cols)*420px))}
+.rz-rows.all li{height:clamp(32px,calc((100vh - 232px)/var(--rows) - 6px),56px);animation:none}
+.ranking .rz-rows.all li{animation:rankIn .4s var(--d) cubic-bezier(.2,1.5,.4,1) both}
+@keyframes rankIn{from{opacity:0;transform:translateY(26px) scale(.9)}}
+.rz-rows.all .r1{border-image-source:none;border:0;border-radius:12px;padding:0 14px;background:linear-gradient(135deg,#fff0a0,#ffc52e 55%,#e89a10)}
+.rz-rows.all .r2{border-image-source:none;border:0;border-radius:12px;padding:0 14px;background:linear-gradient(135deg,#fff,#cfd6e2 55%,#9aa6b8)}
+.rz-rows.all .r3{border-image-source:none;border:0;border-radius:12px;padding:0 14px;background:linear-gradient(135deg,#ffd9b0,#e0935a 55%,#b8652c)}

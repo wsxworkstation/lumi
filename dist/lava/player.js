@@ -474,7 +474,7 @@
     const best=!m?null:mineAw[0]||(m.firstOk>=1?G.awardOf(['first','',m.firstOk],lvl):m.fixed?G.awardOf(['never','',m.fixed],lvl):m.safe?G.awardOf(['safe','',m.safe],lvl):null);
     const todo=(m?.still||[]).filter(i=>qs[i]);
     if(screen(`<div class="rp" style="--c:${col}">
-      <div class="slab rp-top ${won?'won':''}"><small>${lvl?esc(kd?LV.LEVELS[kd].name:LV.DIFFS[e.df]?.name||''):'地板是岩浆'}</small><b>${big}</b>${m?`<span class="me-pic" style="${face(m.av)}"></span><p>${esc(me?.name||'')}${lvl?'':` · ${m.score} 分`}</p>`:''}</div>
+      <div class="slab rp-top ${won?'won':''}"><small>${lvl?esc(kd?LV.LEVELS[kd].name:LV.DIFFS[e.df]?.name||''):'地板是岩浆'}</small><b>${big}</b>${m?`<span class="me-pic" style="${face(m.av)}"></span><p>${esc(me?.name||'')}${lvl?m.score?` · 出力第 ${m.rank} 名`:'':` · ${m.score} 分`}</p>`:''}</div>
       ${best?`<div class="slab rp-best"><i>${best.ico}</i><div><small>${mineAw.length?'你得奖了！':'你最厉害的'}</small><b>${mineAw.length?best.name:best.say}</b>${mineAw.length?`<span>${best.say}</span>`:''}</div></div>`:''}
       ${m&&m.firstN?`<div class="slab rp-todo"><small>${todo.length?'再练这几题':'要再练的题'}</small>${todo.length?`<ul>${todo.map(i=>`<li>${esc(qs[i].text)}</li>`).join('')}</ul>`:'<b>没有，答过的都会了！</b>'}</div>`:''}
       <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+g)){buzz(mineAw.length?[60,40,60,40,120]:60);G.sfx[won||mineAw.length?'win':'end']?.();}

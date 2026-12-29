@@ -205,14 +205,17 @@
     const topT=kd&&e.won.length?Math.max(...e.won):0,stuck=kd&&!all?Math.min(3,topT||game.tier):0;
     if(lvl&&!quiet){const b=bests(),key=kd?'k'+kd:e.df,got=kd?topT:e.cleared;if(got>(b[key]||0)){b[key]=got;store('lumi-lava-bests',JSON.stringify(b));e.record=true;}newRank=record(e);}
     const real=e.players.filter(p=>!p.bot),byId=id=>e.players.find(p=>p.id===id),pct=p=>p.firstN?Math.round(p.firstOk/p.firstN*100)+'%':'—',t=e.tally,anyScore=e.players[0]?.score>0;
+    // everybody's place, down the columns; they appear from the last one up, the first one last
+    const N=e.players.length,cols=N<=8?1:N<=20?2:N<=30?3:4,rows=Math.ceil(N/cols),gap=Math.min(0.35,3.2/N);
     const row=(p,i)=>`<li data-i="${i}" class="${lvl?'on':''}" style="--c:${colorOf(p)}"><em data-r="${lvl?p.rank:0}">${lvl?p.rank:'?'}</em>${lvl?rowIn(p):'<b>？？？</b>'}</li>`;
     const head=lvl?all?'全部通关！':topT?`过到 ${DF[LV.TIERS[topT-1]].name}`:!kd&&e.cleared?`闯过 ${e.cleared} 关`:'差一点！':e.outcome==='stop'?'结束':'谁站到最后？';
-    const bKey=kd?'k'+kd:e.df,hasBoard=lvl&&board()[bKey]?.length,tabs=[['res','结果'],e.awards.length&&['aw','得奖'],hasBoard&&['cls','班级榜'],['hard','讲题']].filter(Boolean);
+    const bKey=kd?'k'+kd:e.df,hasBoard=lvl&&board()[bKey]?.length,tabs=[['res','结果'],anyScore&&['rank','排名'],e.awards.length&&['aw','得奖'],hasBoard&&['cls','班级榜'],['hard','讲题']].filter(Boolean);
     $('#end').innerHTML=`<div class="rz ${lvl?'rz-level':'rz-score'}" data-page="res">
       <aside class="rz-left">
         <div class="slab rz-head"><small>${lvl?esc(name):'地板是岩浆'}</small><b id="rzHead">${lvl?'爬到多高？':head}</b>${lvl?`<span class="late">★ ${sum(e.stars)} · 用了 ${mmss(e.el)}</span>${newRank?.best?`<span class="late lit">${esc(newRank.name)} 排行榜第 ${newRank.rank} 名！</span>`:''}`:''}</div>
         ${anyScore?`<div class="${lvl?'late':''}">${lvl?'<h3 class="rz-h">出力最多</h3>':''}<ol class="rz-rows">${e.players.slice(0,lvl?3:5).map(row).join('')}</ol></div>`:''}
       </aside>
+      ${anyScore?`<section class="rz-page rank"><h2>${lvl?'全班出力排名':'全班排名'}</h2><ol class="rz-rows all" style="--rows:${rows};--cols:${cols}">${e.players.map((p,i)=>`<li class="on r${p.rank}" style="--c:${colorOf(p)};--d:${(0.3+(N-1-i)*gap).toFixed(2)}s"><em data-r="${p.rank}">${p.rank}</em>${rowIn(p)}</li>`).join('')}</ol></section>`:''}
       <section class="rz-page aw"><h2>今天的奖</h2><div class="tabs3">${e.awards.map((a,i)=>{const p=byId(a[1]),w=G.awardOf(a,lvl);return `<div class="tablet" style="--c:${colorOf(p)};--d:${0.5+i*1.1}s"><div class="tb back"><b>？</b></div><div class="tb front"><i>${w.ico}</i><h3>${w.name}</h3><span class="me-pic" style="${face(p.av)}"></span><b>${esc(p.name)}</b><small>${w.say}</small></div></div>`;}).join('')}</div>
         <p class="rz-sum">全班一起答对 <b>${t.right}</b> 题 · ${lvl?`踩灭 <b>${t.safe}</b> 格`:`站对 <b>${t.safe}</b> 次`}</p></section>
       ${hasBoard?`<section class="rz-page cls-pg"><h2>班级排行榜 · ${esc(name)}</h2>${boardHtml(bKey,newRank?.name)}</section>`:''}
@@ -225,14 +228,15 @@
         <table><tr><th>名次</th><th>名字</th><th>分数</th><th>第一次就答对</th><th>一共答对</th><th>答错</th><th>订正</th><th>还不会的题</th><th>${lvl?'踩灭格子':'站对'}</th><th>被烫</th></tr>
         ${real.map(p=>`<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.score}</td><td>${p.firstOk}/${p.firstN} <small>${pct(p)}</small>${p.firstN&&p.firstN<5?' <small class="few">资料少</small>':''}</td><td>${p.right}</td><td>${p.wrong}</td><td>${p.fixed}</td><td>${p.still.map(i=>i+1).join('、')||'—'}</td><td>${p.safe}</td><td>${p.burns}</td></tr>`).join('')||'<tr><td colspan="10">（只有机器人）</td></tr>'}</table>
         <button class="btn" id="copy">复制表格（可贴到 Excel）</button> <span class="msgs" id="copied"></span></div></div></div>`;
-    const rz=$('#end .rz'),page=k=>{clearTimeout(nextPage);rz.dataset.page=k;rz.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.page===k));
-      if(k==='aw'&&!e.turned){e.turned=true;rz.classList.add('turning');e.awards.forEach((_,i)=>setTimeout(()=>{if(game.end===e&&rz.isConnected)G.sfx.flip();},(0.5+i*1.1)*1000));}};
+    const rz=$('#end .rz'),later=(s,n)=>setTimeout(()=>{if(game.end===e&&rz.isConnected)G.sfx[n]();},s*1000),page=k=>{clearTimeout(nextPage);rz.dataset.page=k;rz.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.page===k));
+      if(k==='rank'&&!e.ranked){e.ranked=true;rz.classList.add('ranking');later(0.3+(N-1)*gap,'safe');}
+      if(k==='aw'&&!e.turned){e.turned=true;rz.classList.add('turning');e.awards.forEach((_,i)=>later(0.5+i*1.1,'flip'));}};
     rz.querySelector('nav').onclick=ev=>{const b=ev.target.closest('[data-page]');if(b)page(b.dataset.page);};
     const ledges=!lvl?[]:kd?LV.TIERS.map((k,i)=>({name:DF[k].name,stars:e.stars[i]||0,won:e.won.includes(i+1)})):e.lvs.map((l,i)=>({name:LV.LEVELS[l]?.name||'',stars:e.stars[i]||0,won:e.won.includes(i+1)}));
     finale=window.LavaResults.show(e,{ledges,flag:className(),sfx:n=>G.sfx[n]?.(),
       onReveal:p=>{const li=rz.querySelector(`[data-i="${e.players.indexOf(p)}"]`);if(li&&!li.classList.contains('on')){li.classList.add('on');li.innerHTML=`<em data-r="${p.rank}">${p.rank}</em>${rowIn(p)}`;}},
       onDone:()=>{rz.classList.add('done');if(lvl)$('#rzHead').textContent=head;if(!lvl&&anyScore){const w=e.players.filter(p=>p.rank===1);$('#rzHead').textContent=w.length>1?'并列第一！':`${w[0].name} 赢了！`;}
-        if(!e.shown){e.shown=true;dirty=true;if(e.awards.length)nextPage=setTimeout(()=>{if(game.end===e&&game.ph==='end')page('aw');},5000);}}});
+        if(!e.shown){e.shown=true;dirty=true;const go=(k,ms,then)=>{nextPage=setTimeout(()=>{if(game.end===e&&game.ph==='end'){page(k);then?.();}},ms);},aw=ms=>{if(e.awards.length)go('aw',ms);};if(anyScore)go('rank',5000,()=>aw(11000));else aw(5000);}}});
     page('res');if(quiet||e.shown||matchMedia('(prefers-reduced-motion:reduce)').matches)finale.skip();
     $('#end').classList.remove('hidden');$('#skipShow').onclick=()=>finale.skip();
     if(next)$('#next').onclick=()=>{setDiff(next);startGame();};
