@@ -133,7 +133,7 @@
     end(){[[69,0],[67,0.3],[64,0.6],[62,0.9],[64,1.3]].forEach(([n,at])=>tone(midi(n),0.6,{type:'triangle',v:0.1,at,send:0.35}));}
   };
   // measured against the music: the short cues need this much more to be heard over it
-  const VOL={warn:3,step:2.5,press:3,hurry:5,hurry3:1.6,jump:2.5,charge:2.2,wave:2.5,hiss:2.5,turn:2.5,wake:2.5,zap:4,hit:4,tock:4,tick:3,item:2,back:2.5,revive:2,drop:2,call:2,eyeshut:1.7,win:1.6,wrong:1.5,whiff:3,boots:2.5,banana:3,slip:1.6,laseron:1.4,full:1.6,unlock:1.5};
+  const VOL={sink:2.2,warn:3,step:2.5,press:3,hurry:5,hurry3:1.6,jump:2.5,charge:2.2,wave:2.5,hiss:2.5,turn:2.5,wake:2.5,zap:4,hit:4,tock:4,tick:3,item:2,back:2.5,revive:2,drop:2,call:2,eyeshut:1.7,win:1.6,wrong:1.5,whiff:3,boots:2.5,banana:3,slip:1.6,laseron:1.4,full:1.6,unlock:1.5};
   function sfx(name){if(!ok()||mode==='off')return;const b=sfxBus;
     try{if(VOL[name]){sfxBus=ctx.createGain();sfxBus.gain.value=VOL[name];sfxBus.connect(b);}SFX[name]?.();}catch{}sfxBus=b;}
 
