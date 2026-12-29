@@ -31,12 +31,12 @@
   const stg=()=>S&&S.ph==='play'?G.stage(S.r,gameNow()):'';
   /* 闯关 (level mode, rules in levels.js): this phone judges its own explorer. got = the tiles that are out as I see them
      (the computer's, plus the ones I stepped on that it hasn't confirmed: pend, cell → when last sent). */
-  const LV=window.LavaLevels,lv={L:null,id:0,w:-1,pend:new Map(),dead:0,x:0,y:0,bnAt:0,safe:0,st:''};
+  const LV=window.LavaLevels,lv={L:null,id:0,w:-1,eye:'',pend:new Map(),dead:0,x:0,y:0,bnAt:0,safe:0,st:''};
   const levels=()=>!!S?.L,lvOn=()=>levels()&&S.ph==='play'&&S.L.st==='go'&&LV.live(S.L,gameNow());
   const downed=()=>!!mine&&(mine.out===1||levels()&&!!lv.dead);
 
   /* ── Screens outside the game (room list, name, lobby, end) ── */
-  const brand=sub=>`<div class="brand"><h1 class="logo">地板是岩浆</h1><p class="logo-en">${sub}</p></div>`;
+  const brand=sub=>`<div class="brand"><h1 class="logo"><img class="logo-pic" src="./img/logo.png" alt="地板是岩浆" onerror="this.replaceWith(this.alt)"></h1><p class="logo-en">${sub}</p></div>`;
   function screen(html,key=''){
     if(key&&ui.dataset.key===key)return false;ui.dataset.key=key;
     ui.innerHTML=`<div class="screen"><div class="box">${html}</div></div>`;ui.classList.remove('hidden');setPlaying(false);return true;
@@ -52,7 +52,7 @@
     const best=new Map();for(const r of rooms.values()){if(Date.now()-r.at>=6000||r.ph==='closed')continue;const o=best.get(r.room);if(!o||r.at>o.at)best.set(r.room,r);}
     const list=[...best.values()].sort((a,b)=>a.room<b.room?-1:1),down=net.downFor()>4000;
     const key='rooms:'+(down?'down':list.map(r=>r.room+'/'+r.n+'/'+(r.hid||'')).join(','));
-    if(!screen(`<div class="cover-art" aria-hidden="true"><i></i><i></i><i></i></div>${brand('FLOOR IS LAVA')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
+    if(!screen(`<div class="cover-art" aria-hidden="true"></div>${brand('FLOOR IS LAVA')}${list.length?`<p class="sub">点老师的房间 Tap your teacher's room</p><div class="list">${list.map(r=>`<button class="room" data-room="${esc(r.room)}" data-hid="${esc(r.hid||'')}"><span>房间 ${esc(r.room)}</span><small>${r.n} 人</small></button>`).join('')}</div>`
       :down?`<p class="sub"><b class="warn">连不上网络</b><br>请检查 Wi-Fi 或流量<br><small>Can't connect. Check your internet.</small></p>`
       :`<p class="sub dots">等老师开房间 Waiting for the teacher</p>`}`,key))return;
     ui.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>pickRoom(b.dataset.room,b.dataset.hid));
@@ -108,8 +108,13 @@
     $('#lv').onclick=pickLevel;if(!('ontouchstart' in window))input.focus();
   }
 
+  /* My animal: remembered on this phone, a surprise the first time; the arrows on the waiting screen change it. */
+  let av=Number(store('lumi-lava-av')??NaN);if(!(av>=0&&av<C.ANIMALS)){av=Math.floor(Math.random()*C.ANIMALS);store('lumi-lava-av',String(av));}
+  const face=window.LavaStage.face,stars=window.LavaStage.stars;
+  function changeAv(d){av=(av+d+C.ANIMALS)%C.ANIMALS;store('lumi-lava-av',String(av));const el=$('#myPic');if(el)el.style.cssText=face(av);buzz(10);clearTimeout(changeAv.t);changeAv.t=setTimeout(()=>send({k:'av',av}),350);}
+
   /* ── Join and listen ── */
-  const sendJoin=()=>send({k:'join',name:me.name,dev:DEV,lv:me.level||''});
+  const sendJoin=()=>send({k:'join',name:me.name,dev:DEV,lv:me.level||'',av});
   function joinRoom(){
     net.leave('lava-lobby');up=`lava-${room}-u`;joinedAt=now();goFullscreen();
     const mineHost=p=>!p?.hid||!host||p.hid===host;
@@ -176,16 +181,18 @@
     if(L.st!==lv.st){const was=lv.st;lv.st=L.st;
       if(L.st==='intro'){closeAsk();G.sfx.lvintro();}
       if(was&&(L.st==='win'||L.st==='fail')){lv.dead=0;closeAsk();G.sfx[L.st==='win'?'lvwin':'lvfail']();buzz(L.st==='win'?[60,40,60,40,160]:[300,100,300]);
-        bigWord(L.st==='win'?`<b>过关！</b><small>第 ${L.k} 关 ${esc(LV.LEVELS[L.lv].name)}</small>`:`<b>${L.late?'时间到！':'心用完了！'}</b><small>这一关再来一次，会容易一点</small>`);}}
+        bigWord(L.st==='win'?`<b>过关！</b>${L.star?stars(L.star[0]+L.star[1]+L.star[2]):''}<small>第 ${L.k} 关 ${esc(LV.LEVELS[L.lv].name)}</small>`:`<b>${L.late?'时间到！':'心用完了！'}</b><small class="long">${LV.miss(L,gameNow())}<br>再来一次，会容易一点</small>`);}}
   }
   // stepping on tiles, being burned, and telling the teacher's computer
   function levelStep(t,qx,qy,tn){
     const L=lv.L,tm=mine.tm;
+    if(L.lv===12&&S.ph==='play'&&L.st==='go'){const e=LV.eye(L,t);if(e.st!==lv.eye){const was=lv.eye;lv.eye=e.st;   // the eye: heard and felt on time, by my own clock
+      if(e.st==='wake'){G.sfx.wake();buzz(60);}else if(e.st==='open'){G.sfx.eyeopen();buzz([200,60,60]);}else if(was==='open')G.sfx.eyeshut();}}else lv.eye='';
     if(lvOn()&&!downed()){
       const i=LV.cellAt(pos.x,pos.y);
       if(!lv.pend.has(i)&&LV.isTarget(L,i,tm,t)){lv.pend.set(i,0);L.got=LV.put(L.got,i);if(L.lv!==4){G.sfx[L.lv===10?'hit':'step']();buzz(12);}}
-      if(!asking()&&t>Math.max(mine.prot||0,lv.safe)&&LV.danger(L,t,pos.x,pos.y,tm)){
-        lv.dead=t;lv.bnAt=0;lv.x=pos.x;lv.y=pos.y;G.sfx[L.lv===7?'zap':'burn']();buzz([300,80,300]);shakeMe();note('好烫！答对一题就回来','bad');}
+      if(!asking()&&t>Math.max(mine.prot||0,lv.safe)&&LV.danger(L,t,pos.x,pos.y,tm,!!(qx||qy))){
+        lv.dead=t;lv.bnAt=0;lv.x=pos.x;lv.y=pos.y;G.sfx[L.lv===7?'zap':'burn']();buzz([300,80,300]);shakeMe();note(L.lv===12&&!LV.eyeCell(i)?'眼睛看到你动了！答对一题就回来':'好烫！答对一题就回来','bad');}
     }
     if(lv.dead){
       if(mine.out===1||S.L.st!=='go'||t-lv.dead>6000)lv.dead=0;   // (the computer knows: mine.out holds from here)
@@ -209,8 +216,10 @@
     for(const f of s.fx){if(f.id<=lastFx)continue;const mineFx=f.by===myId();
       if(S.L){   // 闯关
         if(f.k==='heart'){if(mineFx)G.sfx.heart();}
+        else if(f.k==='stone'&&mineFx)G.sfx.stone();
+        else if(f.k==='redo'){G.sfx.lava();shakeMe();closeAsk();bigWord('<b>岩浆追上了！</b><small>再爬一次</small>');}
         else if(f.k==='back'&&mineFx){G.sfx.back();note('回来了！有 2 秒保护','good');}
-        else if(f.k==='safe'&&mineFx){G.sfx.safe();buzz(40);if(S.L.lv===8)bigWord('<b>答对了！</b>');}
+        else if(f.k==='safe'&&mineFx){G.sfx.safe();buzz(40);if(S.L.lv===8)bigWord('<b>答对了！</b>');else if(S.L.lv===11&&S.L.st==='go')bigWord('<b>到山顶了！</b>');}
         else if(f.k==='burn'&&mineFx&&S.L.lv===8){G.sfx.burn();buzz([200,60,200]);bigWord('<b>站错了！</b>');}
         continue;}
       if(f.k==='burn'&&mineFx){G.sfx.burn();buzz([300,80,300]);shakeMe();note(`好烫！-${f.w} 分`,'bad');}
@@ -251,7 +260,7 @@
   $('#flip').onclick=()=>{tilt=-tilt;tiltSet=true;store('lumi-lava-tilt',String(tilt));applyTurn();};
   function setPlaying(on){
     if(document.body.classList.contains('playing')===on)return;
-    document.body.classList.toggle('playing',on);$('#game').classList.toggle('hidden',!on);if(on){ui.classList.add('hidden');ui.dataset.key='';}applyTurn();
+    document.body.classList.toggle('playing',on);$('#game').classList.toggle('hidden',!on);if(on){$('#bigWord').innerHTML='';ui.classList.add('hidden');ui.dataset.key='';}applyTurn();
   }
   function resize(){const dpr=Math.min(1.5,(devicePixelRatio||1)*(window.TouchGuard?TouchGuard.scale():1));cv.width=Math.round(GW()*dpr);cv.height=Math.round(GH()*dpr);}
   addEventListener('resize',()=>applyTurn());
@@ -296,7 +305,7 @@
 
   /* ── The question card: out in the lava (opens by itself: a right answer brings you back), or 答题拿道具 while the
      music plays. No time limit. Redrawn only when it changes, so typing is never lost. ── */
-  const canAsk=()=>levels()?lvOn()&&mine&&!downed()&&S.L.lv!==8&&S.L.hp<S.L.cap&&gameNow()>=(mine.cd||0)&&mine.q>=0:S&&S.ph==='play'&&mine&&!mine.out&&!mine.item&&stg()==='run'&&gameNow()>=(mine.cd||0)&&mine.q>=0;
+  const canAsk=()=>levels()?lvOn()&&mine&&!downed()&&LV.canHelp(S.L)&&gameNow()>=(mine.cd||0)&&mine.q>=0:S&&S.ph==='play'&&mine&&!mine.out&&!mine.item&&stg()==='run'&&gameNow()>=(mine.cd||0)&&mine.q>=0;
   let qKey='',busyAns=false,ansAt=0,needAt=0,flash=null,armTimer=0;
   function openAsk(){const box=$('#ask');if(!asking()){box.classList.remove('hidden');box.classList.add('arming');clearTimeout(armTimer);armTimer=setTimeout(()=>box.classList.remove('arming'),450);}
     joy.id=null;joy.dx=joy.dy=0;joyEl.classList.add('hidden');qKey='';drawAsk();}
@@ -304,7 +313,7 @@
   function askState(){
     if(flash&&now()<flash.until)return 'flash:'+flash.n;
     if(!mine||mine.q<0)return 'none';
-    if(levels()){if(S.L.st!=='go'||!downed()&&(S.L.lv===8||S.L.hp>=S.L.cap))return 'none';}
+    if(levels()){if(S.L.st!=='go'||!downed()&&!LV.canHelp(S.L))return 'none';}
     else{if(mine.out===2)return 'wait';if(mine.out!==1&&stg()!=='run')return 'none';}
     if((mine.cwait||0)>gameNow())return 'cwait:'+mine.rs;
     if(!qs[mine.q])return 'load:'+mine.q;
@@ -317,8 +326,8 @@
     if(key.startsWith('load')&&now()-needAt>1500){needAt=now();send({k:'need',q:mine.q});}
     if(key===qKey)return;
     qKey=key;busyAns=false;
-    const lvl=levels(),out=downed()||flash?.revive,top=out?`<div class="card-top hot"><b>被岩浆烫到了！</b><span class="reward">答对一题就回来</span></div>`
-      :`<div class="card-top"><b>${lvl?'帮全班补心':'答题拿道具'}</b><span class="reward">${lvl?'答对全班 +1 ❤（你现在很安全）':'答对随机拿 🍌 👟 🥊'}</span>${key.startsWith('flash')?'':'<button class="back" id="askLeave">离开 ✕</button>'}</div>`;
+    const lvl=levels(),climb=lvl&&S.L.lv===11,out=downed()||flash?.revive,top=out?`<div class="card-top hot"><b>被岩浆烫到了！</b><span class="reward">答对一题就回来</span></div>`
+      :`<div class="card-top"><b>${climb?'帮全班加石头':lvl?'帮全班补心':'答题拿道具'}</b><span class="reward">${climb?'答对多一块石头（你现在很安全）':lvl?'答对全班 +1 ❤（你现在很安全）':'答对随机拿 🍌 👟 🥊'}</span>${key.startsWith('flash')?'':'<button class="back" id="askLeave">离开 ✕</button>'}</div>`;
     if(key==='wait')box.innerHTML=`<div class="card">${top.replace('答对一题就回来','答对了！')}<div class="state ok"><div class="mark">✓</div><h2>答对了！</h2><p>下一轮从边边回来，先看大屏幕</p></div></div>`;
     else if(key.startsWith('flash'))box.innerHTML=flash.ok
       ?`<div class="card">${top}<div class="state ok"><div class="mark">✓</div><h2>${flash.revive?(flash.wait?'答对了！':'复活！'):lvl?'全班 +1 ❤':`拿到 ${IT[mine?.item]?.ico||''} ${IT[mine?.item]?.name||'道具'}！`}</h2><p>${flash.revive?(flash.wait?'下一轮从边边回来':lvl?'回到地板上，有 2 秒保护':'从边边回到地板上'):lvl?'谢谢你！':'按右边的道具按钮用'}</p></div></div>`
@@ -350,7 +359,7 @@
     busyAns=false;qKey='';const revive=m.rk>=10,ok=m.rk%10===1;
     if(ok){buzz(30);if(revive)G.sfx.revive();flash={n:m.rs,ok,revive,wait:m.out===2,until:now()+(revive?1200:1000)};}
     else{buzz([90,50,90]);G.sfx.wrong();flash={n:m.rs,ok,revive,until:now()+1100};}
-    if(ok&&levels()){flash=null;closeAsk();bigWord(revive?'<b>回来了！</b><small>有 2 秒保护，快走</small>':'<b>全班 +1 ❤</b>');return;}   // (no card in the way of the thumb)
+    if(ok&&levels()){flash=null;closeAsk();bigWord(revive?'<b>回来了！</b><small>有 2 秒保护，快走</small>':S.L.lv===11?'<b>多一块石头！</b><small>蓝色那块</small>':'<b>全班 +1 ❤</b>');return;}   // (no card in the way of the thumb)
     if(!asking())openAsk();
     setTimeout(()=>{if(mine?.out)qKey='';else closeAsk();drawAsk();},flash.until-now()+20);
     drawAsk();
@@ -379,11 +388,14 @@
       else if(team)tag=`你只能踩 ${team.sym} ${team.name}`;
       else if(L.lv===4)tag=mine.done?'✓ 你到了！等同学过来':'走看不见的路，到金色那边';
       else if(L.lv===8)tag=L.an?`答案是 ${'ABCDE'[L.an-1]}`:L.qt?`揭晓 ${Math.max(1,Math.ceil((L.qt-t)/1000))}`:'站到你的答案上，然后停下来';
-      if(!tag&&now()-stillAt>4000)tag='👆 手指按住地板，拖动就会走';}
+      else if(L.lv===11)tag=mine.done?'✓ 到山顶了！答题帮同学加石头':'踩着石头往上爬！';
+      else if(L.lv===12){const e=LV.eye(L,t).st;tag=e==='open'?'👁 别动！！':e==='wake'?'要睁开了，快停！':'闭着眼：快跑！';hot=e!=='shut';if(hot)stillAt=now();}
+      else if(L.lv===13){const {sw}=LV.layout(L),j=sw.indexOf(LV.cellAt(pos.x,pos.y)),on=j>=0&&j<LV.needs(L).length;tag=on?'✓ 站着别走！':'快去站金色的开关';if(on)stillAt=now();}
+      if(L.lv!==12&&!mine.done&&now()-stillAt>4000)tag='👆 手指按住地板，拖动就会走';}
     const sl=$('#stageTag');setText(sl,tag);sl.classList.toggle('hidden',!tag);sl.classList.toggle('hot',hot);sl.style.setProperty('--tag',s.call?.col||team?.col||'');
     $('#itemBtn').classList.add('hidden');$('#shoveBtn').classList.add('hidden');
     const ab=$('#askBtn');ab.classList.toggle('hidden',downed()||L.lv===8);ab.disabled=!canAsk();
-    setText(ab.querySelector('small'),L.hp>=L.cap?'心已经满了':'答对全班 +1 ❤');
+    setText(ab.querySelector('small'),L.lv===11?'答对多一块石头':L.hp>=L.cap?'心已经满了':'答对全班 +1 ❤');
     lvCard($('#lvCard'),L,t,team);
     const q=L.lv===8&&L.st==='go'&&L.q?L.q[0]:-1,box=$('#lvQ');box.classList.toggle('hidden',q<0);
     if(q>=0){if(!qs[q]&&now()-needAt>1500){needAt=now();send({k:'need',q});}setText(box,qs[q]?qs[q].text+(qs[q].img?'（图看大屏幕）':''):'题目加载中…');}
@@ -431,26 +443,27 @@
   }
   function lobby(){
     const n=S.p.length,col=C.COLORS[mine?.col]||'#ffb02e';
-    screen(`${head()}<div class="me-card" style="--c:${col}"><span class="me-ball"></span><p class="me-name">${esc(me?.name||'')}</p></div>
+    if(screen(`${head()}<div class="me-card" style="--c:${col}"><div class="look-row"><button class="look-btn" id="avL" aria-label="上一只">‹</button><span class="me-pic" id="myPic" style="${face(av)}"></span><button class="look-btn" id="avR" aria-label="下一只">›</button></div><p class="small">按箭头换小动物</p><p class="me-name">${esc(me?.name||'')}</p></div>
       <p class="wait"><i></i>等老师开始 Waiting<span class="dots"></span></p><p class="crew">火山上有 <b>${n}</b> 个人</p>
       <div class="tips4"><div><i>🕹️</i><b>拖动走路</b><span>左手在画面上拖</span></div>${S.md==='level'?`<div><i>🟦</i><b>踩灭蓝格</b><span>全班一起过关</span></div>
         <div><i>🟥</i><b>躲开红格</b><span>被烫就扣全班的心</span></div><div><i>❤️</i><b>答题</b><span>答对能回来、能补心</span></div>`:`<div><i>🎵</i><b>音乐停了</b><span>快站上发亮的格子</span></div>
         <div><i>🔥</i><b>被烫到</b><span>答对一题就回来</span></div><div><i>🥊</i><b>撞人、道具</b><span>答题也能拿道具</span></div>`}</div>
-      <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col+':'+S.md);
+      <p class="hint">游戏开始时手机横拿 · Hold your phone sideways</p>`,'lobby:'+n+':'+col+':'+S.md)){$('#avL').onclick=()=>changeAv(-1);$('#avR').onclick=()=>changeAv(1);}
   }
   function ending(){
     const e=S.end;if(!e)return;const m=e.r.find(p=>p.id===myId()),col=C.COLORS[mine?.col]||'#ffb02e';
     const tile=(n,label,sub='')=>`<div class="st"><b>${n}</b><small>${label}</small>${sub?`<em>${sub}</em>`:''}</div>`;
-    const podium=e.r.slice(0,3).map(p=>`<div class="pd" style="--c:${C.COLORS[p.col]||'#fff'}"><em>${p.rank}</em><b>${esc(p.name)}</b><span>${p.score}</span></div>`).join('');
+    const podium=e.r.slice(0,3).map(p=>`<div class="pd" style="--c:${C.COLORS[p.col]||'#fff'}"><em>${p.rank}</em><i class="face" style="${face(p.av)}"></i><b>${esc(p.name)}</b><span>${p.score}</span></div>`).join('');
     if(e.md==='level'){const all=e.cl>=3,name=LV.DIFFS[e.df]?.name||'';
       screen(`<div class="res res-phone" style="--c:${col}">
         <div class="res-ribbon"><b>${all?`${name} 通关！`:`${name} 闯过 ${e.cl} 关`}</b><span>${all?'ALL CLEAR':'GAME OVER'}</span></div>
-        ${m?`<p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(m.safe,'踩灭格子')}${tile(m.burns,'被烫')}${tile(m.right,'一共答对')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
+        <p class="end-stars">${(e.st||[]).map(n=>stars(n)).join('')}</p>
+        ${m?`<span class="me-pic" style="${face(m.av)}"></span><p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(m.safe,'踩灭格子')}${tile(m.burns,'被烫')}${tile(m.right,'一共答对')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
         <div class="res-top"><h3>出力最多</h3>${podium}</div>
         <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:lv:'+e.cl+(m?m.score:''));return;}
     screen(`<div class="res res-phone" style="--c:${col}">
       <div class="res-ribbon"><b>${m?`第 ${m.rank} 名`:'结束'}</b><span>${m&&m.rank===1?'LAVA KING':'GAME OVER'}</span></div>
-      ${m?`<p class="res-me">${esc(me?.name||'')}</p><p class="res-gems">${m.score} <small>分</small></p>
+      ${m?`<span class="me-pic" style="${face(m.av)}"></span><p class="res-me">${esc(me?.name||'')}</p><p class="res-gems">${m.score} <small>分</small></p>
         <div class="res-stats">${tile(m.safe,'站对')}${tile(m.burns,'被烫')}${tile(m.golds,'黄金格子')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
       <div class="res-top"><h3>前三名</h3>${podium}</div>
       <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+(m?m.rank+':'+m.score:'-'));
@@ -483,7 +496,7 @@
     // everyone else, smoothed toward where the teacher's computer has them heading
     const since=G.clamp((t-S.ct)/1000,0,1),k=Math.min(1,dt*10);
     const ps=S.p.map(p=>{
-      if(p.id===myId())return {...p,out:L&&lv.dead?1:p.out,bub:L&&asking()&&!downed()?1:0,prot:L?Math.max(p.prot,lv.safe):0,x:pos.x,y:pos.y,fx:qx||qy?qx:pos.fx,fy:qx||qy?qy:pos.fy,kb:p.kb&&p.pn===myPn?p.kb:null};
+      if(p.id===myId())return {...p,dx:qx,dy:qy,out:L&&lv.dead?1:p.out,bub:L&&asking()&&!downed()?1:0,prot:L?Math.max(p.prot,lv.safe):0,x:pos.x,y:pos.y,fx:qx||qy?qx:pos.fx,fy:qx||qy?qy:pos.fy,kb:p.kb&&p.pn===myPn?p.kb:null};
       let tx=p.x,ty=p.y;
       if(play&&!p.out&&!p.tile&&(p.dx||p.dy)&&!((p.stun||0)>t)&&(L?L.st!=='intro':['run','grab'].includes(st))){const P=L?LV.walk(p.x,p.y,p.dx,p.dy,C.SPEED*since):G.walk(p.x,p.y,p.dx,p.dy,G.pace(p,t)*since);tx=P.x;ty=P.y;}
       const TT=p.tile&&S.t.find(x=>x.id===p.tile);if(TT&&TT.run){/* riding: drawn where the computer has it */}
@@ -492,7 +505,7 @@
     });
     // the tiles as I see them: I count on the one I stand on at once
     const tiles=S.t.map(T2=>T2.id===myTile&&!T2.who.includes(myId())?{...T2,who:[...T2.who,myId()]}:T2);
-    window.LavaStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,r:S.r,tiles,ps,items:S.i,traps:S.tr,fx:S.fx,L,quiz:L?.q?qs[L.q[0]]:null},tn,{padR:SIDE,me:myId(),tm:mine.tm,top:L?.lv===8?46:0});
+    window.LavaStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,r:S.r,tiles,ps,items:S.i,traps:S.tr,fx:S.fx,L,quiz:L?.q?qs[L.q[0]]:null},tn,{padR:SIDE,me:myId(),tm:mine.tm,top:L?.lv===8?46:22});
   }
   requestAnimationFrame(frame);
   setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();}},200);

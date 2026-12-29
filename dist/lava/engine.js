@@ -31,10 +31,12 @@
     SHOVE:{REACH:60,PUSH:110,STUN:250,COOL:4000},
     KB:{T:320,SAFE:2000},   // a knock flies this long; a knocked player can't be knocked again for SAFE ms
     WRONG:3000,             // a wrong answer: wait this long for the next question
+    ANIMALS:10,             // img/animal-0…9: a student picks one
     COUNT:3000,AWAY:10000,MAX_PLAYERS:40,MINUTES:[3,7],
     COLORS:['#ff5c7a','#3dd6ff','#ffd23f','#7dff6b','#ff9a3d','#c08bff','#ff6bd6','#3dffc8','#6b9bff','#ffffff','#ffb3a1','#b8ff3d'],
     BOT:[2000,4000]         // a robot answers in 2–6 s
   };
+  const AV=v=>Number.isInteger(v)&&v>=0&&v<C.ANIMALS?v:null;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
   function pickRoom(used){for(let n=1;n<10000;n++){const c=String(n).padStart(4,'0');if(!used.has(c))return c;}return '0001';}
@@ -68,7 +70,7 @@
   /* ── The game (runs on the teacher's computer) ── */
   function createGame(opt={}){
     const rnd=opt.rng||Math.random,check=opt.check||(()=>false),clock=opt.now||(()=>Date.now());
-    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,mode:'score',diff:'easy',won:[],L:null,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,
+    const g={ph:'lobby',paused:'',cd:0,ct:0,len:5,mode:'score',diff:'easy',won:[],stars:[0,0,0],el:0,lvs:[],plan:null,seen:{2:1,3:1,4:1,5:1,6:1,7:1,8:1,9:1},L:null,qs:[],players:new Map(),kicked:[],seq:0,fx:[],id:1,
       round:null,tiles:[],items:[],traps:[],nextItem:0,bag:[],qStat:[],end:null,tally:{safe:0,burn:0,right:0,items:0}};
     const here=p=>p.bot||!p.away;
     const order=()=>[...g.players.values()].sort((a,b)=>a.seq-b.seq);
@@ -94,20 +96,21 @@
     g.join=(id,name,o={})=>{
       id=String(id||'');if(!id)return null;let p=g.players.get(id);
       if(!p){if(g.players.size>=C.MAX_PLAYERS)return null;const seq=g.seq++;
-        p={id,name:String(name||'').trim().slice(0,24)||'?',seq,col:seq%C.COLORS.length,bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0,pn:0};
+        p={id,name:String(name||'').trim().slice(0,24)||'?',seq,col:seq%C.COLORS.length,bot:!!o.bot,dev:o.dev||'',lv:o.lv||'',seen:clock(),away:false,x:0,y:0,pn:0,av:AV(o.av)??AV(seq%C.ANIMALS)};
         g.players.set(id,p);if(g.ph!=='lobby'){ready(p,!levels());if(levels())LV().spawn(p);else place(p,Math.floor(rnd()*30),30);}}   // joining late: in from the next round
-      else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;p.mseq=0;p.seen=clock();p.away=false;}
+      else{if(name)p.name=String(name).trim().slice(0,24);if(o.dev)p.dev=o.dev;if(AV(o.av)!=null)p.av=AV(o.av);p.mseq=0;p.seen=clock();p.away=false;}
       g.kicked=g.kicked.filter(k=>k!==id);
       return p;
     };
     g.kick=id=>{if(g.players.delete(id)){g.kicked.push(id);for(const T of g.tiles)T.who=T.who.filter(x=>x!==id);}};
     g.input=m=>{
       if(!m||!m.id)return null;
-      if(m.k==='join')return g.join(m.id,m.name,{dev:m.dev,lv:m.lv});
+      if(m.k==='join')return g.join(m.id,m.name,{dev:m.dev,lv:m.lv,av:m.av});
       const p=g.players.get(m.id);if(!p)return null;
       p.seen=clock();p.away=false;
       switch(m.k){
         case 'hi':return p;
+        case 'av':if(AV(m.av)==null)return null;p.av=AV(m.av);return p;   // another animal
         case 'bye':p.seen=0;p.away=true;if(g.ph==='lobby')g.players.delete(p.id);else release(p);return p;
         case 'mv':return move(p,m)?p:null;
         case 'bn':return levels()&&g.ph==='play'&&Number(m.L)===g.L?.id&&(moveLv(p,m),LV().burn(p))?p:null;
@@ -255,14 +258,14 @@
     function finish(outcome){
       const pool=order().map(p=>{
         let firstOk=0;const still=[];for(const [i,ok] of p.st?.first||[]){if(ok)firstOk++;else if(!p.st.fixed.has(i))still.push(i);}
-        return {id:p.id,name:p.name,col:p.col,bot:p.bot,lv:p.lv,score:p.score||0,safe:p.safe||0,golds:p.golds||0,burns:p.burns||0,used:p.used||0,
+        return {id:p.id,name:p.name,col:p.col,av:p.av,bot:p.bot,lv:p.lv,score:p.score||0,safe:p.safe||0,golds:p.golds||0,burns:p.burns||0,used:p.used||0,
           firstOk,firstN:p.st?.first.size||0,right:p.st?.right||0,wrong:p.st?.wrong||0,fixed:p.st?.fixed.size||0,still};
       }).sort((a,b)=>b.score-a.score||b.safe-a.safe||a.name.localeCompare(b.name));
       pool.forEach((p,i)=>{p.rank=i&&p.score===pool[i-1].score?pool[i-1].rank:i+1;});
       const real=pool.filter(p=>!p.bot),award=(k,list=real.length?real:pool)=>{const b=list.reduce((a,p)=>!a||p[k]>a[k]?p:a,null);return b&&b[k]>0?b.id:'';};
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
-      g.end={outcome,mode:g.mode,cleared:levels()?g.won.length:0,won:levels()?g.won.slice():[],df:g.diff,players:pool,hard,survivor:award('safe'),golden:award('golds'),tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
+      g.end={outcome,mode:g.mode,cleared:levels()?g.won.length:0,won:levels()?g.won.slice():[],stars:levels()?g.stars.slice():[],el:Math.round(g.el),lvs:levels()?g.lvs.slice():[],df:g.diff,players:pool,hard,survivor:award('safe'),golden:award('golds'),tally:{...g.tally,rounds:g.round?.n||0},len:g.ct};
       for(const p of g.players.values()){p.dx=p.dy=0;p.tile=0;}
       g.round=null;g.L=null;g.tiles=[];g.ph='end';
     }
@@ -340,11 +343,11 @@
         r:r?[r.n,r.t0,shown?r.stop:0,shown?r.t1:0,r.tw&&shown?r.tw:'',r.last?1:0]:0,
         t:shown?g.tiles.map(T=>[T.id,T.c,T.r,T.cap,T.gold,T.on,T.off,T.run||0,T.who.slice()]):[],
         p:order().map(p=>[p.id,p.name,p.col,p.seq,r1(p.x||0),r1(p.y||0),r2(p.dx||0),r2(p.dy||0),p.score||0,p.out||0,p.tile||0,p.item||'',ms(p.boost),ms(p.stun),p.pn||0,
-          p.kb||0,p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),ms(p.cwait),p.away?1:0,p.bot?1:0,p.dev||'',p.mseq||0,p.safe||0,p.burns||0,ms(p.shv),r2(p.fx??1),r2(p.fy??0),p.tm||1,ms(p.prot),p.bub||0,p.done||0]),
+          p.kb||0,p.q??-1,p.rs||0,p.rk??-1,ms(p.cd),ms(p.cwait),p.away?1:0,p.bot?1:0,p.dev||'',p.mseq||0,p.safe||0,p.burns||0,ms(p.shv),r2(p.fx??1),r2(p.fy??0),p.tm||1,ms(p.prot),p.bub||0,p.done||0,p.av]),
         i:g.items.map(i=>[i.id,i.k,i.x,i.y]),tr:g.traps.map(b=>[b.id,b.x,b.y,b.by,Math.round(b.t1)]),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12)};
-      if(g.end){const e=g.end;s.end={o:e.outcome,md:e.mode,cl:e.cleared,df:e.df,sv:e.survivor,gd:e.golden,ta:e.tally,
-        r:e.players.map(p=>[p.id,p.rank,p.score,p.safe,p.golds,p.burns,p.firstOk,p.firstN,p.right,p.fixed,p.name,p.col,p.bot?1:0])};}
+      if(g.end){const e=g.end;s.end={o:e.outcome,md:e.mode,cl:e.cleared,st:e.stars,df:e.df,sv:e.survivor,gd:e.golden,ta:e.tally,
+        r:e.players.map(p=>[p.id,p.rank,p.score,p.safe,p.golds,p.burns,p.firstOk,p.firstN,p.right,p.fixed,p.name,p.col,p.bot?1:0,p.av])};}
       return s;
     };
     return g;
@@ -355,10 +358,10 @@
     return {...s,r,L:s.L||null,
       t:(s.t||[]).map(a=>({id:a[0],c:a[1],r:a[2],cap:a[3],gold:a[4],on:a[5],off:a[6],run:a[7]||null,who:a[8]||[],t1:r?.t1||0})),
       p:(s.p||[]).map(a=>({id:a[0],name:a[1],col:a[2],seq:a[3],x:a[4],y:a[5],dx:a[6],dy:a[7],score:a[8],out:a[9],tile:a[10],item:a[11],boost:a[12],stun:a[13],pn:a[14],
-        kb:Array.isArray(a[15])?a[15]:null,q:a[16],rs:a[17],rk:a[18],cd:a[19],cwait:a[20],away:!!a[21],bot:!!a[22],dev:a[23],mseq:a[24],safe:a[25],burns:a[26],shv:a[27],fx:a[28],fy:a[29],tm:a[30]||1,prot:a[31]||0,bub:a[32]||0,done:a[33]||0})),
+        kb:Array.isArray(a[15])?a[15]:null,q:a[16],rs:a[17],rk:a[18],cd:a[19],cwait:a[20],away:!!a[21],bot:!!a[22],dev:a[23],mseq:a[24],safe:a[25],burns:a[26],shv:a[27],fx:a[28],fy:a[29],tm:a[30]||1,prot:a[31]||0,bub:a[32]||0,done:a[33]||0,av:a[34]||0})),
       i:(s.i||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),tr:(s.tr||[]).map(a=>({id:a[0],x:a[1],y:a[2],by:a[3],t1:a[4]})),
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
-      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],safe:a[3],golds:a[4],burns:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],name:a[10],col:a[11],bot:!!a[12]}))}:null};
+      end:s.end?{...s.end,r:(s.end.r||[]).map(a=>({id:a[0],rank:a[1],score:a[2],safe:a[3],golds:a[4],burns:a[5],firstOk:a[6],firstN:a[7],right:a[8],fixed:a[9],name:a[10],col:a[11],bot:!!a[12],av:a[13]||0}))}:null};
   }
   // where a knocked player is drawn while flying ([x0,y0,x1,y1,t0])
   function kbPos(kb,t){if(!kb||t>=kb[4]+C.KB.T)return null;const k=clamp((t-kb[4])/C.KB.T,0,1),e=1-(1-k)*(1-k);return {x:kb[0]+(kb[2]-kb[0])*e,y:kb[1]+(kb[3]-kb[1])*e,h:Math.sin(k*Math.PI)*26};}

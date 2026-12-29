@@ -75,6 +75,12 @@
     lvfail(){[64,61,58,52].forEach((n,i)=>tone(midi(n),0.5,{type:'sawtooth',v:0.07,at:i*0.26,lp:1300,send:0.3}));tone(60,1.8,{v:0.4,f2:30,at:0.9});noise(1.6,{f:350,f2:80,type:'lowpass',v:0.35,at:0.9});},
     call(){tone(880,0.12,{type:'square',v:0.06,lp:3000});tone(1320,0.22,{type:'square',v:0.06,at:0.12,lp:3000,send:0.3});},
     zap(){tone(1800,0.35,{type:'sawtooth',v:0.05,f2:200,lp:4000});noise(0.3,{f:4500,f2:900,q:1,v:0.12});},
+    // the volcano's eye: a gasp and a deep sting when it opens, a soft drop when it shuts; a stone; a switch; all switches
+    wake(){[0,0.16,0.32].forEach((at,i)=>tone(midi(58+i),0.14,{type:'square',v:0.05,at,lp:1800}));},
+    eyeopen(){tone(62,1.1,{type:'sawtooth',v:0.16,f2:55,lp:700});[63,69].forEach(n=>tone(midi(n),0.9,{type:'sawtooth',v:0.05,lp:2200,send:0.4}));noise(0.35,{f:3500,f2:600,q:0.8,v:0.14});},
+    eyeshut(){[67,72,76].forEach((n,i)=>tone(midi(n),0.18,{type:'triangle',v:0.09,at:i*0.05,send:0.3}));},
+    stone(){tone(120,0.2,{v:0.4,f2:60});noise(0.12,{f:700,q:0.8,v:0.2});[79,84].forEach((n,i)=>tone(midi(n),0.22,{type:'triangle',v:0.08,at:0.08+i*0.07,send:0.3}));},
+    press(){tone(300,0.07,{type:'square',v:0.06,f2:500,lp:2500});tone(midi(84),0.15,{type:'triangle',v:0.07,at:0.05});},
     slam(){tone(75,0.7,{v:0.6,f2:28});noise(0.45,{f:260,f2:70,type:'lowpass',v:0.5});noise(0.12,{f:1400,q:0.7,v:0.15});},
     roar(){tone(95,1.1,{type:'sawtooth',v:0.13,f2:48,lp:600,a:0.1});tone(101,1.1,{type:'sawtooth',v:0.1,f2:52,lp:500,a:0.1});noise(1,{f:320,q:1.5,v:0.2});},
     hit(){tone(210,0.09,{type:'square',v:0.05,f2:110,lp:1500});},

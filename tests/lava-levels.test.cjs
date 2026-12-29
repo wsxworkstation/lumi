@@ -8,8 +8,9 @@ const {N}=V;
 const qs=Array.from({length:8},(_,i)=>({no:i+1,text:`Q${i+1}`,type:'mc',options:['a','b','c','d'],answer:[1+(i%4)]}));
 const P=(g,id)=>g.players.get(id);
 function run(g,ms,step=50){for(let t=0;t<ms&&g.ph!=='end';t+=step)g.tick(step);}
+const PLANS=[['easy',[2,5,6]],['medium',[4,3,8]],['hard',[7,9,10]],['medium',[11,12,13]]];
 function at(lv,n=4,seed=7,bots=false,list=qs){const g=G.createGame({rng:G.rng(seed),check:Q.check,now:()=>0});g.setQuestions(list);g.mode='level';
-  const df=Object.keys(V.DIFFS).find(d=>V.DIFFS[d].lvs.includes(lv)),k=V.DIFFS[df].lvs.indexOf(lv);g.diff=df;
+  const [df,plan]=PLANS.find(([,a])=>a.includes(lv)),k=plan.indexOf(lv);g.diff=df;g.plan=plan;   // (a fixed three instead of the draw)
   for(let i=0;i<n;i++)g.join('s'+i,'S'+i,{bot:bots});g.start();for(let i=0;i<k;i++){g.skip();run(g,900);}assert.equal(g.L.k,k+1);return g;}
 const live=(...a)=>{const g=at(...a);run(g,V.INTRO+20);assert.equal(g.L.st,'go');return g;};
 let seq=0;
@@ -19,7 +20,7 @@ const right=(g,id)=>{const p=P(g,id);return g.input({k:'ans',id,q:p.q,v:qs[p.q].
 const blues=(g,tm)=>[...V.layout(g.L).blue].map((b,i)=>b&&(!tm||b===tm)&&!V.has(g.L.got,i)?i:-1).filter(i=>i>=0);
 
 test('floors: every blue tile can be reached without stepping on red or on another colour', () => {
-  for(const lv of [2,3,5,7,9,10])for(let seed=1;seed<=25;seed++)for(const n of [1,8,30]){
+  for(const lv of [2,3,5,7,9,10,12])for(let seed=1;seed<=25;seed++)for(const n of [1,8,30]){
     const L={seed,lv,w:seed%3,n,ez:0,tms:lv===5?4:0},{blue,red}=V.layout(L);
     assert.ok(blue.some(Boolean),`level ${lv} has targets`);for(let i=0;i<N;i++)assert.ok(!(blue[i]&&red[i]));
     if(lv!==2&&lv!==5)continue;
@@ -108,8 +109,12 @@ test('level 10: each tile hurts the giant; beating it ends the game', () => {
   assert.match(G.resultTable(g.end),/踩灭格子/);
 });
 
-test('three difficulties of three levels; more hearts on easy, fewer on hard', () => {
-  assert.deepEqual(Object.values(V.DIFFS).map(d=>d.lvs.length),[3,3,3]);for(const d of Object.values(V.DIFFS))for(const l of d.lvs)assert.ok(V.LEVELS[l].name);
+test('every game draws three levels of the difficulty, the ones shown least first; hard always ends with the giant; more hearts on easy', () => {
+  for(const [d,D] of Object.entries(V.DIFFS)){for(const l of D.lvs)assert.ok(V.LEVELS[l].name);
+    const g=G.createGame({rng:G.rng(3),check:Q.check,now:()=>0});g.setQuestions(qs);g.mode='level';g.diff=d;g.join('a','A');const met=new Set();
+    for(let k=0;k<4;k++){g.start();run(g,3200);assert.equal(new Set(g.lvs).size,3);if(D.last)assert.equal(g.lvs[2],D.last);g.lvs.forEach(l=>met.add(l));
+      if(!k)assert.ok(g.lvs.some(l=>l>10),'a new level in the first game');g.stop();g.toLobby();}
+    for(const l of D.lvs)assert.ok(met.has(l),`${d}: ${l} came up`);}
   for(const n of [1,10,30])assert.ok(V.heartsFor(n,0,'easy')>V.heartsFor(n,0,'medium')&&V.heartsFor(n,0,'medium')>V.heartsFor(n,0,'hard'));
 });
 
@@ -132,4 +137,42 @@ test('late joiners get in at once; skip and stop work; 抢分 is untouched', () 
 test('a phone that reloaded its page (its message numbers start again) can walk and step at once', () => {
   const g=live(2,2),id='s0';for(let k=0;k<9;k++)mv(g,id,[]);g.join(id,'S0',{dev:'d'});const b=blues(g)[0],p=P(g,id);
   g.input({k:'mv',id,s:1,x:V.cx(b),y:V.cy(b),dx:1,dy:0,t:g.ct,pn:p.pn,L:g.L.id,w:g.L.w,h:[b],a:0});assert.ok(V.has(g.L.got,b));assert.equal(p.x,V.cx(b));
+});
+
+test('level 11: there is always a way up; the lava climbs from below; a right answer adds a stone; too few up → the climb again', () => {
+  for(let seed=1;seed<=40;seed++)for(const n of [1,12,30])for(let w=0;w<5;w++){const L={seed,lv:11,w,n,ez:0,df:'medium',wt:0},{open}=V.layout(L),q=[];
+    for(let c=0;c<16;c++)q.push(c+8*16);const from=new Set(q);while(q.length)for(const j of V.near(q.pop()))if(open[j]&&!from.has(j)){from.add(j);q.push(j);}
+    assert.ok([...from].some(i=>V.row(i)===0),`seed ${seed}`);for(let r=8;r>1;r--)assert.ok(V.rowAt(L,r-1)>V.rowAt(L,r));}
+  const g=live(11,4),L=g.L;run(g,300);const x=L.xs.length;assert.ok(right(g,'s0'),'may answer without being burned, hearts full or not');assert.equal(L.xs.length,x+1);
+  assert.equal(V.heat(L,V.rowAt(L,8)+10)[8*16],2);assert.ok(V.heat(L,V.rowAt(L,8)-10)[8*16]<2);
+  for(const p of g.players.values())p.prot=1e9;run(g,V.rowAt(L,1)-g.ct+1700);assert.equal(L.redo,1);assert.equal(L.w,0);assert.equal(L.xs.length,0);run(g,1400);
+  for(const id of ['s0','s1','s2']){mv(g,id,[],{x:V.cx(5),y:V.cy(5)});}g.tick(50);assert.equal(L.w,1);
+});
+
+test('level 12: open eye: moving burns, standing does not, and there is a warning and a moment of grace first', () => {
+  const g=live(12,4),L=g.L;let t=L.t0,o;for(;;t+=20){o=V.eye(L,t);if(o.st==='open')break;}
+  assert.equal(V.eye(L,o.at-10).st,'wake');assert.ok(!V.danger(L,o.at+100,V.cx(0),V.cy(0),1,true),'grace');
+  assert.ok(V.danger(L,o.at+700,V.cx(0),V.cy(0),1,true));assert.ok(!V.danger(L,o.at+700,V.cx(0),V.cy(0),1,false));
+  assert.ok(!V.danger(L,o.until+20,V.cx(0),V.cy(0),1,true),'shut again');
+});
+
+test('level 13: enough people on the switches at the same time open the next set; in a big class two share one; leavers never block it', () => {
+  assert.deepEqual(V.needs({m:3}),[1,1,1]);assert.equal(V.needs({m:18}).reduce((a,b)=>a+b),18);
+  const g=live(13,5),L=g.L;run(g,1500);assert.equal(L.m,3);const {sw}=V.layout(L),on=k=>mv(g,'s'+k,[],{x:V.cx(sw[k]),y:V.cy(sw[k])});
+  on(0);on(1);run(g,1200);assert.equal(L.w,0);assert.deepEqual(L.pr,[2,3]);on(2);run(g,900);assert.equal(L.w,1);
+  for(const id of ['s0','s1','s2','s3'])g.input({k:'bye',id});run(g,1500);assert.equal(L.m,1);
+});
+
+test('stars: through, hardly burned, quick; near-miss text; the class total goes to the phones', () => {
+  const g=live(2,2);for(let w=0;w<g.L.nw;w++){const b=blues(g);for(let k=0;k<b.length;k+=40)mv(g,'s0',b.slice(k,k+40));}
+  assert.deepEqual(g.L.star,[1,1,1]);assert.deepEqual(g.stars,[3,0,0]);g.stop();assert.deepEqual(G.unpack(JSON.parse(JSON.stringify(g.snapshot()))).end.st,[3,0,0]);
+  const h=live(2,2);bn(h,'s0');h.L.w=h.L.nw-1;const all=blues(h);for(const i of all.slice(3))h.L.got=V.put(h.L.got,i);assert.equal(V.miss(h.L,h.ct),'差一点点！最后一波只剩 3 格');
+  mv(h,'s1',all);assert.equal(h.L.star[1],0,'someone was burned');
+});
+
+test('animals: chosen on the phone, wrong numbers ignored, sent to everyone; every picture is there', () => {
+  const g=at(2,2);g.input({k:'av',id:'s0',av:7});g.input({k:'av',id:'s0',av:99});g.input({k:'av',id:'s0',av:'1);x'});assert.equal(P(g,'s0').av,7);
+  assert.equal(G.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(p=>p.id==='s0').av,7);
+  const fs=require('fs'),dir=require('path').join(__dirname,'..','dist','lava','img');
+  for(const f of [...Array(G.C.ANIMALS).keys()].map(i=>`animal-${i}.webp`).concat('bg.webp','cover.webp','logo.png','logo-mark.png'))assert.ok(fs.existsSync(dir+'/'+f),f);
 });

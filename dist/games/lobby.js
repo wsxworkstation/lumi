@@ -5,7 +5,7 @@
   const GAMES={hook:['勾题大作战','Hook Rush','linear-gradient(135deg,#7cc6e8,#ffd27a)'],rescue:['星环防线','Star Ring','linear-gradient(135deg,#17205c,#3f2f80)'],
     heist:['午夜怪盗','Night Heist','linear-gradient(135deg,#141a33,#3d2a5c)'],paint:['喷漆大作战','Spray Wars','linear-gradient(135deg,#ff3d9a,#ffe14d 50%,#33d6ff)'],
     pirate:['海盗金库','Pirate Vault','linear-gradient(135deg,#0b4a6e,#1a8fa8)'],lava:['地板是岩浆','Floor is Lava','radial-gradient(circle at 50% 120%,#ffb02e,#e8431a 45%,#3a120c 80%)']};
-  const COVER={hook:'img/cover.webp',rescue:'img/cover.webp',heist:'img/cover.webp',paint:'img/cover.webp',pirate:'img/cover.webp'};
+  const COVER={hook:'img/cover.webp',rescue:'img/cover.webp',heist:'img/cover.webp',paint:'img/cover.webp',pirate:'img/cover.webp',lava:'img/cover.webp'};
   const local=/[?&]local\b/.test(location.search),cfg=window.STUDYLOG_CLOUD||{};
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const rooms=new Map();let changed=()=>{},lastKey='';
