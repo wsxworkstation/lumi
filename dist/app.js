@@ -456,7 +456,7 @@
     const owed=new Map();
     for(const a of data.activities.filter(a=>!a.archived&&a.kind==='homework')){
       const c=live.find(c=>c.id===a.classId&&c.year===year);if(!c)continue;
-      for(const sid of a.students)if(by.get(c.grade)?.has(sid)&&C.owed(a.results[sid]?.status)){const m=owed.get(c.grade)||{};owed.set(c.grade,m);(m[sid]||=[]).push({t:a.title,c:c.name,d:a.date,u:a.due||'',s:a.results[sid].status});}
+      for(const sid of a.students)if(by.get(c.grade)?.has(sid)&&C.owed(a.results[sid]?.status)){const m=owed.get(c.grade)||{};owed.set(c.grade,m);(m[sid]||=[]).push({t:a.title,c:c.name,d:a.date,u:a.due||'',s:a.results[sid].status,...(a.hw?.open?{h:a.hw.id}:{}),...(a.quiz?.open?{q:a.quiz.id}:{})});}
     }
     return [...by].sort(([a],[b])=>C.levelOrder(a,b)).map(([level,list])=>({level,students:[...list.values()],owed:owed.get(level)||{}}));
   }
@@ -498,7 +498,7 @@
       }catch{}
     }
     if(await tidyHomework())changed=true;
-    if(changed)persist();
+    if(changed){persist();if(state.page==='records'&&!modal.open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))render();}
   }
   /* Who finished online: fills in 已交 (or 迟交 after the due date) for students not yet marked, and keeps wrong-answer counts. */
   const quizLive={};let quizSyncAt=0;
@@ -544,7 +544,13 @@
   const hwLive={};let hwSyncAt=0;
   const HW_STATE={new:['等 Claude 改','Waiting for Claude'],checked:['等你看','Ready for you'],redo:['退回订正','Sent back'],pass:['过关','Passed']};
   const hwState=k=>t(...(HW_STATE[k]||['','']));
-  const hwSig=a=>JSON.stringify([quizRoster(a),label(a),a.due||null]);
+  /* a.hw.auto: opened by the app itself. 'new' = everyone who has not handed in yet; 'old' = only students who owe it.
+     Students who already handed in online (hw.subs) always stay, so they can read the notes. Opened by hand = whole class. */
+  function hwRoster(a){
+    const h=a.hw,all=quizRoster(a);if(!h?.auto)return all;
+    return all.filter(s=>{const st=a.results[s.id]?.status;return h.subs?.includes(s.id)||(h.auto==='old'?C.owed(st):!C.complete(st));});
+  }
+  const hwSig=a=>JSON.stringify([hwRoster(a),label(a),a.due||null]);
   const fullName=id=>{const s=student(id);return s?[s.en,s.name].filter(Boolean).join(' '):id;};
   async function shrinkFile(f){
     if(f.type==='application/pdf')return {blob:f,ext:'pdf'};
@@ -562,14 +568,14 @@
     const submit=modal.querySelector('button[type=submit]');submit.textContent=first?t('开始收功课','Start collecting'):t('保存','Save');
     modal.querySelector('form').onsubmit=async e=>{
       e.preventDefault();const f=new FormData(e.target);submit.disabled=true;submit.textContent=t('上传中…','Uploading…');
-      try{await publishHw(a,String(f.get('skema')||'').trim(),[...modal.querySelector('[name=skemaFiles]').files]);
+      try{if(a.hw?.auto==='old')a.hw.auto='new';await publishHw(a,String(f.get('skema')||'').trim(),[...modal.querySelector('[name=skemaFiles]').files]);
         modal.close();render();if(first)quizShare(a);else toast(t('已保存','Saved'));}
       catch(err){submit.disabled=false;submit.textContent=first?t('开始收功课','Start collecting'):t('保存','Save');
         modal.querySelector('#form-error').textContent=/function|schema|404|bucket/i.test(err.message)?t('要先在 Supabase 运行最新的 setup.sql','Run the latest setup.sql in Supabase first'):t('连不上云端，请再试一次。','Cannot reach the cloud. Try again.');}
     };
   }
   async function publishHw(a,skema,files){
-    const c=data.classes.find(x=>x.id===a.classId),roster=quizRoster(a);
+    const c=data.classes.find(x=>x.id===a.classId),roster=hwRoster(a);
     const res=await StudyCloud.hwPublish({p_activity:a.id,p_class:c.id,p_level:c.grade,p_subject:c.subject||'',p_title:label(a),p_due:a.due||null,p_roster:roster,p_skema:skema});
     const hw=a.hw={...(a.hw||{}),id:res.id,open:true,skema,rosterSig:hwSig(a),publishedAt:a.hw?.publishedAt||new Date().toISOString()};delete hw.autoClosed;
     if(files.length){
@@ -587,14 +593,25 @@
   async function tidyHomework(){
     if(!window.StudyCloud?.hwSet)return false;
     let changed=false;
+    // Homework opens for hand-in by itself: new records unless unticked (a.online), older ones once somebody owes them.
+    const year=Math.max(0,...data.classes.filter(c=>!c.archived).map(c=>c.year));
+    if(StudyCloud.hwPublish)for(const a of data.activities.filter(a=>a.kind==='homework'&&!a.hw&&!a.quiz&&a.online!==false&&quizWanted(a)&&data.classes.find(c=>c.id===a.classId).year===year).sort((a,b)=>!!b.online-!!a.online)){
+      const auto=a.online?'new':'old',roster=hwRoster({...a,hw:{auto}});if(!roster.length)continue;
+      const c=data.classes.find(x=>x.id===a.classId);
+      try{
+        const res=await StudyCloud.hwPublish({p_activity:a.id,p_class:c.id,p_level:c.grade,p_subject:c.subject||'',p_title:label(a),p_due:a.due||null,p_roster:roster,p_skema:''});
+        if(a.hw)continue;   // the teacher opened it by hand meanwhile
+        a.hw={id:res.id,open:true,skema:'',auto,publishedAt:new Date().toISOString()};a.hw.rosterSig=JSON.stringify([roster,label(a),a.due||null]);changed=true;
+      }catch{break;}
+    }
     for(const a of data.activities.filter(a=>a.hw?.id)){
-      const h=a.hw,ok=quizWanted(a);
+      const h=a.hw,ok=quizWanted(a)&&!(h.auto&&a.quiz);   // doing the online practice already counts as handing in
       try{
         if(h.open&&!ok){await StudyCloud.hwSet(h.id,{open:false});h.open=false;h.autoClosed=true;changed=true;continue;}
         if(!h.open&&h.autoClosed&&ok){await StudyCloud.hwSet(h.id,{open:true});h.open=true;delete h.autoClosed;changed=true;}
         if(!h.open)continue;
         const sig=hwSig(a);
-        if(h.rosterSig!==sig){await StudyCloud.hwSet(h.id,{roster:quizRoster(a),title:label(a),due:a.due||null});h.rosterSig=sig;changed=true;}
+        if(h.rosterSig!==sig){await StudyCloud.hwSet(h.id,{roster:hwRoster(a),title:label(a),due:a.due||null});h.rosterSig=sig;changed=true;}
       }catch{}
     }
     return changed;
@@ -610,6 +627,7 @@
     for(const r of rows){
       const a=list.find(x=>x.hw.id===r.hw);if(!a||!a.students.includes(r.student_id))continue;
       hwLive[a.id][r.student_id]=r;
+      if(!a.hw.subs?.includes(r.student_id)){(a.hw.subs||=[]).push(r.student_id);changed=true;}
       const res=a.results[r.student_id]||{status:'unrecorded'};
       if(['unrecorded','missing'].includes(res.status)){
         const first=r.history?.[0]?.submitted_at||r.submitted_at;
@@ -1040,7 +1058,7 @@
       field('title',t('名称','Title'),'text','','required maxlength="100"')+
       field('date',t('日期','Date'),'date',recordDate(),`required min="${state.year}-01-01" max="${state.year}-12-31"`)+
       `<div data-due-field>${field('due',t('截止日期（选填）','Due date (optional)'),'date','',`min="${state.year}-01-01"`)}</div>`+
-      `<div class="full" data-homework-fields>${topicField()}</div><div data-exam-fields>${field('max',t('满分','Maximum score'),'number',50,'required min="1" max="10000"')}</div>`+
+      `<div class="full" data-homework-fields>${topicField()}${window.StudyCloud?.hwPublish?`<label class="form-field gp-check"><span><input type="checkbox" name="online" checked> ${t('学生可以网上交（拍照）','Students can hand in online (photos)')}</span></label>`:''}</div><div data-exam-fields>${field('max',t('满分','Maximum score'),'number',50,'required min="1" max="10000"')}</div>`+
       `<details class="full note-toggle"><summary>${t('+ 备注','+ Note')}</summary><textarea name="note" rows="2" maxlength="500" aria-label="${t('备注','Note')}"></textarea></details>`,
       f=>{
         const category=f.get('category'),isHW=category==='homework';
@@ -1055,7 +1073,7 @@
         do{recordCode=`${isHW?'HW':'EX'}-${state.year}-${String(n++).padStart(4,'0')}`;}while(data.activities.some(a=>(a.recordCode||'').toLowerCase()===recordCode.toLowerCase()));
         const ids=roster().map(s=>s.id),results={};
         ids.forEach(id=>results[id]={status:'unrecorded',score:null,note:''});
-        const a={id:C.uid(),recordCode,classId:state.classId,kind:category,type:({homework:'Homework',tuition:'Tuition Exam',school:'School Exam',quiz:'Quiz'})[category],title,date:f.get('date'),...(due?{due}:{}),max,topic:isHW?(f.get('topic')||''):'',note:f.get('note'),students:ids,results,archived:false};
+        const a={id:C.uid(),recordCode,classId:state.classId,kind:category,type:({homework:'Homework',tuition:'Tuition Exam',school:'School Exam',quiz:'Quiz'})[category],title,date:f.get('date'),...(due?{due}:{}),...(isHW&&window.StudyCloud?.hwPublish?{online:f.get('online')==='on'}:{}),max,topic:isHW?(f.get('topic')||''):'',note:f.get('note'),students:ids,results,archived:false};
         data.activities.push(a);state.activityId=a.id;state.kind=isHW?'homework':'exam';state.page='records';state.filter='all';
       });
     const category=modal.querySelector('[name=category]');

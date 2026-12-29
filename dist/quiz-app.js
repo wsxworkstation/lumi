@@ -69,12 +69,16 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
     try{[list,hws,owed]=await Promise.all([rpc('lumi_student_quizzes',{p_level:me.level,p_student:me.id}),rpc('lumi_student_homework',{p_level:me.level,p_student:me.id}).catch(()=>[]),rpc('lumi_student_owed',{p_student:me.id}).catch(()=>[])]);}catch{oops(quizList);return;}
     const due=d=>{if(!d)return '';const [,m,day]=d.split('-').map(Number);return ` · ${m} 月 ${day} 日要交`;};
     const HW={none:['交功课','go'],new:['已交 · 等老师看','wait'],checked:['已交 · 等老师看','wait'],redo:['要订正','redo'],pass:['✓ 过关','done']};
-    const hwCards=hws.map(h=>{const [txt,cls]=HW[h.status||'none'];return `<button class="card hw" data-hw="${esc(h.id)}"><span class="ico">📷</span><span class="grow"><b>${esc(h.title)}</b><small>拍照交功课${due(h.due)}</small></span><span class="pill ${cls}">${txt}</span></button>`;}).join('');
-    const qCards=list.map(q=>`<button class="card" data-id="${esc(q.id)}"><span class="ico">📝</span><span class="grow"><b>${esc(q.title)}</b><small>${q.count} 题${due(q.due)}</small></span><span class="pill ${q.done?'done':''}">${q.done?'✓ 完成':q.step?`${q.step}/${q.count}`:'开始'}</span></button>`).join('');
+    const hwCards=()=>hws.filter(h=>!inBox(h.id)).map(h=>{const [txt,cls]=HW[h.status||'none'];return `<button class="card hw" data-hw="${esc(h.id)}"><span class="ico">📷</span><span class="grow"><b>${esc(h.title)}</b><small>拍照交功课${due(h.due)}</small></span><span class="pill ${cls}">${txt}</span></button>`;}).join('');
+    const qCards=()=>list.filter(q=>!inBox(q.id)).map(q=>`<button class="card" data-id="${esc(q.id)}"><span class="ico">📝</span><span class="grow"><b>${esc(q.title)}</b><small>${q.count} 题${due(q.due)}</small></span><span class="pill ${q.done?'done':''}">${q.done?'✓ 完成':q.step?`${q.step}/${q.count}`:'开始'}</span></button>`).join('');
     const md=d=>{const [,m,day]=String(d).split('-').map(Number);return m?`${m} 月 ${day} 日`:'';};
-    const owedBox=Array.isArray(owed)&&owed.length?`<div class="owed"><h2>你还欠的功课 <small>Homework you still owe · ${owed.length}</small></h2>${owed.map(o=>`<div class="owed-row"><span class="grow"><b>${esc(o.t)}</b><small>${esc(o.c||'')} · ${md(o.d)}${o.u?` · ${md(o.u)}要交`:''}</small></span><span class="pill ${o.s==='incomplete'?'half':'redo'}">${o.s==='incomplete'?'没写完':'还没交'}</span></div>`).join('')}<p class="owed-tip">交给老师后，老师记「已交」就会消失。</p></div>`:'';
+    // 欠的功课：能网上交的直接给按钮；已经拍照交了、等老师看的不再算欠
+    const owing=(Array.isArray(owed)?owed:[]).map(o=>({...o,hw:hws.find(h=>h.id===o.h),qz:list.find(q=>q.id===o.q&&!q.done)})).filter(o=>!(o.s==='missing'&&o.hw?.status));
+    const owedBtn=o=>o.hw&&o.hw.status!=='pass'?`<button class="pill go" data-hw="${esc(o.hw.id)}">📷 ${o.hw.status==='redo'?'订正':o.hw.status?'再交':'交功课'}</button>`:o.qz?`<button class="pill go" data-id="${esc(o.qz.id)}">📝 做练习</button>`:'<span class="pill half">带来给老师</span>';
+    const owedBox=owing.length?`<div class="owed"><h2>你还欠的功课 <small>Homework you still owe · ${owing.length}</small></h2>${owing.map(o=>`<div class="owed-row"><span class="grow"><b>${esc(o.t)}</b><small>${esc(o.c||'')} · ${md(o.d)}${o.u?` · ${md(o.u)}要交`:''} · ${o.s==='incomplete'?'没写完':'还没交'}</small></span>${owedBtn(o)}</div>`).join('')}</div>`:'';
+    const inBox=id=>owing.some(o=>(o.hw?.status!=='pass'&&o.hw?.id===id)||(!o.hw&&o.qz?.id===id));
     show(`<div class="top">${homeBtn}<button class="link" id="notme">不是我 Not me</button></div><p class="me-line"><span class="me">${esc(me.name)} · ${esc(me.level)}</span></p><h1>我的功课</h1><p class="sub">My homework</p>${owedBox}
-      <div class="list">${hwCards+qCards||(owedBox?'':'<p class="empty">现在没有功课 🎉<br>Nothing to do right now.</p>')}</div>`);
+      <div class="list">${hwCards()+qCards()||(owedBox?'':'<p class="empty">现在没有功课 🎉<br>Nothing to do right now.</p>')}</div>`);
     onHome();root.querySelector('#notme').onclick=()=>{save(null);pickLevel();};
     root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>chooseMode(list.find(q=>q.id===b.dataset.id)));
     root.querySelectorAll('[data-hw]').forEach(b=>b.onclick=()=>hwOpen(hws.find(h=>h.id===b.dataset.hw)));

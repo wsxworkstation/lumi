@@ -396,3 +396,24 @@ test('student page lists owed homework from lumi_student_owed',()=>{
   assert.match(sql,/function public\.lumi_student_owed\(p_student text\)/);
   assert.match(sql,/grant execute on function public\.lumi_student_owed\(text\) to anon/);
 });
+test('homework opens for hand-in by itself: new unless unticked, old only when owed; 已交 on paper drops off, online hand-ins stay',async()=>{
+  let rows=[];const pub=[],sets=[];
+  const cloud={label:()=>'',changed(){},hwSubs:async()=>rows,hwSet:async(id,p)=>sets.push([id,p]),hwPublish:async p=>{pub.push(p);return {id:'h-'+p.p_activity};}};
+  const {api}=boot(undefined,undefined,cloud),d=api.getData();
+  d.activities=d.activities.filter(a=>a.kind==='homework'&&a.classId==='c1').slice(0,4);
+  const [neu,old,off,quiz]=d.activities,[s1,s2,s3]=neu.students;
+  for(const a of d.activities)a.students.forEach(id=>{a.results[id]={status:'unrecorded',score:null,note:''};});
+  neu.online=true;off.online=false;off.results[s1].status='missing';quiz.quiz={id:'q',open:true};quiz.results[s1].status='missing';
+  await api.tidyHomework();assert.deepEqual(pub.map(p=>p.p_activity),[neu.id],'old homework nobody owes stays closed');
+  assert.equal(pub[0].p_roster.length,neu.students.length);
+  old.results[s1].status='missing';old.results[s2].status='incomplete';
+  await api.tidyHomework();assert.equal(pub.length,2);assert.deepEqual([...pub[1].p_roster.map(s=>s.id)],[s1,s2]);assert.equal(sets.length,0);
+  const owed=api.rosterLevels().flatMap(l=>l.owed[s1]||[]);assert.ok(owed.some(o=>o.h==='h-'+old.id)&&owed.some(o=>o.q==='q')&&owed.some(o=>!o.h&&!o.q));
+  neu.results[s3].status='submitted';
+  rows=[{id:'x',hw:old.hw.id,student_id:s1,files:[],round:1,status:'new',history:[],submitted_at:'2027-03-01T00:00:00Z'}];
+  await api.syncHomework(true);assert.equal(old.results[s1].status,'submitted');
+  await api.tidyHomework();
+  assert.ok(!sets.find(x=>x[0]===neu.hw.id)[1].roster.some(s=>s.id===s3),'handed in on paper');
+  assert.ok(!sets.some(x=>x[0]===old.hw.id),'online hand-in keeps its place');
+  neu.quiz={id:'q2',open:true};sets.length=0;await api.tidyHomework();assert.equal(neu.hw.open,false,'a practice replaces the photo hand-in');
+});
