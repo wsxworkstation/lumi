@@ -477,8 +477,9 @@
       const players=order().map(p=>{
         let firstOk=0;const still=[];for(const [i,ok] of p.st?.first||[]){if(ok)firstOk++;else if(!p.st.fixed.has(i))still.push(i);}
         return {id:p.id,name:p.name,team:p.team,bot:p.bot,lv:p.lv,firstOk,firstN:p.st?.first.size||0,right:p.st?.right||0,wrong:p.st?.wrong||0,fixed:p.st?.fixed.size||0,still,
-          cells:p.cells||0,steals:p.steals||0,powers:p.powers||0};
-      });
+          cells:p.cells||0,steals:p.steals||0,powers:p.powers||0,seq:p.seq};
+      }).sort((a,b)=>b.cells-a.cells);
+      for(const p of players)p.rank=1+players.filter(q=>q.cells>p.cells).length;
       const hard=g.qStat.map((s,i)=>({i,text:g.qs[i]?.text||'',wrong:s.firstWrong,n:s.first,tries:s.tries}))
         .filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong||b.wrong/b.n-a.wrong/a.n).slice(0,3);
       g.end={outcome,win,scores,counts:g.counts.slice(0,g.nt),free:g.L.free,players,hard,tally:{...g.tally},len:g.ct};
@@ -533,8 +534,8 @@
           p.kt&&g.ct-p.kt<15000?[Math.round(p.kt-g.ct),p.dz?Math.round(p.dz-g.ct):0,p.kby||'']:0,Math.max(0,Math.round((p.safe||0)-g.ct))];}),
         fx:g.fx.map(f=>[f.id,f.k,f.x,f.y,Math.round(f.at),f.by,f.w]),k:g.kicked.slice(-12),
         o:g.orbs.map(o=>[o.id,o.k,o.x,o.y]),sl:g.slime.map(s=>[s.x,s.y,s.team,Math.round(s.end-g.ct),s.r||0]),ev:g.ev?[g.ev.k,Math.round(g.ev.s),Math.round(g.ev.e),g.ev.d]:0};
-      if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,
-        me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.cells,p.steals,p.fixed,p.team,p.powers||0])};}
+      if(g.end){const e=g.end;s.end={o:e.outcome,win:e.win,sc:e.scores,cn:e.counts,free:e.free,ta:e.tally,rv:e.shown?1:0,pz:e.prizes||[],
+        me:e.players.map(p=>[p.id,p.firstOk,p.firstN,p.right,p.cells,p.steals,p.fixed,p.team,p.powers||0,p.rank,p.still.slice(0,3)])};}
       return s;
     };
     return g;
@@ -549,7 +550,7 @@
         kt:Array.isArray(a[28])?s.ct+a[28][0]:0,dz:Array.isArray(a[28])&&a[28][1]?s.ct+a[28][1]:0,kby:Array.isArray(a[28])?a[28][2]:'',safe:a[29]?s.ct+a[29]:0})),
       orbs:(s.o||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3]})),slime:(s.sl||[]).map(a=>({x:a[0],y:a[1],team:a[2],end:s.ct+a[3],r:a[4]||C.POW.slime.R})),ev:Array.isArray(s.ev)?{k:s.ev[0],s:s.ev[1],e:s.ev[2],d:s.ev[3]}:null,
       fx:(s.fx||[]).map(a=>({id:a[0],k:a[1],x:a[2],y:a[3],at:a[4],by:a[5],w:a[6]})),
-      end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7],powers:a[8]||0}]))}:null};
+      end:s.end?{...s.end,me:new Map((s.end.me||[]).map(a=>[a[0],{firstOk:a[1],firstN:a[2],right:a[3],cells:a[4],steals:a[5],fixed:a[6],team:a[7],powers:a[8]||0,rank:a[9]||0,still:a[10]||[]}]))}:null};
   }
   /* Dizzy stars over someone knocked at kt who really stopped at dz (their phone's word; until it is heard: about 1.5 s
      after the knock), on a screen showing time td: from the knock until STUN after they stopped. */

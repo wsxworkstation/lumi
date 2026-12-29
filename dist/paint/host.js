@@ -157,51 +157,25 @@
     if(ph==='lobby'||was==='lobby')view();
   }
 
-  /* ── Results: the winning team, every team's points and floor, who painted most in each team, who took most, the
-     hardest questions, and (for the teacher) everyone's own numbers. Kept on this computer (last 10 games). ── */
+  /* ── Results: the floor counted, the winners spray the wall (results.js), everybody's place, prizes, the hardest questions.
+     Kept on this computer (last 10 games). ── */
+  const K=window.ResultsKit,PR=window.PaintResults;
   function showEnd(quiet){
     const e=game.end;if(!e)return;
-    const real=e.players.filter(p=>!p.bot),pool=real.length?real:e.players,W=e.win>=0?teamOf(e.win):null;
-    const pct=p=>p.firstN?Math.round(p.firstOk/p.firstN*100)+'%':'—';
-    const top=Math.max(1,...e.scores);
-    const rib=e.outcome==='stop'?['结束','GAME OVER']:W?[`${W.zh} 获胜！`,`${W.en} WINS`]:['平手！','DRAW'];
-    const bars=e.scores.map((s,t)=>{const T=teamOf(t),cells=Math.round(e.counts[t]/e.free*100);
-      return `<div class="tb ${t===e.win?'win':''}" style="--tc:${T.color};--td:${T.dark}"><b class="tn">${t===e.win?'👑 ':''}${T.zh}</b><div class="tt"><i style="width:${Math.round(s/top*100)}%"></i></div><b class="ts" data-n="${s}">0</b><small>最后占地 ${cells}%</small></div>`;}).join('');
-    const mvps=[...Array(game.nt).keys()].map(t=>{const T=teamOf(t),best=pool.filter(p=>p.team===t).sort((a,b)=>b.cells-a.cells)[0];
-      return best?`<section class="res-card mvp" style="--tc:${T.color}"><h3>${T.zh} 涂最多</h3><canvas class="res-sprayer" data-team="${t}" data-seq="${game.players.get(best.id)?.seq||0}"></canvas><p class="mvp-name">${esc(best.name)}</p><small>涂了 <b>${best.cells}</b> 格 · 抢了 <b>${best.steals}</b> 格</small></section>`:'';}).join('');
-    const thief=pool.slice().sort((a,b)=>b.steals-a.steals)[0];
-    $('#end').innerHTML=`<div class="res res-${e.outcome}" style="--wc:${W?W.color:'#ffd400'}">
-      <div class="res-head"><div class="res-ribbon"><b>${rib[0]}</b><span>${rib[1]}</span></div>
-        <h2 class="res-title">${e.outcome==='stop'?'老师结束了这一局':W?'占得最久的一队赢了！':'两队一样多分！'}</h2></div>
-      <div class="res-bars">${bars}</div>
-      <div class="res-row">${mvps}${thief&&thief.steals?`<section class="res-card thief"><h3>最会抢</h3><p class="mvp-name" style="--tc:${teamOf(thief.team).color}">${esc(thief.name)}</p><small>抢了别队 <b>${thief.steals}</b> 格</small></section>`:''}</div>
-      ${e.hard.length?`<section class="res-card hard"><h3>最多人第一次答错的题 <small>上课可以讲这几题</small></h3>${e.hard.map((q,i)=>`<div class="hq"><em>${i+1}</em><p>${esc(q.text)}</p><span class="hbar"><i style="width:${Math.round(q.wrong/Math.max(1,q.n)*100)}%"></i></span><small>${q.wrong}/${q.n} 人第一次错</small></div>`).join('')}</section>`:''}
-      <p class="res-class">全班答对 <b>${e.tally.right}</b> 题 · 一共涂了 <b>${e.tally.cells}</b> 格 · 抢了 <b>${e.tally.steals}</b> 格</p>
-      <div class="res-actions"><button class="btn primary" id="again">再来一局</button><button class="btn" id="lobby">回到房间（换题目、换队）</button><button class="btn" id="mine">每个人的表现（老师看）</button></div>
-      <div id="who" class="who hidden"><p class="msgs">第一次就答对＝每题第一次作答对了几题（最接近真实程度）；订正＝第一次错、后来答对的题；还不会＝第一次错、之后也没答对（题号）。机器人不列出。</p>
-        <table><tr><th>名字</th><th>队</th><th>第一次就答对</th><th>一共答对</th><th>答错</th><th>订正</th><th>还不会的题</th><th>涂了几格</th><th>抢了几格</th><th>道具</th></tr>
-        ${real.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td>${esc(p.name)}</td><td><i class="dot" style="background:${teamOf(p.team).color}"></i>${teamOf(p.team).zh}</td><td>${p.firstOk}/${p.firstN} <small>${pct(p)}</small>${p.firstN&&p.firstN<5?' <small class="few">资料少</small>':''}</td><td>${p.right}</td><td>${p.wrong}</td><td>${p.fixed}</td><td>${p.still.map(i=>i+1).join('、')||'—'}</td><td>${p.cells}</td><td>${p.steals}</td><td>${p.powers||0}</td></tr>`).join('')||'<tr><td colspan="10">（只有机器人）</td></tr>'}</table>
-        <button class="btn" id="copy">复制表格（可贴到 Excel）</button><span class="msgs" id="copied"></span></div></div>`;
-    // the points count up; the best sprayers walk on the spot
-    const t0=performance.now();
-    const count=()=>{const k=Math.min(1,(performance.now()-t0)/1200),ease=1-Math.pow(1-k,3);
-      $('#end').querySelectorAll('.ts').forEach(b=>{b.textContent=Math.round(Number(b.dataset.n)*ease).toLocaleString();});if(k<1)requestAnimationFrame(count);};
-    requestAnimationFrame(count);
-    const spin=()=>{if($('#end').classList.contains('hidden'))return;const cvs=$('#end').querySelectorAll('.res-sprayer');if(!cvs.length)return;
-      cvs.forEach(cv=>window.PaintStage.preview(cv,Number(cv.dataset.team),Number(cv.dataset.seq),performance.now()));requestAnimationFrame(spin);};
-    requestAnimationFrame(spin);
-    $('#end').classList.remove('hidden');
-    $('#again').onclick=()=>startGame();$('#lobby').onclick=()=>{game.toLobby();snapNow();view();};
-    $('#mine').onclick=()=>$('#who').classList.toggle('hidden');
-    $('#copy').onclick=async()=>{const tsv=P.resultTable(e);try{await navigator.clipboard.writeText(tsv);$('#copied').textContent='已复制';}
-      catch{const ta=document.createElement('textarea');ta.value=tsv;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');$('#copied').textContent='已复制';}catch{}ta.remove();}};
-    if(!quiet){PA?.music(null);if(e.outcome!=='stop')PA?.jingle('win');}
+    const L=e.players,by=id=>L.find(p=>p.id===id),t=e.tally,who=p=>({name:p.name,col:teamOf(p.team).color,face:`<img src="${p.face??=PR.face(p)}" alt="">`});
+    e.prizes??=K.prizes(PR.LIST,L);if(!quiet)PA?.music(null);
+    K.open($('#end'),{e,quiet,bg:'#4b3f5e',sfx:n=>n==='win'?PA?.jingle('win'):P.sfx[n]?.(),sounds:{rank:'count',prize:'orb'},
+      scene:PR.scene({grid:game.grid,nt:game.nt,scores:e.scores,counts:e.counts,free:e.free,win:e.win,stopped:e.outcome==='stop',players:L}),
+      rankTitle:'涂鸦高手榜',ranks:(L[0]?.cells?L:[]).map(p=>({rank:p.rank,...who(p),val:`${p.cells} 格`})),
+      list:PR.LIST,prizes:e.prizes,awTitle:'今天的涂鸦大奖',faceOf:id=>who(by(id)),sum:`全班一共涂了 <b>${t.cells}</b> 格 · 抢了 <b>${t.steals}</b> 格 · 答对 <b>${t.right}</b> 题`,
+      hard:e.hard,table:{head:['名次','名字','队',...K.BASIC,'涂了几格','抢了几格','道具'],rows:L.filter(p=>!p.bot).map(p=>[p.rank,esc(p.name),teamOf(p.team).zh,...K.basic(p),p.cells,p.steals,p.powers])},tsv:()=>P.resultTable(e),
+      actions:[{id:'again',label:'再来一局',main:true,go:()=>startGame()},{id:'lobby',label:'回到房间（换题目、换队）',go:()=>{game.toLobby();snapNow();view();}}],onShown(){dirty=true;}});
   }
   function save(){
     const e=game.end;if(!e||e.outcome==='stop'&&!e.tally.right)return;
     try{const list=JSON.parse(localStorage.getItem('lumi-paint-results')||'[]');
       list.push({at:Date.now(),game:'spray-wars',room:code,outcome:e.outcome,win:e.win,scores:e.scores,teams:game.nt,questions:game.qs.map(q=>q.text),
-        players:e.players.filter(p=>!p.bot).map(({bot,...p})=>p),hard:e.hard});
+        players:e.players.filter(p=>!p.bot).map(({bot,face,...p})=>p),hard:e.hard});
       localStorage.setItem('lumi-paint-results',JSON.stringify(list.slice(-10)));}catch{}
   }
   function showLast(){
@@ -250,7 +224,7 @@
       const stun=moving&&P.dazed(p.kt,p.dz,g.T);
       return {id:p.id,name:p.name,team:p.team,seq:p.seq,x:p.x,y:p.y,fx:p.fx??(p.team%2?-1:1),fy:p.fy??0.3,mv,paint:roll?C.PAINT.FULL:p.paint,painting:mv&&(roll||p.paint>=1),away:p.away&&!p.bot,pw,stun,
         goo:moving&&P.inSlime(g.slime,p.team,p.x,p.y,g.ct)};});
-    window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct,orbs:g.orbs,slime:g.slime,ev:g.ev,evT:g.T},now,{top:64,scale:1,shake:true});
+    if(ph!=='end')window.PaintStage.render(ctx,innerWidth,innerHeight,cv.width/innerWidth,{grid:g.grid,ver:g.ver,nt:g.nt,players:ps,fx:g.fx,ct:g.ct,orbs:g.orbs,slime:g.slime,ev:g.ev,evT:g.T},now,{top:64,scale:1,shake:true});
     for(const f of g.fx)if(f.id>lastFx){lastFx=f.id;
       if(f.k==='lead'){const T=teamOf(Number(f.w));banner(`<b style="color:${T.color}">${T.zh}</b> 领先了！`);P.sfx.lead();}
       else if(f.k==='final'){banner('<b>最后 30 秒！</b> 大家走得更快了',3500);P.sfx.final();}

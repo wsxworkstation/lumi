@@ -20,6 +20,7 @@
       const p=who[Math.floor(rnd()*who.length)];taken.add(p.id);out.push([k,p.id,best]);}
     return out;
   }
+  const plain=c=>{const d=document.createElement('div');d.innerHTML=String(c).replace(/<small/g,' <small');return d.textContent.trim();},asText=t=>[t.head,...t.rows].map(r=>r.map(plain).join('\t')).join('\n');
   const order=n=>n<=8?1:n<=20?2:n<=30?3:4;
 
   /* ── For the scenes ── */
@@ -79,7 +80,7 @@
     $('nav').onclick=v=>{const b=v.target.closest('[data-page]');if(b)page(b.dataset.page);};$('.rk-skip').onclick=skip;
     box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{const a=o.actions[b.dataset.act];me.stop();a.go();});
     $('[data-mine]').onclick=()=>$('.rk-who').classList.remove('hidden');$('[data-close]').onclick=()=>$('.rk-who').classList.add('hidden');
-    $('[data-copy]').onclick=async()=>{const t=o.tsv(),said=()=>{$('[data-copied]').textContent='已复制';};try{await navigator.clipboard.writeText(t);said();}
+    $('[data-copy]').onclick=async()=>{const t=o.tsv?.()??asText(o.table),said=()=>{$('[data-copied]').textContent='已复制';};try{await navigator.clipboard.writeText(t);said();}
       catch{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');said();}catch{}ta.remove();}};
     page('res');if(o.quiet||e.shown||root.matchMedia?.('(prefers-reduced-motion:reduce)').matches)skip();
     requestAnimationFrame(frame);return me;

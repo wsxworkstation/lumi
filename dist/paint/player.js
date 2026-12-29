@@ -164,7 +164,7 @@
   function phase(was,ph){
     if(ph==='play'&&was==='count'){P.sfx.go();buzz(60);}
     if(ph==='count'){closeAsk();emptySaid=false;kbAt=-1e9;myBonk=null;myDz=0;mineOrbs.clear();myItem=null;drawItem();boostTo=rollTo=stunTo=-1e9;landings.length=0;localFx.length=0;}
-    if(ph==='end'){closeAsk();PA?.spray(false);if(S.end&&S.end.o!=='stop'){const w=S.end.win;PA?.jingle(w>=0&&w===mine?.team?'win':'lose');}}
+    if(ph==='end'){closeAsk();PA?.spray(false);}
     if(ph==='lobby'){closeAsk();PA?.spray(false);}
     if(ph==='pause'||ph==='end'||ph==='lobby')setDir(0,0,true);
   }
@@ -555,18 +555,12 @@
     if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinMe);}
   }
   function ending(){
-    const e=S.end;if(!e)return;const m=e.me.get(myId()),team=m?m.team:mine?.team??0,T=teamOf(team),won=e.win===team,W=e.win>=0?teamOf(e.win):null;
-    const rib=e.o==='stop'?['结束','GAME OVER']:e.win<0?['平手！','DRAW']:won?['你们赢了！','YOU WIN']:[`${W.zh}赢了`,'NICE TRY'];
-    const tile=(n,label,sub='')=>`<div class="st"><b>${n}</b><small>${label}</small>${sub?`<em>${sub}</em>`:''}</div>`;
-    const top=Math.max(1,...e.sc);
-    const drew=screen(`<div class="res res-phone ${won?'res-win':'res-lose'} res-${e.o}" style="--wc:${W?W.color:'#ffd400'};--c:${T.color}">
-      <div class="res-ribbon"><b>${rib[0]}</b><span>${rib[1]}</span></div>
-      <canvas class="my-sprayer" id="mySprayer" data-team="${team}" data-seq="${mine?.seq??0}"></canvas>
-      <div class="res-bars">${e.sc.map((s,t)=>`<div class="tb ${t===e.win?'win':''} ${t===team?'me':''}" style="--tc:${teamOf(t).color};--td:${teamOf(t).dark}"><b class="tn">${t===e.win?'👑 ':''}${teamOf(t).zh}</b><div class="tt"><i style="width:${Math.round(s/top*100)}%"></i></div><b class="ts">${s.toLocaleString()}</b></div>`).join('')}</div>
-      ${m&&m.powers?`<p class="res-class">拿到 <b>${m.powers}</b> 个道具</p>`:''}
-      ${m?`<p class="res-me">${esc(me?.name||'')}</p><div class="res-stats">${tile(m.cells,'涂了几格')}${tile(m.steals,'抢了几格')}${tile(`${m.firstOk}/${m.firstN}`,'第一次就答对')}${tile(m.right,'一共答对',m.fixed?`订正 ${m.fixed} 题`:'')}</div>`:''}
-      <p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p></div>`,'end:'+e.o+e.win+e.sc.join(','));
-    if(drew!==false&&!spinning){spinning=true;requestAnimationFrame(spinMe);}
+    const e=S.end;if(!e)return;const K=window.ResultsKit,m=e.me.get(myId()),team=m?m.team:mine?.team??0,T=teamOf(team),won=e.win===team,W=e.win>=0?teamOf(e.win):null,key='end:'+e.o+e.win+e.sc.join(',');
+    const face=`<canvas class="my-sprayer" id="mySprayer" data-team="${team}" data-seq="${mine?.seq??0}"></canvas>`,spin=()=>{if(!spinning){spinning=true;requestAnimationFrame(spinMe);}};
+    if(K.hold(key,e.rv)){if(screen(`<div style="--c:${T.color}">${K.waiting(face)}</div>`,'reveal')!==false)spin();return;}
+    const b=K.mine(window.PaintResults.LIST,e.pz,myId(),m,[[m?.steals,'😎',`从别队抢来 ${m?.steals} 格`],[m?.cells,'🎨',`涂了 ${m?.cells} 格`]]);
+    if(screen(`${K.phone({name:'喷漆大作战',big:e.win<0?'平手！':won?`${T.zh}赢了！`:`${W.zh}赢了`,won,col:T.color,face,sub:`${esc(me?.name||'')}${m?`<br>涂了 ${m.cells} 格 · 第 ${m.rank} 名`:''}`,...b,
+      todo:m?.firstN?m.still.filter(i=>qs[i]).map(i=>qs[i].text):null})}<p class="wait"><i></i>等老师开下一局 Waiting<span class="dots"></span></p>`,key)!==false){spin();if(e.o!=='stop')PA?.jingle(won?'win':'lose');}
   }
 
   /* ── Every frame: walk, paint, draw ── */
