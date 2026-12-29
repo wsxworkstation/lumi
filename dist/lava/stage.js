@@ -131,11 +131,11 @@
     }
     // items and banana skins on the floor
     ctx.textAlign='center';ctx.textBaseline='middle';
-    for(const b of V.traps||[]){ctx.font=`28px ${FONT}`;ctx.fillText('🍌',b.x,b.y);}
+    for(const b of V.traps||[]){ctx.font=`28px ${FONT}`;if(!root.LavaLed.im(ctx,'item-banana',b.x,b.y,0.8))ctx.fillText('🍌',b.x,b.y);}
     for(const it of V.items||[]){const bob=Math.sin(now/260+it.id)*4,I=ITEMS[it.k];
       ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(it.x,it.y+16,14,5,0,0,7);ctx.fill();
       ctx.fillStyle='rgba(255,255,255,.9)';ctx.strokeStyle=I.col;ctx.lineWidth=4;ctx.beginPath();ctx.arc(it.x,it.y+bob,19,0,7);ctx.fill();ctx.stroke();
-      ctx.font=`24px ${FONT}`;ctx.fillText(I.ico,it.x,it.y+bob+1);}
+      ctx.font=`24px ${FONT}`;if(!root.LavaLed.im(ctx,'item-'+it.k,it.x,it.y+bob,0.66))ctx.fillText(I.ico,it.x,it.y+bob+1);}
     // everyone (standing ones behind the ones in front)
     const ps=(V.ps||[]).filter(p=>!p.away||p.bot).slice().sort((a,b)=>a.y-b.y),spots=[];
     for(const p of ps){const at=body(ctx,p,t,p.id===o.me,now);if(at)spots.push([p,at]);}
@@ -158,7 +158,7 @@
     const fs=Math.max(11,Math.min(15,k*16));ctx.font=`800 ${fs}px ${FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
     for(const [p,at] of spots){const sx=ox+at.x*k,sy=oy+(at.y-at.R)*k-fs*0.8;
       ctx.strokeStyle='rgba(20,8,6,.85)';ctx.lineWidth=3.5;ctx.strokeText(p.name,sx,sy);ctx.fillStyle=p.id===o.me?'#fff':C.COLORS[p.col]||'#fff';ctx.fillText(p.name,sx,sy);
-      if(p.item&&!p.out){ctx.font=`${fs+3}px ${FONT}`;ctx.fillText(ITEMS[p.item]?.ico||'',sx+ctx.measureText(p.name).width/2+fs*0.6+6,sy);ctx.font=`800 ${fs}px ${FONT}`;}
+      if(p.item&&!p.out){ctx.font=`${fs+3}px ${FONT}`;const ix=sx+ctx.measureText(p.name).width/2+fs*0.6+6;if(!ITEMS[p.item]||!root.LavaLed.im(ctx,'item-'+p.item,ix,sy,(fs+6)/48))ctx.fillText(ITEMS[p.item]?.ico||'',ix,sy);ctx.font=`800 ${fs}px ${FONT}`;}
       if(p.out===1){ctx.font=`900 ${fs+2}px ${FONT}`;ctx.fillStyle='#ffe066';ctx.strokeText('答题复活',sx,sy-fs*1.2);ctx.fillText('答题复活',sx,sy-fs*1.2);ctx.font=`800 ${fs}px ${FONT}`;}}
     // a red pulse round the edges while the lava comes
     if(st==='grab'){const h=G.clamp((t-r.stop)/Math.max(1,r.t1-r.stop),0,1),a=(0.25+0.35*h)*(0.6+0.4*Math.sin(now/(140-h*60)));

@@ -178,6 +178,7 @@ test('animals: chosen on the phone, wrong numbers ignored, sent to everyone; eve
   assert.equal(G.unpack(JSON.parse(JSON.stringify(g.snapshot()))).p.find(p=>p.id==='s0').av,7);
   const fs=require('fs'),dir=require('path').join(__dirname,'..','dist','lava','img');
   for(const f of [...Array(G.C.ANIMALS).keys()].map(i=>`animal-${i}.webp`).concat('bg.webp','cover.webp','logo.png','logo-mark.png'))assert.ok(fs.existsSync(dir+'/'+f),f);
+  const art=fs.readFileSync(dir+'/../led.js','utf8').match(/for\(const k of \[('eye-shut'[^\]]+)\]/)[1].split(',').map(s=>s.slice(1,-1));assert.equal(art.length,21);for(const k of art)assert.ok(fs.existsSync(`${dir}/${k}.png`),k);
 });
 
 

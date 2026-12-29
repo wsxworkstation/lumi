@@ -433,7 +433,7 @@
     if(st==='grab'&&!myTile){const sec=Math.ceil((r.t1-t)/1000);if(sec!==lastTock&&sec<=3&&sec>0){lastTock=sec;G.sfx.tock();buzz(20);}}else lastTock=0;
     // buttons
     const ib=$('#itemBtn'),k=now()-itemSent<1500?'':mine?.item||'';ib.classList.toggle('hidden',!k);
-    if(k&&ib.dataset.k!==k){ib.dataset.k=k;const I=IT[k];ib.style.setProperty('--it',I.col);ib.innerHTML=`<b>${I.ico}</b><span>${I.name}</span><small>${I.tip}</small>`;}
+    if(k&&ib.dataset.k!==k){ib.dataset.k=k;const I=IT[k];ib.style.setProperty('--it',I.col);ib.innerHTML=`<b><img src="./img/item-${k}.png" alt="" width="38" height="38" onerror="this.replaceWith('${I.ico}')"></b><span>${I.name}</span><small>${I.tip}</small>`;}
     const ab=$('#askBtn');ab.classList.toggle('hidden',!!k||!mine||!!mine.out);ab.disabled=!canAsk();
     const wait=(mine?.cd||0)-t;setText(ab.querySelector('small'),st!=='run'?'音乐停了不能答':wait>0?`等 ${Math.ceil(wait/1000)} 秒`:'答对拿道具');
     const sk=G.clamp(((mine?.shv||0)-t)/C.SHOVE.COOL,0,1);$('#shoveCd').style.height=sk*100+'%';$('#shoveBtn').classList.toggle('ready',sk<=0);
