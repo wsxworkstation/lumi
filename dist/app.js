@@ -115,11 +115,11 @@
   }
   function nav(page,name,en,ico){return `<a href="#${page}" class="nav-item ${state.page===page?'active':''}" data-page="${page}">${icon(ico)}<span>${t(name,en)}</span>${page==='classes'?`<span class="nav-count">${classes().length}</span>`:''}</a>`;}
   function shell(){
-    const names={groups:t('分组','Groups'),overview:t('学习概览','Overview'),records:t('快速录入','Quick entry'),imports:t('Excel 导入','Excel import'),students:t('学生档案','Students'),classes:t('我的班级','Classes'),goals:t('学习目标','Goals'),settings:t('设置','Settings'),games:t('课堂游戏','Class games'),trash:t('回收站','Recycle bin')};
+    const names={groups:t('分组','Groups'),overview:t('学习概览','Overview'),records:t('快速录入','Quick entry'),imports:t('Excel 导入','Excel import'),students:t('学生档案','Students'),classes:t('我的班级','Classes'),goals:t('学习目标','Goals'),settings:t('设置','Settings'),games:t('课堂游戏','Class games'),report:t('班级报告','Class report'),trash:t('回收站','Recycle bin')};
     const years=[...new Set([2026,2027,2028,2029,state.year,...data.classes.map(c=>c.year)])].sort();
     return `<div class="mobile-overlay" data-action="menu"></div><aside class="sidebar">
       <a class="brand row" href="#overview" data-page="overview"><span class="brand-mark starloop-brand"><img src="./assets/studylog-starloop-3d.png" width="62" height="62" alt=""></span><div><strong>微光</strong><small>Lumi</small></div></a>
-      <nav>${nav('overview','班级工作台','Workspace','grid')}${nav('records','功课与成绩','Records','check')}${nav('students','学生','Students','users')}${nav('classes','班级','Classes','book')}${nav('games','课堂游戏','Class games','play')}
+      <nav>${nav('overview','班级工作台','Workspace','grid')}${nav('records','功课与成绩','Records','check')}${nav('students','学生','Students','users')}${nav('report','班级报告','Class report','chart')}${nav('classes','班级','Classes','book')}${nav('games','课堂游戏','Class games','play')}
       <details class="more-nav" ${['imports','goals','settings','trash'].includes(state.page)?'open':''}><summary>${t('更多','More')}</summary>${nav('imports','批量导入','Import','upload')}${nav('goals','目标','Goals','target')}${nav('settings','设置','Settings','settings')}${nav('trash','回收站','Recycle bin','trash')}</details></nav>
       <div class="sidebar-bottom"><p class="help" style="margin-bottom:16px">${window.StudyCloud?t('资料同步到云端','Synced to the cloud'):t('资料保存在此浏览器','Saved in this browser')}</p>
       <div class="profile row"><span class="avatar">J</span><div><h3>${t('我的工作台','My workspace')}</h3><p class="tiny muted">${t('老师 / 管理员','Teacher / Admin')}</p></div></div></div>
@@ -201,8 +201,8 @@
     const x=i=>left+(n===1?(w-left-right)/2:i*(w-left-right)/(n-1)), y=v=>top+(100-v)*(h-top-bottom)/100;
     return `<svg id="${id}" class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${t('考试百分比趋势图','Exam percentage trend')}">
       ${[0,25,50,75,100].map(v=>`<line x1="${left}" y1="${y(v)}" x2="${w-right}" y2="${y(v)}" class="grid" stroke="#edf1ed"/><text x="${left-9}" y="${y(v)+3}" text-anchor="end">${v}</text>`).join('')}
-      ${target!==null?`<line x1="${left}" y1="${y(target)}" x2="${w-right}" y2="${y(target)}" stroke="#c8ac74" stroke-dasharray="5 5"/><text x="${w-right}" y="${y(target)-5}" text-anchor="end">${t('目标','Goal')} ${target}%</text>`:''}
-      ${series.map(s=>{const points=s.values.map((v,i)=>v===null?null:[x(i),y(v),v]).filter(Boolean);return `${points.length>1?`<polyline points="${points.map(p=>p.slice(0,2).join(',')).join(' ')}" stroke="${s.color}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}${s.values.map((v,i)=>v===null?'':`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="white" stroke="${s.color}" stroke-width="2"><title>${esc(s.name)} · ${esc(labels[i])}: ${percent(v)}</title></circle>`).join('')}`;}).join('')}
+      ${target!==null?`<line x1="${left}" y1="${y(target)}" x2="${w-right}" y2="${y(target)}" stroke="#e0a53a" stroke-dasharray="5 5"/><text x="${w-right}" y="${y(target)-5}" text-anchor="end">${t('目标','Goal')} ${target}%</text>`:''}
+      ${series.map(s=>{const points=s.values.map((v,i)=>v===null?null:[x(i),y(v),v]).filter(Boolean);return `${points.length>1?`<polyline points="${points.map(p=>p.slice(0,2).join(',')).join(' ')}" stroke="${s.color}" fill="none" stroke-width="2.5" ${s.dash?'stroke-dasharray="6 5"':''} stroke-linejoin="round" stroke-linecap="round"/>`:''}${s.values.map((v,i)=>v===null?'':`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="white" stroke="${s.color}" stroke-width="2"><title>${esc(s.name)} · ${esc(labels[i])}: ${percent(v)}</title></circle>`).join('')}`;}).join('')}
       ${labels.map((l,i)=>`<text x="${x(i)}" y="${h-8}" text-anchor="middle">${esc(l)}</text>`).join('')}</svg>`;
   }
   function examChart(sid) {
@@ -325,7 +325,7 @@
   function heatmap(){
     const hw=acts('homework').slice(-8);
     if(!hw.length)return empty(t('尚无功课记录','No homework yet'));
-    return `<div class="heat-grid">${roster().map(s=>`<div class="heat-row"><button class="student-name heat-name" data-action="student" data-id="${s.id}">${esc(label(s))}</button>${hw.map(a=>`<span class="heat-cell ${a.results[s.id]?.status||''}" title="${esc(label(a))} ${a.date} · ${statusText(a.results[s.id]?.status)}" role="img" aria-label="${esc(label(s))} ${a.date}: ${statusText(a.results[s.id]?.status)}"></span>`).join('')}</div>`).join('')}</div><div class="legend"><span><i style="background:#9cbd80"></i>${t('按时交','On time')}</span><span><i style="background:#e7cf93"></i>${t('迟交 / 补交','Late / made up')}</span><span><i style="background:#e4ada0"></i>${t('未交','Missing')}</span><span><i style="background:#edf1ec"></i>${t('未记录 / 不适用','Unrecorded / N/A')}</span></div>`;
+    return `<div class="heat-grid">${roster().map(s=>`<div class="heat-row"><button class="student-name heat-name" data-action="student" data-id="${s.id}">${esc(label(s))}</button>${hw.map(a=>`<span class="heat-cell ${a.results[s.id]?.status||''}" title="${esc(label(a))} ${a.date} · ${statusText(a.results[s.id]?.status)}" role="img" aria-label="${esc(label(s))} ${a.date}: ${statusText(a.results[s.id]?.status)}"></span>`).join('')}</div>`).join('')}</div>${hwLegend()}`;
   }
   function selectedActivity(){
     const list=acts().filter(a=>state.kind==='homework'?a.kind==='homework':a.kind!=='homework');
@@ -803,35 +803,55 @@
   function studentList(){
     const list=roster().filter(s=>`${s.name} ${s.en} ${s.code}`.toLowerCase().includes(state.search.toLowerCase()));
     const e=latest(),es=C.examStats(e),dups=C.findDuplicates(data).length,lost=classless().length;
-    return heading(t('每位学生，都值得被看见。','Every student, a story.'),t('查看个人记录、进步和下一步目标。','Explore their records, progress and next goals.'),(lost?button(t(`${lost} 位没有班级`,`${lost} without a class`),'classless','','',''):'')+(dups?button(t(`${dups} 组可能重复`,`${dups} possible duplicates`),'find-dups','','',''):'')+button(t('添加学生','Add student'),'add-student','primary','','plus'))+classStrip()+
+    return heading(t('学生','Students'),t('点名字看他的功课和成绩。','Tap a name to see homework and exams.'),(lost?button(t(`${lost} 位没有班级`,`${lost} without a class`),'classless','','',''):'')+(dups?button(t(`${dups} 组可能重复`,`${dups} possible duplicates`),'find-dups','','',''):'')+button(t('添加学生','Add student'),'add-student','primary','','plus'))+classStrip()+
       `<div class="filters"><input class="search" id="student-search" placeholder="${t('搜索姓名或学生编号…','Search name or student code…')}" value="${esc(state.search)}" aria-label="${t('搜索学生','Search students')}"></div><section class="card"><div class="table-wrap"><table><thead><tr><th>${t('学生','Student')}</th><th>${t('标签','Tag')}</th><th>${t('功课完成率','Completion')}</th><th>${t('未交','Missing')}</th><th>${t('最近考试','Latest exam')}</th><th>${t('本场排名','Exam rank')}</th><th></th></tr></thead><tbody>${list.map((s,i)=>{const stats=stat(s.id),p=e?C.pct(e.results[s.id],e):null;return `<tr><td><div class="row">${avatar(s,i)}<button class="student-name" data-action="student" data-id="${s.id}">${studentNameLines(s)}<small>${esc(s.code)}</small></button></div></td><td>${s.tag?badge(s.tag==='focus'?t('需要关注','Needs attention'):s.tag==='new'?t('新生','New student'):s.tag,s.tag==='focus'?'red':''): '—'}</td><td>${percent(stats.rate)}</td><td>${stats.missing?badge(stats.missing,'red'):'—'}</td><td>${percent(p)}</td><td>${es.rank[s.id]?`${es.rank[s.id]} / ${es.count}`:'—'}</td><td>${button(t('查看档案','View profile'),'student','sm',`data-id="${s.id}"`)}</td></tr>`;}).join('')}</tbody></table></div>${!list.length?empty(t('没有匹配的学生','No matching students')):''}</section>`+footer();
   }
+  /* ---------- Student report & class report (one period filter: full year or one month, state.month) ---------- */
+  const inPeriod=a=>!state.month||a.date.slice(5,7)===state.month;
+  const MONTHS_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function monthSelect(){return `<select id="period-month" aria-label="${t('时间','Period')}"><option value="">${t(`${state.year} 全年`,`Full year ${state.year}`)}</option>${MONTHS_EN.map((en,i)=>{const m=String(i+1).padStart(2,'0');return `<option value="${m}" ${state.month===m?'selected':''}>${t(`${i+1} 月`,en)}</option>`;}).join('')}</select>`;}
+  const hwOf=sid=>acts('homework').filter(a=>inPeriod(a)&&a.students.includes(sid));
+  const examsOf=(sid,kind='all')=>acts().filter(a=>a.kind!=='homework'&&inPeriod(a)&&(kind==='all'||a.kind===kind)&&a.students.includes(sid));
+  const scoresOf=sid=>examsOf(sid).map(a=>C.pct(a.results[sid],a)).filter(v=>v!==null);
+  /* One square per homework, coloured by status; tap one to open that homework. */
+  const hwDots=(sid,list)=>`<div class="hw-dots">${list.map(a=>{const st=a.results[sid]?.status||'unrecorded';return `<button class="hw-dot ${st}" data-action="open-activity" data-id="${a.id}" title="${esc(label(a))} · ${a.date.slice(5).replace('-','/')} · ${statusText(st)}" aria-label="${esc(label(a))}: ${statusText(st)}"></button>`;}).join('')}</div>`;
+  const hwLegend=()=>`<div class="legend st-legend">${['submitted','late','missing','incomplete','unrecorded'].map(k=>`<span><i class="${k}"></i>${statusText(k)}</span>`).join('')}</div>`;
+  const trendTag=d=>d===null?'<span class="muted">—</span>':`<span class="trend ${d>0?'up':d<0?'down':''}">${d>0?'↑':d<0?'↓':'→'} ${Math.abs(Math.round(d))}</span>`;
+  const sumBox=(title,value,foot='',tone='')=>`<div class="sum-box ${tone}"><span>${title}</span><b>${value}</b><small>${foot}</small></div>`;
+  const section=(key,title,count,body)=>`<details class="card report-sec" data-sec="${key}" ${(state.secs||{hw:true})[key]?'open':''}><summary><h2>${title}</h2>${count!==''?`<span class="sec-count">${count}</span>`:''}</summary><div class="sec-body">${body}</div></details>`;
   function studentPage(){
     const s=student(state.studentId);if(!s)return studentList();
-    const stats=stat(s.id),e=latest(),es=C.examStats(e),score=e?C.pct(e.results[s.id],e):null,goals=data.goals.filter(g=>!g.archived&&g.classId===state.classId&&g.studentId===s.id);
-    return `<button class="text-link back" data-page="students">${icon('back')}${t('全部学生','All students')}</button><div class="page-heading"><div class="student-header">${avatar(s)}<div><div class="eyebrow">STUDENT PROFILE</div><h1>${studentNameLines(s)}</h1><p>${esc(s.code)} · ${esc(label(cls()))} · ${state.year}</p></div></div><div class="row">${button(t('编辑资料','Edit profile'),'edit-student','','','edit')}${button(t('新增目标','New goal'),'add-goal','primary','','plus')}</div></div>${classStrip()}
-      <div class="metrics">${metric(t('功课完成率','Homework completion'),num(stats.rate),stats.rate===null?'':'%',t(`按时提交 ${percent(stats.onTimeRate)}`,`${percent(stats.onTimeRate)} on time`),'check')}${metric(t('尚未交功课','Missing homework'),stats.missing,t('份','items'),t('补交后仍保留历史','Made-up work keeps its history'),'clock','red')}${metric(t('最近考试成绩','Latest exam'),num(score),score===null?'':'%',e?`${e.results[s.id]?.score??'—'} / ${e.max} · ${typeName(e.kind)}`:'—','chart','blue')}${metric(t('本场考试排名','Latest exam rank'),es.rank[s.id]||'—',`/ ${es.count}`,t('仅比较同一场有分数的记录','Same exam, recorded scores only'),'target','gold')}</div>
-      <div class="student-tabs">${[['progress',t('学习趋势','Progress')],['records',t('全部记录','All records')],['goals',t('目标与评语','Goals & notes')]].map(([v,l])=>`<button data-action="student-tab" data-tab="${v}" class="${state.tab===v?'active':''}">${l}</button>`).join('')}</div>
-      ${state.tab==='records'?studentRecords(s):state.tab==='goals'?`<div class="dashboard-grid"><section class="card"><div class="card-head"><h2>${t('我的考试目标','Exam goals')}</h2></div>${goals.map(g=>goalCard(g)).join('')||empty(t('尚未设定目标','No goals yet'))}</section>${commentCard(s)}</div>`:`
-      <div class="dashboard-grid"><div class="stack"><section class="card"><div class="card-head"><div><h2>${t('每一次努力的轨迹','A record of every effort')}</h2><p>${t('原始分数换算为百分比','Raw scores normalized to percentages')}</p></div><select id="exam-filter" aria-label="${t('考试类型','Exam type')}">${['all','tuition','school','quiz'].map(k=>`<option value="${k}" ${state.examFilter===k?'selected':''}>${k==='all'?t('全部考试','All exams'):typeName(k)}</option>`).join('')}</select></div>${examChart(s.id)}<p class="chart-caption">${t('目标线仅供参考；达成状态由老师手动更新。','Goal line is a reference; goal status is updated manually.')}</p></section><section class="card"><div class="card-head"><h2>${t('班级中的这一次表现','This exam, in context')}</h2><p>${e?esc(label(e)):''}</p></div>${comparisonChart(s.id,e)}</section><section class="card"><div class="card-head"><h2>${t('两个学期，回头看看','A look across two terms')}</h2></div>${termChart(s.id)}</section></div>
-      <div class="stack"><section class="card"><div class="card-head"><h2>${t('下一步，小目标','The next little milestone')}</h2>${icon('target')}</div>${goals.map(g=>goalCard(g)).join('')||empty(t('一起设定一个目标','Set a goal together'))}</section><section class="card"><div class="card-head"><h2>${t('功课习惯','Homework habits')}</h2></div>${monthlyChart(s.id)}</section>${commentCard(s)}</div></div>`}`+footer();
+    const mine=classes().filter(c=>c.students.includes(s.id)),stats=stat(s.id),hw=hwOf(s.id);
+    const kind=state.examFilter||'all',ex=examsOf(s.id,kind),scored=ex.map(a=>[a,C.pct(a.results[s.id],a)]).filter(x=>x[1]!==null),last=scored.at(-1);
+    const owedList=hw.filter(a=>C.owed(a.results[s.id]?.status)),quizzes=hw.filter(a=>a.quiz);
+    const goals=data.goals.filter(g=>!g.archived&&g.classId===state.classId&&g.studentId===s.id);
+    const hwBody=hw.length?`${hwDots(s.id,hw)}${hwLegend()}${owedList.length?`<p class="sec-sub">${t('欠的功课','Owed homework')}</p><ul class="owed-list">${owedList.map(a=>`<li><button class="text-link" data-action="open-activity" data-id="${a.id}">${esc(label(a))}</button><span class="muted">${a.date.slice(5).replace('-','/')}${a.due?t(` · 截止 ${a.due.slice(5).replace('-','/')}`,` · due ${a.due.slice(5).replace('-','/')}`):''}</span>${badge(statusText(a.results[s.id]?.status),'red')}</li>`).join('')}</ul>`:`<p class="help ok-line">✓ ${t('没有欠功课','Nothing owed')}</p>`}`:empty(t('这段时间没有功课','No homework in this period'));
+    const exBody=`<div class="row between sec-tools"><span class="help">${t('紫色是这位学生，青色虚线是班级平均','Purple: this student · teal dashes: class average')}</span><select id="exam-filter" aria-label="${t('考试类型','Exam type')}">${['all','tuition','school','quiz'].map(k=>`<option value="${k}" ${kind===k?'selected':''}>${k==='all'?t('全部考试','All exams'):typeName(k)}</option>`).join('')}</select></div>
+      ${ex.length?`${studentExamChart(s.id,ex.slice(-12),kind)}<div class="table-wrap"><table class="report-table"><thead><tr><th>${t('日期','Date')}</th><th>${t('考试','Exam')}</th><th>${t('分数','Score')}</th><th>%</th><th>${t('班平均','Class avg')}</th><th>${t('排名','Rank')}</th></tr></thead><tbody>${[...ex].reverse().map(a=>{const r=a.results[s.id],p=C.pct(r,a),es=C.examStats(a);
+        return `<tr><td class="muted">${a.date.slice(5).replace('-','/')}</td><td>${esc(label(a))}<div class="tiny muted">${typeName(a.kind)}</div></td><td>${r?.status==='absent'?badge(statusText('absent'),'red'):r?.score??'—'}${r?.score!=null&&r?.status!=='absent'?`<span class="muted"> / ${a.max}</span>`:''}</td><td><strong>${percent(p)}</strong></td><td class="muted">${percent(es.average)}</td><td class="muted">${es.rank[s.id]?`${es.rank[s.id]} / ${es.count}`:'—'}</td></tr>`;}).join('')}</tbody></table></div>`:empty(t('这段时间没有考试','No exams in this period'))}`;
+    const qBody=quizzes.length?`<ul class="owed-list">${quizzes.map(a=>`<li><button class="text-link" data-action="open-activity" data-id="${a.id}">${esc(label(a))}</button><span class="muted">${a.quiz.count} ${t('题','Q')}</span>${quizTag(a,s.id)||`<small class="quiz-tag">${t('还没开始','Not started')}</small>`}</li>`).join('')}</ul>`:empty(t('这段时间没有线上练习','No online practice in this period'));
+    return `<button class="text-link back" data-page="students">${icon('back')}${t('全部学生','All students')}</button><div class="page-heading"><div class="student-header">${avatar(s)}<div><h1>${studentNameLines(s)}</h1><p>${esc(s.code)} · ${state.year}</p></div></div><div class="row">${button(t('编辑资料','Edit profile'),'edit-student','','','edit')}${button(t('新增目标','New goal'),'add-goal','primary','','plus')}</div></div>
+      <div class="report-bar"><label>${t('科目','Subject')}<select id="student-class">${mine.map(c=>`<option value="${c.id}" ${c.id===state.classId?'selected':''}>${esc(label(c))}</option>`).join('')}</select></label><label>${t('时间','Period')}${monthSelect()}</label></div>
+      <div class="sum-row">${sumBox(t('功课交了','Handed in'),stats.total?`${stats.done}<small> / ${stats.total}</small>`:'—',stats.rate===null?'':t(`交功课率 ${percent(stats.rate)}`,`${percent(stats.rate)} handed in`))}${sumBox(t('欠功课','Owed'),`${stats.missing}<small> ${t('份','')}</small>`,stats.missing?t('点下面的方格看是哪份','See the squares below'):'',stats.missing?'bad':'good')}${sumBox(t('最近考试','Latest exam'),last?percent(last[1]):'—',last?esc(label(last[0])):'')}${sumBox(t('考试平均','Exam average'),percent(C.average(scored.map(x=>x[1]))),scored.length?t(`共 ${scored.length} 次`,`${scored.length} exams`):'')}</div>
+      ${section('hw',t('功课','Homework'),hw.length?`${stats.done} / ${stats.total}`:'',hwBody)}${section('exam',t('考试成绩','Exams'),ex.length||'',exBody)}${section('quiz',t('线上练习','Online practice'),quizzes.length||'',qBody)}${section('goals',t('目标和老师的话','Goals & teacher\u2019s note'),goals.length||'',`${goals.map(g=>goalCard(g)).join('')||`<p class="help">${t('还没有目标。按右上角「新增目标」。','No goals yet. Use New goal at the top.')}</p>`}${commentCard(s)}`)}`+footer();
   }
-  function comparisonChart(sid,e){
-    if(!e)return empty(t('等待考试','Awaiting an exam'));
-    const es=C.examStats(e),vals=[[t('这位学生','This student'),C.pct(e.results[sid],e),'#658a59'],[t('班级平均','Class average'),es.average,'#a8bc95'],[t('最高分','Highest'),es.highest,'#c5d8b2'],[t('最低分','Lowest'),es.lowest,'#dce6cf']];
-    return vals.map(([l,v,color])=>`<div class="bar-row"><span style="width:85px">${l}</span><div class="bar-track" style="height:15px"><div class="bar-fill" style="width:${v||0}%;background:${color}"></div></div><strong>${percent(v)}</strong></div>`).join('');
+  function studentExamChart(sid,list,kind){
+    const g=data.goals.find(g=>!g.archived&&g.studentId===sid&&g.classId===state.classId&&g.status==='progress'&&(kind==='all'||kind===g.kind));
+    const series=[{name:t('这位学生','This student'),color:'#9840b6',values:list.map(a=>C.pct(a.results[sid],a))},{name:t('班级平均','Class average'),color:'#18ACA6',dash:true,values:list.map(a=>C.examStats(a).average)}];
+    return chartLine(series,list.map(a=>a.date.slice(5).replace('-','/')),'exam-trend',g?.target??null)+`<div class="legend"><span><i style="background:#9840b6"></i>${t('这位学生','This student')}</span><span><i class="dash"></i>${t('班级平均','Class average')}</span>${g?`<span><i class="goal"></i>${t(`目标 ${g.target}%`,`Goal ${g.target}%`)}</span>`:''}</div>`;
   }
-  function termChart(sid){
-    return ['tuition','school'].map(k=>{
-      const list=acts(k).filter(a=>a.students.includes(sid));
-      const first=C.average(list.filter(a=>Number(a.date.slice(5,7))<=data.settings.termEnd).map(a=>C.pct(a.results[sid],a)));
-      const second=C.average(list.filter(a=>Number(a.date.slice(5,7))>data.settings.termEnd).map(a=>C.pct(a.results[sid],a)));
-      return `<div class="row between" style="padding:13px 0;border-bottom:1px solid var(--line)"><span class="small">${typeName(k)}</span><span class="small muted">T1　<strong>${percent(first)}</strong>　→　T2　<strong>${percent(second)}</strong></span></div>`;
-    }).join('')+`<p class="chart-caption">${t(`示例学期：1–${data.settings.termEnd} 月 / ${data.settings.termEnd+1}–12 月。按考试百分比等权平均，不含小考；可在设置调整分界。`,`Demo terms: Jan–month ${data.settings.termEnd} / remaining months. Equal-weight percentage averages; quizzes excluded.`)}</p>`;
-  }
-  function studentRecords(s){
-    const list=[...acts()].reverse().filter(a=>a.students.includes(s.id));
-    return `<section class="card"><div class="table-wrap"><table><thead><tr><th>${t('日期','Date')}</th><th>${t('记录','Record')}</th><th>${t('状态','Status')}</th><th>${t('分数','Score')}</th><th>${t('备注','Notes')}</th></tr></thead><tbody>${list.map(a=>{const r=a.results[s.id],p=C.pct(r,a);return `<tr><td class="muted">${a.date}</td><td>${esc(label(a))}<div class="tiny muted">${typeName(a.kind)}</div></td><td>${badge(statusText(r?.status),r?.status==='missing'?'red':'')}</td><td>${p!==null?`${r.score}/${a.max} · ${percent(p)} ${a.kind!=='homework'?badge(p>=data.settings.pass?t('及格','Pass'):t('未及格','Below pass'),p>=data.settings.pass?'':'red'):''}`:'—'}</td><td>${esc(r?.note||'—')}</td></tr>`;}).join('')}</tbody></table></div></section>`;
+  /* 班级报告: one table, a row per student; tap a heading to sort (default: most owed first). */
+  function reportPage(){
+    const c=cls();
+    if(!c)return heading(t('班级报告','Class report'),'')+classStrip()+empty(t('这个年份还没有班级','No classes in this year'));
+    const sort=state.rsort||{k:'owed',d:-1};
+    const rows=roster().map(s=>{const st=stat(s.id),sc=scoresOf(s.id);return {s,hw:hwOf(s.id),rate:st.rate,owed:st.missing,avg:C.average(sc),last:sc.at(-1)??null,trend:sc.length>1?sc.at(-1)-sc.at(-2):null,name:label(s)};});
+    rows.sort((a,b)=>{const x=a[sort.k],y=b[sort.k];if(sort.k==='name')return sort.d*String(x).localeCompare(String(y));if(x===null&&y===null)return 0;if(x===null)return 1;if(y===null)return -1;return sort.d*(x-y)||a.name.localeCompare(b.name);});
+    const all=stat(),owing=rows.filter(r=>r.owed>0).length,classAvg=C.average(rows.map(r=>r.avg).filter(v=>v!==null));
+    const th=(k,text)=>`<th><button class="sort-btn ${sort.k===k?'on':''}" data-action="report-sort" data-k="${k}">${text}${sort.k===k?(sort.d>0?' ↑':' ↓'):''}</button></th>`;
+    return heading(`${esc(label(c))} · ${t('班级报告','Class report')}`,'')+classStrip()+`<div class="report-bar"><label>${t('时间','Period')}${monthSelect()}</label></div>
+      <div class="sum-row">${sumBox(t('全班交功课率','Class hand-in rate'),percent(all.rate),all.total?t(`${all.done} / ${all.total} 份`,`${all.done} / ${all.total}`):'')}${sumBox(t('有欠功课','Owing homework'),`${owing}<small> ${t('人','')}</small>`,t(`共欠 ${all.missing} 份`,`${all.missing} owed`),owing?'bad':'good')}${sumBox(t('考试平均','Exam average'),percent(classAvg),'')}${sumBox(t('学生','Students'),rows.length,'')}</div>
+      <section class="card">${rows.length?`<div class="table-wrap"><table class="report-table class-report"><thead><tr>${th('name',t('学生','Student'))}<th>${t('功课','Homework')}</th>${th('rate',t('交功课率','Hand-in'))}${th('owed',t('欠','Owed'))}${th('avg',t('考试平均','Exam avg'))}${th('last',t('最近考试','Latest'))}${th('trend',t('进步','Change'))}</tr></thead><tbody>${rows.map(r=>`<tr><td><button class="student-name" data-action="student" data-id="${r.s.id}">${studentNameLines(r.s)}</button></td><td>${r.hw.length?hwDots(r.s.id,r.hw.slice(-12)):'<span class="muted">—</span>'}</td><td>${percent(r.rate)}</td><td>${r.owed?badge(r.owed,'red'):'<span class="muted">0</span>'}</td><td>${percent(r.avg)}</td><td>${percent(r.last)}</td><td>${trendTag(r.trend)}</td></tr>`).join('')}</tbody></table></div>${hwLegend()}<p class="help">${t('功课方格是这段时间最近 12 份；「进步」是最近一次考试比上一次多或少几分（百分比）。','Squares: the latest 12 homework in this period. Change: latest exam vs the one before (percentage points).')}</p>`:empty(t('这个班还没有学生','No students in this class'))}</section>`+footer();
   }
   function commentCard(s){const key=`${state.classId}:${s.id}:${state.year}`;return `<section class="card"><div class="card-head"><h2>${t('老师的话','A note from the teacher')}</h2>${icon('edit')}</div><textarea class="comment" id="teacher-comment" data-key="${key}" placeholder="${t('写下你的观察、鼓励或下一步行动…','Your observations, encouragement or next steps…')}">${esc(data.comments[key]||'')}</textarea><p class="reading-note">${t('手动撰写 · 离开输入框后保存','Written by you · saved on blur')}</p></section>`;}
   function goalCard(g){
@@ -877,7 +897,7 @@
   function gamesPage(){
     const card=([k,zh,en,dz,de,tz,te])=>{const live=k!=='run';
       return `<a class="game-card" data-game="${k}" href="${live?`./${k}/host.html`:'#records'}" ${live?'target="_blank" rel="noopener"':'data-page="records"'}>
-        <span class="game-cover">${k==='lava'||k==='run'?'':`<img src="./${k}/img/cover.webp" alt="" loading="lazy" onerror="this.remove()">`}<b>${zh}</b></span>
+        <span class="game-cover">${k==='run'?'':`<img src="./${k}/img/cover.webp" alt="" loading="lazy" onerror="this.remove()">`}<b>${zh}</b></span>
         <span class="game-body"><strong>${t(zh,en)}</strong><small class="game-tag">${t(tz,te)}</small><span class="help">${t(dz,de)}</span>
         <span class="game-go">${live?t('打开老师页','Open teacher page'):t('去功课与成绩发布','Publish from Records')} ${icon('arrow')}</span></span></a>`;};
     return heading(t('课堂游戏','Class games'),t('点一个游戏，就打开它的老师页。学生扫「我的功课」那个 QR 就能进游戏。','Tap a game to open its teacher page. Students join from the homework QR.'))+
@@ -893,7 +913,7 @@
   function render(){
     normalize();document.documentElement.lang=state.lang==='zh'?'zh-Hans':'en';
     app.innerHTML=shell();
-    const pages={groups:groupsPage,overview,records,imports:importsPage,students:studentList,student:studentPage,classes:classesPage,goals:goalsPage,settings:settingsPage,games:gamesPage,trash:trashPage};
+    const pages={groups:groupsPage,overview,records,imports:importsPage,students:studentList,student:studentPage,classes:classesPage,goals:goalsPage,settings:settingsPage,games:gamesPage,report:reportPage,trash:trashPage};
     document.querySelector('#content').innerHTML=(pages[state.page]||overview)();
     if(restoredView){restoredView=false;if(state.page==='records'&&state.focusStudentId)app.querySelector(`[data-result=score][data-sid="${esc(state.focusStudentId)}"]`)?.focus?.({preventScroll:true});window.scrollTo({top:state.scrollY||0});}
     saveView();
@@ -1174,7 +1194,7 @@
     else if(action==='merge-dup')mergeDuplicate(Number(el.dataset.i));
     else if(action==='edit-student')addStudent(true);
     else if(action==='student'){state.studentId=id;state.tab='progress';state.examFilter='all';go('student');}
-    else if(action==='student-tab'){state.tab=el.dataset.tab;render();}
+    else if(action==='report-sort'){const k=el.dataset.k,o=state.rsort||{k:'owed',d:-1};state.rsort=o.k===k?{k,d:-o.d}:{k,d:k==='name'?1:-1};render();}
     else if(action==='new-homework')addActivity('homework');
     else if(action==='undo-last'){if(modal.open)modal.close();undoLast();}
     else if(action==='edit-activity')editRecord(id);
@@ -1289,6 +1309,7 @@
     if(el.id==='activity-select'){state.activityId=el.value;render();return;}
     if(el.id==='record-filter'){state.filter=el.value;render();return;}
     if(el.id==='exam-filter'){state.examFilter=el.value;render();return;}
+    if(el.id==='student-class'){state.classId=el.value;render();return;}
     if(el.dataset.result){
       const a=selectedActivity(),sid=el.dataset.sid;if(!a)return;
       try{
@@ -1366,7 +1387,7 @@
   window.addEventListener('storage',event=>{if(event.key===KEY)toast(t('另一个页面更改了数据，请刷新后继续。','Another tab changed data. Refresh before continuing.'));});
   if(window.StudyCloud)StudyCloud.onStatus=savedIndicator;
   // <details> toggle does not bubble; capture it so re-renders keep the roster as the teacher left it.
-  document.addEventListener?.('toggle',e=>{if(e.target?.classList?.contains('workspace-roster'))state.rosterOpen=e.target.open;},true);
+  document.addEventListener?.('toggle',e=>{if(e.target?.classList?.contains('workspace-roster'))state.rosterOpen=e.target.open;const k=e.target?.dataset?.sec;if(k)state.secs={...(state.secs||{hw:true}),[k]:e.target.open};},true);
   openTodaysClass();
   setTimeout(()=>syncQuizzes(true),0);window.addEventListener('focus',()=>syncQuizzes());
   window.addEventListener('lumi-theme',()=>{const b=document.querySelector('.theme-toggle');if(b)render();});

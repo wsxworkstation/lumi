@@ -50,7 +50,7 @@ h1{font-size:27px;font-weight:650;letter-spacing:-.5px}h2{font-weight:650}
 .card{border-radius:12px}.card-head p,.chart-caption{color:#887a90;font-size:11px}.text-link{color:#9840b6}.chart text{fill:#887a90}.chart .grid{stroke:#e9edf3}.legend{color:#796f82}.legend i.school{background:#ab8ab7}.legend i.goal{background:#a16a17}.attention-item{border-color:#edf0f5}.attention-text p{color:#887a90}.badge{background:#eaf4ef;color:#427b60}.badge.red{background:#fff0ef;color:#b94c49}.badge.blue{background:#f8eefa;color:#9840b6}.badge.gray{background:#f0f2f6;color:#796f82}.badge.gold{background:#fff6e6;color:#98671d}.attention-count{background:#fff0ef;color:#b94c49}
 th{background:#f7f8fb;color:#796f82;font-size:11px;font-weight:600}td{border-color:#edf0f5;font-variant-numeric:tabular-nums}tbody tr:hover{background:#f8faff}.student-name small{color:#887a90}.bar-row>span:first-child{color:#796f82}.bar-track{background:#edf1f7}.bar-fill{background:#b87dca}.goal-item{background:#f8faff;border-color:#f0e7f3}.goal-item p{color:#796f82}.goal-target{color:#9840b6}.footer{color:#887a90}
 .field,input,select,textarea{border-color:#dce2eb;color:#4d3e58;border-radius:7px}input::placeholder,textarea::placeholder{color:#958c9c}.tab-group{background:#edf0f5}.tab-group button{color:#796f82}.info-banner{background:#f9f1fa;border-color:#f0e3f4;color:#755d85}.student-header p,.help,.history-item p,.reading-note{color:#796f82}.student-tabs button{color:#796f82}.empty{color:#796f82}.form-field,.setting-grid label{color:#6d6076}.class-card .class-icon{background:#f8eefa;color:#9840b6}.class-card p{color:#887a90}
-.heat-cell{background:#edf0f5}.heat-cell.submitted{background:#85b69e}.heat-cell.late,.heat-cell.makeup{background:#e4c47d}.heat-cell.missing{background:#d99692}.positive{color:#427b60}.overview-label{color:#887a90}
+.heat-cell{background:#dfe3ea}.heat-cell.submitted{background:#3f9a6e}.heat-cell.late,.heat-cell.makeup{background:#e0a53a}.heat-cell.missing{background:#d9534f}.heat-cell.incomplete{background:#ee8a3c}.positive{color:#427b60}.overview-label{color:#887a90}
 dialog{border-radius:12px;box-shadow:0 24px 90px #2c1c3424}dialog::backdrop{background:#2c1c3455}#toast{background:#3a2c42}.mobile-overlay.open{background:#2c1c3455}
 .upload-zone{background:#f8faff;border-color:#d7bae0;color:#896d98;border-radius:9px}.upload-zone:hover{background:#f9f1fa;border-color:#9840b6}.upload-zone strong{color:#5f416f}.upload-zone span{color:#887a90}.step-number{border-radius:8px}.import-counts div{background:#f8f9fc}.ok-list{background:#edf6f1;border-color:#d4e9de;color:#427b60}
 @media(max-width:640px){h1{font-size:24px}.hero{padding:20px;min-height:140px}.hero h2{font-size:19px}.metric{padding:16px}.metric-num{font-size:29px}.page-heading p{font-size:12px}}
@@ -384,3 +384,49 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .games-qr{position:sticky;top:80px}
 .games-qr h2{font-size:17px;margin:0}
 @media(max-width:900px){.games-wrap{grid-template-columns:1fr}.games-qr{position:static}}
+/* Student report + class report: one status palette everywhere (green handed in, gold late, red missing, orange not finished, grey not recorded) */
+.hw-dot,.st-legend i{background:#dfe3ea}
+.hw-dot.submitted,.st-legend i.submitted{background:#3f9a6e}
+.hw-dot.late,.hw-dot.makeup,.st-legend i.late{background:#e0a53a}
+.hw-dot.missing,.st-legend i.missing{background:#d9534f}
+.hw-dot.incomplete,.st-legend i.incomplete{background:#ee8a3c}
+.hw-dots{display:flex;flex-wrap:wrap;gap:5px}
+.hw-dot{width:22px;height:22px;border:0;border-radius:6px;padding:0;cursor:pointer;transition:transform .12s}
+.hw-dot:hover{transform:scale(1.18)}
+.class-report .hw-dot{width:15px;height:15px;border-radius:4px}
+.class-report .hw-dots{gap:3px;flex-wrap:nowrap}
+.st-legend{justify-content:flex-start;font-size:12px;margin-top:10px}
+.st-legend i{width:11px;height:11px;border-radius:3px}
+.legend i.dash{width:16px;height:0;border-radius:0;background:none;border-top:2px dashed #18ACA6;vertical-align:middle}
+.legend i.goal{background:#e0a53a}
+.report-bar{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}
+.report-bar label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.report-bar select{min-width:150px}
+.sum-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.sum-box{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border:1px solid #e6e1ea;border-radius:14px;background:#fff}
+.sum-box span{font-size:13px;color:var(--muted)}
+.sum-box b{font-size:28px;line-height:1.15;font-weight:700;color:#2e2434}
+.sum-box b small{font-size:15px;font-weight:500;color:var(--muted)}
+.sum-box>small{font-size:12px;color:var(--muted);min-height:1em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sum-box.bad b{color:#d9534f}.sum-box.good b{color:#3f9a6e}
+.report-sec{margin-bottom:12px;padding:0}
+.report-sec>summary{display:flex;align-items:center;gap:10px;padding:16px 18px;cursor:pointer;list-style:none}
+.report-sec>summary::-webkit-details-marker{display:none}
+.report-sec>summary::before{content:'▸';color:#9840b6;transition:transform .15s}
+.report-sec[open]>summary::before{transform:rotate(90deg)}
+.report-sec>summary h2{margin:0;font-size:17px}
+.sec-count{padding:1px 9px;border-radius:99px;background:#f3ebf6;color:#7a3592;font-size:12px}
+.sec-body{padding:0 18px 18px}
+.sec-body>.card{border:0;padding:12px 0 0;box-shadow:none;background:none}
+.sec-sub{margin:16px 0 6px;font-weight:600}
+.sec-tools{margin-bottom:6px;gap:10px;flex-wrap:wrap}
+.ok-line{color:#3f9a6e;margin-top:10px}
+.owed-list{list-style:none;margin:0;padding:0}
+.owed-list li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}
+.owed-list li>.text-link{font-weight:600;font-size:14.5px;margin-right:auto;padding:0}
+.owed-list li>.muted{font-size:12.5px}
+.report-table td,.report-table th{vertical-align:middle}
+.sort-btn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.sort-btn.on{color:#9840b6;font-weight:700}
+.trend{font-weight:700}.trend.up{color:#3f9a6e}.trend.down{color:#d9534f}
+@media(max-width:760px){.sum-row{grid-template-columns:1fr 1fr}.sum-box b{font-size:24px}}

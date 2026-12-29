@@ -26,7 +26,7 @@ function boot(saved,view,cloud){
 }
 test('all primary pages render in both languages for both sample classes',()=>{
   const {api,elements}=boot();
-  for(const lang of ['zh','en'])for(const classId of ['c1','c2'])for(const page of ['overview','records','imports','students','student','classes','goals','settings','trash']){
+  for(const lang of ['zh','en'])for(const classId of ['c1','c2'])for(const page of ['overview','records','imports','students','student','report','games','classes','goals','settings','trash']){
     Object.assign(api.state,{lang,classId,page,studentId:classId==='c1'?'s1':'s9'});
     api.render();
     const html=elements.get('#content').innerHTML;
@@ -35,13 +35,29 @@ test('all primary pages render in both languages for both sample classes',()=>{
     assert.ok(!html.includes('undefined'),page);
   }
 });
-test('student tabs and exam filters render with missing and archived data',()=>{
+test('student report: subject and month filters, homework squares, folding sections; class report sorts',()=>{
   const {api,elements}=boot();
-  for(const tab of ['progress','records','goals'])for(const examFilter of ['all','tuition','school','quiz']){
-    Object.assign(api.state,{page:'student',tab,examFilter});api.render();
-    assert.ok(elements.get('#content').innerHTML.includes('S001'));
+  const event=dataset=>({preventDefault(){},target:{closest(selector){return selector==='[data-action]'?{dataset}:null;}}});
+  for(const month of ['','03','08'])for(const examFilter of ['all','tuition','school','quiz']){
+    Object.assign(api.state,{page:'student',month,examFilter});api.render();
+    const html=elements.get('#content').innerHTML;
+    assert.ok(html.includes('S001')&&html.includes('id="student-class"')&&html.includes('id="period-month"'));
+    assert.ok(!html.includes('NaN')&&!html.includes('undefined'));
   }
-  api.getData().activities.forEach(a=>a.archived=true);api.render();
+  Object.assign(api.state,{month:''});api.render();
+  const html=elements.get('#content').innerHTML;
+  assert.ok(html.includes('class="hw-dot'),'one square per homework');
+  assert.ok(html.includes('data-sec="hw" open')&&!html.includes('data-sec="exam" open'),'only homework opens by default');
+  assert.ok(!html.includes('STUDENT PROFILE')&&!html.includes('示例学期'),'no decorative or demo text');
+  // class report: default most owed first; tapping a heading sorts, again reverses
+  Object.assign(api.state,{page:'report'});api.render();
+  assert.ok(elements.get('#content').innerHTML.includes('report-sort'));
+  api.onClick(event({action:'report-sort',k:'name'}));assert.deepEqual({...api.state.rsort},{k:'name',d:1});
+  api.onClick(event({action:'report-sort',k:'name'}));assert.deepEqual({...api.state.rsort},{k:'name',d:-1});
+  api.onClick(event({action:'report-sort',k:'avg'}));assert.deepEqual({...api.state.rsort},{k:'avg',d:-1});
+  const names=[...elements.get('#content').innerHTML.matchAll(/data-action="student" data-id="([^"]+)"/g)].map(m=>m[1]);
+  assert.ok(names.length>3);
+  api.getData().activities.forEach(a=>a.archived=true);Object.assign(api.state,{page:'student'});api.render();
   assert.ok(elements.get('#content').innerHTML.length>100);
 });
 test('year switch shows empty state without changing original record dates',()=>{
