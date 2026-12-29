@@ -19,7 +19,7 @@ function boot(saved,view,cloud){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist/core.js'),'utf8'),ctx);
   const source=fs.readFileSync(path.join(__dirname,'../dist/app.js'),'utf8').replace(
     '  persist();render();\n})();',
-    '  globalThis.testApp={state,render,selectClass,onClick,validateBackup,recordDate,studentNameLines,applyResults,undoLast,stat,parentMessage,applyQuizProgress,quizBar,quizTag,rosterLevels,tidyQuizzes,classless,quizDetailHtml,syncHomework,hwBar,hwTag,tidyHomework,getData:()=>data};persist();render();\n})();'
+    '  globalThis.testApp={reportTsv,state,render,selectClass,onClick,validateBackup,recordDate,studentNameLines,applyResults,undoLast,stat,parentMessage,applyQuizProgress,quizBar,quizTag,rosterLevels,tidyQuizzes,classless,quizDetailHtml,syncHomework,hwBar,hwTag,tidyHomework,getData:()=>data};persist();render();\n})();'
   );
   vm.runInContext(source,ctx);
   return {ctx,elements,stored,api:ctx.testApp};
@@ -57,6 +57,16 @@ test('student report: subject and month filters, homework squares, folding secti
   api.onClick(event({action:'report-sort',k:'avg'}));assert.deepEqual({...api.state.rsort},{k:'avg',d:-1});
   const names=[...elements.get('#content').innerHTML.matchAll(/data-action="student" data-id="([^"]+)"/g)].map(m=>m[1]);
   assert.ok(names.length>3);
+  assert.ok(elements.get('#content').innerHTML.includes('data-action="report-copy"'));
+  const tsv=api.reportTsv([{s:{en:'Ming Chen',name:'陈小明',code:'S001'},done:9,total:14,rate:64.3,owed:5,avg:61.7,last:80,trend:8.2},{s:{name:'无',code:'S002'},done:0,total:0,rate:null,owed:0,avg:null,last:null,trend:null}]).split('\n');
+  assert.equal(tsv.length,3);assert.equal(tsv[1],'Ming Chen 陈小明\tS001\t9\t14\t64\t5\t62\t80\t8');assert.equal(tsv[2],'无\tS002\t0\t0\t\t0\t\t\t','no data stays blank, never 0');
+  // the home page has no charts any more; owed homework can be marked 已交 from the student page (and undone)
+  Object.assign(api.state,{page:'overview'});api.render();assert.ok(!elements.get('#content').innerHTML.includes('secondary-panel'));
+  Object.assign(api.state,{page:'student',studentId:'s1',month:''});api.render();
+  const m=/data-action="student-hw-done" data-aid="([^"]+)" data-id="s1"/.exec(elements.get('#content').innerHTML);assert.ok(m,'owed homework has a 已交 button');
+  api.onClick(event({action:'student-hw-done',aid:m[1],id:'s1'}));
+  assert.equal(api.getData().activities.find(a=>a.id===m[1]).results.s1.status,'submitted');
+  api.undoLast();assert.notEqual(api.getData().activities.find(a=>a.id===m[1]).results.s1.status,'submitted');
   api.getData().activities.forEach(a=>a.archived=true);Object.assign(api.state,{page:'student'});api.render();
   assert.ok(elements.get('#content').innerHTML.length>100);
 });

@@ -205,19 +205,6 @@
       ${series.map(s=>{const points=s.values.map((v,i)=>v===null?null:[x(i),y(v),v]).filter(Boolean);return `${points.length>1?`<polyline points="${points.map(p=>p.slice(0,2).join(',')).join(' ')}" stroke="${s.color}" fill="none" stroke-width="2.5" ${s.dash?'stroke-dasharray="6 5"':''} stroke-linejoin="round" stroke-linecap="round"/>`:''}${s.values.map((v,i)=>v===null?'':`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="white" stroke="${s.color}" stroke-width="2"><title>${esc(s.name)} · ${esc(labels[i])}: ${percent(v)}</title></circle>`).join('')}`;}).join('')}
       ${labels.map((l,i)=>`<text x="${x(i)}" y="${h-8}" text-anchor="middle">${esc(l)}</text>`).join('')}</svg>`;
   }
-  function examChart(sid) {
-    const exams=acts().filter(a=>a.kind!=='homework'&&(state.examFilter==='all'||a.kind===state.examFilter)).slice(-10);
-    const kinds=['tuition','school','quiz'].filter(k=>exams.some(a=>a.kind===k));
-    const colors={tuition:'#9840b6',school:'#18ACA6',quiz:'#e0a53a'};
-    const series=kinds.map(k=>({name:typeName(k),color:colors[k],values:exams.map(a=>a.kind===k?(sid?C.pct(a.results[sid],a):C.examStats(a).average):null)}));
-    const g=sid?data.goals.find(g=>!g.archived&&g.studentId===sid&&g.classId===state.classId&&g.status==='progress'&&(state.examFilter==='all'||state.examFilter===g.kind)):null;
-    return `${chartLine(series,exams.map(a=>a.date.slice(5).replace('-','/')),'exam-trend',g?.target??null)}<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}${g?`<span><i class="goal"></i>${t('目标参考线','Goal reference')}</span>`:''}</div>`;
-  }
-  function monthlyChart(sid){
-    const cutoff=state.month?Number(state.month):12;
-    const months=Array.from({length:cutoff},(_,n)=>String(n+1).padStart(2,'0'));
-    return months.map(m=>{const s=C.homeworkStats(data,state.classId,state.year,sid,m,C.periodEnd(state.year,state.month));return `<div class="bar-row"><span>${m}${t(' 月','')}</span><div class="bar-track"><div class="bar-fill" style="width:${s.rate||0}%"></div></div><strong>${percent(s.rate)}</strong></div>`;}).join('')+`<p class="chart-caption">${t('含迟交与补交，按所选年份及月份统计。','Includes late and made-up work in the selected year and months.')}</p>`;
-  }
   function missingStudents(){
     return roster().map(s=>({s,stats:stat(s.id)})).filter(o=>o.stats.missing>0).sort((a,b)=>b.stats.missing-a.stats.missing);
   }
@@ -238,8 +225,7 @@
   function overview(){
     const c=cls();
     if(!c)return heading(t('我的班级','My classes'),'')+classStrip()+empty(t('这个年份还没有班级','No classes in this year'));
-    return heading(`${esc(label(c))}<button class="icon-btn title-edit" data-action="edit-class" data-id="${c.id}" aria-label="${t('编辑班级','Edit class')}" title="${t('编辑班级','Edit class')}">${icon('edit')}</button>`,'',button(t('新增记录','New record'),'new-record','primary','','plus')+button(t('加学生','Add students'),'add-student','','','users')+button(t('分组','Groups'),'groups','','','group'))+classStrip()+resumeRecord()+workspaceRoster()+
-      `<details class="secondary-panel"><summary>${t('查看图表与统计','Show charts and statistics')}</summary><div class="stack"><section class="card"><div class="card-head"><h2>${t('考试趋势','Exam trend')}</h2><button class="icon-btn" data-action="download-chart" aria-label="${t('下载图表','Download chart')}">${icon('down')}</button></div>${examChart()}</section><section class="card"><h2>${t('每月功课完成率','Monthly homework completion')}</h2>${monthlyChart()}</section><section class="card"><div class="card-head"><h2>${t('功课提交记录','Homework submissions')}</h2></div>${heatmap()}</section></div></details>`;
+    return heading(`${esc(label(c))}<button class="icon-btn title-edit" data-action="edit-class" data-id="${c.id}" aria-label="${t('编辑班级','Edit class')}" title="${t('编辑班级','Edit class')}">${icon('edit')}</button>`,'',button(t('新增记录','New record'),'new-record','primary','','plus')+button(t('加学生','Add students'),'add-student','','','users')+button(t('分组','Groups'),'groups','','','group'))+classStrip()+resumeRecord()+workspaceRoster();
   }
   /* ---------- Groups ---------- */
   function groupsPage(){
@@ -321,11 +307,6 @@
     const open=!list.length||state.rosterOpen;
     return `<details class="card workspace-roster" ${open?'open':''}><summary><h2>${t('学生名单','Class roster')} <span class="small muted">${t(`${list.length} 人`,`${list.length}`)}</span></h2>${owing?`<span class="roster-owing">${t(`${owing} 人欠交`,`${owing} owing`)}</span>`:''}<span class="roster-chevron" aria-hidden="true">${icon('down')}</span></summary>
       <div class="roster-body"><div class="roster-tools">${periodPicker()}</div>${!list.length?`<div class="empty"><p>${t('还没有学生。用「大量导入」一次加入全班。','No students yet. Use Bulk import to add the whole class.')}</p>${button(t('大量导入','Bulk import'),'bulk-students','primary')}</div>`:`<div class="table-wrap"><table><thead><tr><th>${t('学生','Student')}</th><th>${t('欠交功课','Missing homework')}</th><th>${t('未记录','Not recorded')}</th></tr></thead><tbody>${list.map(s=>{const h=stats.get(s.id);return `<tr><td><button class="student-name" data-action="student" data-id="${s.id}">${studentNameLines(s)}${clash(s)?`<small>${esc(s.code)}</small>`:''}</button></td><td>${h.missing?`<button class="missing-link" data-action="student-missing" data-id="${s.id}">${badge(t(`${h.missing} 份`,`${h.missing} items`),'red')}</button>`:'—'}</td><td class="muted">${h.unrecorded||'—'}</td></tr>`;}).join('')}</tbody></table></div>`}</div></details>`;
-  }
-  function heatmap(){
-    const hw=acts('homework').slice(-8);
-    if(!hw.length)return empty(t('尚无功课记录','No homework yet'));
-    return `<div class="heat-grid">${roster().map(s=>`<div class="heat-row"><button class="student-name heat-name" data-action="student" data-id="${s.id}">${esc(label(s))}</button>${hw.map(a=>`<span class="heat-cell ${a.results[s.id]?.status||''}" title="${esc(label(a))} ${a.date} · ${statusText(a.results[s.id]?.status)}" role="img" aria-label="${esc(label(s))} ${a.date}: ${statusText(a.results[s.id]?.status)}"></span>`).join('')}</div>`).join('')}</div>${hwLegend()}`;
   }
   function selectedActivity(){
     const list=acts().filter(a=>state.kind==='homework'?a.kind==='homework':a.kind!=='homework');
@@ -773,9 +754,18 @@
     const a=selectedActivity(),want=HW_GROUPS[group];if(!a||!want)return;
     const names=a.students.map(student).filter(Boolean).filter(s=>want.includes(a.results[s.id]?.status||'unrecorded')).map(s=>[s.en,s.name].filter(Boolean).join(' '));
     if(!names.length){toast(t('没有名字','No names'));return;}
-    const text=names.join('\n'),done=()=>toast(t(`已复制 ${names.length} 个名字`,`Copied ${names.length} names`));
-    const fallback=()=>{showModal(t('名单','Names'),`<textarea class="full" rows="${Math.min(12,names.length+1)}" readonly>${esc(text)}</textarea>`,()=>{});modal.querySelector('button[type=submit]').hidden=true;const box=modal.querySelector('textarea');box?.focus();box?.select();};
-    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(done,fallback);else fallback();
+    copyText(names.join('\n'),t(`已复制 ${names.length} 个名字`,`Copied ${names.length} names`),t('名单','Names'));
+  }
+  /* Clipboard, or (blocked/old browser) a box the teacher copies by hand. */
+  function copyText(text,done,title){
+    const fallback=()=>{showModal(title,`<textarea class="full" rows="${Math.min(12,text.split('\n').length+1)}" readonly>${esc(text)}</textarea>`,()=>{});modal.querySelector('button[type=submit]').hidden=true;const box=modal.querySelector('textarea');box?.focus();box?.select();};
+    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>toast(done),fallback);else fallback();
+  }
+  /* 班级报告 → tab-separated text that pastes straight into Excel / WPS columns. */
+  function reportTsv(rows){
+    const n=v=>v===null||v===undefined?'':Math.round(v);
+    return [[t('学生','Student'),t('编号','Code'),t('交了','Handed in'),t('功课总数','Homework'),t('交功课率 %','Hand-in %'),t('欠','Owed'),t('考试平均 %','Exam avg %'),t('最近考试 %','Latest %'),t('进步','Change')].join('\t'),
+      ...rows.map(r=>[[r.s.en,r.s.name].filter(Boolean).join(' '),r.s.code,r.done,r.total,n(r.rate),r.owed,n(r.avg),n(r.last),r.trend===null?'':Math.round(r.trend)].join('\t'))].join('\n');
   }
   function homeworkButtons(id,status,name){
     return `<div class="homework-buttons" role="group" aria-label="${esc(name)} ${t('功课状态','Homework status')}">${['submitted','missing','late','incomplete',...(status==='makeup'?['makeup']:[])].map(v=>`<button type="button" class="hw-state ${v}" data-action="homework-status" data-id="${id}" data-status="${v}" aria-pressed="${status===v}">${statusText(v)}</button>`).join('')}<button type="button" class="hw-reset" data-action="homework-status" data-id="${id}" data-status="unrecorded" aria-label="${esc(name)} ${t('清除状态，恢复未记录','Reset to unrecorded')}" title="${t('恢复未记录','Reset to unrecorded')}">↺</button></div>`;
@@ -825,7 +815,7 @@
     const kind=state.examFilter||'all',ex=examsOf(s.id,kind),scored=ex.map(a=>[a,C.pct(a.results[s.id],a)]).filter(x=>x[1]!==null),last=scored.at(-1);
     const owedList=hw.filter(a=>C.owed(a.results[s.id]?.status)),quizzes=hw.filter(a=>a.quiz);
     const goals=data.goals.filter(g=>!g.archived&&g.classId===state.classId&&g.studentId===s.id);
-    const hwBody=hw.length?`${hwDots(s.id,hw)}${hwLegend()}${owedList.length?`<p class="sec-sub">${t('欠的功课','Owed homework')}</p><ul class="owed-list">${owedList.map(a=>`<li><button class="text-link" data-action="open-activity" data-id="${a.id}">${esc(label(a))}</button><span class="muted">${a.date.slice(5).replace('-','/')}${a.due?t(` · 截止 ${a.due.slice(5).replace('-','/')}`,` · due ${a.due.slice(5).replace('-','/')}`):''}</span>${badge(statusText(a.results[s.id]?.status),'red')}</li>`).join('')}</ul>`:`<p class="help ok-line">✓ ${t('没有欠功课','Nothing owed')}</p>`}`:empty(t('这段时间没有功课','No homework in this period'));
+    const hwBody=hw.length?`${hwDots(s.id,hw)}${hwLegend()}${owedList.length?`<p class="sec-sub">${t('欠的功课','Owed homework')}</p><ul class="owed-list">${owedList.map(a=>`<li><button class="text-link" data-action="open-activity" data-id="${a.id}">${esc(label(a))}</button><span class="muted">${a.date.slice(5).replace('-','/')}${a.due?t(` · 截止 ${a.due.slice(5).replace('-','/')}`,` · due ${a.due.slice(5).replace('-','/')}`):''}</span>${badge(statusText(a.results[s.id]?.status),'red')}<button class="btn sm soft" data-action="student-hw-done" data-aid="${a.id}" data-id="${s.id}">✓ ${t('已交','Handed in')}</button></li>`).join('')}</ul>`:`<p class="help ok-line">✓ ${t('没有欠功课','Nothing owed')}</p>`}`:empty(t('这段时间没有功课','No homework in this period'));
     const exBody=`<div class="row between sec-tools"><span class="help">${t('紫色是这位学生，青色虚线是班级平均','Purple: this student · teal dashes: class average')}</span><select id="exam-filter" aria-label="${t('考试类型','Exam type')}">${['all','tuition','school','quiz'].map(k=>`<option value="${k}" ${kind===k?'selected':''}>${k==='all'?t('全部考试','All exams'):typeName(k)}</option>`).join('')}</select></div>
       ${ex.length?`${studentExamChart(s.id,ex.slice(-12),kind)}<div class="table-wrap"><table class="report-table"><thead><tr><th>${t('日期','Date')}</th><th>${t('考试','Exam')}</th><th>${t('分数','Score')}</th><th>%</th><th>${t('班平均','Class avg')}</th><th>${t('排名','Rank')}</th></tr></thead><tbody>${[...ex].reverse().map(a=>{const r=a.results[s.id],p=C.pct(r,a),es=C.examStats(a);
         return `<tr><td class="muted">${a.date.slice(5).replace('-','/')}</td><td>${esc(label(a))}<div class="tiny muted">${typeName(a.kind)}</div></td><td>${r?.status==='absent'?badge(statusText('absent'),'red'):r?.score??'—'}${r?.score!=null&&r?.status!=='absent'?`<span class="muted"> / ${a.max}</span>`:''}</td><td><strong>${percent(p)}</strong></td><td class="muted">${percent(es.average)}</td><td class="muted">${es.rank[s.id]?`${es.rank[s.id]} / ${es.count}`:'—'}</td></tr>`;}).join('')}</tbody></table></div>`:empty(t('这段时间没有考试','No exams in this period'))}`;
@@ -841,15 +831,17 @@
     return chartLine(series,list.map(a=>a.date.slice(5).replace('-','/')),'exam-trend',g?.target??null)+`<div class="legend"><span><i style="background:#9840b6"></i>${t('这位学生','This student')}</span><span><i class="dash"></i>${t('班级平均','Class average')}</span>${g?`<span><i class="goal"></i>${t(`目标 ${g.target}%`,`Goal ${g.target}%`)}</span>`:''}</div>`;
   }
   /* 班级报告: one table, a row per student; tap a heading to sort (default: most owed first). */
+  let lastReport=[];
   function reportPage(){
     const c=cls();
     if(!c)return heading(t('班级报告','Class report'),'')+classStrip()+empty(t('这个年份还没有班级','No classes in this year'));
     const sort=state.rsort||{k:'owed',d:-1};
-    const rows=roster().map(s=>{const st=stat(s.id),sc=scoresOf(s.id);return {s,hw:hwOf(s.id),rate:st.rate,owed:st.missing,avg:C.average(sc),last:sc.at(-1)??null,trend:sc.length>1?sc.at(-1)-sc.at(-2):null,name:label(s)};});
+    const rows=roster().map(s=>{const st=stat(s.id),sc=scoresOf(s.id);return {s,hw:hwOf(s.id),done:st.done,total:st.total,rate:st.rate,owed:st.missing,avg:C.average(sc),last:sc.at(-1)??null,trend:sc.length>1?sc.at(-1)-sc.at(-2):null,name:label(s)};});
     rows.sort((a,b)=>{const x=a[sort.k],y=b[sort.k];if(sort.k==='name')return sort.d*String(x).localeCompare(String(y));if(x===null&&y===null)return 0;if(x===null)return 1;if(y===null)return -1;return sort.d*(x-y)||a.name.localeCompare(b.name);});
     const all=stat(),owing=rows.filter(r=>r.owed>0).length,classAvg=C.average(rows.map(r=>r.avg).filter(v=>v!==null));
     const th=(k,text)=>`<th><button class="sort-btn ${sort.k===k?'on':''}" data-action="report-sort" data-k="${k}">${text}${sort.k===k?(sort.d>0?' ↑':' ↓'):''}</button></th>`;
-    return heading(`${esc(label(c))} · ${t('班级报告','Class report')}`,'')+classStrip()+`<div class="report-bar"><label>${t('时间','Period')}${monthSelect()}</label></div>
+    lastReport=rows;
+    return heading(`${esc(label(c))} · ${t('班级报告','Class report')}`,'',rows.length?button(t('复制到 Excel','Copy for Excel'),'report-copy','','','down'):'')+classStrip()+`<div class="report-bar"><label>${t('时间','Period')}${monthSelect()}</label></div>
       <div class="sum-row">${sumBox(t('全班交功课率','Class hand-in rate'),percent(all.rate),all.total?t(`${all.done} / ${all.total} 份`,`${all.done} / ${all.total}`):'')}${sumBox(t('有欠功课','Owing homework'),`${owing}<small> ${t('人','')}</small>`,t(`共欠 ${all.missing} 份`,`${all.missing} owed`),owing?'bad':'good')}${sumBox(t('考试平均','Exam average'),percent(classAvg),'')}${sumBox(t('学生','Students'),rows.length,'')}</div>
       <section class="card">${rows.length?`<div class="table-wrap"><table class="report-table class-report"><thead><tr>${th('name',t('学生','Student'))}<th>${t('功课','Homework')}</th>${th('rate',t('交功课率','Hand-in'))}${th('owed',t('欠','Owed'))}${th('avg',t('考试平均','Exam avg'))}${th('last',t('最近考试','Latest'))}${th('trend',t('进步','Change'))}</tr></thead><tbody>${rows.map(r=>`<tr><td><button class="student-name" data-action="student" data-id="${r.s.id}">${studentNameLines(r.s)}</button></td><td>${r.hw.length?hwDots(r.s.id,r.hw.slice(-12)):'<span class="muted">—</span>'}</td><td>${percent(r.rate)}</td><td>${r.owed?badge(r.owed,'red'):'<span class="muted">0</span>'}</td><td>${percent(r.avg)}</td><td>${percent(r.last)}</td><td>${trendTag(r.trend)}</td></tr>`).join('')}</tbody></table></div>${hwLegend()}<p class="help">${t('功课方格是这段时间最近 12 份；「进步」是最近一次考试比上一次多或少几分（百分比）。','Squares: the latest 12 homework in this period. Change: latest exam vs the one before (percentage points).')}</p>`:empty(t('这个班还没有学生','No students in this class'))}</section>`+footer();
   }
@@ -1194,6 +1186,9 @@
     else if(action==='merge-dup')mergeDuplicate(Number(el.dataset.i));
     else if(action==='edit-student')addStudent(true);
     else if(action==='student'){state.studentId=id;state.tab='progress';state.examFilter='all';go('student');}
+    else if(action==='student-hw-done'){const a=data.activities.find(x=>x.id===el.dataset.aid&&!x.archived);if(!a||a.kind!=='homework'||!a.students.includes(id))return;
+      try{applyResults(a,[{sid:id,patch:{status:'submitted'}}]);toast(t(`「${label(a)}」记为已交`,`${label(a)} marked handed in`));render();}catch(e){toast(e.message);}}
+    else if(action==='report-copy'){if(lastReport.length)copyText(reportTsv(lastReport),t(`已复制 ${lastReport.length} 位学生，可以贴到 Excel`,`Copied ${lastReport.length} students — paste into Excel`),t('复制到 Excel','Copy for Excel'));}
     else if(action==='report-sort'){const k=el.dataset.k,o=state.rsort||{k:'owed',d:-1};state.rsort=o.k===k?{k,d:-o.d}:{k,d:k==='name'?1:-1};render();}
     else if(action==='new-homework')addActivity('homework');
     else if(action==='undo-last'){if(modal.open)modal.close();undoLast();}
@@ -1289,9 +1284,6 @@
     }
     else if(action==='add-type')showModal(t('新增记录种类','Add record type'),field('name',t('种类名称','Type name'),'text','','required maxlength="50"'),f=>{const name=f.get('name').trim();if(!name||data.types.includes(name))throw Error(t('名称为空或已存在','Name is empty or already exists'));data.types.push(name);});
     else if(action==='remove-type')confirmation(t('移除种类','Remove record type'),t('只从新增选项移除，已有记录不变。','Removes this option from new records; existing records stay unchanged.'),()=>{data.types=data.types.filter(v=>v!==el.dataset.type);});
-    else if(action==='download-chart'){
-      const svg=document.querySelector('#exam-trend');if(!svg)return;const copy=svg.cloneNode(true);copy.setAttribute('xmlns','http://www.w3.org/2000/svg');download('studylog-trend.svg',new XMLSerializer().serializeToString(copy),'image/svg+xml');
-    }
   }
   app.addEventListener('change',async event=>{
     const el=event.target;
