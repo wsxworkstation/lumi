@@ -642,6 +642,17 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   where h.open and h.roster @> jsonb_build_array(jsonb_build_object('id', p_student));
 $$;
 
+-- 学生还欠的功课（老师在微光记成未交／没完成的），跟着名单一起上传。只回传这个学生自己的。
+create or replace function public.lumi_student_owed(p_student text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(o.value order by o.value ->> 'd'), '[]'::jsonb)
+  from public.lumi_roster r
+  cross join lateral jsonb_array_elements(r.levels) l
+  cross join lateral jsonb_array_elements(case when jsonb_typeof(l.value -> 'owed' -> p_student) = 'array' then l.value -> 'owed' -> p_student else '[]'::jsonb end) o;
+$$;
+revoke all on function public.lumi_student_owed(text) from public;
+grant execute on function public.lumi_student_owed(text) to anon, authenticated;
+
 -- 学生要交（或交订正）：先领一个上传位置
 create or replace function public.lumi_hw_slot(p_hw uuid, p_student text)
 returns uuid language plpgsql security definer set search_path = '' as $$

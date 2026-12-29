@@ -94,7 +94,7 @@
       {id:'g1',classId:'c1',studentId:'s1',title:'下一场补习考试',en:'Next tuition exam',kind:'tuition',target:85,status:'progress',note:'每周完成两份代数练习。',archived:false},
       {id:'g2',classId:'c1',studentId:'s2',title:'年终学校考试',en:'Final school exam',kind:'school',target:90,status:'progress',note:'复习计算步骤，减少粗心。',archived:false},
       {id:'g3',classId:'c2',studentId:'s10',title:'下一场补习考试',en:'Next tuition exam',kind:'tuition',target:80,status:'achieved',note:'继续保持复习习惯。',archived:false}
-    ],types:['Homework','Quiz','School Exam','Tuition Exam'],history:[],comments:{},settings:{asOf:'2027-07-31',pass:50,low:50,missing:3,declines:2,termEnd:6}};
+    ],types:['Homework','Quiz','School Exam','Tuition Exam'],history:[],comments:{},settings:{asOf:'2027-07-31',pass:40,passV:1,low:50,missing:3,declines:2,termEnd:6}};
   }
   function periodEnd(year,month='') {
     const m=month?Number(month):12;

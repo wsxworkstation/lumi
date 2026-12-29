@@ -373,3 +373,26 @@ test('every cloud function the student page calls exists in setup.sql',()=>{
   assert.ok(names.includes('lumi_hw_submit')&&names.includes('lumi_hw_slot'));
   for(const n of names)assert.match(sql,new RegExp(`function public\\.${n}\\(`),n);
 });
+test('owed homework goes up with the name list; pass mark moves to 40% once and low scores turn red',()=>{
+  const {api}=boot(),d=api.getData(),a=d.activities.find(a=>a.kind==='homework'&&!a.archived),c=d.classes.find(x=>x.id===a.classId),sid=a.students[0];
+  a.results[sid]={status:'missing',score:null,note:''};
+  let lv=api.rosterLevels().find(l=>l.level===c.grade);
+  assert.ok(lv.owed[sid].some(o=>o.t===a.title&&o.s==='missing'&&o.c===c.name));
+  a.results[sid]={status:'submitted',score:null,note:''};
+  lv=api.rosterLevels().find(l=>l.level===c.grade);
+  assert.ok(!(lv.owed[sid]||[]).some(o=>o.t===a.title&&o.d===a.date));
+  assert.equal(d.settings.pass,40);
+  const old=boot({...d,settings:{...d.settings,pass:50,passV:undefined}}).api.getData();
+  assert.equal(old.settings.pass,40);
+  const kept=boot({...d,settings:{...d.settings,pass:55,passV:1}}).api.getData();
+  assert.equal(kept.settings.pass,55);
+  const r=boot();r.api.getData().settings.pass=40;r.api.state.page='report';r.api.render();assert.ok(!r.elements.get('#content').innerHTML.includes('class="fail"'));
+  r.api.getData().settings.pass=101;r.api.render();assert.ok(r.elements.get('#content').innerHTML.includes('class="fail"'));
+  r.api.state.page='student';r.api.render();const h=r.elements.get('#content').innerHTML;assert.ok(h.includes('sum-box bad')&&h.includes('class="fail"'));
+});
+test('student page lists owed homework from lumi_student_owed',()=>{
+  const src=fs.readFileSync(path.join(__dirname,'../dist/quiz-app.js'),'utf8'),sql=fs.readFileSync(path.join(__dirname,'../supabase/setup.sql'),'utf8');
+  assert.match(src,/lumi_student_owed/);assert.match(src,/你还欠的功课/);
+  assert.match(sql,/function public\.lumi_student_owed\(p_student text\)/);
+  assert.match(sql,/grant execute on function public\.lumi_student_owed\(text\) to anon/);
+});

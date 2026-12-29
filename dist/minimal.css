@@ -430,3 +430,5 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .sort-btn.on{color:#9840b6;font-weight:700}
 .trend{font-weight:700}.trend.up{color:#3f9a6e}.trend.down{color:#d9534f}
 @media(max-width:760px){.sum-row{grid-template-columns:1fr 1fr}.sum-box b{font-size:24px}}
+/* 低于及格线的分数 */
+.fail{color:#d9534f;font-weight:700}
