@@ -13,10 +13,14 @@
     return json;
   }
   const brand=`<div class="brand"><img src="./assets/studylog-starloop-3d.png" alt=""><div><b><span class="wm-zh">微光</span> <span class="wm-en">Lumi</span></b><small>学生园地 · For students</small></div></div>`;
-  /* games: the open classroom-game rooms sit on top of the level, name and homework screens (hidden when none is open). */
-  const show=(html,games)=>{root.innerHTML=brand+(games?`<section id="games">${window.LumiLobby?.html('./')||''}</section>`:'')+html;window.scrollTo(0,0);};
-  window.LumiLobby?.start(()=>{const s=root.querySelector('#games');if(s)s.innerHTML=LumiLobby.html('./');});
-  const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。<br>Cannot connect. Please try again.</p><button class="go" id="retry">再试一次 Try again</button>`);root.querySelector('#retry').onclick=retry;};
+  const show=html=>{root.innerHTML=brand+html;window.scrollTo(0,0);};
+  const homeBtn='<button class="link" id="home">← 首页 Home</button>';
+  const onHome=()=>root.querySelector('#home')?.addEventListener('click',home);
+  /* Live room list (games/lobby.js): refresh whichever screen shows it. */
+  window.LumiLobby?.start(()=>{const n=window.LumiLobby.list().length,c=root.querySelector('#gcount'),g=root.querySelector('#games');
+    if(c){c.textContent=n?`${n} 个房间开着`:'等老师开房间';c.classList.toggle('live',!!n);}
+    if(g)g.innerHTML=window.LumiLobby.html('./')||'<p class="empty wait">等老师开房间…<br>Waiting for the teacher</p>';});
+const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。<br>Cannot connect. Please try again.</p><button class="go" id="retry">再试一次 Try again</button>`);root.querySelector('#retry').onclick=retry;};
   const sortLevels=(a,b)=>a.level.localeCompare(b.level,undefined,{numeric:true});
   let portal=[];
   const viaSent=new Set();   // tell the teacher this student answered the normal way (once per practice per visit)
@@ -25,17 +29,33 @@
     if(!cfg.url||!cfg.key){show('<p class="empty">还没有设置云端。</p>');return;}
     try{portal=(await rpc('lumi_portal')).sort(sortLevels);}catch{oops(start);return;}
     const me=read();
-    if(me&&portal.some(p=>p.level===me.level&&p.students.some(s=>s.id===me.id)))return quizList();
-    pickLevel();
+    if(!(me&&portal.some(p=>p.level===me.level&&p.students.some(s=>s.id===me.id))))save(null);
+    if(location.hash==='#hw'&&read())return quizList();
+    home();
+  }
+  /* First screen: two big doors, 功课 and 游戏. */
+  function home(){
+    const me=read(),n=window.LumiLobby?.list().length||0;
+    show(`${me?`<div class="top"><span class="me">${esc(me.name)} · ${esc(me.level)}</span><button class="link" id="notme">不是我 Not me</button></div>`:''}<h1>今天要做什么？</h1><p class="sub">What would you like to do?</p>
+      <div class="doors"><button class="door hw" id="goHw"><span class="d-ico">📚</span><b>功课</b><small>Homework</small><em>交功课 · 线上练习</em></button>
+      <button class="door gm" id="goGm"><span class="d-ico">🎮</span><b>游戏</b><small>Games</small><em id="gcount" class="${n?'live':''}">${n?`${n} 个房间开着`:'等老师开房间'}</em></button></div>`);
+    root.querySelector('#goHw').onclick=()=>read()?quizList():pickLevel();
+    root.querySelector('#goGm').onclick=games;
+    root.querySelector('#notme')?.addEventListener('click',()=>{save(null);home();});
+  }
+  function games(){
+    show(`<div class="top">${homeBtn}</div><h1>🎮 游戏</h1><p class="sub">点老师的房间 · Tap your teacher's room</p><section id="games">${window.LumiLobby?.html('./')||'<p class="empty wait">等老师开房间…<br>Waiting for the teacher</p>'}</section>
+      <button class="card run" id="goRun"><span class="ico">🏃</span><span class="grow"><b>霓虹冲刺 Neon Dash</b><small>自己玩的跑酷，用你的线上练习来跑</small></span><span class="pill">去练习</span></button>`);
+    onHome();root.querySelector('#goRun').onclick=()=>read()?quizList():pickLevel();
   }
   function pickLevel(){
-    if(!portal.length){show('<h1>现在没有练习</h1><p class="sub">老师发布练习后，这里就会出现。<br>No practice yet.</p>',true);return;}
-    show(`<h1>你是哪一年级？</h1><p class="sub">Choose your form</p><div class="grid">${portal.map(p=>`<button class="tile" data-level="${esc(p.level)}">${esc(p.level)}</button>`).join('')}</div>`,true);
-    root.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>pickName(b.dataset.level));
+    if(!portal.length){show(`<div class="top">${homeBtn}</div><h1>现在没有练习</h1><p class="sub">老师发布练习后，这里就会出现。<br>No practice yet.</p>`);onHome();return;}
+    show(`<div class="top">${homeBtn}</div><h1>你是哪一年级？</h1><p class="sub">Choose your form</p><div class="grid">${portal.map(p=>`<button class="tile" data-level="${esc(p.level)}">${esc(p.level)}</button>`).join('')}</div>`);
+    onHome();root.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>pickName(b.dataset.level));
   }
   function pickName(level){
     const seen=new Set(),students=(portal.find(p=>p.level===level)?.students||[]).filter(s=>!seen.has(s.id)&&seen.add(s.id)).sort((a,b)=>a.name.localeCompare(b.name));
-    show(`<div class="top"><button class="link" id="back">← 年级 Form</button></div><h1>${esc(level)} · 点你的名字</h1><p class="sub">Tap your name</p><input class="search" id="find" placeholder="找名字 Search" autocomplete="off"><div class="list" id="names"></div>`,true);
+    show(`<div class="top"><button class="link" id="back">← 年级 Form</button></div><h1>${esc(level)} · 点你的名字</h1><p class="sub">Tap your name</p><input class="search" id="find" placeholder="找名字 Search" autocomplete="off"><div class="list" id="names"></div>`);
     const box=root.querySelector('#names'),find=root.querySelector('#find');
     const draw=()=>{const k=find.value.trim().toLowerCase();const list=students.filter(s=>s.name.toLowerCase().includes(k));
       box.innerHTML=list.map(s=>`<button class="name" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')||'<p class="empty">找不到这个名字，请问老师。</p>';
@@ -51,9 +71,9 @@
     const HW={none:['交功课','go'],new:['已交 · 等老师看','wait'],checked:['已交 · 等老师看','wait'],redo:['要订正','redo'],pass:['✓ 过关','done']};
     const hwCards=hws.map(h=>{const [txt,cls]=HW[h.status||'none'];return `<button class="card hw" data-hw="${esc(h.id)}"><span class="ico">📷</span><span class="grow"><b>${esc(h.title)}</b><small>拍照交功课${due(h.due)}</small></span><span class="pill ${cls}">${txt}</span></button>`;}).join('');
     const qCards=list.map(q=>`<button class="card" data-id="${esc(q.id)}"><span class="ico">📝</span><span class="grow"><b>${esc(q.title)}</b><small>${q.count} 题${due(q.due)}</small></span><span class="pill ${q.done?'done':''}">${q.done?'✓ 完成':q.step?`${q.step}/${q.count}`:'开始'}</span></button>`).join('');
-    show(`<div class="top"><span class="me">${esc(me.name)} · ${esc(me.level)}</span><button class="link" id="notme">不是我 Not me</button></div><h1>我的功课</h1><p class="sub">My homework</p>
-      <div class="list">${hwCards+qCards||'<p class="empty">现在没有功课 🎉<br>Nothing to do right now.</p>'}</div>`,true);
-    root.querySelector('#notme').onclick=()=>{save(null);pickLevel();};
+    show(`<div class="top">${homeBtn}<button class="link" id="notme">不是我 Not me</button></div><p class="me-line"><span class="me">${esc(me.name)} · ${esc(me.level)}</span></p><h1>我的功课</h1><p class="sub">My homework</p>
+      <div class="list">${hwCards+qCards||'<p class="empty">现在没有功课 🎉<br>Nothing to do right now.</p>'}</div>`);
+    onHome();root.querySelector('#notme').onclick=()=>{save(null);pickLevel();};
     root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>chooseMode(list.find(q=>q.id===b.dataset.id)));
     root.querySelectorAll('[data-hw]').forEach(b=>b.onclick=()=>hwOpen(hws.find(h=>h.id===b.dataset.hw)));
   }

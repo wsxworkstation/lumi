@@ -14,6 +14,8 @@ test('games: teacher cards, one student lobby, room links work in every game',()
   }
   assert.match(dist('quiz.html'),/games\/lobby\.js/);            // rooms show on the student (homework) page
   assert.match(dist('quiz-app.js'),/LumiLobby/);
+  assert.match(dist('quiz-app.js'),/function home\(\)/);              // first screen: 功课 / 游戏 doors
+  assert.match(dist('run/game.js'),/quiz\.html#hw/);                  // the runner goes back to the homework list
   assert.match(dist('games/index.html'),/quiz\.html/);             // the /lumi/games QR forwards there
   assert.match(fs.readFileSync(path.join(__dirname,'..','.github','workflows','pages.yml'),'utf8'),/dist\/games\/index\.html/);
 });

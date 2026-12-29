@@ -33,7 +33,7 @@
   function tick(){const k=key();if(k!==lastKey){lastKey=k;changed();}}
   function html(base){
     const L=list();if(!L.length)return '';
-    return `<h2 class="games-h">🎮 课堂游戏 <small>点老师的房间 · Tap your teacher's room</small></h2><div class="game-rooms">${L.map(r=>{const[zh,en,bg]=GAMES[r.g],on=r.ph!=='lobby';
+    return `<div class="game-rooms">${L.map(r=>{const[zh,en,bg]=GAMES[r.g],on=r.ph!=='lobby';
       return `<a class="game-room" href="${base}${r.g}/?r=${encodeURIComponent(r.room)}${r.hid?'&h='+encodeURIComponent(r.hid):''}${local?'&local':''}">
         <span class="gr-cover" style="background:${bg}">${COVER[r.g]?`<img src="${base}${r.g}/${COVER[r.g]}" alt="" onerror="this.remove()">`:''}<b>${zh}</b></span>
         <span class="gr-info"><strong>${zh} <small>${en}</small></strong><span>房间 <b>${esc(r.room)}</b> · ${Number(r.n)||0} 人</span><em class="${on?'on':''}">${on?'进行中，可以加入':'等老师开始'}</em></span></a>`;}).join('')}</div>`;

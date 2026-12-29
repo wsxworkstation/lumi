@@ -883,7 +883,7 @@
     return heading(t('课堂游戏','Class games'),t('点一个游戏，就打开它的老师页。学生扫「我的功课」那个 QR 就能进游戏。','Tap a game to open its teacher page. Students join from the homework QR.'))+
       `<div class="games-wrap"><div class="game-grid">${GAMES.map(card).join('')}</div>
       <aside class="card games-qr"><h2>${t('学生扫这个','Students scan this')}</h2><div class="quiz-qr"><img src="./assets/lumi-student-qr.png" alt="${t('学生网址 QR code','Student link QR code')}" width="220" height="220"><a class="btn sm" href="./assets/lumi-student-qr.png" download="微光-学生练习-QR.png">${icon('down')}${t('下载 QR','Download QR')}</a></div>
-      <p class="help">${t('就是「我的功课」那个 QR。有游戏房间开着时，学生会在最上面看到，点了就进去。以前每个游戏的 QR 照样能用。','The same homework QR: open game rooms show at the top. The old per-game QRs still work.')}</p><input class="quiz-link" value="https://wsxworkstation.github.io/lumi/quiz" readonly></aside></div>`;
+      <p class="help">${t('就是「我的功课」那个 QR。学生打开后点「游戏」，就看到你开的房间。以前每个游戏的 QR 照样能用。','The same homework QR: students tap Games to see your rooms. The old per-game QRs still work.')}</p><input class="quiz-link" value="https://wsxworkstation.github.io/lumi/quiz" readonly></aside></div>`;
   }
   function trashPage(){
     const groups=[['class',data.classes],['student',data.students],['activity',data.activities],['goal',data.goals]];

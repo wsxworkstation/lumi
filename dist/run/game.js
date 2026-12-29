@@ -815,7 +815,7 @@
     const n=quiz.questions.length;
     const how=hard?`<p class="tag practice">挑战模式 · 功课已经交了 · 心用完就从头来</p>`:startStep>0?`<p class="tag">从第 ${startStep+1} 题继续 · 跑完就交功课</p>`:`<p class="tag">跑完 ${n} 道门就交功课 · Finish to hand in</p>`;
     ui.innerHTML=`<div class="screen title-screen">
-      <div class="topbar">${DEMO?'<span></span>':'<a class="link" href="../quiz.html">← 我的练习</a>'}<span class="wallet">${coinIcon()}<b>${wallet.coins}</b></span>${soundBtn()}</div>
+      <div class="topbar">${DEMO?'<span></span>':'<a class="link" href="../quiz.html#hw">← 我的练习</a>'}<span class="wallet">${coinIcon()}<b>${wallet.coins}</b></span>${soundBtn()}</div>
       <h1 class="logo"><span>霓虹冲刺</span><small>NEON DASH</small></h1>
       <p class="qt">${esc(quiz.title)}</p>${how}
       <div class="hero"><div class="pv-wrap" id="pvMe"></div><div class="best">挑战纪录 Best<b>${coinIcon()}${bestBefore}</b><span class="hearts-row">♥♥♥</span></div></div>
@@ -874,7 +874,7 @@
       <p class="sub">${coinIcon()} 一共 ${wallet.coins} 个金币 · ${res?.local?'存在这部手机':'可以买角色'}</p>
       ${canAgain?`<button class="pbtn big" id="again">${hard?'再挑战一次 Again':'挑战模式 Challenge'}</button><p class="sub">挑战模式：3 颗心用完就从头来，成绩上排行榜</p>`:''}
       <button class="pbtn alt" id="toShop">换角色 · 商店 Skins</button>
-      ${DEMO?'':'<a class="pbtn ghost" href="../quiz.html">回到我的练习 Back</a>'}
+      ${DEMO?'':'<a class="pbtn ghost" href="../quiz.html#hw">回到我的练习 Back</a>'}
     </div>`;
     const again=$('#again');if(again)again.onclick=()=>{S.play('tap');replay=!DEMO;hard=true;startStep=0;if(DEMO)demoProgress.step=0;beginRun();};
     $('#toShop').onclick=()=>{S.play('tap');shop(title);};
@@ -891,7 +891,7 @@
       ${hard?`<p class="sub">这一局的金币没了 · 挑战模式要从头再来<br><small>Challenge: start again from the beginning</small></p>`
         :`<p class="sub">这一局的金币和连对没了 · Coins of this run are gone</p><p class="hand">✓ 已经答对的 ${done}/${n} 题还在，功课不会丢<br><small>Your ${done} right answers are kept</small></p>`}
       <button class="pbtn big" id="goOn">${hard?'再来一次 Try again':`继续 · 从第 ${Math.min(done+1,n)} 题出发`}</button>
-      ${DEMO?'':'<a class="pbtn ghost" href="../quiz.html">回到我的练习 Back</a>'}</div>`;
+      ${DEMO?'':'<a class="pbtn ghost" href="../quiz.html#hw">回到我的练习 Back</a>'}</div>`;
     $('#goOn').onclick=()=>{S.play('tap');
       if(hard){beginRun();return;}
       ui.innerHTML='';mode='play';run.revive();parts.length=0;bdShow=C.BD0;honked.clear();zoom=0;crushAnim=0;
@@ -903,11 +903,11 @@
   }
   $('#hPause').onclick=()=>pauseGame(true);
   $('#resume').onclick=()=>pauseGame(false);
-  $('#quit').onclick=()=>{location.href=DEMO?location.pathname+'?demo':'../quiz.html';};
+  $('#quit').onclick=()=>{location.href=DEMO?location.pathname+'?demo':'../quiz.html#hw';};
   $('#hSnd').onclick=()=>{S.init();S.setMode((S.mode+1)%3);$('#hSnd').textContent=['♪','🔈','🔇'][S.mode];if(S.mode===0&&mode==='play'&&!paused)S.music(run.s.ph==='run'?'run':'think');};
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'&&!paused)pauseGame(true);});
 
-  function message(t,en,back=true){ui.innerHTML=`<div class="screen"><h1 class="logo"><span>霓虹冲刺</span><small>NEON DASH</small></h1><p class="sub big-sub">${t}<br><small>${en}</small></p>${back?'<a class="pbtn" href="../quiz.html">回到我的练习 Back</a>':''}</div>`;}
+  function message(t,en,back=true){ui.innerHTML=`<div class="screen"><h1 class="logo"><span>霓虹冲刺</span><small>NEON DASH</small></h1><p class="sub big-sub">${t}<br><small>${en}</small></p>${back?'<a class="pbtn" href="../quiz.html#hw">回到我的练习 Back</a>':''}</div>`;}
   async function boot(){
     resize();addEventListener('resize',()=>{resize();});
     $('#hSnd').textContent=['♪','🔈','🔇'][S.mode];
@@ -918,7 +918,7 @@
     ui.innerHTML='<div class="screen"><p class="sub">载入中… Loading…</p></div>';
     try{quiz=await api.start();}catch(e){message('找不到这份练习，或者连不上网络','Practice not found, or no connection');return;}
     if(!quiz.questions?.length){message('这份练习没有题目','No questions');return;}
-    if(quiz.run===false&&!DEMO){ui.innerHTML=`<div class="screen"><h1 class="logo"><span>霓虹冲刺</span><small>NEON DASH</small></h1><p class="sub big-sub">这份练习老师只开了普通作答<br><small>Your teacher wants this one answered the normal way.</small></p><a class="pbtn" href="../quiz.html">去普通作答 Go</a></div>`;return;}
+    if(quiz.run===false&&!DEMO){ui.innerHTML=`<div class="screen"><h1 class="logo"><span>霓虹冲刺</span><small>NEON DASH</small></h1><p class="sub big-sub">这份练习老师只开了普通作答<br><small>Your teacher wants this one answered the normal way.</small></p><a class="pbtn" href="../quiz.html#hw">去普通作答 Go</a></div>`;return;}
     theme=THEMES[qs.has('theme')?(+qs.get('theme')||0)%THEMES.length:E.hash(QUIZ||'demo')%THEMES.length];skyPic=null;   // ?theme=0/1/2 to look at a scenery
     replay=!!(quiz.done||quiz.step>=quiz.questions.length);hard=replay;startStep=replay?0:quiz.step||0;
     try{wallet=await api.wallet();}catch{wallet={coins:0,skins:[0,1],skin:0};}
