@@ -392,6 +392,19 @@ html[data-theme=dark] .quiz-board li b{color:#d19937}
 html[data-theme=dark] .quiz-board li small{color:#aba0b1}
 html[data-theme=dark] .quiz-qr img{background:#222222;border:1px solid #2d2f32}
 html[data-theme=dark] .classless-list p{border:1px solid #2d2f32}
+html[data-theme=dark] .game-card{border:1px solid #333035;background:#222222}
+html[data-theme=dark] .game-card:hover{box-shadow:0 10px 24px #0000004e}
+html[data-theme=dark] .game-cover{background:linear-gradient(135deg,#953d7c,#b8195a 55%,#e02b23)}
+html[data-theme=dark] .game-card[data-game=hook] .game-cover{background:linear-gradient(135deg,#59a3c4,#2c1e00)}
+html[data-theme=dark] .game-card[data-game=rescue] .game-cover{background:linear-gradient(135deg,#17205c,#6054a9)}
+html[data-theme=dark] .game-card[data-game=heist] .game-cover{background:linear-gradient(135deg,#141a33,#6a578e)}
+html[data-theme=dark] .game-card[data-game=paint] .game-cover{background:linear-gradient(135deg,#ff3d9a,#231d01 50%,#2ea8c8)}
+html[data-theme=dark] .game-card[data-game=pirate] .game-cover{background:linear-gradient(135deg,#30698f,#1a8fa8)}
+html[data-theme=dark] .game-card[data-game=lava] .game-cover{background:radial-gradient(circle at 50% 120%,#c88a29,#e8431a 45%,#3a120c 80%)}
+html[data-theme=dark] .game-card[data-game=run] .game-cover{background:linear-gradient(135deg,#1b0b3a,#ff2fa8 60%,#032b31)}
+html[data-theme=dark] .game-cover b{color:#fff;text-shadow:0 2px 8px #000000ff}
+html[data-theme=dark] .game-tag{background:#101717;color:#5fbab4}
+html[data-theme=dark] .game-go{color:#cd84e9}
 /* login.css */
 html[data-theme=dark] #cloud-overlay.login-scene{background:#131417;background-image:radial-gradient(ellipse at 15% 12%,#1d151d 0,transparent 52%),radial-gradient(ellipse at 95% 90%,#1a161a 0,transparent 45%)}
 html[data-theme=dark] .login-scene>.cloud-card{border:1px solid #383838;box-shadow:0 28px 80px -30px #00000074,0 2px 8px #00000013}

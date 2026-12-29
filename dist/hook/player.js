@@ -39,7 +39,7 @@
   /* ── 1. Find the teacher's room ── */
   const rooms=new Map();let roomTimer=null;
   function findRooms(){
-    if(qp.get('r'))return askName(qp.get('r'));
+    if(qp.get('r'))return askName(qp.get('r'),qp.get('h')||'');
     // Rooms announce themselves every 2 s. Only redraw the list while the student is still choosing a room —
     // once a room is picked (name screen), the list must never come back over it.
     net.join('hook-lobby',(ev,p)=>{if(ev==='room'&&p?.room){rooms.set(String(p.room)+'|'+(p.hid||''),{...p,room:String(p.room),at:Date.now()});drawRooms();}});

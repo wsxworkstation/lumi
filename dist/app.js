@@ -37,6 +37,7 @@
     book:'<path d="M3 5c4-2 7-1 9 1 2-2 5-3 9-1v14c-4-2-7-1-9 1-2-2-5-3-9-1z"/><path d="M12 6v14"/>',
     grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     check:'<rect x="4" y="4" width="16" height="17" rx="3"/><path d="M9 3h6M8 12l3 3 5-6"/>',
+    play:'<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r=".8"/><circle cx="18" cy="13" r=".8"/>',
     users:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 15a5 5 0 0 1 3 5"/>',
     chart:'<path d="M4 3v17h17M8 15l4-5 4 2 5-7"/>',
     target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
@@ -114,11 +115,11 @@
   }
   function nav(page,name,en,ico){return `<a href="#${page}" class="nav-item ${state.page===page?'active':''}" data-page="${page}">${icon(ico)}<span>${t(name,en)}</span>${page==='classes'?`<span class="nav-count">${classes().length}</span>`:''}</a>`;}
   function shell(){
-    const names={groups:t('分组','Groups'),overview:t('学习概览','Overview'),records:t('快速录入','Quick entry'),imports:t('Excel 导入','Excel import'),students:t('学生档案','Students'),classes:t('我的班级','Classes'),goals:t('学习目标','Goals'),settings:t('设置','Settings'),trash:t('回收站','Recycle bin')};
+    const names={groups:t('分组','Groups'),overview:t('学习概览','Overview'),records:t('快速录入','Quick entry'),imports:t('Excel 导入','Excel import'),students:t('学生档案','Students'),classes:t('我的班级','Classes'),goals:t('学习目标','Goals'),settings:t('设置','Settings'),games:t('课堂游戏','Class games'),trash:t('回收站','Recycle bin')};
     const years=[...new Set([2026,2027,2028,2029,state.year,...data.classes.map(c=>c.year)])].sort();
     return `<div class="mobile-overlay" data-action="menu"></div><aside class="sidebar">
       <a class="brand row" href="#overview" data-page="overview"><span class="brand-mark starloop-brand"><img src="./assets/studylog-starloop-3d.png" width="62" height="62" alt=""></span><div><strong>微光</strong><small>Lumi</small></div></a>
-      <nav>${nav('overview','班级工作台','Workspace','grid')}${nav('records','功课与成绩','Records','check')}${nav('students','学生','Students','users')}${nav('classes','班级','Classes','book')}
+      <nav>${nav('overview','班级工作台','Workspace','grid')}${nav('records','功课与成绩','Records','check')}${nav('students','学生','Students','users')}${nav('classes','班级','Classes','book')}${nav('games','课堂游戏','Class games','play')}
       <details class="more-nav" ${['imports','goals','settings','trash'].includes(state.page)?'open':''}><summary>${t('更多','More')}</summary>${nav('imports','批量导入','Import','upload')}${nav('goals','目标','Goals','target')}${nav('settings','设置','Settings','settings')}${nav('trash','回收站','Recycle bin','trash')}</details></nav>
       <div class="sidebar-bottom"><p class="help" style="margin-bottom:16px">${window.StudyCloud?t('资料同步到云端','Synced to the cloud'):t('资料保存在此浏览器','Saved in this browser')}</p>
       <div class="profile row"><span class="avatar">J</span><div><h3>${t('我的工作台','My workspace')}</h3><p class="tiny muted">${t('老师 / 管理员','Teacher / Admin')}</p></div></div></div>
@@ -864,6 +865,26 @@
       <section class="card import-step"><span class="step-number">3</span><div style="width:100%"><h2>${t('检查并确认','Review and confirm')}</h2>${!p?`<p>${t('上传后，这里会显示新增、更新和错误数量。','Your additions, updates and errors will appear here.')}</p>`:`<p>${t('导入方式','Import mode')}：${p.mode==='quick'?t('日常快速成绩','Quick scores'):t('完整资料搬迁','Full migration')} · ${t('文件','File')}：${esc(state.importFile)}</p>${countCards}${p.errors.length?`<div class="import-message error-list"><strong>${t(`发现 ${p.errors.length} 个错误`,`${p.errors.length} errors found`)}</strong>${p.errors.slice(0,20).map(x=>`<p>${esc(x)}</p>`).join('')}${p.errors.length>20?`<p>… +${p.errors.length-20}</p>`:''}</div>`:`<div class="import-message ok-list"><strong>${t('检查完成，可以导入。','Review complete. Ready to import.')}</strong>${p.warnings.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`}<div class="row wrap">${button(t('清除预览','Clear preview'),'clear-import')}${button(t('确认导入','Confirm import'),'confirm-import',p.errors.length||!p.total?'primary':'primary',p.errors.length||!p.total?'disabled':'','upload')}</div>`}</div></section></div>
       <div class="info-banner">${icon('info')}${t('现有学生用 student_code 配对；现有班级用 class_code 配对。相同编号可能更新资料，预览会列入“更新”。导入前系统会保存一份本地撤销备份。','Students match by student_code; classes match by class_code. Existing codes may update data and appear under Updates. A local undo snapshot is saved before import.')}</div></details>`+footer();
   }
+  /* 课堂游戏: one place to open every game's teacher page; students all use one QR (/lumi/games). Each game stays its own folder. */
+  const GAMES=[
+    ['hook','勾题大作战','Hook Rush','分队钓鱼抢题，钓到宝箱拿道具卡捣乱别队。','Teams fish for questions; hooked boxes give trick cards.','分队','Teams'],
+    ['rescue','星环防线','Star Ring','全班当炮台打陨石，答对装子弹，最后一起打 Boss。','The class defends the base together, answers reload, then a boss.','全班合作','Co-op'],
+    ['heist','午夜怪盗','Night Heist','开保险箱拿宝石，冲刺抢别人的，存进安全屋才算分。','Crack vaults for gems, dash to steal, bank them in a safe house.','个人赛','Solo'],
+    ['paint','喷漆大作战','Spray Wars','分队涂地盘，颜料用完答题装满，占最多地的队赢。','Teams paint the floor; answer to refill; most ground wins.','分队','Teams'],
+    ['pirate','海盗金库','Pirate Vault','答对开宝箱，可以偷别人的金币，小游戏挡偷。','Answer to open chests, steal gold, block thieves with mini-games.','个人赛','Solo'],
+    ['lava','地板是岩浆','Floor is Lava','音乐停了快站上发亮的格子；闯关模式全班合作。','When the music stops, stand on a glowing tile; level mode is co-op.','个人／合作','Solo / co-op'],
+    ['run','霓虹冲刺','Neon Dash','学生自己玩的跑酷，跑进对的门。发布线上练习时勾选就有。','Solo runner through answer doors; turn it on when publishing a practice.','自己玩','Self-paced']];
+  function gamesPage(){
+    const card=([k,zh,en,dz,de,tz,te])=>{const live=k!=='run';
+      return `<a class="game-card" data-game="${k}" href="${live?`./${k}/host.html`:'#records'}" ${live?'target="_blank" rel="noopener"':'data-page="records"'}>
+        <span class="game-cover">${k==='lava'||k==='run'?'':`<img src="./${k}/img/cover.webp" alt="" loading="lazy" onerror="this.remove()">`}<b>${zh}</b></span>
+        <span class="game-body"><strong>${t(zh,en)}</strong><small class="game-tag">${t(tz,te)}</small><span class="help">${t(dz,de)}</span>
+        <span class="game-go">${live?t('打开老师页','Open teacher page'):t('去功课与成绩发布','Publish from Records')} ${icon('arrow')}</span></span></a>`;};
+    return heading(t('课堂游戏','Class games'),t('点一个游戏，就打开它的老师页。学生全部扫同一个 QR。','Tap a game to open its teacher page. Every student scans the same QR.'))+
+      `<div class="games-wrap"><div class="game-grid">${GAMES.map(card).join('')}</div>
+      <aside class="card games-qr"><h2>${t('学生扫这个','Students scan this')}</h2><div class="quiz-qr"><img src="./assets/lumi-games-qr.png" alt="${t('课堂游戏 QR code','Class games QR code')}" width="220" height="220"><a class="btn sm" href="./assets/lumi-games-qr.png" download="微光-课堂游戏-QR.png">${icon('down')}${t('下载 QR','Download QR')}</a></div>
+      <p class="help">${t('学生会看到所有开着的房间，点自己老师的那间。以前每个游戏的 QR 照样能用。','Students see every open room and tap yours. The old per-game QRs still work.')}</p><input class="quiz-link" value="https://wsxworkstation.github.io/lumi/games" readonly></aside></div>`;
+  }
   function trashPage(){
     const groups=[['class',data.classes],['student',data.students],['activity',data.activities],['goal',data.goals]];
     const entries=groups.flatMap(([kind,items])=>items.filter(o=>o.archived).map(o=>({kind,o})));
@@ -872,7 +893,7 @@
   function render(){
     normalize();document.documentElement.lang=state.lang==='zh'?'zh-Hans':'en';
     app.innerHTML=shell();
-    const pages={groups:groupsPage,overview,records,imports:importsPage,students:studentList,student:studentPage,classes:classesPage,goals:goalsPage,settings:settingsPage,trash:trashPage};
+    const pages={groups:groupsPage,overview,records,imports:importsPage,students:studentList,student:studentPage,classes:classesPage,goals:goalsPage,settings:settingsPage,games:gamesPage,trash:trashPage};
     document.querySelector('#content').innerHTML=(pages[state.page]||overview)();
     if(restoredView){restoredView=false;if(state.page==='records'&&state.focusStudentId)app.querySelector(`[data-result=score][data-sid="${esc(state.focusStudentId)}"]`)?.focus?.({preventScroll:true});window.scrollTo({top:state.scrollY||0});}
     saveView();

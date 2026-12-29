@@ -360,3 +360,27 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .quiz-qr img{width:220px;height:220px;border-radius:12px;background:#fff;padding:6px;border:1px solid #e6eaf0}
 .classless-list{display:grid;gap:6px;margin-top:10px;max-height:45vh;overflow:auto}
 .classless-list p{margin:0;padding:8px 12px;border:1px solid #e6eaf0;border-radius:8px}
+/* 课堂游戏 page: game cards + one student QR */
+.games-wrap{display:grid;grid-template-columns:1fr 280px;gap:20px;align-items:start}
+.game-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.game-card{display:flex;flex-direction:column;border:1px solid #e6e1ea;border-radius:16px;overflow:hidden;background:#fff;color:inherit;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.game-card:hover{transform:translateY(-3px);box-shadow:0 10px 24px #4a1d5a1f}
+.game-cover{position:relative;display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;background:linear-gradient(135deg,#650C51,#b8195a 55%,#E02B23)}
+.game-card[data-game=hook] .game-cover{background:linear-gradient(135deg,#7cc6e8,#ffd27a)}
+.game-card[data-game=rescue] .game-cover{background:linear-gradient(135deg,#17205c,#3f2f80)}
+.game-card[data-game=heist] .game-cover{background:linear-gradient(135deg,#141a33,#3d2a5c)}
+.game-card[data-game=paint] .game-cover{background:linear-gradient(135deg,#ff3d9a,#ffe14d 50%,#33d6ff)}
+.game-card[data-game=pirate] .game-cover{background:linear-gradient(135deg,#0b4a6e,#1a8fa8)}
+.game-card[data-game=lava] .game-cover{background:radial-gradient(circle at 50% 120%,#ffb02e,#e8431a 45%,#3a120c 80%)}
+.game-card[data-game=run] .game-cover{background:linear-gradient(135deg,#1b0b3a,#ff2fa8 60%,#2ee6ff)}
+.game-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.game-cover b{font-size:26px;color:#fff;text-shadow:0 2px 8px #0008;letter-spacing:.06em}
+.game-cover img~b{display:none}
+.game-body{display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px;flex:1}
+.game-body strong{font-size:17px}
+.game-tag{align-self:flex-start;padding:1px 8px;border-radius:99px;background:#e6f6f5;color:#0e7a75;font-size:12px}
+.game-go{margin-top:auto;padding-top:8px;display:flex;align-items:center;gap:4px;font-weight:600;color:#9840b6}
+.game-go svg{width:16px;height:16px}
+.games-qr{position:sticky;top:80px}
+.games-qr h2{font-size:17px;margin:0}
+@media(max-width:900px){.games-wrap{grid-template-columns:1fr}.games-qr{position:static}}

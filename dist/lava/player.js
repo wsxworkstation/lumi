@@ -43,7 +43,7 @@
   }
   const rooms=new Map();let roomTimer=0;
   function findRooms(){
-    if(qp.get('r'))return pickRoom(qp.get('r'),'');
+    if(qp.get('r'))return pickRoom(qp.get('r'),qp.get('h')||'');
     net.join('lava-lobby',(ev,p)=>{if(ev==='room'&&p?.room){rooms.set(String(p.room)+'|'+(p.hid||''),{...p,room:String(p.room),at:Date.now()});drawRooms();}});
     clearInterval(roomTimer);drawRooms();roomTimer=setInterval(drawRooms,2000);
   }
