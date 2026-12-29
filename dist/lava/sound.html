@@ -37,7 +37,7 @@
   <script>
   (()=>{
     const A=window.LavaAudio,$=s=>document.querySelector(s),bad=new Set();A.setup({key:'lumi-lava-listen',music:0.4});
-    const MUSIC={g9:'岩浆蛇',g12:'火山之眼',g11:'岩浆上升',g13:'一起按',g7:'雷射',g10:'岩浆巨人'},TIER=['Easy','Medium','Hard','Inferno'];
+    const MUSIC={g9:'岩浆蛇',g12:'火山之眼',g11:'岩浆上升',g13:'一起按',g7:'雷射',g10:'岩浆巨人',g2:'小心红格',g5:'找自己的颜色',g6:'安全岛',g4:'记忆地板',g3:'岩浆波浪',g8:'答案地板'},TIER=['Easy','Medium','Hard','Inferno'];
     const GROUPS={
       '开始和过关':{tier1:['Easy 开始'],tier2:['Medium 开始'],tier3:['Hard 开始'],tier4:['Inferno 开始','警报'],count:['3、2、1'],go:['开始'],wave:['下一波'],lvwin:['过关'],lvfail:['这关失败'],over:['三次没过，结束'],win:['全部通关'],end:['其他人结束'],lvintro:['混合三关：每关开始']},
       '答题开门':{gate:['门关上'],charge:['有人答对','越多人越高音'],open:['门打开'],wrong:['答错'],heart:['全班 +1 颗心'],revive:['有人回来（大屏幕）'],back:['我回来了（手机）']},
@@ -49,7 +49,8 @@
       '一起按':{press:['踩上开关'],unlock:['下一个号码'],jump:['开关换位置'],locked:['按错号码']},
       '雷射':{laseron:['雷射启动'],turn:['突然倒转'],zap:['碰到雷射']},
       '岩浆巨人':{roar:['巨人吼叫'],slam:['拳头砸下'],hit:['打到巨人'],squash:['被拳头打到']},
-      '抢分模式和其他':{stop:['音乐停，快找格子'],claim:['站稳格子'],round:['新一轮'],last:['最后一轮'],item:['拿到道具'],boots:['加速鞋'],banana:['丢香蕉皮'],slip:['滑倒'],punch:['拳头手套'],shove:['撞人'],whiff:['没撞到'],drop:['假格子掉下去'],call:['喊颜色'],tick:['倒数'],tock:['倒数最后 3 秒'],tap:['按钮']}};
+      '找颜色、安全岛、记忆、波浪':{swap:['你的颜色换了'],veil:['看不见颜色'],call:['喊颜色'],callnot:['喊「不要」'],glow:['路亮起来'],surge:['岩浆扫过来']},
+      '抢分模式和其他':{stop:['音乐停，快找格子'],claim:['站稳格子'],round:['新一轮'],last:['最后一轮'],item:['拿到道具'],boots:['加速鞋'],banana:['丢香蕉皮'],slip:['滑倒'],punch:['拳头手套'],shove:['撞人'],whiff:['没撞到'],drop:['掉下去／走错路'],tick:['倒数'],tock:['倒数最后 3 秒'],tap:['按钮']}};
     const paint=()=>{$('#summary').textContent=bad.size?'地板是岩浆，请改这些声音：'+[...bad].join('、'):'还没有选。';};
     let on=null;
     function item(box,key,label,sub,btns){
@@ -62,7 +63,7 @@
     const play=name=>b=>{A.unlock();A.mode='all';const same=on===b;on?.classList.remove('on');A.music(null);on=null;if(same)return;A.music(name);b.classList.add('on');on=b;};
     for(const g in MUSIC)item($('#music'),g,MUSIC[g],'越难越快、越热闹',TIER.map((t,i)=>[t,play(`${g}:${i}`)]));
     item($('#music'),'gate','答题开门时','安静，让大家想答案',[['播放',play('gate')]]);
-    for(const [k,l] of [['lv1','混合三关 Easy'],['lv2','混合三关 Medium'],['lv3','混合三关 Hard'],['boss','混合三关 巨人'],['main','抢分模式'],['last','抢分模式 最后一轮']])item($('#music'),k,l,'',[['播放',play(k)]]);
+    for(const [k,l] of [['main','抢分模式'],['last','抢分模式 最后一轮']])item($('#music'),k,l,'',[['播放',play(k)]]);
     for(const g in GROUPS){const s=document.createElement('section');s.innerHTML=`<h2>${g}</h2>`;$('#groups').append(s);
       for(const k in GROUPS[g])item(s,k,GROUPS[g][k][0],GROUPS[g][k][1],[['播放',()=>{A.unlock();A.mode='all';A.sfx(k);}]]);}
     window.__listed=Object.values(GROUPS).flatMap(Object.keys);

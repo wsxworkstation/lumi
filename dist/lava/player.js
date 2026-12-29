@@ -378,10 +378,11 @@
     :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/></svg>';};
   $('#mute').onclick=()=>{if(!LA)return;LA.unlock();LA.mode=LA.mode==='off'?'sfx':'off';showMute();};showMute();
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
-  let lastTock=0,callKey='',stillX=0,stillY=0,stillAt=0;
+  let lastTock=0,callKey='',tmNow=0,stillX=0,stillY=0,stillAt=0;
   const lvMode=on=>{document.body.classList.toggle('lv-mode',on);};
   function drawLevelHud(){
-    const t=gameNow(),L=lv.L,D=LV.LEVELS[L.lv],s=LV.status(L,t),team=L.tms?LV.TEAMS[mine.tm-1]:null;
+    const t=gameNow(),L=lv.L,D=LV.LEVELS[L.lv],s=LV.status(L,t),tmN=L.tms?LV.tmOf(L,mine.tm,L.gate||t):0,team=tmN?LV.TEAMS[tmN-1]:null;
+    if(tmN&&L.st==='go'&&!L.gate&&tmNow&&tmN!==tmNow){bigWord(`<b style="color:${team.col}">${team.sym} ${team.name} ${team.en}</b><small>你的颜色换了！</small>`);buzz([60,40,60]);}tmNow=tmN;
     $('#game').style.setProperty('--me',C.COLORS[mine?.col]||'#fff');
     setText($('#hClock'),L.kd?LV.DIFFS[L.df].name:LV.title(L));setText($('#hRank'),`${D.name}${s.time?' · '+mmss(s.time):''} · ${s.text}`);
     setText($('#scoreL'),'全班的心');setText($('#scoreN'),`❤${L.hp}`);$('#scoreN').classList.toggle('low',L.hp<=3);
@@ -393,9 +394,9 @@
       if(downed()){tag='🔥 被烫到了：答对一题就回来';hot=true;}
       else if(sn){tag=`${sn.text} ${Math.ceil(sn.left/1000)}`;hot=true;}
       else if(s.time&&s.time<10500){tag=`⏰ 剩 ${Math.ceil(s.time/1000)} 秒！`;hot=true;}
-      else if(s.call){tag=`快去 ${s.call.sym} ${s.call.name}！${s.call.left?' '+(s.call.left/1000).toFixed(1):''}`;hot=true;
-        const k=L.id+'|'+s.text;if(callKey!==k){callKey=k;G.sfx.call();buzz(60);bigWord(`<b style="color:${s.call.col}">${s.call.sym} ${s.call.name}</b><small>快跑过去！</small>`);}}
-      else if(team)tag=`你只能踩 ${team.sym} ${team.name}`;
+      else if(s.call){tag=`${s.call.not?'':'快去 '}${s.call.sym} ${s.call.name}！${s.call.left?' '+(s.call.left/1000).toFixed(1):''}`;hot=true;
+        const k=L.id+'|'+s.text;if(callKey!==k){callKey=k;G.sfx[s.call.not?'callnot':'call']();buzz(s.call.not?[60,60,60]:60);bigWord(`<b style="color:${s.call.col}">${s.call.sym} ${s.call.name}</b><small>${s.call.not?'站别的颜色！':'快跑过去！'}</small>`);}}
+      else if(team)tag=LV.veiled(L,t)?'看不见颜色：先停下来！':`你只能踩 ${team.sym} ${team.name}`;
       else if(L.lv===4)tag=mine.done?'✓ 你到了！等同学过来':'走看不见的路，到金色那边';
       else if(L.lv===8)tag=L.an?`答案是 ${'ABCDE'[L.an-1]}`:L.qt?`揭晓 ${Math.max(1,Math.ceil((L.qt-t)/1000))}`:'站到你的答案上，然后停下来';
       else if(L.lv===11)tag=mine.done?'✓ 到山顶了！答题帮同学加石头':'踩着石头往上爬！';
@@ -405,13 +406,13 @@
     const sl=$('#stageTag');setText(sl,tag);sl.classList.toggle('hidden',!tag);sl.classList.toggle('hot',hot);sl.style.setProperty('--tag',s.call?.col||team?.col||'');
     $('#itemBtn').classList.add('hidden');$('#shoveBtn').classList.add('hidden');
     const ab=$('#askBtn');ab.classList.toggle('hidden',downed()||L.lv===8);ab.disabled=!canAsk();
-    setText(ab.querySelector('small'),L.lv===11&&!L.gate?'答对多一块石头':L.hp>=L.cap?'心已经满了':'答对全班 +1 ❤');
+    setText(ab.querySelector('small'),L.lv===11&&!L.gate?'答对多一块石头':L.lv===4&&LV.kt(L)>1&&!L.gate?'答对再看一次路':L.hp>=L.cap?'心已经满了':'答对全班 +1 ❤');
     lvCard($('#lvCard'),L,t,team);
     const q=L.lv===8&&L.st==='go'&&L.q?L.q[0]:-1,box=$('#lvQ');box.classList.toggle('hidden',q<0);
     if(q>=0){if(!qs[q]&&now()-needAt>1500){needAt=now();send({k:'need',q});}setText(box,qs[q]?qs[q].text+(qs[q].img?'（图看大屏幕）':''):'题目加载中…');}
     $('#pause').classList.toggle('hidden',S.ph!=='pause');
     if(L.gate&&must())setText($('#ask .card-top.door .reward'),`全班 ${(L.gd||[0,1]).join('/')} · 不限时`);
-    if(S.ph==='play'&&(must()||L.st==='go'&&!L.gate&&downed())&&!asking())openAsk();
+    if(S.ph==='play'&&(must()||L.st==='go'&&!L.gate&&downed())&&!asking()){if(must())$('#bigWord').innerHTML='';openAsk();}
   }
   function lvCard(el,L,t,team){const on=L.st==='intro'&&!L.gate;el.classList.toggle('hidden',!on);if(!on)return;
     const h=`${LV.cardHtml(L)}${team?`<span class="team" style="--t:${team.col}">你是 ${team.sym} ${team.name}</span>`:''}`;if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}}
@@ -516,7 +517,7 @@
     });
     // the tiles as I see them: I count on the one I stand on at once
     const tiles=S.t.map(T2=>T2.id===myTile&&!T2.who.includes(myId())?{...T2,who:[...T2.who,myId()]}:T2);
-    window.LavaStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,r:S.r,tiles,ps,items:S.i,traps:S.tr,fx:S.fx,L,quiz:L?.q?qs[L.q[0]]:null},tn,{padR:SIDE,me:myId(),tm:mine.tm,top:L?.lv===8?46:22});
+    window.LavaStage.render(ctx,GW(),GH(),cv.width/GW(),{ct:t,r:S.r,tiles,ps,items:S.i,traps:S.tr,fx:S.fx,L,quiz:L?.q?qs[L.q[0]]:null},tn,{padR:SIDE,me:myId(),tm:L?.tms?LV.tmOf(L,mine.tm,L.gate||t):mine.tm,top:L?.lv===8?46:22});
   }
   requestAnimationFrame(frame);
   setInterval(()=>{if(S&&(S.ph==='play'||S.ph==='count'||S.ph==='pause')&&mine&&!otherDev){drawHud();drawAsk();}},200);

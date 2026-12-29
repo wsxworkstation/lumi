@@ -107,7 +107,7 @@
   const DF=LV.DIFFS,bests=()=>{try{return JSON.parse(store('lumi-lava-bests'))||{};}catch{return {};}};
   game.diff=DF[store('lumi-lava-diff')]?.lvs.length?store('lumi-lava-diff'):'easy';
   // the mini-game (0: the mix of three) and the difficulty its ladder starts on
-  const KIND_IDS=[9,12,11,13,7,10],ICON={9:'🐍',12:'👁️',11:'🌋',13:'🟡',7:'⚡',10:'👊'},isKind=k=>KIND_IDS.includes(k);
+  const KIND_IDS=[9,12,11,13,7,10,2,5,6,4,3,8],ICON={9:'🐍',12:'👁️',11:'🌋',13:'🟡',7:'⚡',10:'👊',2:'🟥',5:'🎨',6:'🏝️',4:'🧠',3:'🌊',8:'🅰️'},isKind=k=>KIND_IDS.includes(k);
   {const k=store('lumi-lava-kind');game.kind=k==null?9:isKind(Number(k))?Number(k):0;game.tier=G.clamp(Number(store('lumi-lava-tier'))||0,0,3);if(local&&qp.get('lv'))game.kind=0;}
   // the levels this computer has shown (new ones come first), and, for testing only, ?lv=11,12,13 (which three)
   try{Object.assign(game.seen,JSON.parse(store('lumi-lava-seen')||'{}'));}catch{}
@@ -144,10 +144,11 @@
     $('#diff').innerHTML=game.kind?LV.TIERS.map((t,i)=>`<button data-tier="${i}" class="df-${t} ${game.tier===i?'on':''}"><b>${DF[t].name}</b><span>${esc(LV.KINDS[game.kind][i])}</span><small>${i<top(game.kind)?'✓ 过关过':'还没过'}</small></button>`).join('')
       :Object.entries(DF).filter(([,D])=>D.lvs.length).map(([k,D])=>`<button data-df="${k}" class="df-${k} ${k===game.diff?'on':''}"><b>${D.name}</b><span>${D.lvs.map(l=>esc(LV.LEVELS[l].name)).join('、')}</span>${D.last?`<span>第 3 关：${esc(LV.LEVELS[D.last].name)}</span>`:''}<small>${best[k]?`最高纪录 ${best[k]}/3 关`:'还没有纪录'}</small></button>`).join('');
   }
-  $('#mode').onclick=e=>{const b=e.target.closest('[data-md]');if(!b||game.ph!=='lobby')return;game.mode=b.dataset.md;store('lumi-lava-mode',game.mode);showMode();dirty=true;};
+  $('#mode').onclick=e=>{const b=e.target.closest('[data-md]');if(!b||game.ph!=='lobby')return;game.mode=b.dataset.md;store('lumi-lava-mode',game.mode);showMode();drawPlayers();dirty=true;};
   const setKind=k=>{game.kind=k;store('lumi-lava-kind',String(k));},setTier=q=>{game.tier=q;store('lumi-lava-tier',String(q));};
-  const anyKind=()=>{const l=KIND_IDS.filter(k=>k!==game.kind);return l[Math.floor(Math.random()*l.length)];};
-  $('#kinds').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||game.ph!=='lobby')return;setKind(b.dataset.k==='rnd'?anyKind():Number(b.dataset.k));showMode();dirty=true;};
+  const hasMc=()=>game.qs.some(q=>q.type==='mc'&&q.answer?.length===1),noMc=()=>game.mode==='level'&&game.kind===8&&!hasMc();   // the answer floor needs one-answer questions
+  const anyKind=()=>{const l=KIND_IDS.filter(k=>k!==game.kind&&(k!==8||hasMc()));return l[Math.floor(Math.random()*l.length)];};
+  $('#kinds').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||game.ph!=='lobby')return;setKind(b.dataset.k==='rnd'?anyKind():Number(b.dataset.k));showMode();drawPlayers();dirty=true;};
   $('#diff').onclick=e=>{const q=e.target.closest('[data-tier]');if(q&&game.ph==='lobby'){setTier(Number(q.dataset.tier));showMode();return;}const b=e.target.closest('[data-df]');if(!b||game.ph!=='lobby')return;setDiff(b.dataset.df);showMode();};
   showMode();
   $('#skip').onclick=()=>{game.skip();dirty=true;};$('#reveal').onclick=()=>{game.reveal();dirty=true;};
@@ -172,8 +173,8 @@
     $('#players').innerHTML=list.length?`<div class="chips">${list.map(p=>`<div class="chip ${p.away?'off':''}" style="--c:${colorOf(p)}"><i class="face" style="${face(p.av)}"></i><span>${esc(p.name)}</span>${p.lv?`<small>${esc(p.lv)}</small>`:''}<button data-kick="${esc(p.id)}" title="移除">✕</button></div>`).join('')}</div>`
       :`<p class="empty">学生扫码、点房间 ${esc(code||'····')}、点自己的名字以后就会出现在这里。也可以先加机器人试玩。</p>`;
     $('#players').querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{game.kick(b.dataset.kick);drawPlayers();snapNow();});
-    $('#start').disabled=!(game.qs.length&&list.length);
-    $('#startHint').textContent=!game.qs.length?'先选题目。':!list.length?'等学生加入。':'';
+    $('#start').disabled=!(game.qs.length&&list.length)||noMc();
+    $('#startHint').textContent=!game.qs.length?'先选题目。':noMc()?'「答案地板」要用单选题，现在的题目里没有。请换题目，或选别的小游戏。':!list.length?'等学生加入。':'';
   }
   setInterval(()=>{if(game.ph==='lobby')drawPlayers();},2000);
   $('#start').onclick=()=>startGame();
@@ -303,7 +304,7 @@
     const pr=L.lv===13&&L.pr?L.pr[0]:0;if(pr>lvPr)G.sfx.press();lvPr=pr;
     if(L.st==='go'){
       const m=L.lv===10&&LV.slam(L,t),h=m?m.i+(m.hot?'h':'w'):'';if(h!==lvHot){lvHot=h;if(h){if(m.hot){G.sfx.slam();shake();}else if(m.i%3===0)G.sfx.roar();}}
-      const c=s.call?s.text:'';if(c!==lvCall){lvCall=c;if(c){G.sfx.call();big(`<b class="call" style="color:${s.call.col}">${s.call.sym} ${s.call.name}</b>`);}}}
+      const c=s.call?s.text:'';if(c!==lvCall){lvCall=c;if(c){G.sfx[s.call.not?'callnot':'call']();big(`<b class="call" style="color:${s.call.col}">${s.call.sym} ${s.call.name}</b>`);}}}
     setHtml($('#clock'),L.kd?`<span class="tg t-${L.df}">${DF[L.df].name}</span>`:LV.title(L));$('#clock').classList.remove('hot');
     setHtml($('#phase'),g.ph==='pause'?'暂停中':`${esc(D.name)}${s.time?` · <span class="${s.time<10500&&L.st==='go'&&!L.gate?'hurry':''}">${mmss(s.time)}</span>`:''}`);
     setHtml($('#board'),`<span class="hearts ${L.hp<=3?'low':''}"><i>❤</i>${L.hp}</span><span class="lv-prog">${esc(s.text)}</span>${L.b?`<span class="boss-bar"><i style="width:${L.b[0]/L.b[1]*100}%"></i></span>`:''}`);

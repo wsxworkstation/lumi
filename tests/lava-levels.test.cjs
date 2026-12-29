@@ -241,3 +241,35 @@ test('sounds: every name the game asks for exists; the listening page and the pa
   for(const k of [...heard,'gate','charge','open','tier1','tier2','tier3','tier4','warn','jump','unlock','laseron','turn','crumble',...KS.map(lv=>V.burnSound({lv,seed:1,n:1,w:0,tr:0},100,60))])assert.ok(has(k),k);
   for(const lv of KS)assert.ok(audio.includes(`g${lv}:{bpm`));assert.ok(read('.github/workflows/pages.yml').includes('dist/lava/sound.html'));
 });
+
+test('the six newer mini-games: what takes turns gives a warning first, never lands on a blue tile, and the mix of three stays as it was', () => {
+  for(let seed=1;seed<=12;seed++)for(const [lv,tr] of [[2,2],[8,1],[8,2],[8,3]]){const {blue,reds}=V.layout({seed,lv,tr,kd:1,w:2,n:20,ez:0});assert.equal(reds.length,4);
+    for(const set of reds){assert.ok(set.some(Boolean));const open=[...Array(N).keys()].filter(i=>!set[i]),seen=new Set([open[0]]),q=[open[0]];while(q.length)for(const j of V.near(q.pop()))if(!set[j]&&!seen.has(j)){seen.add(j);q.push(j);}
+      assert.equal(seen.size,open.length);for(let i=0;i<N;i++)assert.ok(!set[i]||!blue[i]&&(lv!==8||V.row(i)<7));}}
+  // nothing turns red without having blinked half a second before
+  for(const [lv,tr] of [[2,2],[2,3],[8,3],[3,0],[3,2],[3,3],[6,2],[6,3]]){const L={id:900+lv*10+tr,seed:3,lv,tr,kd:1,w:0,n:9,ez:0,st:'go',t0:0,wt:0,df:'hard',q:[0,4],tms:0,got:V.none()};let reds=0;
+    for(let t=1000;t<40000;t+=50){const a=V.heat(L,t).slice(),b=V.heat(L,t+50);for(let i=0;i<N;i++)if(a[i]<2&&b[i]===2){reds++;assert.equal(a[i],1,`${lv}/${tr} at ${t}`);assert.ok(V.heat(L,t-250)[i]>=1,`${lv}/${tr} at ${t} early`);}}
+    assert.ok(reds,`${lv}/${tr}`);}
+  const m={seed:5,lv:2,tr:2,w:1,n:9,ez:0};assert.equal(V.layout(m).reds.length,0);assert.equal(V.isleN({lv:6,tr:2}),6);assert.equal(V.isleN({lv:6,tr:2,kd:1}),8);
+});
+
+test('own colour from Hard on: the colours change for everyone at once; the last step before it still counts; no burning in the first moment', () => {
+  const g=kind(5,2,4);run(g,V.INTRO+500);const L=g.L,p=P(g,'s0');assert.ok(L.tms>=3);const c0=V.tmOf(L,p.tm,g.ct);assert.equal(c0,p.tm);assert.equal(V.soon(L,L.wt+7000).text,'你的颜色要换了');
+  run(g,L.wt+9100-g.ct);const c1=V.tmOf(L,p.tm,g.ct);assert.equal(c1,c0%L.tms+1);const {blue}=V.layout(L),old=blue.findIndex(b=>b===c0),mine=blue.findIndex(b=>b===c1);
+  assert.ok(!V.danger(L,g.ct,V.cx(old),V.cy(old),p.tm));assert.ok(V.danger(L,L.wt+10500,V.cx(old),V.cy(old),p.tm));assert.ok(!V.danger(L,L.wt+10500,V.cx(mine),V.cy(mine),p.tm));
+  mv(g,'s0',[old]);assert.ok(V.has(L.got,old));mv(g,'s0',[mine]);assert.ok(V.has(L.got,mine));
+  assert.ok(V.veiled({...L,tr:3},L.wt+4000));assert.ok(!V.veiled(L,L.wt+4000));
+});
+
+test('the safe islands: 不要 turns it round; Inferno writes the word in another colour', () => {
+  const L={seed:9,lv:6,tr:3,kd:1,t0:0,wt:0,st:'go',ez:0,got:V.none(),w:0,n:5},I=V.isles(L,1);assert.ok(I.not);assert.notEqual(I.ink,I.call);
+  for(let i=0;i<N;i++)assert.equal(!!I.safe(i),I.z[i]>0&&I.z[i]!==I.call);let t=0;while(V.isle(L,t).k<1)t+=50;t=V.isle(L,t).s+50;
+  const c=V.status(L,t).call;assert.match(c.name,/^不要.* NOT /);assert.equal(c.col,V.TEAMS[I.ink-1].col);const h=V.heat(L,V.isle(L,t).hot+50);for(let i=0;i<N;i++)assert.equal(h[i]===2,!I.safe(i));
+});
+
+test('memory floor: shown again only after a right answer from Hard on; the answer floor asks for more people on harder ones', () => {
+  const g=kind(4,2,4);run(g,V.INTRO+100);const L=g.L;assert.equal(V.pathLit(L,L.wt+1000),'all');assert.equal(V.pathLit(L,L.wt+30000),null);run(g,6000);assert.equal(V.pathLit(L,g.ct),null);
+  assert.ok(right(g,'s0'));assert.equal(V.pathLit(L,g.ct+100),'all');assert.equal(typeof V.pathLit({...L,tr:3,sh:0},L.wt+500),'number');
+  const h=kind(8,2,10);run(h,V.INTRO+200);const M=h.L,ans=qs[M.q[0]].answer[0],put=(id,z)=>{const p=P(h,id),c=[...Array(N).keys()].find(i=>V.zoneOf(i,4)===z&&!V.heat(M,h.ct)[i]);p.x=V.cx(c);p.y=V.cy(c);p.prot=1e9;};
+  for(let i=0;i<10;i++)put('s'+i,i<6?ans:ans%4+1);h.reveal();run(h,3100);assert.equal(M.good,0,'six of ten are not enough on Hard');
+});

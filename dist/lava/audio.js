@@ -114,6 +114,12 @@
     // lasers start up, and turn round
     laseron(){tone(90,1.1,{type:'sawtooth',v:0.09,f2:880,lp:2600,a:0.1});noise(0.4,{f:2000,f2:6000,q:2,v:0.07,at:0.75});},
     turn(){tone(700,0.35,{type:'sawtooth',v:0.05,f2:240,lp:2400});tone(240,0.35,{type:'sawtooth',v:0.05,f2:700,lp:2400,at:0.32});},
+    // a wall of lava sets off; the way lights up; your colour changes; the colours go dark; a call that says NOT
+    surge(){noise(1,{f:180,f2:1500,type:'lowpass',v:0.5});tone(60,0.9,{v:0.4,f2:95,a:0.1});},
+    glow(){[0,4,7,11,14].forEach((n,i)=>tone(midi(76+n),0.7,{v:0.1,at:i*0.07,send:0.5}));},
+    swap(){[[67,0],[74,0.1],[70,0.2],[79,0.3]].forEach(([n,at])=>tone(midi(n),0.2,{type:'square',v:0.09,at,lp:3200,send:0.3}));noise(0.3,{f:900,f2:5000,q:1,v:0.15});},
+    veil(){tone(700,0.5,{type:'triangle',v:0.22,f2:220,send:0.4});noise(0.4,{f:4000,f2:500,q:0.8,v:0.12});},
+    callnot(){[0,0.16].forEach(at=>tone(330,0.13,{type:'square',v:0.13,lp:1800,at}));tone(247,0.35,{type:'square',v:0.13,lp:1500,at:0.32,send:0.3});},
     squash(){tone(80,0.5,{v:0.6,f2:30});noise(0.2,{f:500,q:0.8,v:0.4});tone(420,0.35,{type:'triangle',v:0.09,f2:140,at:0.08});},
     tick(){tone(1175,0.07,{type:'triangle',v:0.06});},
     tock(){tone(1568,0.08,{type:'triangle',v:0.09});},
@@ -130,8 +136,6 @@
   const PROGS=[[45,41,43,40],[45,43,41,43],[45,48,43,41]];
   function section(){song.prog=PROGS[Math.floor(R()*PROGS.length)];song.secBar=song.bar;
     song.motif=Array.from({length:16},(_,i)=>R()<(i%4===0?0.85:0.45)?SCALE[Math.floor(R()*5)]+(R()<0.2?12:0):null);}
-  // 闯关: the same drums driven by an arcade synth line, faster from level to level: [beats a minute, arpeggio, kick on every beat]
-  const LVM={lv1:[122,0.5,0],lv2:[130,0.8,1],lv3:[138,1,1],boss:[146,1,1]};
   /* The mini-games: bpm at Easy, four roots, the arpeggio (16 steps, null = rest), its sound, and what makes it that game */
   const STYLE={
     g9:{bpm:112,prog:[45,46,45,43],arp:[0,null,1,0,null,4,3,1,0,null,1,0,7,null,6,4],w:'triangle',v:0.09,lp:1800,x:'rattle'},   // slithering half steps, a rattle
@@ -139,7 +143,13 @@
     g11:{bpm:118,prog:[45,48,50,52],arp:[0,3,5,7,10,12,15,17,3,5,7,10,12,15,17,19],w:'square',v:0.035,lp:2200,x:'rise'},   // always climbing
     g13:{bpm:108,prog:[45,50,43,48],arp:[12,null,7,null,12,null,7,null,15,null,7,null,14,12,7,null],w:'square',v:0.035,lp:2600,x:'clock'},   // clockwork
     g7:{bpm:126,prog:[45,45,41,43],arp:[0,0,12,0,0,10,0,12,0,0,12,0,15,12,10,7],w:'sawtooth',v:0.05,lp:1500,x:'techno'},
-    g10:{bpm:92,prog:[40,40,41,38],arp:[0,null,null,null,0,null,1,null,0,null,null,null,6,null,5,1],w:'sawtooth',v:0.07,lp:700,x:'taiko'}};
+    g10:{bpm:92,prog:[40,40,41,38],arp:[0,null,null,null,0,null,1,null,0,null,null,null,6,null,5,1],w:'sawtooth',v:0.07,lp:700,x:'taiko'},
+    g2:{bpm:116,prog:[45,43,48,50],arp:[0,null,12,null,7,null,12,10,null,7,null,3,5,null,7,null],w:'square',v:0.035,lp:2000,x:'rattle'},   // hopping
+    g3:{bpm:122,prog:[40,43,45,43],arp:[0,0,7,0,12,0,7,0,0,0,10,0,12,10,7,3],w:'sawtooth',v:0.045,lp:1300,x:'rise'},   // surf
+    g4:{bpm:88,prog:[45,41,48,43],arp:[12,null,null,15,null,null,19,null,null,15,null,null,14,null,null,null],w:'triangle',v:0.12,lp:2200,x:'tiptoe'},   // a music box
+    g5:{bpm:120,prog:[48,45,41,43],arp:[0,null,4,null,7,null,12,7,null,4,null,7,16,null,12,null],w:'square',v:0.035,lp:2600,x:'clock'},   // a happy one
+    g6:{bpm:128,prog:[43,48,43,50],arp:[0,4,7,null,12,null,7,4,0,4,7,null,14,12,7,null],w:'square',v:0.035,lp:2800,x:'rattle'},   // musical chairs
+    g8:{bpm:84,prog:[45,50,43,48],arp:[0,null,null,null,7,null,null,null,12,null,null,null,10,null,7,null],w:'triangle',v:0.13,lp:1300,x:'tiptoe'}};   // a quiz show, thinking
   function mini(S,lvl,at,st,bar,six){
     const B=musicBus,root=S.prog[bar%4],hot=lvl/3,n=S.arp[st],lead=bar%8>=4;
     if(n!=null)tone(midi(root+12+n),six*(S.x==='tiptoe'?0.8:1.2),{type:S.w,v:S.v,at,a:0.004,lp:S.lp*(1+hot*0.8),bus:B,send:0.25});
@@ -165,7 +175,7 @@
   }
   function schedule(){
     if(!song||!ok())return;
-    const fast=song.name==='last',lv=LVM[song.name],[gk,gl]=String(song.name).split(':'),S=STYLE[gk],bpm=S?S.bpm+gl*9:gk==='gate'?76:lv?lv[0]:fast?132:116;
+    const fast=song.name==='last',[gk,gl]=String(song.name).split(':'),S=STYLE[gk],bpm=S?S.bpm+gl*9:gk==='gate'?76:fast?132:116;
     while(song.next<ctx.currentTime+0.3){
       const six=60/bpm/4,s=song.step,st=s%16,bar=Math.floor(s/16),at=song.next-ctx.currentTime;song.bar=bar;
       if(st===0&&bar-song.secBar>=8)section();
@@ -176,9 +186,6 @@
       if(st===4||st===12){noise(0.12,{f:1200,q:0.8,v:0.14,at,bus:B});tone(180,0.12,{type:'triangle',v:0.1,at,f2:120,bus:B});}
       if(inSec%2&&st>=12)tone(220-(st-12)*25,0.14,{v:0.22,at,f2:100,bus:B});
       if(st%2===0||fast)noise(0.03,{f:8000,type:'highpass',v:st%4===2?0.035:0.018,at,bus:B});
-      if(lv){const ar=[0,7,12,7,15,12,7,12][st%8];if(st%2===0||R()<lv[1]*0.6)tone(midi(root+12+ar),six*1.1,{type:'sawtooth',v:0.028,at,a:0.004,lp:900+700*(1+Math.sin(s/40)),bus:B,send:0.2});
-        if(lv[2]&&st%4===0&&st%8)tone(95,0.22,{v:0.4,at,f2:45,bus:B});
-        if(song.name==='boss'&&(st===0||st===6))tone(midi(root-12),six*5,{type:'sawtooth',v:0.07,at,a:0.02,lp:420,bus:B});}
       // the shaker-like bass bounce
       if([0,3,6,10].includes(st))tone(midi(root-12+(st===10?7:0)),six*1.6,{type:'triangle',v:0.17,at,lp:700,bus:B});
       // the marimba tune
