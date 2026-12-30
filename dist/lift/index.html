@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <script src="../touch-guard.js?v=__V__"></script>
+  <meta name="theme-color" content="#140c09">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="lift-version" content="__V__">
+  <title>末班电梯 LAST LIFT</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./lift.css?v=__V__">
+</head>
+<body>
+  <canvas id="gl"></canvas><canvas id="cv"></canvas>
+  <header id="hud" class="hidden">
+    <div id="hearts" aria-label="心 Hearts"></div><div id="power" aria-label="电力 Power"></div><b id="floorNo"></b>
+    <button class="ico-btn" id="hSnd" aria-label="声音 Sound">♪</button><button class="ico-btn" id="hPause" aria-label="暂停 Pause">❚❚</button>
+    <div id="saved" aria-label="救到的人 Saved"></div>
+  </header>
+  <div id="say" class="hidden" role="status"></div>
+  <button id="askB" class="hidden"><b>问一问</b><small>ASK</small></button>
+  <button id="act" class="hidden"><b>关门</b><small>CLOSE</small></button>
+  <section id="card" class="hidden"></section>
+  <div id="pause" class="hidden"><div class="paper"><h2>暂停 Pause</h2><div id="how"></div><button class="btn big" id="resume">继续 Continue</button><button class="btn ghost" id="quit">离开 Leave</button><p>已经答对的题会留着。<br>Answers you got right are kept.</p></div></div>
+  <div id="ui"></div>
+  <script src="../cloud-config.js?v=__V__"></script>
+  <script src="./engine.js?v=__V__"></script>
+  <script src="./art.js?v=__V__"></script>
+  <script src="./render.js?v=__V__"></script>
+  <script src="./audio.js?v=__V__"></script>
+  <script src="./game.js?v=__V__"></script>
+</body>
+</html>
