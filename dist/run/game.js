@@ -93,8 +93,17 @@
   const HD_FILES=['sky-0','sky-1','sky-2','cube','laser-low','laser-high','hover-0','hover-1','hover-2','wheel','pod',
     'pw-shield','pw-rocket','palm','sign','pylon','gate','finish'];
   const HD_HAVE=HD_FILES.slice();   // Codex delivered all 20 into img/hd/ (2026-12-06); only names listed here are downloaded
+  // the boulder (4 frames rolling towards you, plain and angry) and the drone bomb's fire (docs/neon-dash-art-2.md, 2026-12-30)
+  for(let i=0;i<4;i++)HD_HAVE.push('boulder-'+i,'boulder-hot-'+i,'boom-'+i);
+  for(let i=0;i<6;i++)HD_HAVE.push('fire-'+i);HD_HAVE.push('crater');
   const HD={};
   for(const n of HD_HAVE){const im=new Image();im.onload=()=>{HD[n]=im;pic.clear();if(n.startsWith('sky-'))skyPic=null;};im.src=`./img/hd/${n}.png?v=${VER}`;}
+  /* the boulder: Codex's picture (ball 480 of 512 px), a frame every half radian of roll; drawn in code until it loads */
+  function boulderAt(x,y,r,rot,now,hot){
+    const im=HD[(hot?'boulder-hot-':'boulder-')+((Math.floor(rot*2)%4+4)%4)];
+    if(!im){A.boulder(g2,x,y,r,rot,now,hot);return;}
+    const d=r*2*512/480;g2.drawImage(im,x-d/2,y-d/2,d,d);
+  }
   const runnerLoads=new Map();
   function loadRunner(skin){
     if(!A.SKINS[skin])return true;
@@ -597,7 +606,7 @@
     if(o.k==='rock'){
       const rz=E.rockZ(o,s.z),c=proj(X,1,rz,cam);if(!c)return;shadowAt(X,rz,1.8,cam,0.5);
       if(!o.hit&&!honked.has(o)&&rz<o.z+C.ROCK_PARK-0.5&&rz-s.z<55){honked.add(o);S.play('roll');}
-      A.boulder(g2,c.x,c.y,1*c.s,(o.z-rz)*1.1,now,true);
+      boulderAt(c.x,c.y,1*c.s,(o.z-rz)*1.1,now,true);
       if(rz<o.z+C.ROCK_PARK-0.5&&c.s>2&&!o.hit){g2.globalCompositeOperation='lighter';for(let i=0;i<3;i++){g2.fillStyle=Math.random()<.5?'#ff2a6d':'#f9c80e';g2.beginPath();g2.arc(c.x+(Math.random()-.5)*1.8*c.s,c.y+0.9*c.s,(0.05+Math.random()*0.08)*c.s,0,TAU);g2.fill();}g2.globalCompositeOperation='source-over';}
       return;
     }
@@ -611,9 +620,14 @@
         if(s.z<o.z-C.DROP_SEE-6)return;
         const q=proj(X,y,z,cam);if(q)put('bomb',[],q,1,0.5);return;
       }
-      if(!o.boomed){o.boomed=true;S.play('boom');burst(z,X,0.4,'#ff9f1c',22,2.2);burst(z,X,0.6,'#ff2a6d',10,1.8);if(z-s.z<25)shake=Math.max(shake,260);}
+      if(!o.boomed){o.boomed=now;S.play('boom');burst(z,X,0.4,'#ff9f1c',22,2.2);burst(z,X,0.6,'#ff2a6d',10,1.8);if(z-s.z<25)shake=Math.max(shake,260);}
       if(!g0)return;
-      // a burning crater: flames you must not run into
+      // a burning crater: flames you must not run into (Codex's pictures when they are there)
+      if(HD['fire-0']){const m=g0.s,ct=HD.crater,bt=(now-o.boomed)/75|0,fi=HD['fire-'+(((now/90+o.z*7)|0)%6)]||HD['fire-0'];
+        if(ct)g2.drawImage(ct,g0.x-1.4*m,g0.y-0.35*m,2.8*m,1.4*m*0.5);
+        const fs=2.9*m;g2.drawImage(fi,g0.x-fs/2,g0.y-fs*(1-20/384),fs,fs);
+        const bm=bt<4&&HD['boom-'+bt];if(bm){const bs=3.4*m;g2.drawImage(bm,g0.x-bs/2,g0.y-bs*0.67,bs,bs);}
+        return;}
       const f=now/90+o.z;shadowAt(X,z,1.6,cam,0.6,'40,10,10');
       g2.globalCompositeOperation='lighter';
       for(let i=0;i<7;i++){const fx=g0.x+Math.sin(i*1.7+f*0.3)*0.55*g0.s,h=(0.9+0.5*Math.abs(Math.sin(f*0.7+i)))*g0.s,w=0.28*g0.s;
@@ -765,7 +779,7 @@
     // a pink glow on the road ahead of it, stronger when close (and when it is angry after a wrong answer)
     const glow=Math.min(0.6,0.15+close*0.45+(angry?0.15:0))*(0.75+0.25*Math.sin(now/120));
     const gr=g2.createLinearGradient(0,y-size*0.25,0,H);gr.addColorStop(0,'rgba(255,42,109,0)');gr.addColorStop(1,`rgba(255,42,109,${glow})`);g2.fillStyle=gr;g2.fillRect(0,y-size*0.25,W,H-y+size*0.25);
-    A.boulder(g2,x,y+size/2,size/2,bRot,now,angry);
+    boulderAt(x,y+size/2,size/2,bRot,now,angry);
     // sparks kicked up at its sides
     if(rolling&&close>0.2){g2.globalCompositeOperation='lighter';for(let i=0;i<4;i++){const sd=i%2?1:-1;g2.fillStyle=Math.random()<.5?'#ff2a6d':'#f9c80e';g2.beginPath();g2.arc(W/2+sd*size*(0.42+Math.random()*0.12),H-show*0.4*Math.random(),(1+Math.random()*1.5)*U,0,TAU);g2.fill();}g2.globalCompositeOperation='source-over';}
     S.rumble(rolling&&!paused?0.15+0.85*close*close:0);
