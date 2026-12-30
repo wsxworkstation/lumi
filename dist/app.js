@@ -912,7 +912,7 @@
     ['pirate','海盗金库','Pirate Vault','答对开宝箱，可以偷别人的金币，小游戏挡偷。','Answer to open chests, steal gold, block thieves with mini-games.','个人赛','Solo'],
     ['lava','地板是岩浆','Floor is Lava','音乐停了快站上发亮的格子；闯关模式全班合作。','When the music stops, stand on a glowing tile; level mode is co-op.','个人／合作','Solo / co-op'],
     ['run','霓虹冲刺','Neon Dash','学生自己玩的跑酷，跑进对的门。发布线上练习时勾选就有。','Solo runner through answer doors; turn it on when publishing a practice.','自己玩','Self-paced'],
-    ['floor13','第 13 楼','Floor 13','恐怖玩具店：坐电梯往下逃，挡住坏玩偶。答完线上练习就算交。','A spooky toy store: ride the lift down and keep the broken toys out. Uses a practice.','自己玩','Self-paced'],
+    ['floor13','第 13 楼','Floor 13','恐怖玩具店：拿手电筒找电梯零件，躲开会追人的玩偶。答完线上练习就算交。','A spooky toy store: find the lift parts by torchlight and hide from the toys that hunt you. Uses a practice.','自己玩','Self-paced'],
     ['roach','节拍打蟑螂','Roach Beat','跟着音乐拍蟑螂，9 首歌。答完线上练习就算交。','Swat bugs on the beat, 9 songs. Uses a practice.','自己玩','Self-paced']];
   function gamesPage(){
     const card=([k,zh,en,dz,de,tz,te])=>{const solo=k==='run'||k==='floor13'||k==='roach',live=!solo;

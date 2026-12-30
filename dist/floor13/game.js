@@ -40,158 +40,145 @@
 
   /* ---------------- words ---------------- */
   const TOY={
-    guest:['迷路的小布偶','Lost little dolls','他们很干净、两只眼睛都在，会跟你挥手。<b class="do">让他们进来，不要按关门。</b>帮 3 个就多 1 颗心。','They are clean and wave at you. Let them in: do not press the button. Three guests mend one heart.'],
-    bear:['纽扣熊','Button Bear','它慢慢走过来，然后突然冲！<b class="do">一直快按「关门」。</b>','It walks slowly, then charges. Tap CLOSE as fast as you can.'],
-    mimic:['模仿布偶','The Mimic','它假装是小布偶，可是<b>有一个地方不对</b>：眼睛、嘴巴、影子、手……<b class="do">点那个不对的地方，或者关门。</b>','It copies a little doll, but one thing is wrong. Tap what is wrong, or close the door.'],
-    arm:['长手娃娃','Long-arm Doll','她的手会伸进门缝，拉住门。<b class="do">按住「关门」，不要放手！</b>','Her hands hold the door open. Hold CLOSE and do not let go.'],
-    wood:['木头人','The Wooden Man','你一碰屏幕，它就走近。<b class="do">手拿开，完全不要碰！</b>不管听到什么。','It moves only when you touch the screen. Hands off, whatever you hear.'],
-    rabbit:['怕光兔','Dark Rabbit','它把灯弄坏了，躲在黑暗里。<b class="do">手指按着屏幕拖动，用手电筒一直照着它。</b>','It hides in the dark. Drag on the screen and keep your torch on it.'],
-    dancer:['音乐盒舞者','Music-box Dancer','<b class="do">有音乐时快按「关门」，音乐一停就停手！</b>停的时候按，它会扑近。','Tap CLOSE while the music plays. When it stops, stop too.'],
-    king:['缝线熊王','The Patchwork King','整间店的坏玩具都缝在它身上。它会用<b>所有的招式</b>，最后<b class="do">往下拉线头，把它拆开！</b>','It uses every trick you have seen. At the end, pull the loose thread down to undo it.']};
-  const KING_SAY={bear:['它冲过来了！快按关门！','Tap CLOSE!'],arm:['它的手抓住门了！按住不放！','Hold CLOSE!'],rabbit:['灯灭了！用手电筒照它！','Torch on it!'],wood:['它在听……手拿开，不要碰！','Hands off!'],dancer:['有音乐才按，停了就停！','Tap only with the music!'],thread:['抓住线头，一直往下拉！','Pull the thread down!']};
+    guest:['迷路的小布偶','Lost little dolls','蹲在角落里等人来带走。<b class="do">走近，按「带走」。</b>带走 3 个就多 1 颗心。','They wait for someone to take them home. Three of them mend one heart.'],
+    bear:['纽扣熊','Button Bear','它听得到<b>跑步声</b>，也看得到<b>手电筒的光</b>。<b class="do">慢慢走。被发现就躲进蓝色柜子，或者冲回电梯！</b>','It hears you run and sees your torch. Walk. If it sees you, hide in a blue cupboard or run for the lift.'],
+    wood:['木头人','The Wooden Man','你<b>看着它，它就不动</b>。你一转头，它就靠近！<b class="do">一直看着它，慢慢后退。看久了它会走开。</b>','It moves only when you do not look. Keep looking and back away; after a while it leaves.'],
+    rabbit:['怕光兔','Dark Rabbit','仓库停电了。它在黑暗里一跳一跳靠近你。<b class="do">听声音，转过去用手电筒一直照它，它就逃！</b>','It hops to you in the dark. Turn and hold your torch on it until it runs.'],
+    dancer:['音乐盒舞者','Music-box Dancer','有音乐时她看不见你。<b class="do">音乐一停，马上站着不动！</b>谁动，她就冲向谁。','While the music plays she cannot see. When it stops, stand still.'],
+    arm:['长手娃娃','Long-arm Doll','她在<b>天花板</b>上爬。跑步会把她引过来。<b class="do">多看上面，不要走到她下面。</b>','She crawls on the ceiling. Running brings her. Look up, and do not walk under her.'],
+    mimic:['模仿布偶','The Mimic','它混在小布偶里装乖，可是<b>有一个地方不对</b>：眼睛、嘴巴、手……<b class="do">看清楚才靠近！</b>','It pretends to be a lost doll, but one thing is wrong. Look well before you go near.'],
+    king:['缝线熊王','The Patchwork King','1 楼没有零件要找，只有逃！<b class="do">一直往前跑，每过一个闸门就狂按关门，把它挡在后面。</b>','No parts here. Run, and shut every gate behind you.']};
+  const SPOT={bear:['它看到你了！快跑！','Run! Lift or cupboard!'],wood:['它就在你后面！','Behind you!'],dancer:['她听到你动了！','She felt you move!'],arm:['她从天花板下来了！快跑！','She is coming down! Run!'],mimic:['是假的！快跑！','It is a fake! Run!'],king:['它醒了！跑！','It is awake! Run!'],rabbit:['快照它！','Light it up!']};
   const OFTEN=Object.keys(TOY);
 
   /* ---------------- state ---------------- */
   let quiz=null,replay=false,startStep=0,run=null,mode='boot',paused=false,mild=store.get('mode',me?.level==='F1'?'mild':'full')==='mild',wrongAt=new Set(),book=store.get('book',{});
-  let W=0,H=0,L=null,cab=null,doorL=null,doorR=null,back=null,backAt='',darkC=null,shake=0,flash=0,parts=[],clock=0,stepN=0,lastZ=1,grain=null,blink=0;
+  const glc=$('#gl');let V=null,W=0,H=0,D=1,L=null,cab=null,bars=null,backs={},shake=0,flash=0,fade=0,blink=0,clock=0,needleAt=13,parts=[],Q=1.5,slow=0,metLv=-1,stepAt=0,cryAt=0,creep=0,slats=null;
 
+  const lay=()=>mode==='play'&&W>H*1.15?'side':'mid';
   function resize(){
-    W=innerWidth;H=innerHeight;const d=Math.min(2.5,(devicePixelRatio||1)*(window.TouchGuard?TouchGuard.scale():1));
-    cv.width=Math.round(W*d);cv.height=Math.round(H*d);
-    const small=H<=560,btn=small?86:124,cw=Math.min(W,H*.66),top=small?44:56,side=small&&W>H*1.2,U=side?(H-top-16)/3.66:Math.min(cw*.42,(H-top-btn-34)/3.66);   // side: a phone held sideways, the button goes beside the door
-    const free=side?0:H-top-btn-34-3.66*U,cy=top+free*.35+.56*U+1.5*U;
-    L={cx:W/2,cy,U,d,btn,side,bx:side?W/2+U*1.3+btn*.9:W/2,by:side?H*.55-btn/2:Math.min(H-btn-20,cy+1.5*U+U*.12+(H-(cy+1.5*U)-btn)/2-8)};
-    cab=A.cabin(W,H,L);doorL=A.door(Math.round(U*d),-1);doorR=A.door(Math.round(U*d),1);back=null;backAt='';
-    darkC=A.mk(U*2/2.5,U*3/2.5);
-    $('#shut').style.top=L.by+'px';$('#shut').style.left=L.bx-btn/2+'px';$('#say').style.top=Math.max(top+4,cy-1.5*U+10)+'px';
+    W=innerWidth;H=innerHeight;D=Math.min(2,(devicePixelRatio||1)*(window.TouchGuard?TouchGuard.scale():1));cv.width=Math.round(W*D);cv.height=Math.round(H*D);sizeGl();L=null;slats=null;
   }
-  function corridorFor(i){const k=i+'|'+L.U;if(backAt!==k){back=A.corridor(Math.round(L.U*Math.min(2,L.d)),i,3);backAt=k;}return back;}
-  function makeGrain(){grain=A.mk(160,160);const q=grain.getContext('2d'),im=q.createImageData(160,160);for(let i=0;i<im.data.length;i+=4){const v=Math.random()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=26;}q.putImageData(im,0,0);}
+  function sizeGl(){const d=Math.min(Q,(devicePixelRatio||1)*(window.TouchGuard?TouchGuard.scale():1));glc.width=Math.max(2,Math.round(W*d));glc.height=Math.max(2,Math.round(H*d));}
+  function layout(){   // the lift door of the ride (and the title)
+    const k=lay();if(L&&L.k===k)return;const U=k==='side'?(H-24)/3.62:Math.min(W*.42,H*.2),cy=(k==='side'?16:58)+2.1*U;
+    if(L?.U!==U)backs={};L={k,cx:k==='side'?Math.max(U*1.2,W*.25):W/2,cy,U,d:Math.min(D,1.5)};cab=A.cabin(W,H,L);bars=gate();
+  }
 
-  /* ---------------- drawing ---------------- */
-  function scene(s,ms){
-    const {cx,cy,U,d}=L,v=s&&['open','visit','scare'].includes(s.ph)?s.v:null,door=s?s.d:titleDoor();
-    g.setTransform(d,0,0,d,0,0);g.fillStyle='#050205';g.fillRect(0,0,W,H);
-    const sx=(Math.random()-.5)*shake,sy=(Math.random()-.5)*shake;g.save();g.translate(sx,sy);
-    if(door<1){
-      g.save();g.beginPath();g.rect(cx-U,cy-1.5*U,2*U,3*U);g.clip();
-      const th=s?(s.boss?12:Math.round(s.stop*11/Math.max(1,run.stops.length-1))):6;
-      g.drawImage(corridorFor(th),cx-U,cy-1.5*U,2*U,3*U);
-      g.translate(cx,cy);g.scale(U,U);
-      if(v)visitor(v,s);else if(!s)titleToy();
-      dark(s,v);
-      if(v)glow(v,s);
-      g.restore();
-    }
-    for(const [c,k] of [[doorL,-1],[doorR,1]]){   // the doors slide behind the frame
-      const off=U*(1-door)*.955;g.save();g.beginPath();g.rect(cx-U,cy-1.5*U,2*U,3*U);g.clip();g.drawImage(c,k<0?cx-U-off:cx+off,cy-1.5*U,U,3*U);g.restore();
-    }
-    if(v)drawArms(v,s);
-    g.drawImage(cab,0,0,W,H);A.needle(g,L,needleAt);
-    if(s)passengers(s);
-    for(const p of parts){g.globalAlpha=Math.min(1,p.life/300);g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.r,0,TAU);g.fill();}g.globalAlpha=1;
-    g.restore();
-    // the lift's own light, a soft vignette, film grain
-    const pw=s?s.power:2,vg=g.createRadialGradient(cx,cy,U*.6,cx,cy,Math.max(W,H)*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,`rgba(3,0,4,${.72-pw*.13})`);g.fillStyle=vg;g.fillRect(0,0,W,H);
-    if(grain){g.fillStyle=g.createPattern(grain,'repeat');g.save();const gx=Math.random()*160,gy=Math.random()*160;g.translate(-gx,-gy);g.globalAlpha=.55;g.fillRect(0,0,W+160,H+160);g.restore();}
-    if(s&&s.ph==='scare')scare(s);
-    if(flash>0){g.fillStyle=`rgba(255,235,200,${flash*.35})`;g.fillRect(0,0,W,H);flash=Math.max(0,flash-ms/420);}
+  function gate(){   // the folding gate: thin, so the floors behind it are seen
+    const w=2*L.U,h=3*L.U,c=A.mk(w*L.d,h*L.d),q=c.getContext('2d');q.scale(L.d,L.d);q.lineCap='round';
+    for(const [col,k] of [['#2a180a',3],['#c99a50',0]]){q.strokeStyle=col;for(let i=0;i<=5;i++){q.lineWidth=L.U*.035+k;q.beginPath();q.moveTo(i*w/5,0);q.lineTo(i*w/5,h);q.stroke();}q.lineWidth=L.U*.018+k;for(let i=0;i<5;i++)for(const s of [0,1]){q.beginPath();q.moveTo((i+s)*w/5,h*.38);q.lineTo((i+1-s)*w/5,h*.62);q.stroke();}}
+    return c;
   }
-  let needleAt=13;
-  const titleDoor=()=>.5+.12*Math.sin(clock/1500);
-  function titleToy(){const p=E.place(.28,0);g.save();g.translate(p.x,p.y);g.scale(p.h,p.h);A.figure(g,'bear',clock,{});g.restore();}
-  function visitor(v,s){
-    const p=E.place(v.z,v.x),o={look:v.look,odd:v.odd,king:v.king,reach:reachOf(v,s)>0,walk:v.t>500&&(v.k==='guest'||v.k==='mimic'),run:v.st==='run',rear:v.st==='rear'||v.k==='thread',hush:v.k==='dancer'&&!v.on,step:stepN};
-    if(v.k==='rabbit'&&v.on)g.translate((Math.random()-.5)*.02,0);
-    const near=v.king?1.12:1;g.save();g.translate(p.x,p.y+(v.king&&v.k==='rabbit'?0:0));g.scale(p.h*near,p.h*near);
-    if(v.king&&v.k==='wood')g.rotate(Math.sin(stepN*2.1)*.09);
-    A.figure(g,v.k==='thread'?'king':v.king?'king':v.k,clock,o);g.restore();
-    if(v.k==='thread'){   // the loose thread, longer with every pull
-      const y=.1+Math.min(1.2,v.pull*.17);g.strokeStyle='#ffe7b0';g.lineWidth=.025;g.beginPath();g.moveTo(.05,-.05);g.bezierCurveTo(.3,.1,-.2,y*.6,.02,y);g.stroke();
-      const q=.05+.012*Math.sin(clock/130);g.fillStyle='#e2483b';g.beginPath();g.arc(.02,y+.04,q*1.6,0,TAU);g.fill();g.strokeStyle='#ffe7b0';g.lineWidth=.012;g.stroke();
-      A.cotton(g,.05,-.05,.05+v.pull*.035,8,5);
-      const a=(clock/600)%1;g.globalAlpha=.8*(1-a);g.strokeStyle='#fff';g.lineWidth=.03;g.beginPath();g.moveTo(-.07,y+.16+a*.2);g.lineTo(.02,y+.25+a*.2);g.lineTo(.11,y+.16+a*.2);g.stroke();g.globalAlpha=1;}
+
+  /* ---------------- the ride: floors fly past behind the folding gate ---------------- */
+  const WALLS=['13','13','？','别回头','13','还没到','它在上面','13'],LOOKS=['bear','doll','wood','rabbit','arm','dancer'];
+  const fall={y:0,v:0,ev:null,t:0,next:2500,k:'bear'};
+  function fallTick(ms,wild){
+    const f=fall;let want=wild?2.1:.55;f.t+=ms;
+    if(wild&&!f.ev&&f.t>f.next){f.ev=['stuck','floor','dark',mild?'floor':'peek'][Math.floor(Math.random()*4)];f.t=0;f.k=LOOKS[Math.floor(Math.random()*6)];
+      if(f.ev==='stuck'){S.play('stuck');jolt(12);buzz(80);}if(f.ev==='floor'){f.goal=Math.ceil(f.y+.6);}if(f.ev==='dark')S.play('lit');if(f.ev==='peek')S.play('scrape');}
+    if(f.ev==='stuck'){want=0;f.v*=.6;if(f.t>1500){end();S.play('drop');f.v=5;jolt(8);}}
+    else if(f.ev==='floor'){const d=f.goal-f.y;if(d>0){want=Math.max(.25,Math.min(2.1,d*2.2));f.v=want;if(d<.012){f.y=f.goal;f.v=0;f.t=0;S.play('ding');}}else{want=f.v=0;const n=Math.min(2,Math.floor(f.t/900));if(!mild&&n!==f.n){f.n=n;blink=260;S.at('step',0,.7);}if(f.t>3200){end();S.play('drop');f.v=4;jolt(6);}}}
+    else if(f.ev==='dark'){blink=60;if(f.t>1100)end();}
+    else if(f.ev==='peek'&&f.t>2600)end();
+    f.v+=(want-f.v)*Math.min(1,ms/260);f.y+=f.v*ms/1000;
+    if(wild&&f.v>.4&&shake<1.4)shake=1.4;
+    function end(){f.ev=null;f.t=0;f.n=0;f.next=3500+Math.random()*4500;}
   }
-  const reachOf=(v,s)=>v.k!=='arm'||s.ph==='open'?0:Math.max(0,Math.min(1,s.btn&&s.d>.5?1:(v.t-900)/900));
-  function drawArms(v,s){   // the toy's long arms, through the gap, and the fingers round the door edges
-    const reach=reachOf(v,s);if(!reach)return;const {cx,cy,U}=L,e=(1-s.d)*.955,p=E.place(v.z,v.x),k0=p.h*(v.king?1.12:1);
-    g.save();g.translate(cx,cy);g.scale(U,U);g.beginPath();g.rect(-1,-1.5,2,3);g.clip();
-    for(const part of ['arm','fingers'])for(const k of [-1,1]){
-      const sx=p.x+k*k0*.08,sy=p.y-k0*(v.king?.5:.66),hx=sx+(k*e-sx)*reach,hy=sy+(.02+k*.13-sy)*reach;
-      if(part==='fingers'&&reach<1)continue;
-      g.save();if(part==='arm'){g.beginPath();g.rect(-e,-1.5,2*e,3);g.clip();}g.translate(hx,hy);A.hand(g,-k,sx-hx,sy-hy,v.king,clock,part);g.restore();}
-    g.restore();
+  const back=i=>{const k=((i%13)+13)%13;return backs[k]||(backs[k]=A.corridor(Math.round(L.U*L.d),k,3));};
+  function rideScene(){
+    layout();const {cx,cy,U}=L,P=3.75*U,f=fall,i0=Math.floor(f.y),off=f.y-i0,top=cy-1.5*U;
+    g.fillStyle='#050205';g.fillRect(0,0,W,H);g.save();g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+    g.save();g.beginPath();g.rect(cx-U,top,2*U,3*U);g.clip();
+    for(let n=0;n<2;n++){const i=i0+n,y=top+(n-off)*P;
+      g.drawImage(back(i),cx-U,y,2*U,3*U);
+      const stop=f.ev==='floor'&&i===f.goal,who=stop?f.k:i%3===1?LOOKS[((i*7)%6+6)%6]:null;
+      if(who){const near=stop&&f.v===0?[1,1.45,2.1][Math.min(2,f.n||0)]:1,h=U*1.15*near;g.save();g.translate(cx,y+U*(1.98+(near-1)*.5));g.scale(h,h);A.figure(g,who==='doll'?'guest':who,900,{look:((i%6)+6)%6});g.restore();}
+      const s=y+3*U,q=g.createLinearGradient(0,s,0,s+.75*U);q.addColorStop(0,'#1c1a1c');q.addColorStop(.12,'#6c675f');q.addColorStop(.85,'#4d4943');q.addColorStop(1,'#141214');g.fillStyle=q;g.fillRect(cx-U,s,2*U,.75*U+1);
+      g.fillStyle='rgba(200,44,38,.95)';g.textAlign='center';g.font=`900 ${U*.34}px "Noto Sans SC",sans-serif`;g.fillText(WALLS[((i%8)+8)%8],cx,s+U*.5);}
+    const dark=blink>0&&Math.sin(clock/26)>-.3?.9:f.v>1?.2+.15*Math.sin(f.y*TAU):.1;g.fillStyle=`rgba(4,2,8,${dark})`;g.fillRect(cx-U,top,2*U,3*U);
+    if(blink>0&&f.ev){g.fillStyle='#ffb27a';for(const k of [-1,1]){g.beginPath();g.arc(cx+k*U*.09,cy-U*.12,U*.025,0,TAU);g.fill();}}
+    if(f.ev==='peek'){const a=Math.sin(Math.min(1,f.t/2600)*Math.PI);g.save();g.translate(cx+U*.35,top-U*.5+a*U*.95);g.rotate(Math.PI+Math.sin(clock/300)*.08);g.scale(U*.5,U*.5);A.head(g,f.k==='doll'?'guest':f.k,{look:2,t:clock});g.restore();}
+    g.drawImage(bars,cx-U,top,2*U,3*U);g.restore();
+    g.drawImage(cab,0,0,W,H);A.needle(g,L,needleAt+(f.v>.5?Math.sin(clock/70)*.15:0));g.restore();
+    const vg=g.createRadialGradient(cx,cy,U*.8,cx,cy,Math.max(W,H)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(3,0,4,.6)');g.fillStyle=vg;g.fillRect(0,0,W,H);
   }
-  function dark(s,v){
-    const q=darkC.getContext('2d'),w=darkC.width,h=darkC.height,u=w/2,pw=s?s.power:1,blind=v&&v.k==='rabbit';
-    if(blink>0)blink-=16;
-    let a=blind?.975:[.74,.6,.48,.36][pw];if(blink>0&&Math.sin(clock/28)>0)a=Math.min(.97,a+.22);
-    q.setTransform(1,0,0,1,0,0);q.globalCompositeOperation='source-over';q.clearRect(0,0,w,h);q.fillStyle=`rgba(5,2,9,${a})`;q.fillRect(0,0,w,h);
-    q.setTransform(u,0,0,u,u,1.5*u);q.globalCompositeOperation='destination-out';
-    const hole=(x,y,r,k)=>{const l=q.createRadialGradient(x,y,0,x,y,r);l.addColorStop(0,`rgba(0,0,0,${k})`);l.addColorStop(.55,`rgba(0,0,0,${k*.75})`);l.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=l;q.fillRect(x-r,y-r,r*2,r*2);};
-    if(!blind){hole(0,-.75,1.15,.34+pw*.05);hole(0,1.6,1.5,.3);}
-    if(s&&s.lit)hole(s.lx,s.ly,.78,1);
-    g.imageSmoothingEnabled=true;g.drawImage(darkC,-1,-1.5,2,3);
-    g.globalCompositeOperation='lighter';
-    if(!blind){const l=g.createRadialGradient(0,-1.2,0,0,-1.2,1.3);l.addColorStop(0,'rgba(255,170,80,.2)');l.addColorStop(1,'rgba(255,170,80,0)');g.fillStyle=l;g.fillRect(-1,-1.5,2,3);}
-    if(s&&s.lit){const l=g.createRadialGradient(s.lx,s.ly,0,s.lx,s.ly,.75);l.addColorStop(0,'rgba(255,240,190,.2)');l.addColorStop(.7,'rgba(255,225,150,.08)');l.addColorStop(1,'rgba(255,225,150,0)');g.fillStyle=l;g.fillRect(-1,-1.5,2,3);}
-    g.globalCompositeOperation='source-over';
+
+  /* ---------------- walking: 3-D picture (render.js) and what lies on top of it ---------------- */
+  function walkScene(s,ms){
+    const p=run.p,m=s.m,asp=W/H,fov=asp<1?Math.min(1.62,2*Math.atan(.5/asp)):1.12;s.fov=Math.atan(Math.tan(fov/2)*asp);
+    const d=Math.hypot(m.x-p.x,m.y-p.y),hunted=m.st==='chase'||m.st==='rear',dg=m.st==='hide'?0:hunted?Math.max(.35,1-d/7):Math.max(0,.5-d/9);
+    creep+=(dg-creep)*Math.min(1,ms/300);S.near(creep);
+    V.draw(run,{clock,shake,danger:creep*(.75+.25*Math.sin(clock/140)),mild,light:blink>0?0:1,fov});
+    if(p.hid)cupboard();else if(s.ph==='level')compass(s,p);
+    if(stick&&s.ph==='level'&&!p.hid){const R=STICK;g.lineWidth=3;g.strokeStyle=p.run?'#ff7a5c':'rgba(243,230,200,.5)';g.beginPath();g.arc(stick.sx,stick.sy,R,0,TAU);g.stroke();g.fillStyle=p.run?'rgba(255,110,80,.75)':'rgba(243,230,200,.6)';const l=Math.hypot(stick.x-stick.sx,stick.y-stick.sy)||1,k=Math.min(1,R*1.15/l);g.beginPath();g.arc(stick.sx+(stick.x-stick.sx)*k,stick.sy+(stick.y-stick.sy)*k,24,0,TAU);g.fill();}
+    if(s.ph==='level'&&s.d>0&&p.inLift||s.boss&&s.L.gates[s.gate]?.d>0&&!s.L.gates[s.gate].shut){const v=p.inLift?s.d:s.L.gates[s.gate].d,w=Math.min(240,W*.5);g.fillStyle='rgba(10,4,8,.7)';g.fillRect(W/2-w/2-3,H*.62-3,w+6,18);g.fillStyle=v>.66?'#8dd67a':'#ffc95e';g.fillRect(W/2-w/2,H*.62,w*v,12);}
   }
-  function glow(v,s){   // what is seen in the dark: eyes, and how the torch / the music is doing
-    const p=E.place(v.z,v.x),dot=(x,y,r,c)=>{const l=g.createRadialGradient(x,y,0,x,y,r*3);l.addColorStop(0,c);l.addColorStop(.3,c);l.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=l;g.fillRect(x-r*3,y-r*3,r*6,r*6);};
-    g.globalCompositeOperation='lighter';
-    if(v.k==='rabbit'){const y=p.y-p.h*(v.king?.76:.615),e=p.h*(v.king?.11:.08);if(clock%2600>110)for(const k of [-1,1])dot(p.x+k*e,y,Math.max(.02,p.h*.021),v.king?'rgba(255,110,50,.95)':'rgba(190,220,255,.95)');}
-    if(v.st==='rear'||v.st==='run')for(const k of [-1,1])dot(p.x+k*p.h*.1,p.y-p.h*.75,p.h*.024,'rgba(255,70,30,.8)');
-    g.globalCompositeOperation='source-over';
-    if(v.k==='rabbit'&&v.burn>0){const r=.16+.2*p.k,y=p.y-p.h*.55;g.lineWidth=.035;g.strokeStyle='rgba(255,255,255,.22)';g.beginPath();g.arc(p.x,y,r,0,TAU);g.stroke();g.strokeStyle='#ffd873';g.beginPath();g.arc(p.x,y,r,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,v.burn));g.stroke();}
-    if(v.k==='dancer'&&s.ph==='visit'){if(v.on)for(let i=0;i<4;i++){const a=(clock/1500+i/4)%1;g.globalAlpha=1-a;g.fillStyle='#ffe2a0';g.font='900 24px Georgia';g.save();g.translate(p.x+Math.sin(i*2+a*5)*.35,p.y-p.h*.9-a*.5);g.scale(.0085,.0085);g.fillText(i%2?'♪':'♫',0,0);g.restore();}
-      g.globalAlpha=1;}
+  function cupboard(){   // looking out through the slats
+    if(!slats){slats=A.mk(W*D,H*D);const q=slats.getContext('2d');q.scale(D,D);const im=A.surface('bear','cupboard'),w=Math.min(W*.86,H*1.1),x=(W-w)/2,n=6,h=H*.56/n;q.fillStyle='#0b0709';q.fillRect(0,0,W,H);q.save();q.globalAlpha=.16;q.translate(W,0);q.scale(-1,1);q.drawImage(im,x-20,-H*.1,w+40,H*1.2);q.restore();q.globalAlpha=1;for(let i=0;i<n;i++)for(const k of [0,1])q.clearRect(x+k*(w/2+5),H*.16+i*h,w/2-5,h*.66);}
+    g.drawImage(slats,0,0,W,H);
   }
-  function passengers(s){const n=s.passengers.slice(-6),y=L.side?H-14:Math.min(H-8,L.by+L.btn*.72),gap=Math.min(L.U*.36,W/8);n.forEach((k,i)=>{const x=L.side?L.cx-L.U*1.4-i*gap:L.cx+(i%2?1:-1)*(L.btn/2+L.U*.22+Math.floor(i/2)*gap);g.save();g.translate(x,y+Math.sin(clock/400+i)*2);const h=Math.min(L.U*.6,L.btn*.8);g.scale(h,h);A.figure(g,'guest',clock+i*700,{look:k});g.restore();});}
+  function compass(s,p){   // a small arrow: the nearest part, then the lift
+    let q=null,b=1e9;if(s.boss){const n=s.L.gates.find(x=>!x.pass);if(n)q={x:n.x+1,y:n.y};}else if(s.got>=C.PARTS)q={x:s.L.lx+.5,y:s.L.ly+.4};else for(const o of s.L.parts){const d=Math.hypot(o.x-p.x,o.y-p.y);if(!o.got&&d<b){b=d;q=o;}}
+    if(!q||p.inLift&&s.got>=C.PARTS)return;b=Math.hypot(q.x-p.x,q.y-p.y);
+    const a=E.turn(Math.atan2(q.y-p.y,q.x-p.x)-p.a),x=W/2,y=H<=560?78:104;g.save();g.translate(x,y);g.fillStyle='rgba(18,8,12,.6)';g.beginPath();g.arc(0,0,25,0,TAU);g.fill();g.strokeStyle='#8a6a3a';g.lineWidth=2;g.stroke();
+    g.rotate(a);g.fillStyle=s.got>=C.PARTS||s.boss?'#8dffb0':'#ffc95e';g.beginPath();g.moveTo(0,-19);g.lineTo(11,11);g.lineTo(0,5);g.lineTo(-11,11);g.fill();g.restore();g.fillStyle='#f3e6c8';g.font='700 13px "Noto Sans SC",sans-serif';g.textAlign='center';g.fillText(Math.round(b*2)+' 米',x,y+42);
+  }
   function scare(s){
-    const t=s.t/C.SCARE,v=s.v,k=v.king?'king':v.k;
-    if(mild){const a=Math.sin(Math.min(1,t*1.1)*Math.PI),r=Math.min(W,H)*.2;g.fillStyle='rgba(8,3,8,.45)';g.fillRect(0,0,W,H);g.save();g.translate(L.cx,H+r*1.4-a*r*2.9);g.scale(r,r);A.head(g,k,{look:v.look,odd:v.odd,t:clock});g.restore();return;}
+    const t=s.t/C.SCARE,m=s.m,k=s.boss?'king':m.k,o={look:m.look,odd:m.odd,t:clock},cx=W/2,cy=H*.46;
+    if(mild){const a=Math.sin(Math.min(1,t*1.1)*Math.PI),r=Math.min(W,H)*.2;g.fillStyle='rgba(8,3,8,.45)';g.fillRect(0,0,W,H);g.save();g.translate(cx,H+r*1.4-a*r*2.9);g.scale(r,r);A.head(g,k,o);g.restore();return;}
     const z=t<.13?.35+t/.13*.75:1.1+t*.12,r=Math.min(W*.62,H*.4)*z,q=t<.75?12*(1-t):0;
-    g.fillStyle='rgba(6,1,4,.86)';g.fillRect(0,0,W,H);
-    const l=g.createRadialGradient(L.cx,L.cy,0,L.cx,L.cy,r*1.9);l.addColorStop(0,'rgba(190,60,30,.5)');l.addColorStop(1,'rgba(40,5,8,0)');g.fillStyle=l;g.fillRect(0,0,W,H);
-    g.save();g.translate(L.cx+(Math.random()-.5)*q,L.cy+(Math.random()-.5)*q);g.rotate(Math.sin(clock/60)*.05);g.scale(r,r);A.head(g,k,{open:1,rage:1,look:v.look,odd:v.odd,t:clock});g.restore();
+    g.fillStyle='rgba(6,1,4,.8)';g.fillRect(0,0,W,H);
+    const l=g.createRadialGradient(cx,cy,0,cx,cy,r*1.9);l.addColorStop(0,'rgba(190,60,30,.5)');l.addColorStop(1,'rgba(40,5,8,0)');g.fillStyle=l;g.fillRect(0,0,W,H);
+    g.save();g.translate(cx+(Math.random()-.5)*q,cy+(Math.random()-.5)*q);g.rotate(Math.sin(clock/60)*.05);g.scale(r,r);A.head(g,k,{...o,open:1,rage:1});g.restore();
     if(t>.78){g.fillStyle=`rgba(4,1,4,${(t-.78)/.22})`;g.fillRect(0,0,W,H);}
   }
-  function puff(x,y,n,c,sp=4){for(let i=0;i<n;i++){const a=Math.random()*TAU,q=Math.random()*sp;parts.push({x,y,vx:Math.cos(a)*q,vy:Math.sin(a)*q-1.5,r:2+Math.random()*5,c:c[i%c.length],life:500+Math.random()*700});}}
-  const COTTON=['#fffaf0','#e7dcc6','#cbbd9f'];
+  function puff(n,c,sp=6){for(let i=0;i<n;i++){const a=Math.random()*TAU,q=Math.random()*sp;parts.push({x:W/2,y:H*.6,vx:Math.cos(a)*q,vy:Math.sin(a)*q-3,r:2+Math.random()*4,c:c[i%c.length],life:400+Math.random()*600});}}
 
   /* ---------------- playing ---------------- */
   function begin(){
-    S.init();S.setMild(mild);wrongAt=new Set();run=E.create({seed:DEMO&&qs.has('seed')?+qs.get('seed'):Date.now()%1e9,total:quiz.questions.length,start:startStep,mild,known:replay?book:{}});
-    if(!replay)for(const k of OFTEN)if((book[k]||0)>=2)run.s.seen[k]=1;   // met twice before: no card
-    ui.innerHTML='';parts=[];mode='play';paused=false;document.body.classList.add('playing');$('#hud').classList.remove('hidden');$('#shut').classList.remove('hidden');needleAt=run.floor();
-    S.scene('play');run.begin();
+    S.init();S.setMild(mild);wrongAt=new Set();const known={};for(const k of OFTEN)if((book[k]||0)>=(replay?1:2))known[k]=1;   // met before: no card
+    run=E.create({seed:DEMO&&qs.has('seed')?+qs.get('seed'):Date.now()%1e9,first:DEMO?C.KINDS.find(k=>k===qs.get('first'))||null:null,total:quiz.questions.length,start:startStep,mild,known});
+    ui.innerHTML='';mode='play';paused=false;metLv=-1;creep=0;ride=null;hudKey='';document.body.classList.add('playing');$('#hud').classList.remove('hidden');needleAt=run.floor();fade=1;
+    if(store.get('how',0)){S.scene('play');run.begin();return;}
+    S.scene('ride');S.play('card');showCard(`<div class="radio"><h2>怎么走 How to move</h2>${HOW}<button class="btn big" id="ok">我知道了 OK</button></div>`);
+    $('#ok').onclick=()=>{store.set('how',1);hideCard();S.scene('play');run.begin();};
   }
+  const HOW='<ul class="how"><li><b>左边拖＝走路</b>，拖远＝跑（<b class="do">跑步有声音</b>）<small>Drag left side: walk. Drag far: run, but it is loud.</small></li><li><b>右边拖＝转头看</b><small>Drag right side: look around.</small></li><li>找 <b>3 个发光的电梯零件</b>，回电梯<b class="do">狂按关门</b><small>Find 3 glowing parts, go back, tap CLOSE fast.</small></li><li>怕就躲进<b>蓝色柜子</b><small>Hide in the blue cupboards.</small></li></ul><p class="keys"><small>电脑 Computer：W A S D 走 · 滑鼠拖／← → 看 · Shift 跑 · E 动作 · F 手电筒</small></p>';
   let sayT=0;
   function say(zh,en,cls='',ms=1900){const b=$('#say');b.className=cls;b.innerHTML=`${zh}${en?`<small>${en}</small>`:''}`;b.style.animation='none';void b.offsetWidth;b.style.animation='';clearTimeout(sayT);sayT=setTimeout(()=>b.classList.add('hidden'),ms);}
   const buzz=p=>{try{navigator.vibrate?.(p);}catch{}};
   const jolt=n=>{shake=Math.max(shake,mild||matchMedia('(prefers-reduced-motion:reduce)').matches?n*.3:n);};
   const met=k=>{book[k]=(book[k]||0)+1;store.set('book',book);};
+  function from(k,x,y,vol=1){const p=run.p,d=Math.hypot(x-p.x,y-p.y);S.at(k,Math.sin(E.turn(Math.atan2(y-p.y,x-p.x)-p.a))*.9,vol*Math.min(1.2,1.7/(1+d*.55)));}   // heard from where it is
+  const mon=(k,v)=>from(k,run.s.m.x,run.s.m.y,v);
   const ON={
     card(e){radio(e.id);},
-    open(e){S.scene('play');S.play('open');stepN=0;if(e.kind==='dancer')S.box(true,e.king);if(e.king)S.play('bang');},
-    seen(e){const s=run.s,v=s.v;met(v.king?'king':v.k);if(v.king)say(...KING_SAY[v.k],'bad',2300);else if(v.k!=='guest')S.play('seen');else S.play('giggle');},
-    tap(e){S.play(e.dud?'dud':'tap');if(!e.dud){jolt(3);buzz(12);}},
-    rear(){S.play('rear');jolt(5);},run(){S.play('run');buzz([40,60,40,60,40]);},
-    grab(){S.play('grab');jolt(8);buzz(120);},step(){stepN++;S.play('step');jolt(6);buzz(60);blink=260;},
-    lure(){S.play('lure');$('#shut').classList.add('lure');},lit(){S.play('lit');},hop(){S.play('hop');},
-    music(){S.box(true,run.s.v.king);},hush(){S.box(false);S.play('hush');},
-    giggle(){S.play('giggle');},rip(){S.play('rip');jolt(5);puff(L.cx,L.cy,9,COTTON,5);buzz(25);},
-    guest(){S.box();S.play('guest');say('谢谢你！','Thank you!','good',1100);},
-    refused(){S.play('slam');S.play('refused');say('他只是迷路的小布偶……灯暗了一点','That was a guest. The light gets weaker.','bad',2000);},
-    blocked(e){S.box();S.near(0);if(e.poke)S.play('poke');S.play(e.kind==='thread'?'rip':'blocked');jolt(mild?5:13);buzz([30,60,90]);puff(L.cx,L.cy+L.U*.3,e.kind==='thread'?60:18,COTTON,e.kind==='thread'?12:6);
-      say(e.kind==='thread'?'线拆开了！':e.poke?'被你看穿了！':'挡住了！',e.kind==='thread'?'It is coming undone!':'Kept out!','good',1000);},
+    arrive(e){S.scene('play');S.play('open');stepAt=0;if(e.kind==='dancer')S.box(true);if(e.kind==='rabbit')blink=900;},
+    level(){const s=run.s;if(s.boss)say('跑！不要回头！','Run!','bad',1800);else say(s.got?`还差 ${C.PARTS-s.got} 个零件`:'走出去，找 3 个发光的零件','Find the glowing parts');},
+    foot(e){S.play(e.run?'footrun':'foot');},
+    part(e){S.play('part');buzz(30);puff(14,['#ffe9a8','#ffc95e','#fff']);e.left?say(`找到了！还差 ${e.left} 个`,`${e.left} more`,'good',1300):say('齐了！回电梯，狂按关门！','All found! Back to the lift!','good',2600);},
+    heard(){S.play('heard');say('它听到你的脚步声……','It heard you.','',1500);},
+    spot(e){S.play('spot');jolt(8);blink=350;buzz([60,40,60]);say(...SPOT[e.kind],'bad',1700);},
+    bang(){mon('bang',1.3);jolt(7);buzz(50);},sniff(){mon('sniff',1.4);say('它在闻……不要出来','It is sniffing. Stay in.','',1900);},
+    lost(){say('它找不到你了','It lost you.','good',1400);},left(){say('它走开了','It left.','good',1300);},
+    clack(){mon('step',1.2);},hop(){mon('hopfar',1.3);},hiss(){mon('lit',1);},fled(){S.play('blocked');say('它逃走了！','It ran away!','good',1300);},
+    music(){S.box(true);},hush(){S.box(false);S.play('hush');say('音乐停了，不要动！','Do not move!','bad',1500);},
+    king(){S.play('boss');jolt(18);buzz([200,100,200]);met('king');say(...SPOT.king,'bad',1700);},crash(){mon('crash',1.4);jolt(12);buzz(120);say('闸门撞破了！','It broke through!','bad',1200);},
+    through(e){S.play('part');say(e.last?'最后一个闸门！狂按！':'过了！狂按关闸门！','Shut the gate!','good',1500);},
+    tap(){S.play('tap');jolt(3);buzz(12);},
+    slam(){const s=run.s;S.play('slam');jolt(9);buzz(60);if(!s.boss)say('挡住了，可是还差零件，门等下会再开',`Safe for a moment. ${C.PARTS-s.got} parts missing.`,'',2300);else say('挡住了！继续跑！','Keep running!','good',1300);},
+    reopen(){S.play('open');},hide(){S.play('hide');say('躲好了','Hidden','',900);},out(){S.play('hide');},
+    doll(){S.play('guest');met('guest');say(`小布偶跟你走了（${(run.s.dolls-1)%C.DOLLS_PER_HEART+1}/${C.DOLLS_PER_HEART}）`,'A little doll comes along','good',1400);},
     heart(){S.play('heart');say('多了 1 颗心','One heart mended','good',1500);},
-    scare(e){S.box();S.near(0);S.play('scare');jolt(16);if(!mild)flash=1;buzz(mild?80:[200,60,300]);release();},
+    torch(){S.play('torch');},
+    safe(){S.box();S.near(0);S.play('slam');S.play('drop');jolt(10);release();say('安全了！','Safe!','good',1000);},
+    ride(){S.scene('ride');rideStart();},
+    scare(){S.box();S.near(0);S.play('scare');jolt(16);if(!mild)flash=1;buzz(mild?80:[200,60,300]);release();fade=0;},
+    wake(){fade=1;S.scene('play');if(run.s.m.k==='dancer')S.box(true);say('你在电梯里醒来，零件还在','You wake in the lift. You keep the parts.','',2200);},
     over(){setTimeout(over,150);},
-    boss(){S.play('boss');jolt(18);buzz([200,100,200]);},
-    ride(){S.box();S.scene('ride');rideStart();},
-    win(){setTimeout(win,300);}};
+    win(){S.box();S.near(0);release();flash=1;fade=0;setTimeout(win,1100);}};
   function radio(id){   // the old loudspeaker: a rule, the first time a toy comes
     const [zh,en,how,howEn]=TOY[id];S.scene('ride');S.play('card');release();
     showCard(`<div class="radio"><div class="c-top"><span>📻 电梯广播</span><span>${id==='king'?'1 楼 · 最后一层':`${run.floor()} 楼`}</span></div><canvas id="rc"></canvas><h2>${zh}</h2><small>${en}</small><p>${how}<small>${howEn}</small></p><button class="btn big" id="ok">开门 Open the door</button></div>`);
@@ -205,18 +192,17 @@
     if(id==='guest'){f('guest',w*.27,.62,{look:0});f('guest',w*.72,.66,{look:3});}else f(id,w/2,id==='king'?.92:.86,{look:1,odd:'eye',king:id==='king'});
     q.filter='none';if(black){q.fillStyle='#caa04a';q.font='900 44px Georgia';q.textAlign='center';q.fillText('?',w/2,h*.6);}
   }
-  function showCard(html){const c=$('#card');c.innerHTML=html;c.classList.remove('hidden');c.scrollTop=0;c.style.animation='none';void c.offsetWidth;c.style.animation='';$('#shut').classList.add('hidden');}
-  function hideCard(){$('#card').classList.add('hidden');$('#card').innerHTML='';if(mode==='play')$('#shut').classList.remove('hidden');}
+  function showCard(html){const c=$('#card');c.innerHTML=html;c.classList.remove('hidden');c.scrollTop=0;c.style.animation='none';void c.offsetWidth;c.style.animation='';}
+  function hideCard(){$('#card').classList.add('hidden');$('#card').innerHTML='';}
 
   /* the ride between two floors: the questions. No clock. */
   let ride=null;
-  function rideStart(){ride={t:0,asked:false};$('#shut').classList.add('hidden');if(!run.need())say('电梯往下走……','Going down…','',1300);}
+  function rideStart(){ride={t:0,asked:false};Object.assign(fall,{ev:null,t:0,v:4,next:2500});if(!run.need())say('电梯往下掉……','Going down…','',1300);}
   function rideTick(ms){
-    if(!ride)return;ride.t+=ms;if(shake<1.2)shake=1.2;
-    if(ride.asked)return;   // a question is on the screen
-    if(run.need()>0){if(ride.t>650){ride.asked=true;ask();}return;}
+    fallTick(ms,true);if(!ride)return;ride.t+=ms;if(ride.asked)return;   // a question is on the screen
+    if(run.need()>0){if(ride.t>900){ride.asked=true;ask();}return;}
     if(ride.t<1500)return;
-    ride=null;$('#shut').classList.remove('hidden');run.arrive();
+    ride=null;fade=1;S.play('ding');run.next();
   }
   function ask(){
     const i=run.s.q,q=quiz.questions[i],n=quiz.questions.length;let busy=false,first=true;
@@ -229,7 +215,7 @@
       try{r=await api.answer(i,ans);}catch{busy=false;msg('连不上，请再按一次 · No connection, try again',1);return;}
       if(r.correct){
         S.play('right');els.forEach(e=>e.classList.add('ok'));msg(first?'答对了！电力 +1 ⚡':'答对了！');run.answer(first);hud();
-        setTimeout(()=>{hideCard();$('#shut').classList.add('hidden');ride.asked=false;ride.t=run.need()?300:600;
+        setTimeout(()=>{hideCard();ride.asked=false;ride.t=run.need()?300:600;
           if(run.s.q>=n&&!replay&&!DEMO)say('✓ 功课已经交给老师了！','Homework handed in!','good',2600);},750);
       }else{
         S.play('wrong');jolt(5);if(first){first=false;wrongAt.add(i);run.wrong();blink=700;hud();}
@@ -242,61 +228,77 @@
   }
 
   /* ---------------- hands ---------------- */
-  const fingers=new Map(),btn=$('#shut');let keyDown=false;
-  const local=e=>[(e.clientX-L.cx)/L.U,(e.clientY-L.cy)/L.U];
-  function release(){keyDown=false;fingers.clear();btn.classList.remove('down');if(run){run.release();run.touch(false);run.light(false);}}
-  const live=()=>run&&mode==='play'&&!paused;
-  const touching=()=>{if(run)run.touch(fingers.size>0||keyDown);};
-  function pressBtn(){if(!live())return;btn.classList.add('down');run.press();}
-  btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture?.(e.pointerId);fingers.set(e.pointerId,{btn:1});pressBtn();});
-  cv.addEventListener('pointerdown',e=>{if(!live())return;const [x,y]=local(e);fingers.set(e.pointerId,{x,y,sx:x,sy:y,t:performance.now()});run.light(true,x,y-(e.pointerType==='touch'?.12:0));touching();});
-  addEventListener('pointermove',e=>{if(!live())return;const f=fingers.get(e.pointerId);if(f?.btn)return;if(!f){if(e.pointerType==='mouse'&&e.target===cv)run.light(true,...local(e));return;}
-    const [x,y]=local(e);run.drag(y-f.y);f.x=x;f.y=y;run.light(true,x,y-(e.pointerType==='touch'?.12:0));});
-  const up=e=>{const f=fingers.get(e.pointerId);if(!f)return;fingers.delete(e.pointerId);if(!run)return;
-    if(f.btn){if(![...fingers.values()].some(q=>q.btn)&&!keyDown){btn.classList.remove('down');run.release();}}
-    else{if(live()&&performance.now()-f.t<350&&Math.hypot(f.x-f.sx,f.y-f.sy)<.12)run.poke(f.x,f.y);if(e.pointerType!=='mouse'&&![...fingers.values()].some(q=>!q.btn))run.light(false);}
-    touching();};
-  addEventListener('pointerup',up);addEventListener('pointercancel',up);
-  addEventListener('keydown',e=>{if(e.code==='Space'&&live()&&$('#card').classList.contains('hidden')){e.preventDefault();if(!e.repeat){keyDown=true;pressBtn();}}});
-  addEventListener('keyup',e=>{if(e.code==='Space'&&keyDown){keyDown=false;btn.classList.remove('down');if(run)run.release();touching();}});
+  const STICK=52,act=$('#act'),keys={};let stick=null,eye=null;
+  function release(){stick=eye=null;for(const k in keys)keys[k]=false;if(run)run.move(0,0,false);}
+  const live=()=>run&&mode==='play'&&!paused&&(run.s.ph==='level'||run.s.ph==='arrive');
+  const press=()=>{if(!live())return;act.classList.add('down');setTimeout(()=>act.classList.remove('down'),70);run.act();};
+  act.addEventListener('pointerdown',e=>{e.preventDefault();press();});
+  $('#torch').addEventListener('pointerdown',e=>{e.preventDefault();if(live())run.torch();});
+  cv.addEventListener('pointerdown',e=>{if(!live())return;if(e.isPrimary)stick=eye=null;   // no other finger is down: forget one whose end was lost
+    const o={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,m:e.pointerType==='mouse'};cv.setPointerCapture?.(e.pointerId);if(!o.m&&o.x<W/2&&!stick)stick=o;else if(!eye)eye=o;});
+  addEventListener('pointermove',e=>{const o=stick?.id===e.pointerId?stick:eye?.id===e.pointerId?eye:null;if(!o)return;const dx=e.clientX-o.x,dy=e.clientY-o.y;o.x=e.clientX;o.y=e.clientY;if(o===eye&&live())run.look(dx*.0068,-dy*.0045);});
+  const up=e=>{if(stick?.id===e.pointerId)stick=null;if(eye?.id===e.pointerId)eye=null;};
+  addEventListener('pointerup',up);addEventListener('pointercancel',up);addEventListener('blur',release);
+  addEventListener('keydown',e=>{if(!live()||!$('#card').classList.contains('hidden'))return;keys[e.code]=true;if(/^(Space|Arrow)/.test(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='KeyE'||e.code==='Space')press();if(e.code==='KeyF')run.torch();});
+  addEventListener('keyup',e=>{keys[e.code]=false;});
+  function steer(ms){   // the left thumb alone is enough: sideways also turns
+    let x=0,y=0,r=false,t=0;
+    if(stick){const l=Math.hypot(stick.x-stick.sx,stick.y-stick.sy),k=Math.min(1,l/STICK)/(l||1);x=(stick.x-stick.sx)*k;y=(stick.y-stick.sy)*k;r=l>STICK*1.12&&y<.5;t=x*Math.abs(x)*1.9;if(Math.abs(x)>.93&&Math.abs(y)<.3){r=false;}x*=.45;}
+    const K=(a,b)=>keys[a]||keys[b]?1:0;y+=K('KeyS','ArrowDown')-K('KeyW','ArrowUp');x+=(keys.KeyD?1:0)-(keys.KeyA?1:0);t+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*2.2;if(keys.ShiftLeft||keys.ShiftRight)r=true;
+    run.move(x,y,r);if(t)run.look(t*ms/1000,0);
+  }
 
   /* ---------------- HUD and the loop ---------------- */
   const HEART='<svg viewBox="0 0 24 24"><path d="M12 21C3 14 1.5 9.500 4 6.300 6.300 3.400 10 4 12 7.200 14 4 17.700 3.400 20 6.300 22.500 9.500 21 14 12 21Z" fill="#c9383a" stroke="#f3e6c8" stroke-width="1.300" stroke-dasharray="2.600 1.700"/></svg>';
-  let hudKey='';
-  function hud(){const s=run.s,f=run.floor(),k=[s.hearts,s.power,f].join();if(k===hudKey)return;hudKey=k;
-    $('#hearts').innerHTML=Array.from({length:C.HEARTS},(_,i)=>i<s.hearts?HEART:HEART.replace('<svg','<svg class="off"')).join('');$('#power').innerHTML=Array.from({length:C.POWER},(_,i)=>`<i class="${i<s.power?'on':''}"></i>`).join('');$('#floorNo').textContent=f+'F';}
+  const ACT={shut:s=>s.got>=C.PARTS?['关门','CLOSE']:['挡门','BLOCK'],hide:()=>['躲起来','HIDE'],out:()=>['出来','OUT'],doll:()=>['带走','TAKE'],gate:()=>['关闸门','SHUT']};
+  let hudKey='',actKey='';
+  function hud(){const s=run.s,f=run.floor(),got=s.L?.parts.length?s.L.parts.map(q=>q.got?1:0).join(''):'',k=[s.hearts,s.power,f,got].join();
+    if(k!==hudKey){hudKey=k;$('#hearts').innerHTML=Array.from({length:C.HEARTS},(_,i)=>i<s.hearts?HEART:HEART.replace('<svg','<svg class="off"')).join('');$('#power').innerHTML=Array.from({length:C.POWER},(_,i)=>`<i class="${i<s.power?'on':''}"></i>`).join('');$('#floorNo').textContent=f+'F';
+      const box=$('#parts');box.innerHTML='';[...got].forEach((v,i)=>{const c=A.part3(i);c.className=+v?'':'off';box.append(c);});}
+    const n=s.ph==='level'?run.near():null,a=n?n.k+(s.got>=C.PARTS):'';if(a!==actKey){actKey=a;act.classList.toggle('hidden',!n);if(n){const [zh,en]=ACT[n.k](s);act.innerHTML=`<b>${zh}</b><small>${en}</small>`;act.classList.toggle('hot',n.k==='gate'||n.k==='shut'&&s.got>=C.PARTS);}}
+    const on=s.ph==='level'&&!run.p.hid;$('#torch').classList.toggle('hidden',!on);$('#torch').classList.toggle('on',run.p.torch);$('#parts').classList.toggle('hidden',!(s.ph==='level'||s.ph==='arrive'));
+    document.body.classList.toggle('riding',s.ph==='ride');}
+  function around(ms){   // what is heard in the dark
+    const s=run.s,m=s.m;if(m.st!=='hide'&&!(m.k==='mimic'&&m.st==='doll')){
+      if(m.vis&&metLv!==s.lv+(s.boss?99:0)){metLv=s.lv+(s.boss?99:0);if(!s.boss)met(m.k);}
+      if(['bear','king','mimic'].includes(m.k)&&Math.floor(m.hop/.62)!==stepAt){stepAt=Math.floor(m.hop/.62);mon('stomp',m.k==='king'?1.5:1);if(m.k==='king'&&shake<4)jolt(4);}
+      if(m.k==='arm'&&m.st==='roam'&&(cryAt-=ms)<0){cryAt=2600;mon('scrape',.7);}}
+    if(m.k!=='arm'&&(cryAt-=ms)<0){cryAt=4200;const q=s.L.dolls.find(q=>!q.got);if(q)from('guest',q.x,q.y,.6);if(m.k==='mimic'&&m.st==='doll')setTimeout(()=>run&&run.s.ph==='level'&&mon('giggle',.6),1300);}
+  }
   let last=0;
   function frame(now){
-    requestAnimationFrame(frame);const ms=Math.min(50,now-last||16);last=now;if(paused||document.hidden)return;clock+=ms;
-    if(run&&mode==='play'){
-      run.step(ms);for(const e of run.ev.splice(0))ON[e.k]?.(e);
-      const s=run.s;if(s.ph==='ride')rideTick(ms);hud();
-      if(s.ph==='visit'){const v=s.v;S.near(v.k==='guest'?0:v.k==='arm'||v.k==='thread'?v.r:1-v.z);if(v.k==='wood'&&lastZ-v.z>.14){lastZ=v.z;stepN++;}if(v.k!=='wood')lastZ=1;
-        btn.classList.toggle('dead',v.k==='rabbit'||v.k==='thread');}
-      else{btn.classList.remove('dead');lastZ=1;}
-      document.body.classList.toggle('scared',s.ph==='scare');
-      if(s.ph!=='visit'||s.v.k!=='wood')btn.classList.remove('lure');
+    requestAnimationFrame(frame);const raw=now-last||16,ms=Math.min(50,raw);last=now;if(paused||document.hidden)return;clock+=ms;blink=Math.max(0,blink-ms);
+    const play=run&&mode==='play';
+    if(play){
+      steer(ms);run.step(ms);for(const e of run.ev.splice(0))ON[e.k]?.(e);
+      const s=run.s;if(s.ph==='ride')rideTick(ms);else if(s.ph==='level')around(ms);if(mode==='play')hud();
       needleAt+=(run.floor()-needleAt)*Math.min(1,ms/500);
-    }
+    }else if(mode==='title')fallTick(ms,false);
     shake=shake>.3?shake*Math.pow(.88,ms/16):0;
-    parts=parts.filter(p=>{p.life-=ms;p.vy+=.18;p.x+=p.vx;p.y+=p.vy;return p.life>0;});
-    if(L&&(mode==='play'||mode==='title'))scene(mode==='play'?run.s:null,ms);   // other pages cover the picture: do not draw it
+    if(mode!=='play'&&mode!=='title')return;   // other pages cover the picture: do not draw it
+    g.setTransform(D,0,0,D,0,0);const s=play?run.s:null,flat=!s||!s.L||s.ph==='ride'||s.ph==='idle';
+    if(flat)rideScene();
+    else{g.clearRect(0,0,W,H);if(s.ph!=='card'){walkScene(s,ms);slow+=(ms-slow)*.03;if(slow>27&&Q>.6){Q*=.82;slow=16;sizeGl();}}else rideScene();if(s.ph==='scare')scare(s);}
+    parts=parts.filter(p=>{p.life-=ms;p.vy+=.22;p.x+=p.vx;p.y+=p.vy;g.globalAlpha=Math.max(0,Math.min(1,p.life/300));g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.r,0,TAU);g.fill();return p.life>0;});g.globalAlpha=1;
+    if(flash>0){g.fillStyle=`rgba(255,235,200,${s?.ph==='win'?1.1-flash*.6:flash*.35})`;g.fillRect(0,0,W,H);flash=Math.max(0,flash-ms/(s?.ph==='win'?1100:420));}
+    if(fade>0){g.fillStyle=`rgba(4,1,4,${fade})`;g.fillRect(0,0,W,H);fade=Math.max(0,fade-ms/500);}
   }
   function pause(on){if(mode!=='play')return;paused=on;release();$('#pause').classList.toggle('hidden',!on);S.pause(on);}
-  $('#hPause').onclick=()=>pause(true);$('#resume').onclick=()=>pause(false);
+  $('#how').innerHTML=HOW;$('#hPause').onclick=()=>pause(true);$('#resume').onclick=()=>pause(false);
   const home=()=>{location.href=DEMO?location.pathname+'?demo':'../quiz.html#hw';};$('#quit').onclick=home;
   const SND=['♪','🔈','🔇'],soundTap=()=>{S.init();S.setMode((S.mode+1)%3);document.querySelectorAll('.snd,#hSnd').forEach(b=>b.textContent=SND[S.mode]);};
   $('#hSnd').onclick=soundTap;$('#hSnd').textContent=SND[S.mode];
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='play'&&!paused)pause(true);else S.pause(true);}else if(!paused)S.pause(false);});
+  glc.addEventListener('webglcontextlost',e=>e.preventDefault());glc.addEventListener('webglcontextrestored',()=>{V=window.Floor13View.create(glc);});
 
   /* ---------------- pages ---------------- */
   const LOGO='<h1 class="logo"><span>第</span><i>13</i><span>楼</span><small>FLOOR 13</small></h1>',time=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
   const page=(cls,html)=>{ui.innerHTML=`<div class="screen ${cls}"><div class="col">${html}</div></div>`;};
-  function leave(m){mode=m;document.body.classList.remove('playing');$('#hud').classList.add('hidden');$('#shut').classList.add('hidden');$('#say').classList.add('hidden');hideCard();$('#shut').classList.add('hidden');}
+  function leave(m){mode=m;document.body.classList.remove('playing');document.body.classList.remove('riding');for(const q of ['#hud','#act','#torch','#say','#parts'])$(q).classList.add('hidden');actKey='';hideCard();}
   const bestKey=()=>`best-${QUIZ||'demo'}-${mild?'mild':'full'}`;
   function title(){
     leave('title');run=null;S.scene('title');const n=quiz.questions.length;
-    page('title',`${LOGO}<p class="sub"><b>${esc(quiz.title)}</b> · ${n} 题${startStep?`（从第 ${startStep+1} 题继续）`:''}<br>你被困在关了门的玩具店。坐旧电梯逃到 1 楼！${replay&&!DEMO?'<br>功课已经交了，再玩不会改变功课。':''}</p>
+    page('title',`${LOGO}<p class="sub"><b>${esc(quiz.title)}</b> · ${n} 题${startStep?`（从第 ${startStep+1} 题继续）`:''}<br>你被困在关了门的玩具店。电梯坏了，一直往下掉。找零件、躲玩偶，逃到 1 楼！${replay&&!DEMO?'<br>功课已经交了，再玩不会改变功课。':''}</p>
       <div class="two"><button class="btn big" id="full">刺激<small>会突然吓人 Scary</small></button><button class="btn soft big" id="mild">轻微<small>不会突然吓人 Gentle</small></button></div>
       <div class="row"><button class="btn ghost" id="book">玩偶图鉴 ${OFTEN.filter(k=>book[k]).length}/${OFTEN.length}</button><button class="btn ghost snd" style="flex:0 0 64px" aria-label="声音 Sound">${SND[S.mode]}</button></div>
       <p class="sub"><small>戴耳机更好玩 · Best with earphones${DEMO?'':' · <a href="../quiz.html#hw" style="text-decoration:underline">回到我的功课 Back</a>'}</small></p>`);
@@ -310,13 +312,13 @@
     leave('over');S.scene('title');S.play('over');const s=run.s,n=quiz.questions.length;
     page('dark',`<div style="flex:1"></div><div class="ticket panel"><h2>${mild?'被抓到了':'你也变成了玩偶……'}</h2><p>心用完了，停在 ${run.floor()} 楼</p>${replay||DEMO?'':`<p class="hand">✓ 答对的 ${s.q}/${n} 题都留着，功课不会丢<br><small>Your right answers are kept.</small></p>`}</div>
       <button class="btn big" id="on">继续 · 从 ${run.floor()} 楼再来<small>Go on from here</small></button>${DEMO?'<button class="btn ghost" id="t">回到开头</button>':'<a class="btn ghost" href="../quiz.html#hw">回到我的功课 Back</a>'}<div style="flex:1"></div>`);
-    $('#on').onclick=()=>{ui.innerHTML='';mode='play';document.body.classList.add('playing');$('#hud').classList.remove('hidden');$('#shut').classList.remove('hidden');S.scene('play');run.revive();};
+    $('#on').onclick=()=>{ui.innerHTML='';mode='play';document.body.classList.add('playing');$('#hud').classList.remove('hidden');S.scene('play');run.revive();};
     const t=$('#t');if(t)t.onclick=title;
   }
   function win(){
     leave('win');S.scene('title');S.play('win');const s=run.s,n=s.answered,clean=s.fresh&&!s.continues,old=store.get(bestKey(),0),isBest=clean&&(!old||s.time<old);if(isBest)store.set(bestKey(),Math.round(s.time));
     const again=[...wrongAt].slice(0,3).map(i=>quiz.questions[i].text);
-    page('dark',`<div style="flex:1"></div>${LOGO}<div class="ticket panel"><h2>逃出来了！</h2><p>You escaped!</p><div class="nums"><div><b>${time(s.time)}</b><small>逃出时间</small></div><div><b>${s.blocked}</b><small>挡住坏玩偶</small></div><div><b>${s.guests}</b><small>救出小布偶</small></div></div>
+    page('dark',`<div style="flex:1"></div>${LOGO}<div class="ticket panel"><h2>逃出来了！</h2><p>You escaped!</p><div class="nums"><div><b>${time(s.time)}</b><small>逃出时间</small></div><div><b>${s.hides}</b><small>躲进柜子</small></div><div><b>${s.dolls}</b><small>救出小布偶</small></div></div>
       ${isBest?'<p class="new">★ 你最快的一次！</p>':old&&clean?`<p>最快：${time(old)}</p>`:s.continues?'<p>一次都不用「继续」，才会记最快时间</p>':''}
       ${DEMO?'<p class="hand">这是示范，不会记录 · Demo only</p>':replay?'':'<p class="hand">✓ 功课已经交给老师了<br><small>Homework handed in</small></p>'}</div>
       <div class="ticket panel"><p><b>第一次就答对 ${s.first} / ${n}</b></p>${again.length?`<p>再练这几题：</p><ul>${again.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p>全部第一次就答对，厉害！</p>'}</div>
@@ -325,7 +327,9 @@
   }
   function message(zh,en,link='回到我的功课 Back'){page('dark',`<div style="flex:1"></div>${LOGO}<p class="sub">${zh}<br>${en}</p><a class="btn" href="../quiz.html#hw">${link}</a><div style="flex:1"></div>`);}
   async function boot(){
-    makeGrain();resize();addEventListener('resize',resize);requestAnimationFrame(frame);
+    try{V=window.Floor13View.create(glc);}catch(e){console.error(e);}
+    resize();addEventListener('resize',resize);requestAnimationFrame(frame);
+    if(!V)return message('这个浏览器不能显示立体画面，请换 Chrome 或 Safari','This browser cannot show 3-D pictures','用普通作答 Answer the normal way');
     if(!DEMO&&(!cfg.url||!cfg.key))return message('还没有设置云端','No cloud set up');
     if(!DEMO&&!QUIZ)return location.replace('../quiz.html');
     if(!me)return message('请先选你的名字','Choose your name first');
@@ -335,6 +339,6 @@
     if(quiz.run===false&&!DEMO)return message('这份练习老师只开了普通作答','Your teacher wants this one answered the normal way.','去普通作答 Go');
     replay=!!(quiz.done||quiz.step>=quiz.questions.length);startStep=replay?0:quiz.step||0;title();
   }
-  window.__floor13={get run(){return run;},get L(){return L;},get mode(){return mode;}};
+  window.__floor13={get run(){return run;},get L(){return L;},get fall(){return fall;},get Q(){return Q;},get mode(){return mode;}};
   boot();
 })();

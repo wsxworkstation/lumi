@@ -46,7 +46,7 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
   function games(){
     show(`<div class="top">${homeBtn}</div><h1>🎮 游戏</h1><p class="sub">点老师的房间 · Tap your teacher's room</p><section id="games">${window.LumiLobby?.html('./')||'<p class="empty wait">等老师开房间…<br>Waiting for the teacher</p>'}</section>
       <button class="card run" id="goRun"><span class="ico">🏃</span><span class="grow"><b>霓虹冲刺 Neon Dash</b><small>自己玩的跑酷，用你的线上练习来跑</small></span><span class="pill">去练习</span></button>
-      <button class="card run" id="goFloor"><span class="ico">🧸</span><span class="grow"><b>第 13 楼 Floor 13</b><small>自己玩的恐怖玩具店，用你的线上练习来逃</small></span><span class="pill">去练习</span></button>
+      <button class="card run" id="goFloor"><span class="ico">🧸</span><span class="grow"><b>第 13 楼 Floor 13</b><small>找零件、躲玩偶、逃出恐怖玩具店</small></span><span class="pill">去练习</span></button>
       <button class="card run" id="goRoach"><span class="ico">🪳</span><span class="grow"><b>节拍打蟑螂 Roach Beat</b><small>跟着音乐打蟑螂，有 9 首歌，用你的线上练习来玩</small></span><span class="pill">去练习</span></button>`);
     onHome();root.querySelectorAll('#goRun,#goFloor,#goRoach').forEach(b=>b.onclick=()=>read()?quizList():pickLevel());
   }
@@ -183,7 +183,7 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
     show(`<div class="top"><button class="link" id="back">← 我的功课</button></div><h1>${esc(q.title)}</h1><p class="sub">${q.count} 题 · 选一种方式 Choose how to do it</p>
       <div class="list">
         <a class="card mode game" href="./run/?quiz=${tail}"><span><b>🏃 霓虹冲刺 Neon Dash</b><small>${q.done?'已经交了，再跑一次刷纪录、赚金币':'跑进对的门！跑完就交功课'}</small></span><span class="pill">GO</span></a>
-        <a class="card mode game spooky" href="./floor13/?quiz=${tail}"><span><b>🧸 第 13 楼 Floor 13</b><small>${q.done?'已经交了，再逃一次，看谁最快':'恐怖玩具店！坐电梯逃出去，答完就交功课（可以选不吓人的）'}</small></span><span class="pill">GO</span></a>
+        <a class="card mode game spooky" href="./floor13/?quiz=${tail}"><span><b>🧸 第 13 楼 Floor 13</b><small>${q.done?'已经交了，再逃一次，看谁最快':'恐怖玩具店！找零件、躲玩偶，答完就交功课（可以选不吓人的）'}</small></span><span class="pill">GO</span></a>
         <a class="card mode game beat" href="./roach/?quiz=${tail}"><span><b>🪳 节拍打蟑螂 Roach Beat</b><small>${q.done?'已经交了，再打一次，破自己的纪录':'选一首歌，跟着拍子打蟑螂，答完就交功课'}</small></span><span class="pill">GO</span></a>
         ${q.done?'':`<button class="card mode" id="plain"><span><b>📝 普通作答 Normal</b><small>一题一题做${q.step?`（做到 ${q.step}/${q.count}）`:''}</small></span><span class="pill">开始</span></button>`}
       </div>`);

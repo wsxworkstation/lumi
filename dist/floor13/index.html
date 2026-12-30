@@ -16,19 +16,22 @@
   <link rel="stylesheet" href="./floor13.css?v=__V__">
 </head>
 <body>
-  <canvas id="cv"></canvas>
+  <canvas id="gl"></canvas><canvas id="cv"></canvas>
   <header id="hud" class="hidden">
     <div id="hearts" aria-label="心 Hearts"></div><div id="power" aria-label="电力 Power"></div><b id="floorNo"></b>
     <button class="ico-btn" id="hSnd" aria-label="声音 Sound">♪</button><button class="ico-btn" id="hPause" aria-label="暂停 Pause">❚❚</button>
   </header>
   <div id="say" class="hidden" role="status"></div>
-  <button id="shut" class="hidden"><b>关门</b><small>CLOSE</small></button>
+  <div id="parts" class="hidden" aria-label="电梯零件 Lift parts"></div>
+  <button id="torch" class="hidden" aria-label="手电筒 Torch">🔦</button>
+  <button id="act" class="hidden"></button>
   <section id="card" class="hidden"></section>
-  <div id="pause" class="hidden"><div class="paper"><h2>暂停 Pause</h2><button class="btn big" id="resume">继续 Continue</button><button class="btn ghost" id="quit">离开 Leave</button><p>已经答对的题会留着。<br>Answers you got right are kept.</p></div></div>
+  <div id="pause" class="hidden"><div class="paper"><h2>暂停 Pause</h2><div id="how"></div><button class="btn big" id="resume">继续 Continue</button><button class="btn ghost" id="quit">离开 Leave</button><p>已经答对的题会留着。<br>Answers you got right are kept.</p></div></div>
   <div id="ui"></div>
   <script src="../cloud-config.js?v=__V__"></script>
   <script src="./engine.js?v=__V__"></script>
   <script src="./art.js?v=__V__"></script>
+  <script src="./render.js?v=__V__"></script>
   <script src="./audio.js?v=__V__"></script>
   <script src="./game.js?v=__V__"></script>
 </body>
