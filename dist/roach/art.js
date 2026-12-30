@@ -94,31 +94,37 @@
   function sprite(key,px,fn){const id=key+'|'+px;let c=cache.get(id);if(!c){c=document.createElement('canvas');c.width=c.height=px;const g=c.getContext('2d');g.scale(px/120,px/120);g.translate(60,60);fn(g);cache.set(id,c);}return c;}
   const put=(g,c,x,y,s,rot=0,sx=1,sy=1)=>{g.save();g.translate(x,y);if(rot)g.rotate(rot);g.scale(sx,sy);g.drawImage(c,-s*0.6,-s*0.6,s*1.2,s*1.2);g.restore();};
   let res=160;
-  /* Drawn pictures (img/NAME.webp): bugs are strips of three squares: step 1, step 2, squashed. Add a name once its file is there. */
-  const ART=[],pics={};
-  if(typeof Image!=='undefined')for(const n of ART){const i=new Image();i.onload=()=>{pics[n]=i;cache.clear();};i.src=`./img/${n}.webp`;}
-  const strip=(q,name,cell)=>{const i=pics[name];if(!i)return false;const w=i.width/3;q.drawImage(i,cell*w,0,w,i.height,-60,-60,120,120);return true;};
+  /* Drawn pictures (img/NAME.webp): bugs are strips of three squares: step 1, step 2, squashed. The rest are single pictures, the cake is six squares. */
+  const ART=['bug0','bug1','bug2','fat0','train0','part0','fly0','lid0','ninja0','skate0','hop0','dizzy0','gold0','twin0','twin1','lady0','king0','king1','king2','cake','slip-0','slip-1','slip-2','item-slipper','item-spray','item-cake'],pics={},wait=[];
+  if(typeof Image!=='undefined')for(const n of ART){const go=k=>{const i=new Image();i.onload=()=>{pics[n]=i;cache.clear();for(const f of wait)f();};i.onerror=()=>{if(k<3)setTimeout(go,1000*(k+1),k+1);};i.src=`./img/${n}.webp`;};go(0);}
+  const strip=(q,k,v,cell)=>{const i=pics[k+v]||pics[k+0];if(!i)return false;const w=i.width/3;q.drawImage(i,cell*w,0,w,i.height,-60,-60,120,120);return true;};
   const shade=(q,rx,ry,x=5,y=11,a=0.42)=>{q.save();q.translate(x,y);q.scale(rx,ry);const m=q.createRadialGradient(0,0,0.35,0,0,1);m.addColorStop(0,`rgba(8,16,30,${a})`);m.addColorStop(1,'rgba(8,16,30,0)');q.fillStyle=m;ell(q,0,0,1,1);q.fill();q.restore();};
-  const bug=(g,k,f,v,x,y,s,rot,sx,sy)=>put(g,sprite(`${k}${v||0}:${f&3}`,res,q=>{shade(q,k==='fat'||k==='king'?50:44,k==='part'?34:44);strip(q,k+(v||0),(f>>1)&1)||BUG[k](q,f&3,v||0);}),x,y,s,rot,sx,sy);
-  const splat=(g,k,v,x,y,s,rot)=>put(g,sprite(`x${k}${v||0}`,res,q=>strip(q,k+(v||0),2)||flat(q,k,v||0)),x,y,s,rot);
+  const bug=(g,k,f,v,x,y,s,rot,sx,sy)=>put(g,sprite(`${k}${v||0}:${f&3}`,res,q=>{shade(q,k==='fat'||k==='king'?50:44,k==='part'?34:44);strip(q,k,v||0,(f>>1)&1)||BUG[k](q,f&3,v||0);}),x,y,s,rot,sx,sy);
+  const splat=(g,k,v,x,y,s,rot)=>put(g,sprite(`x${k}${v||0}`,res,q=>strip(q,k,v||0,2)||flat(q,k,v||0)),x,y,s,rot);
   function slipperShape(g,c){
     const sole=(dy,k=1)=>{g.beginPath();g.moveTo(0,-50*k+dy);g.bezierCurveTo(26*k,-50*k+dy,27*k,-18*k+dy,20*k,4*k+dy);g.bezierCurveTo(17*k,20*k+dy,25*k,50*k+dy,0,50*k+dy);g.bezierCurveTo(-25*k,50*k+dy,-17*k,20*k+dy,-20*k,4*k+dy);g.bezierCurveTo(-27*k,-18*k+dy,-26*k,-50*k+dy,0,-50*k+dy);};
     shade(g,34,58,7,10,0.5);g.fillStyle=mix(c,'#1a0a1e',0.5);sole(6);g.fill();const m=g.createLinearGradient(-24,-50,24,50);m.addColorStop(0,mix(c,'#ffffff',0.55));m.addColorStop(0.45,c);m.addColorStop(1,mix(c,'#1a0a1e',0.25));g.fillStyle=m;sole(0);g.fill();
     g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1.6;sole(0,0.92);g.stroke();g.fillStyle=mix(c,'#1a0a1e',0.18);g.beginPath();g.ellipse(0,-20,13,20,0,0,TAU);g.fill();g.beginPath();g.ellipse(0,32,10,11,0,0,TAU);g.fill();
     g.lineCap='round';for(const [col,lw,o] of [['rgba(20,8,24,.35)',11,4],['#d9dce8',10,1],['#ffffff',7,-1]]){g.strokeStyle=col;g.lineWidth=lw;g.beginPath();g.moveTo(-20,-2+o);g.quadraticCurveTo(-9,-28+o,0,-34+o);g.quadraticCurveTo(9,-28+o,20,-2+o);g.stroke();}
   }
-  const slipper=(g,i,x,y,s,rot,sc)=>put(g,sprite('slip'+i,res,q=>slipperShape(q,LANE[i])),x,y,s,rot,sc,sc);
-  function icon(k,px=44){const c=document.createElement('canvas');c.width=c.height=px*2;const g=c.getContext('2d');g.scale(px/60,px/60);g.translate(60,60);
+  const slipper=(g,i,x,y,s,rot,sc)=>put(g,sprite('slip'+i,res,q=>{const p=pics['slip-'+i];if(!p)return slipperShape(q,LANE[i]);shade(q,30,58,7,10,0.5);q.drawImage(p,-60,-60,120,120);}),x,y,s,rot,sc,sc);
+  function icon(k,px=44){const c=document.createElement('canvas');paint(c,k,px);
+    if(!pics['item-'+k]&&!pics[k+'0'])wait.push(()=>paint(c,k,px));   // the menu is up before the pictures are
+    return c;}
+  function paint(c,k,px){c.width=c.height=px*2;const g=c.getContext('2d');g.scale(px/60,px/60);g.translate(60,60);
+    const p=pics['item-'+k];if(p)return g.drawImage(p,-60,-60,120,120);if(strip(g,k,0,0))return;
     if(k==='slipper'){g.rotate(0.5);slipperShape(g,'#ff5d5d');}
     if(k==='spray'){g.fillStyle='#2fbf8f';g.strokeStyle='#17614a';g.lineWidth=4;rr(g,-20,-14,40,62,9);g.fill();g.stroke();g.fillStyle='#fff';rr(g,-14,4,28,26,5);g.fill();g.strokeStyle='#d5263c';g.lineWidth=5;g.beginPath();g.moveTo(-8,10);g.lineTo(8,24);g.moveTo(8,10);g.lineTo(-8,24);g.stroke();g.fillStyle='#e9eef2';g.strokeStyle='#17614a';g.lineWidth=4;rr(g,-11,-34,22,20,4);g.fill();g.stroke();g.fillStyle='rgba(180,240,220,.9)';for(const [x,y,r] of [[-24,-34,6],[-36,-42,8],[-38,-26,6],[-50,-34,7]]){ell(g,x,y,r,r);g.fill();}}
     if(k==='cake')slice(g,0,8,2.1);
-    if(k==='bug')BUG.bug(g,0,0);if(BUG[k]&&k!=='bug')BUG[k](g,0,0);if(k==='flat')flat(g,'king',0);
-    return c;}
+    if(k==='bug')BUG.bug(g,0,0);if(BUG[k]&&k!=='bug')BUG[k](g,0,0);if(k==='flat')flat(g,'king',0);}
   function slice(g,x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#ffe2b0';g.strokeStyle='#a4572a';g.lineWidth=2;g.beginPath();g.moveTo(-20,-6);g.lineTo(20,-6);g.lineTo(20,16);g.lineTo(-20,16);g.closePath();g.fill();g.stroke();g.fillStyle='#ff8fb0';g.fillRect(-19,3,38,4);g.fillStyle='#fff';g.beginPath();g.moveTo(-22,-6);g.quadraticCurveTo(-20,-16,0,-15);g.quadraticCurveTo(20,-16,22,-6);g.quadraticCurveTo(16,2,10,-5);g.quadraticCurveTo(3,3,-4,-5);g.quadraticCurveTo(-12,3,-22,-6);g.fill();g.stroke();g.fillStyle='#e8263f';ell(g,0,-19,6,6.5);g.fill();g.restore();}
   /* the cake the bugs want: hp of 10 slices left (seen from the front, eaten from the right) */
   function berry(g,x,y,q){const m=g.createRadialGradient(x-q*0.35,y-q*0.4,q*0.1,x,y,q*1.1);m.addColorStop(0,'#ff9a8f');m.addColorStop(0.4,'#ef2f45');m.addColorStop(1,'#8d0d28');g.fillStyle='rgba(120,40,40,.3)';ell(g,x+q*0.2,y+q*0.85,q,q*0.35);g.fill();g.fillStyle=m;g.beginPath();g.moveTo(x-q,y-q*0.3);g.bezierCurveTo(x-q*1.05,y-q*1.15,x+q*1.05,y-q*1.15,x+q,y-q*0.3);g.bezierCurveTo(x+q*0.9,y+q*0.6,x+q*0.3,y+q,x,y+q);g.bezierCurveTo(x-q*0.3,y+q,x-q*0.9,y+q*0.6,x-q,y-q*0.3);g.fill();
     g.fillStyle='#4f9e3a';for(const a of [-0.9,0,0.9]){ell(g,x+Math.sin(a)*q*0.55,y-q*0.92,q*0.42,q*0.17,a*0.7);g.fill();}g.fillStyle='rgba(255,255,255,.85)';ell(g,x-q*0.4,y-q*0.35,q*0.17,q*0.26,0.4);g.fill();}
   function cake(g,x,y,w,hp,max,wob){   // painted once for each number of slices
+    if(pics.cake){   // six squares with five slices; an odd number of bites leaves half a slice
+      const i=pics.cake,n=hp/max*5,b=w*1.16,z=b/320,cell=(q,cut)=>g.drawImage(i,(5-q)*320,0,cut,224,-b/2,-b*0.42,cut*z,224*z);
+      g.save();g.translate(x,y);g.rotate(wob);cell(Math.floor(n),320);if(n%1)cell(Math.ceil(n),49+45*n);g.restore();return;}
     const c=Math.round(w*3.2),k=`cake${hp}:${c}`;let q=cache.get(k);
     if(!q){q=document.createElement('canvas');q.width=c;q.height=Math.round(c*0.7);const z=q.getContext('2d');z.scale(2,2);bake(z,w*0.8,w*0.58,w,hp,max);cache.set(k,q);}
     g.save();g.translate(x,y);g.rotate(wob);g.drawImage(q,-w*0.8,-w*0.58,w*1.6,w*1.12);g.restore();

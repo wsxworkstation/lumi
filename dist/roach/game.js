@@ -180,12 +180,11 @@
   function menu(){
     mode='menu';hudOn(false);big('');S.stopCalm();run=null;chart=null;
     const best=s=>store.get(`best-${QUIZ||'demo'}-${s.id}-${diff}`,0);
-    ui.innerHTML=`<div class="card"><h1>节拍打蟑螂<small>ROACH BEAT</small></h1><div class="hero" id="he"></div>
+    ui.innerHTML=`<div class="card"><h1><img src="./img/logo.webp" width="900" height="420" alt="节拍打蟑螂 ROACH BEAT"></h1>
       <div class="lab">选一首歌（点了可以听）</div><div class="songs">${E.SONGS.map(s=>`<button class="song${s===song?' sel':''}" data-s="${s.id}"><span class="bars"><i></i><i></i><i></i></span><span><b>${s.name}</b><small>${s.tag}</small></span><span class="best">${best(s)||''}</span></button>`).join('')}</div>
       <div class="lab">难度</div><div class="diff">${E.DIFF.map((d,i)=>`<button data-d="${i}" class="${i===diff?'on':''}">${d.name}</button>`).join('')}</div>
       <button class="btn" id="go">开打！</button><button class="btn alt" id="cal">用蓝牙耳机？先对一对拍子</button>
       <p class="sub">${esc(quiz.title)} · ${quiz.questions.length-quiz.step} 题</p></div>`;
-    $('#he').append(A.icon('ninja'),A.icon('king'),A.icon('gold'));
     const mark=()=>ui.querySelectorAll('.song').forEach(b=>b.classList.toggle('on',b.dataset.s===song.id));mark();
     ui.querySelectorAll('.song').forEach(b=>b.onclick=()=>{song=E.SONGS.find(s=>s.id===b.dataset.s);store.set('song',song.id);mark();listen();});
     ui.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{diff=+b.dataset.d;store.set('diff',diff);S.init();S.sound('tap');ui.querySelectorAll('[data-d]').forEach(x=>x.classList.toggle('on',x===b));ui.querySelectorAll('.song').forEach(x=>x.querySelector('.best').textContent=best(E.SONGS.find(s=>s.id===x.dataset.s))||'');});
@@ -196,7 +195,7 @@
   }
   function how(next){
     ui.innerHTML=`<div class="card"><h2>怎么玩</h2><p class="sub">蟑螂走到盘子上的那一刻，拍那条路。<br>Tap the lane when a bug reaches the plate.</p><div class="how" id="hw"></div><p class="sub">漏掉的蟑螂会偷吃蛋糕。每段歌后有题目，不计时，一次答对送道具。</p><button class="btn" id="go">知道了</button></div>`;
-    for(const [k,t] of [['fat','肥蟑螂<br>连拍几下'],['train','戴腰带的<br>按住不放'],['lid','锅盖<br>打两下'],['twin','双胞胎<br>两只一起打'],['fly','会飞的<br>会换路'],['ninja','忍者<br>会消失'],['gold','黄金<br>加很多分'],['lady','瓢虫<br>不能打']]){const d=document.createElement('div');d.append(A.icon(k));d.insertAdjacentHTML('beforeend',t);$('#hw').append(d);}
+    for(const [k,t] of [['fat','肥蟑螂<br>连拍几下'],['train','戴头灯的<br>按住不放'],['lid','锅盖<br>打两下'],['twin','双胞胎<br>两只一起打'],['fly','会飞的<br>会换路'],['ninja','忍者<br>会消失'],['gold','黄金<br>加很多分'],['lady','瓢虫<br>不能打']]){const d=document.createElement('div');d.append(A.icon(k));d.insertAdjacentHTML('beforeend',t);$('#hw').append(d);}
     $('#go').onclick=()=>next();
   }
   /* tap along with 12 ticks: the middle of the differences is how late the sound arrives */

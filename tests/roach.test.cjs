@@ -73,3 +73,5 @@ test('the synth: every sound a song asks for exists, nothing is broken or too lo
     assert.ok(rms(Y.job({ev:c.ev.filter(e=>e.i==='lead'),len:c.end,style:c.style,s16:c.s16,sr},P)[0])>0.03);
   }
 });
+
+test('every picture the game asks for is there',()=>{const fs=require('node:fs'),d=__dirname+'/../dist/roach/',src=fs.readFileSync(d+'art.js','utf8'),names=[...src.match(/const ART=\[(.*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]);assert.equal(names.length,26);for(const n of [...names,'logo'])assert.ok(fs.existsSync(d+'img/'+n+'.webp'),n);});

@@ -30,7 +30,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #ui:empty{display:none}
 .card{width:min(440px,100%);margin:auto;background:linear-gradient(170deg,#fffaf0,#fdebcd);border-radius:26px;padding:32px 18px 18px;position:relative;box-shadow:inset 0 2px 0 #fff,inset 0 -5px 0 #ecc993,0 18px 40px rgba(5,5,25,.55);animation:slam .22s ease-out}
 .card:before{content:"";position:absolute;left:0;right:0;top:0;height:16px;border-radius:22px 22px 0 0;background:conic-gradient(var(--red) 25%,#fff 0 50%,var(--red) 0 75%,#fff 0) 0 0/16px 16px}
-h1{font:400 42px/1.1 var(--zh);color:var(--red);text-align:center;margin:2px 0 0;text-shadow:0 3px 0 #ffd9a0}h1 small{display:block;font:700 13px var(--num);letter-spacing:.24em;color:var(--teal);text-shadow:none;margin-top:3px}
+h1{font:400 42px/1.1 var(--zh);color:var(--red);text-align:center;margin:2px 0 0;text-shadow:0 3px 0 #ffd9a0}h1 img{display:block;width:min(300px,88%);height:auto;margin:-8px auto 0}
 h2{font:400 25px var(--zh);margin:4px 0 8px;text-align:center}
 .hero{display:flex;justify-content:center;align-items:end;margin:4px 0}.hero canvas{width:74px;height:74px}.hero canvas:nth-child(2){width:100px;height:100px}
 .lab{font-weight:900;font-size:14px;margin:12px 0 6px}
@@ -62,5 +62,5 @@ h2{font:400 25px var(--zh);margin:4px 0 8px;text-align:center}
 .brag{background:var(--teal);color:#fff;border-radius:14px;padding:11px;text-align:center;margin-top:12px;font-weight:700}.brag b{display:block;font:400 24px var(--zh);color:#ffe08a}
 .again{margin:12px 0 0;padding:10px 12px;background:#fff;border-radius:14px;font-size:14px;line-height:1.5}.again b{color:var(--red)}.again p{margin:4px 0 0;overflow-wrap:anywhere}
 .tapme{width:170px;height:170px;border-radius:50%;margin:14px auto;display:grid;place-items:center;background:var(--red);color:#fff;font:400 34px var(--zh);box-shadow:0 8px 0 var(--red2);touch-action:none!important}.tapme:active{transform:translateY(5px);box-shadow:0 3px 0 var(--red2)}
-@media (max-height:620px){.card{padding:24px 14px 12px}h1{font-size:32px}.hero{display:none}.lab{margin:7px 0 4px}.song{padding:6px 10px}}
+@media (max-height:620px){.card{padding:24px 14px 12px}h1{font-size:32px}h1 img{width:190px}.hero{display:none}.lab{margin:7px 0 4px}.song{padding:6px 10px}}
 @media (prefers-reduced-motion:reduce){.card,#big span{animation:none}}
