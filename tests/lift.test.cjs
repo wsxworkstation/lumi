@@ -52,3 +52,7 @@ test('lift: wired into the practice page, the teacher page, the deploy and the c
   for(const f of ['lumi_quiz_start','lumi_quiz_answer','lumi_quiz_check','lumi_quiz_via'])assert.match(g,new RegExp(f));
   assert.match(g,/quiz\.html#hw/);assert.match(g,/quiz\.run===false/);assert.match(file('supabase/setup.sql'),/p_via not in \([^)]*'lift'/);
 });
+test('lift: every guest picture the game asks for is there and small enough for a phone',()=>{
+  const art=file('dist/lift/art.js'),n=art.match(/\{zh:'[^']+',en:'[^']+',skin:/g).length;let sum=0;assert.equal(n,16);
+  for(const k of ['limb','claws',...Array.from({length:n},(_,i)=>['body-'+i,'head-'+i]).flat()])sum+=fs.statSync(path.join(__dirname,'..','dist/lift/img',k+'.webp')).size;assert.ok(sum<2.2e6,`${sum}`);
+});

@@ -106,7 +106,7 @@
     if(!drag){view.yaw+=(ty-view.yaw)*k;view.pitch+=(tp-view.pitch)*k;}
     const near=s?.ph==='level'?run.outside().filter(a=>a.bad&&!a.hid).reduce((m,a)=>Math.max(m,a.st==='walk'?Math.max(0,.55-a.z/12):1),0):0;creep+=(near-creep)*Math.min(1,ms/300);S.near(creep);
     const hot=s?.ph==='level'&&run.outside().some(a=>['rush','grab','hold'].includes(a.st));alarm=hot?1:Math.max(0,alarm-ms/500);const beat=Math.max(0,Math.sin(clock/(260-creep*120)))**6*creep;
-    V.draw(s,{clock,shake,danger:creep*(.6+.3*Math.sin(clock/140)),mild,alarm:alarm>.3,fov:2*Math.atan(Math.tan(fov/2)*zoom*(1-beat*(mild?.015:.045))),yaw:view.yaw,pitch:view.pitch,floor:run?(s.ph==='lobby'||s.ph==='win'?'G':sign(s)+'F'):'？？',y:fall.y,v:fall.v,light:blink>0?0:1,peek:fall.ev==='peek'&&riding?Math.sin(Math.min(1,fall.t/2600)*Math.PI):0});
+    V.draw(s,{clock,shake,danger:creep*(.6+.3*Math.sin(clock/140)),mild,alarm:alarm>.3,fov:2*Math.atan(Math.tan(fov/2)*zoom*(1-beat*(mild?.015:.045))),yaw:view.yaw,pitch:view.pitch,floor:run?(s.ph==='lobby'||s.ph==='win'?'G':sign(s)+'F'):'？？',y:fall.y,v:fall.v,light:blink>0?0:1,talker:clock<talkTill&&clock%360<210?talker:null,peek:fall.ev==='peek'&&riding?Math.sin(Math.min(1,fall.t/2600)*Math.PI):0});
     if(alarm>0&&!mild){g.fillStyle=`rgba(255,20,10,${alarm*(.05+.06*Math.abs(Math.sin(clock/170)))})`;g.fillRect(0,0,W,H);}
     if(s?.ph==='level'&&s.d>.02){const w=Math.min(250,W*.56),y=H*.7,hold=s.boss||run.outside().some(a=>a.st==='grab');g.fillStyle='rgba(14,8,6,.75)';g.fillRect(W/2-w/2-4,y-4,w+8,22);g.fillStyle=hold?'#ff6a4a':'#ffc95e';g.fillRect(W/2-w/2,y,w*Math.min(1,s.d),14);}
   }
@@ -127,10 +127,10 @@
     ui.innerHTML='';mode='play';paused=false;creep=0;ride=null;hudKey='';view.yaw=view.pitch=0;document.body.classList.add('playing');$('#hud').classList.remove('hidden');fade=1;V.warm();
     lesson=!store.get('how',0);S.scene('ride');if(!lesson){run.begin();return;}
     S.play('card');showCard(`<div class="note"><h2>怎么玩 How to play</h2><canvas id="two"></canvas><div class="names"><span class="ok2">✓ 让他进来<small>Let in</small></span><span class="do">✗ 快关门！<small>Shut out</small></span></div>${HOW}<button class="btn big" id="ok">我知道了 OK</button></div>`);
-    const c=$('#two'),d=Math.min(2,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;const q=c.getContext('2d');q.scale(d,d);[[null,.25],['grin',.75]].forEach(([odd,x])=>{q.save();q.translate(w*x,h*1.3);q.scale(h*1.25,h*1.25);A.person(q,6,{odd,t:900,still:1});q.restore();});
+    const c=$('#two'),d=Math.min(2,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;const q=c.getContext('2d');q.scale(d,d);const two=()=>{const l=q.createLinearGradient(0,0,0,h);l.addColorStop(0,'#c99a5e');l.addColorStop(1,'#6b4630');q.fillStyle=l;q.fillRect(0,0,w,h);[[null,.25],['grin',.75]].forEach(([odd,x])=>{q.save();q.translate(w*x,h*1.3);q.scale(h*1.25,h*1.25);A.person(q,6,{odd,t:900,still:1});q.restore();});};two();A.load().then(two);
     $('#ok').onclick=()=>{store.set('how',1);hideCard();run.begin();};
   }
-  let sayT=0;
+  let sayT=0,talker=null,talkTill=0;
   function say(zh,en,cls='',ms=1900){const b=$('#say');b.className=cls;b.innerHTML=`${zh}${en?`<small>${en}</small>`:''}`;b.style.animation='none';void b.offsetWidth;b.style.animation='';clearTimeout(sayT);sayT=setTimeout(()=>b.classList.add('hidden'),ms);}
   const buzz=p=>{try{navigator.vibrate?.(p);}catch{}};
   const jolt=n=>{shake=Math.max(shake,mild||matchMedia('(prefers-reduced-motion:reduce)').matches?n*.3:n);};
@@ -150,7 +150,7 @@
     burst(e){from('slam',e.a,1.2);},peek(e){from('knock',e.a);say('有人从房间里走出来','Somebody comes out of a room.','',1500);},
     knock(){S.play('knock');say('你把普通人关在外面了！','You are shutting out a real person!','bad',1300);},
     grab(){S.play('grab');jolt(10);buzz(120);say('它抓住门了！再按 3 下！','It holds the door! 3 more taps!','bad',1800);},
-    ask(e){const a=e.a,l=a.odd?ODDSAY[a.odd]:pick(SAY[a.who]);S.play('ask');if(a.odd)S.play('weird');say(`「${l[0]}」`,l[1],a.odd?'talk odd':'talk',2600);},
+    ask(e){const a=e.a;talker=a;talkTill=clock+1700;const l=a.odd?ODDSAY[a.odd]:pick(SAY[a.who]);S.play('ask');if(a.odd)S.play('weird');say(`「${l[0]}」`,l[1],a.odd?'talk odd':'talk',2600);},
     tap(){S.play('tap');jolt(3);buzz(12);},
     saved(e){S.play(e.who==='cat'?'meow':'saved');buzz(30);puff(12,['#ffe9a8','#ffc95e','#fff']);say(e.who==='cat'?'喵～ 猫也上电梯了':`${A.WHO[e.who].zh}：${pick(THANKS)}`,e.who==='cat'?'The cat comes along.':'Saved!','good',1500);},
     heart(){S.play('heart');say('救了 4 个，多 1 颗心！','4 saved: one more heart!','good',1700);},
@@ -262,7 +262,7 @@
   }
   function monBook(){
     mode='book';page('dark',`<h2>妖怪图鉴 Monster book</h2><p class="sub">遇到过的妖怪会记在这里。</p><div class="book">${MON.map(k=>`<div class="ticket toy"><canvas data-k="${k}"></canvas><b>${book[k]?BOOK[k][0]:'？？？'}</b><small>${book[k]?`${BOOK[k][2]}<br>遇到 ${book[k]} 次`:'还没遇到 Not met yet'}</small></div>`).join('')}</div><button class="btn" id="bk">回去 Back</button>`);
-    document.querySelectorAll('.toy canvas').forEach(c=>portrait(c,c.dataset.k,!book[c.dataset.k]));$('#bk').onclick=title;
+    const all=()=>document.querySelectorAll('.toy canvas').forEach(c=>portrait(c,c.dataset.k,!book[c.dataset.k]));all();A.load().then(all);$('#bk').onclick=title;
   }
   function over(){
     leave('over');S.scene('title');S.play('over');const s=run.s,n=quiz.questions.length,k=kindOf(s.by);
@@ -296,7 +296,7 @@
     try{quiz=await api.start();}catch{return message('找不到这份练习，或者连不上网络','Practice not found, or no connection');}
     if(!quiz.questions?.length)return message('这份练习没有题目','No questions');
     if(quiz.run===false&&!DEMO)return message('这份练习老师只开了普通作答','Your teacher wants this one answered the normal way.','去普通作答 Go');
-    replay=!!(quiz.done||quiz.step>=quiz.questions.length);startStep=replay?0:quiz.step||0;title();
+    replay=!!(quiz.done||quiz.step>=quiz.questions.length);startStep=replay?0:quiz.step||0;A.load();title();
   }
   window.__lift={get run(){return run;},get fall(){return fall;},get view(){return view;},get Q(){return Q;},get mode(){return mode;}};
   boot();

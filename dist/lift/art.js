@@ -57,7 +57,25 @@
     if(!bad){g.moveTo(-.17,.56);g.quadraticCurveTo(0,.56+.1*Math.sin((o.t||0)/170),.17,.56);}else{g.moveTo(-.2,.55);g.quadraticCurveTo(0,.68,.2,.55);}g.stroke();
     if(kid)for(const s of [-1,1]){g.fillStyle='rgba(222,92,80,.32)';g.beginPath();g.arc(s*.55,.34,.15,0,TAU);g.fill();}
   }
+  /* Codex pictures of the guests (img/): a body strip of 5 poses and a sheet of 8 heads. Until both are there, the drawing below is used. */
+  const NECK=[234,250,296,359,234,265,246,242,285,234,226,254,273,234,254,242],HEAD=[.37,.37,.36,.35,.4,.37,.38,.37,.37,.37,.38,.37,.37,.42,.37,.38].map(v=>v*1.28),FACE={grin:2,hollow:3,noface:4,back:5,eyes:6},IMG={};
+  function load(){if(!load.p)load.p=Promise.all(['limb','claws',...WHO.flatMap((_,i)=>['body-'+i,'head-'+i])].map((n,i)=>new Promise(r=>{let k=0;const go=()=>{const m=new Image();m.onload=()=>{IMG[n]=m;r();};m.onerror=()=>k++<3?setTimeout(go,900*k):r();m.src=`./img/${n}.webp?v=${load.v}`;};go();})));return load.p;}
+  load.v=document.querySelector('meta[name="lift-version"]')?.content||'';
+  const ready=w=>!!(IMG['body-'+w]&&IMG['head-'+w]);
+  const cell=(w,o)=>o.rage?7:o.away?5:FACE[o.odd]??(o.talk?1:0),headPic=(g,w,o)=>{const f=cell(w,o);g.drawImage(IMG['head-'+w],f%4*256,(f>>2)*256,256,256,0,0,256,256);};
+  const eyes=w=>ready(w)?[(552-NECK[w]-24+108*HEAD[w])/390,37*HEAD[w]/390]:[.925*WHO[w].h,.036*WHO[w].h];   // where the white points of the hollow face go
+  function personPic(g,w,o){   // the cells are 390 px to one unit, feet on 192,552
+    const odd=o.odd,t=o.t||0,rage=!!o.rage,ph=(o.step||0)*TAU,mv=o.still?0:1,s=HEAD[w],bad=odd&&!rage,up=odd==='tall'?100:0,nk=odd==='neck'?82:0,x=(rage?2:(o.away?3:0)+(mv||o.away?Math.floor((o.step||0)*2)%2:0))*384,ny=NECK[w],hip=Math.round(ny+(552-ny)*.52);
+    g.save();g.scale(1/390,1/390);g.translate(0,(odd==='float'&&!o.flat?-40-6*Math.sin(t/500):0)-Math.abs(Math.sin(ph))*5*mv);g.rotate((bad?.045:.02)*Math.sin(ph)*mv+(o.still?.004*Math.sin(t/700+w):0));g.translate(-192,-552);
+    const arm=(q,a,k)=>{if(!IMG.limb)return;g.save();g.translate(192+q*46,ny+32-up);g.rotate(a);g.scale(-q*k,k);g.drawImage(IMG.limb,-64,-12);g.restore();},B=IMG['body-'+w];
+    if(odd==='arm3')for(const q of [-1,1])arm(q,-q*(2+.25*Math.sin(t/300+q)),.52);
+    g.drawImage(B,x,0,384,hip,0,-up,384,hip);g.drawImage(B,x,hip,384,576-hip,0,hip-up,384,576-hip+up*(576-hip)/(552-hip));
+    if(odd==='arms')for(const q of [-1,1])arm(q,-q*(.1+.05*Math.sin(t/400+q)),(552-ny-20)/372);
+    if(nk)for(let i=0,n=20,h=(nk+20)/n;i<n;i++)g.drawImage(IMG['head-'+w],84,198+i*1.3,88,1.3,192-44*s+6*Math.sin(t/400+i*.25)*Math.sin(i/n*Math.PI),ny-nk+4+i*h,88*s,h+1);   // its own neck, pulled long
+    g.translate(192,ny+24-up-nk);g.rotate(nk?.35*Math.sin(t/900):bad?.09+.05*Math.sign(Math.sin(ph*1.5))*mv:.02*Math.sin(ph));g.scale(s,s);if(odd==='upside'&&!rage){g.translate(0,-112);g.rotate(Math.PI);g.translate(0,112);}g.translate(-128,-226);headPic(g,w,o);g.restore();
+  }
   function head(g,w,o={}){
+    if(ready(w)){g.save();g.scale(1/76,1/76);if(o.odd==='upside'&&!o.rage)g.rotate(Math.PI);g.translate(-128,-120);headPic(g,w,o);g.restore();return;}
     if(o.odd==='upside'&&!o.rage){g.save();g.translate(0,.05);g.rotate(Math.PI);head(g,w,{...o,odd:'turned'});g.restore();return;}
     const p=WHO[w],back=(o.odd==='back'||o.away)&&!o.rage,skin=o.rage||o.odd==='noface'?mixC(p.skin,PALE,.6):o.odd?mixC(p.skin,PALE,.22):p.skin,hair=p.hair;
     const skull=shape(q=>{q.moveTo(-.86,-.25);q.bezierCurveTo(-.9,-1.15,.9,-1.15,.86,-.25);q.bezierCurveTo(.9,.45,.52,.98,0,1);q.bezierCurveTo(-.52,.98,-.9,.45,-.86,-.25);});
@@ -99,6 +117,7 @@
   const hex=c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16)),mixC=(a,b,k)=>{a=hex(a);b=hex(b);return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*k))})`;};
 
   function person(g,w,o={}){   // o: odd, rage, step (walk phase), t, still
+    if(ready(w))return personPic(g,w,o);
     const p=WHO[w],odd=o.odd,away=o.away,rage=o.rage||0,ph=(o.step||0)*Math.PI*2,mv=o.still?0:1,k=p.h,t=o.t||0;g.save();g.scale(k,k);
     const fl=odd==='float'&&!o.flat?-.1-.015*Math.sin(t/500):0,sway=(odd&&!rage?.05:.025)*Math.sin(ph)*mv+(o.still?.006*Math.sin(t/700+w):0),jerk=odd&&!rage?.03*Math.sign(Math.sin(ph*1.5))*mv:0;g.translate(0,fl);
     const skin=rage||odd?mixC(p.skin,PALE,rage?.55:.22):p.skin,robe=w===7,skirt=w===2||w===5||w===8||w===15,gown=w===11,tall=odd==='tall'?.26:0,neck=odd==='neck'?.2:0,sh=.135,bent=w===2||w===12?.03:0;if(tall)g.translate(0,-tall);
@@ -226,6 +245,7 @@
   const figure=(g,a,o)=>a.k==='person'?person(g,a.who,{...o,odd:a.odd}):a.k==='beast'?beast(g,o):a.k==='crawl'?crawl(g,o):a.k==='lady'?lady(g,o):a.k==='case'?suitcase(g,o):a.k==='cat'?cat(g,o):boss(g,o);
   const bigHead=(g,a,o)=>{if(a.k==='person')head(g,a.who,{...o,odd:a.odd});else if(a.k==='beast')beastHead(g,o);else if(a.k==='crawl')crawlHead(g,o);else if(a.k==='lady')ladyHead(g,o);else if(a.k==='boss')bossHead(g,o);else{g.save();g.translate(0,1.5);g.scale(4.4,4.4);suitcase(g,o);g.restore();}};
   function claws(){   // the wrong shadow: far bigger than its owner, with long fingers
+    if(IMG.claws)return IMG.claws;
     const c=mk(256,384),g=c.getContext('2d');g.fillStyle='rgba(4,2,8,.93)';g.fill(soft([96,20],[76,120],[88,190],[60,240],[72,330],[128,370],[184,330],[196,240],[168,190],[180,120],[160,20]));for(const s of [-1,1]){line(g,[[128+s*36,240],[128+s*92,190],[128+s*100,290]],20,'rgba(4,2,8,.95)');for(let i=-2;i<=2;i++)line(g,[[128+s*100,285],[128+s*100+i*12,350]],7,'rgba(4,2,8,.95)');line(g,[[128+s*24,350],[128+s*46,382]],16,'rgba(4,2,8,.95)');}return c;
   }
 
@@ -334,5 +354,5 @@
     frame(g){fill(g,shape(q=>q.rect(40,20,176,220)),'#b98d44',{x:128,y:130,r:130,line:6});g.fillStyle='#1c1416';g.fillRect(60,40,136,180);g.save();g.beginPath();g.rect(60,40,136,180);g.clip();g.translate(128,140);g.scale(46,46);head(g,1,{odd:'noface'});g.restore();}};
   const DRESS={rooms:['plant','cart','lamp','chair'],kitchen:['barrel','cart','sign','barrel'],pool:['ring','chair','plant','sign'],ball:['table','chair','table','plant'],boiler:['tank','barrel','tank','barrel'],garden:['bush','plant','bush','lamp'],laundry:['sheet','sign','sheet','cart'],boss:['frame','plant','frame','frame'],lobby:['plant','cart','plant','lamp']};
   const prop=k=>{const c=mk(256,256);PROPS[k](c.getContext('2d'));return c;};
-  window.LastLiftArt={mk,rnd,WHO,LOOK,DRESS,figure,person,cat,head,bigHead,claws,prints,surface,endWall,roomDoor,liftDoor,cabin,front,panel,shaft,prop,mixC};
+  window.LastLiftArt={load,ready,eyes,mk,rnd,WHO,LOOK,DRESS,figure,person,cat,head,bigHead,claws,prints,surface,endWall,roomDoor,liftDoor,cabin,front,panel,shaft,prop,mixC};
 })();

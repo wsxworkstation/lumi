@@ -10,7 +10,7 @@ void main(){vec3 q=p;if(size.z>.5){q=vec3(bill.x+rt.x*p.x*size.x,bill.y+p.y*size
 void main(){vec2 tuv=uv;if(mode.y>0.)tuv+=vec2(sin(w.z*9.+time*.0021),cos(w.x*11.+time*.0017))*.03*mode.y*mode.y;vec4 c=texture2D(tex,tuv);if(mode.x>1.5){gl_FragColor=vec4(c.rgb*mode.w*c.a,1.);return;}
 bool ghost=mode.x<-.5;if(!ghost&&c.a<.35)discard;float l=length(w-cam);bool flat_=mode.x>.5;vec3 v=(w-cam)/l,e=amb;
 for(int i=0;i<6;i++){vec3 q=lp[i].xyz-w;float r=length(q);float k=flat_?.8:max(dot(nn,q/r),0.)*.8+.2;e+=lc[i]*k/(1.+lp[i].w*r*r);if(mode.y>0.)e+=lc[i]*pow(max(dot(reflect(v,nn),q/r),0.),24.)*1.4*mode.y;}
-e=mix(e,vec3(1.),mode.z);vec3 o=mix(fog,c.rgb*e,exp(-l*.06));o=o*1.25/(o*.45+.9);
+if(flat_)e=mix(vec3(dot(e,vec3(.3,.59,.11))),e,.5);e=mix(e,vec3(1.),mode.z);vec3 o=mix(fog,c.rgb*e,exp(-l*.06));o=o*1.25/(o*.45+.9);
 float y=dot(o,vec3(.3,.59,.11));o=max(mix(vec3(y),o,1.32),0.);o=mix(o,o*o*(3.-2.*min(o,1.)),.45)*1.12;vec2 s=gl_FragCoord.xy/res-.5;float g=fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453);
 o+=(g-.5)*.05;o*=1.-dot(s,s)*(.7+danger*.9);o.r+=danger*dot(s,s)*1.5;gl_FragColor=vec4(o,ghost?c.a*mode.w:1.);}`;
 
@@ -65,10 +65,10 @@ o+=(g-.5)*.05;o*=1.-dot(s,s)*(.7+danger*.9);o.r+=danger*dot(s,s)*1.5;gl_FragColo
     /* people: the four nearest are drawn live, each on its own picture */
     const FW=512,FH=768,FK=520,live=[0,1,2,3].map(()=>{const c=A.mk(FW,FH);return {c,g:c.getContext('2d'),t:texture(c),at:-1e9,id:0};});
     const drawLive=(v,a,t,o)=>{const g=v.g;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,FW,FH);g.translate(FW/2,FH-30);g.scale(FK,FK);A.figure(g,a,{t,step:a.step*1.15,...o});texture(v.c,v.t);v.at=t;v.id=a.id;};
-    const savedTex=who=>still('in'+who,()=>{const c=A.mk(FW,FH),g=c.getContext('2d');g.translate(FW/2,FH-30);g.scale(FK,FK);who==='cat'?A.cat(g,{still:1,t:900}):A.person(g,who,{still:1,inside:1,t:900});return c;});
-    const awayTex=(who,f)=>still('away'+who+f,()=>{const c=A.mk(FW,FH),g=c.getContext('2d'),o={away:1,step:f?.75:.25,t:900};g.translate(FW/2,FH-30);g.scale(FK,FK);who==='cat'?A.cat(g,o):A.person(g,who,o);return c;});   // walking off, seen from behind
+    const savedTex=who=>still('in'+who+A.ready(who),()=>{const c=A.mk(FW,FH),g=c.getContext('2d');g.translate(FW/2,FH-30);g.scale(FK,FK);who==='cat'?A.cat(g,{still:1,t:900}):A.person(g,who,{still:1,inside:1,t:900});return c;});
+    const awayTex=(who,f)=>still('away'+who+f+A.ready(who),()=>{const c=A.mk(FW,FH),g=c.getContext('2d'),o={away:1,step:f?.75:.25,t:900};g.translate(FW/2,FH-30);g.scale(FK,FK);who==='cat'?A.cat(g,o):A.person(g,who,o);return c;});   // walking off, seen from behind
     const glow=c3=>still('glow'+c3,()=>{const c=A.mk(64,64),g=c.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,31);l.addColorStop(0,`rgba(${c3},.9)`);l.addColorStop(1,`rgba(${c3},0)`);g.fillStyle=l;g.fillRect(0,0,64,64);return c;});
-    const blob=still('blob',()=>{const c=A.mk(64,64),g=c.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,31);l.addColorStop(0,'rgba(0,0,0,.75)');l.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=l;g.fillRect(0,0,64,64);return c;}),claw=still('claw',A.claws);
+    const blob=still('blob',()=>{const c=A.mk(64,64),g=c.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,31);l.addColorStop(0,'rgba(0,0,0,.75)');l.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=l;g.fillRect(0,0,64,64);return c;}),claw=()=>still('claw'+(A.claws().tagName==='IMG'),A.claws);
     const slot=i=>({x:[-.14,.3,-.44,.44][i%4]*(i%4>1?1:1-(Math.floor(i/4)%2)*.5),z:2.75+(Math.floor(i/4)%3)*.3});   // behind the student, out of the way
 
     const vp=new Float32Array(16);
@@ -99,11 +99,11 @@ o+=(g-.5)*.05;o*=1.-dot(s,s)*(.7+danger*.9);o.r+=danger*dot(s,s)*1.5;gl_FragColo
         for(const q of F.props)add(q.x,q.y,q.z,q.s,q.s,still('prop'+q.k,()=>A.prop(q.k)),{glow:q.k==='tank'||q.k==='chandelier'?.35:0});
         if(s.ph!=='lobby'&&s.ph!=='win'){const act=L.actors.filter(a=>a.st!=='in'&&!a.hid&&!(a.st==='gone'&&(s.ph!=='shut'&&s.ph!=='scare'||!a.bad&&s.ph==='scare'))).slice(0,4);
           for(const a of L.actors)if(a.st==='in'&&s.clock-a.at<460){const e=(s.clock-a.at)/460,side=a.id%2?1:-1;add(a.x*.9*(1-e)+side*.66*Math.min(1,e*1.6),-.075,-.05+e*1.25,SIZE*FW/FK,SIZE*FH/FK,savedTex(a.k==='cat'?'cat':a.who));}   // walks past, to the back
-          act.forEach((a,i)=>{const v=live[i],angry=['rush','grab'].includes(a.st)||a.st==='hold'&&a.k!=='boss'||a.st==='gone'&&a.bad,z=-(a.z*K+.1),size=(a.k==='boss'?1.72:a.big?1.5:SIZE)*(a.k==='case'?.95:1),dt=a.z<2.5||angry?30:55;if(v.id!==a.id||t-v.at>dt)drawLive(v,a,t,{rage:angry?1:0,hold:a.st==='hold'||a.k==='boss'&&a.st==='gone',up:a.up>.5,still:a.wait>0});
+          act.forEach((a,i)=>{const v=live[i],angry=['rush','grab'].includes(a.st)||a.st==='hold'&&a.k!=='boss'||a.st==='gone'&&a.bad,z=-(a.z*K+.1),size=(a.k==='boss'?1.72:a.big?1.5:SIZE)*(a.k==='case'?.95:1),dt=a.z<2.5||angry?30:55;if(v.id!==a.id||t-v.at>dt)drawLive(v,a,t,{talk:a===o.talker,rage:angry?1:0,hold:a.st==='hold'||a.k==='boss'&&a.st==='gone',up:a.up>.5,still:a.wait>0});
             const h=size*FH/FK,w=size*FW/FK,up=a.up>.5,y=up?T.h-size*FH/FK+.06:a.up*(T.h-size)*.6+(angry?Math.abs(Math.sin(a.step*9))*.05:0)-30/FK*size*(up?-1:1)-(a.z<.6?a.k==='boss'?.3:a.big?.16:0:0);
             add(a.x*Math.min(1.35,T.w)*(a.wait>0?1:.9),y,z,w,h,v.t,{flip:up});
-            if(!up){const wrong=a.odd==='shadow'&&!angry;floorPic(a.x*.9*Math.min(1.35,T.w),z+(wrong?.42:.02),wrong?.95:.42,wrong?1.05:.24,wrong?claw:blob,wrong?.95:.8);}
-            if(a.k==='beast'||a.odd==='hollow'||a.k==='boss'||a.k==='lady'&&angry){const e=a.k==='lady'?[.92,.035,.09,'190,225,255']:a.k==='beast'?[.73,.075,.2,'205,220,255']:a.k==='boss'?[.934,.023,.1,'255,60,40']:[.925*A.WHO[a.who].h,.036*A.WHO[a.who].h,.07,'255,242,205'];for(const k of [-1,1])add(a.x*.9*Math.min(1.35,T.w)+k*e[1]*size,y+30/FK*size+e[0]*size-e[2]*.5,z+.03,e[2],e[2],glow(e[3]),{add:1});}});}
+            if(!up){const wrong=a.odd==='shadow'&&!angry;floorPic(a.x*.9*Math.min(1.35,T.w),z+(wrong?.42:.02),wrong?.95:.42,wrong?1.05:.24,wrong?claw():blob,wrong?.95:.8);}
+            if(a.k==='beast'||a.odd==='hollow'||a.k==='boss'||a.k==='lady'&&angry){const e=a.k==='lady'?[.92,.035,.09,'190,225,255']:a.k==='beast'?[.73,.075,.2,'205,220,255']:a.k==='boss'?[.934,.023,.1,'255,60,40']:[...A.eyes(a.who),.05,'255,242,205'];for(const k of [-1,1])add(a.x*.9*Math.min(1.35,T.w)+k*e[1]*size,y+30/FK*size+e[0]*size-e[2]*.5,z+.03,e[2],e[2],glow(e[3]),{add:1});}});}
         else s.saved.forEach((w,i)=>{const p=slot(i),k=Math.max(0,s.t/1000-1.5-i*.16)*1.9,z=p.z-k,side=i%2?1:-1;if(k>0)add(z>-.2?side*.6:side*Math.max(.18,.6+(z+.2)*.3),-.05,Math.max(-5.6,z),SIZE*FW/FK,SIZE*FH/FK,awayTex(w,Math.floor(k*2.6+i*.5)%2));});
       }
       // floor pictures: a soft shadow, or the shadow that does not fit its owner
