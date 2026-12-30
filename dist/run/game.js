@@ -206,7 +206,7 @@
   /* ---------------- the run ---------------- */
   let quiz=null,replay=false,hard=false,run=null,mode='title',paused=false,startStep=0,wallet=null,bestBefore=0,doorRects=[],shake=0,flash=0;
   let zoom=0;        // 0 running … 1 standing at a gate (the camera comes closer so the doors are big)
-  let bdShow=C.BD0,lastX=0,lean=0,crushAnim=0;const honked=new Set();
+  let bdShow=C.BD0,lastX=0,lean=0,crushAnim=0,jumpAt=-1e9,landAt=-1e9,jumpZ=0,jumpX=0;const honked=new Set();
   const wrongAt=new Set();   // questions answered wrong in this run
   const parts=[];    // little pixel particles in world space
   function beginRun(){
@@ -218,8 +218,9 @@
     S.setTempo(144);
     countdown(()=>{run.start();S.music('run');
       const t=hard?'挑战模式：3 颗心用完就从头来！':'被滚石追上扣 1 颗心 · 后面有滚石！';
-      if(DESK)hint('← → 换跑道 · ↑ 跳 · ↓ 滑 · '+t,'Arrow keys / WASD: move, jump, slide. Run from the boulder!',4500);
-      else hint('滑动：换跑道 · 跳 · 滑 · '+t,'Swipe to move, jump, slide. Run from the boulder!',4500);});
+      const seen=+localStorage.getItem('lumi-run-hints')||0;if(seen>=2)return;localStorage.setItem('lumi-run-hints',seen+1);   // only the first two runs: it covered the road (2026-12-30)
+      if(DESK)hint('← → 换跑道 · ↑ 跳 · ↓ 滑 · '+t,'Arrow keys / WASD: move, jump, slide. Run from the boulder!',3500);
+      else hint('滑动：换跑道 · 跳 · 滑 · '+t,'Swipe to move, jump, slide. Run from the boulder!',3500);});
   }
   function countdown(done){
     const box=$('#count');let n=3;
@@ -232,14 +233,14 @@
     for(const e of run.drain()){
       switch(e.k){
         case 'coin':S.play('coin');if(e.c&&(e.c.air||Math.abs(E.laneX(e.c.lane)-run.s.x)>0.45))flyCoin(e.c);break;
-        case 'jump':S.play('jump');break;
+        case 'jump':S.play('jump');jumpAt=now0();jumpZ=run.s.z;jumpX=run.s.x*C.ROAD;burst(run.s.z+0.2,run.s.x*C.ROAD,0.05,'#05d9e8',8,0.7);break;
         case 'slide':S.play('slide');burst(run.s.z+0.4,run.s.x*C.ROAD,0.1,'#c0cbdc',5,0.5);break;
-        case 'land':S.play('land');burst(run.s.z+0.2,run.s.x*C.ROAD,0.05,'#c0cbdc',7,0.6);break;
-        case 'fall':S.play('fall');break;
+        case 'land':S.play('land');landAt=now0();burst(run.s.z+0.2,run.s.x*C.ROAD,0.05,'#c0cbdc',7,0.6);break;
+        case 'fall':S.play(e.what==='hole'?'fallin':'fall');break;
         case 'smash':S.play(e.big?'stomp':'smash');burst(run.s.z+1,run.s.x*C.ROAD,0.8,e.big?rainbow(Math.random()*360):e.what==='car'?'#e43b44':'#b86f50',e.big?18:12,e.big?2.2:1.6);shake=Math.max(shake,e.big?220:120);if(e.v)pop(`SMASH +${e.v}`,'nice');break;
         case 'hit':if(e.what==='hole'){S.play('fallin');burst(run.s.z+0.5,run.s.x*C.ROAD,0.1,'#ff2a6d',14,1.2);}S.play('hit');shake=300;flash=180;if(e.lose)pop(`-${e.lose}`,'bad');if(e.bd<3.5)toast(`滚石快追上了！还有 ${run.s.hearts} 颗心 · The boulder is close!`,'bad');break;
         case 'nice':S.play('nice');pop(`NICE! +${e.v}`,'nice');break;
-        case 'shield':S.play('shield');burst(run.s.z+0.8,run.s.x*C.ROAD,1,'#2ce8f5',16,1.4);pop('挡住了! BLOCK','nice');break;
+        case 'shield':if(e.what==='hole')S.play('fallin');S.play('shield');burst(run.s.z+0.8,run.s.x*C.ROAD,1,'#2ce8f5',16,1.4);pop('挡住了! BLOCK','nice');break;
         case 'power':onBox(e.what);break;
         case 'full':S.play('full');toast('手上已经有道具了，先按按钮用掉 · Use your item first','bad');break;
         case 'item':onItem(e.what);break;
@@ -333,7 +334,7 @@
     const opts=g.kind==='door'?`<div class="opts">${q.options.map((o,i)=>`<div class="opt" data-i="${i}"><span class="k k${i}">${LETTER[i]}</span><span>${esc(o)}</span></div>`).join('')}</div>`:'';
     $('#board').innerHTML=`<div class="b-top"><span>第 ${absIdx(gi)+1} / ${quiz.questions.length} 题</span>${g.kind==='door'?'<small>跑进对的门 · Run into the right door</small>':''}</div>
       <p class="q">${esc(q.text)}</p>${q.image?`<img class="q-img" src="${esc(q.image)}" alt="">`:''}${opts}`;
-    $('#board').classList.remove('hidden');
+    $('#board').classList.remove('hidden');$('#hint').classList.add('hidden');
     const img=$('#board .q-img');if(img)img.onclick=()=>img.classList.toggle('big');
     markSlot();
   }
@@ -413,7 +414,7 @@
     const atDoor=s&&run.gate()?.kind==='door'&&s.ph!=='booth',gc=atDoor&&zoom>0.01?gateCam():null;
     const lerp=(a,b)=>a+(b-a)*zoom;
     const camD=gc?lerp(CAMD,gc.camD):CAMD-1.6*zoom+flyLift*1.2;
-    const cam={z:(s&&mode!=='title'&&mode!=='shop'?s.z:performance.now()/1000*9)-camD,x:(s?s.x:0)*C.ROAD*(0.5+0.5*zoom),F,
+    const cam={z:(s&&mode!=='title'&&mode!=='shop'?s.z:performance.now()/1000*9)-camD,x:(s?(s.sink>0?s.fallX:s.x):0)*C.ROAD*(0.5+0.5*zoom),F,
       hy:gc?lerp(HY0,gc.hy):HY0+H*0.12*zoom,ch:gc?lerp(CH0,gc.ch):CH0*(1-0.47*zoom)+flyLift*2.4};
     let sx=0,sy=0;if(shake>0){shake-=ms;const a=Math.min(1,shake/300);sx=(Math.random()-.5)*6*U*a;sy=(Math.random()-.5)*4*U*a;}
     g2.save();g2.translate(sx,sy);
@@ -643,18 +644,35 @@
   }
   const now0=()=>performance.now();
   let droneX=0;
-  /* the road falls away: dark pits with glowing red edges (bridged again after a shock wave) */
+  /* the road falls away (2026-12-30, the user: "too fake"): far off the lane only cracks and glows; about 40 m ahead the
+     slab breaks and drops, leaving a pit you can see into (side walls, back wall, a red glow far down) */
   function drawHoles(cam,now){
-    const R=C.ROAD;
+    const R=C.ROAD,D=3.5,s=run.s;
     for(const o of run.T.holes){
       if(o.gone)continue;const z0=Math.max(o.z,cam.z+0.6),z1=o.z+o.len;if(z1<=z0||z0-cam.z>110)continue;
-      const X=E.laneX(o.lane)*R,a=proj(X-1,0,z0,cam),b=proj(X+1,0,z0,cam),c=proj(X+1,0,z1,cam),d=proj(X-1,0,z1,cam);if(!a||!b||!c||!d)continue;
-      const al=Math.max(0,Math.min(1,(110-(z0-cam.z))/25));g2.globalAlpha=al;
-      g2.beginPath();g2.moveTo(a.x,a.y);g2.lineTo(b.x,b.y);g2.lineTo(c.x,c.y);g2.lineTo(d.x,d.y);g2.closePath();
-      const gr=g2.createLinearGradient(0,c.y,0,a.y);gr.addColorStop(0,'#05010f');gr.addColorStop(1,'#120430');g2.fillStyle=gr;g2.fill();
-      const pulse=0.6+0.4*Math.sin(now/90);g2.globalCompositeOperation='lighter';g2.strokeStyle=rgba('#ff2a6d',0.85*pulse);g2.lineWidth=Math.max(1.2,0.1*a.s);g2.stroke();
-      // falling bits at the near edge
-      g2.fillStyle=rgba('#ff6ec7',0.7);for(let i=0;i<4;i++){const t=((now/600+i*0.25+o.z)%1),x=a.x+(b.x-a.x)*((i*0.37+o.z)%1);g2.fillRect(x,a.y+t*12*U,1.5*U,1.5*U);}
+      const X=E.laneX(o.lane)*R,P=(x,y,z)=>proj(X+x,y,z,cam),a=P(-1,0,z0),b=P(1,0,z0),c=P(1,0,z1),d=P(-1,0,z1);if(!a||!b||!c||!d)continue;
+      const al=Math.max(0,Math.min(1,(110-(z0-cam.z))/25)),drop=Math.max(0,Math.min(1,(40-(o.z-s.z))/12));   // 0 whole … 1 fallen
+      const quad=()=>{g2.beginPath();g2.moveTo(a.x,a.y);g2.lineTo(b.x,b.y);g2.lineTo(c.x,c.y);g2.lineTo(d.x,d.y);g2.closePath();};
+      const face=(pts,col)=>{const q=pts.map(v=>P(...v)).filter(Boolean);if(q.length<3)return;g2.beginPath();g2.moveTo(q[0].x,q[0].y);for(const v of q)g2.lineTo(v.x,v.y);g2.closePath();g2.fillStyle=col;g2.fill();};
+      g2.globalAlpha=al;
+      if(drop>0){
+        g2.save();quad();g2.clip();
+        const bot=P(0,-D,z1),gr=g2.createLinearGradient(0,c.y,0,a.y);gr.addColorStop(0,'#2a0718');gr.addColorStop(1,'#05010f');g2.fillStyle=gr;g2.fillRect(0,Math.min(c.y,d.y)-2,W,a.y-Math.min(c.y,d.y)+4);
+        if(bot)glowDot(bot.x,bot.y,1.6*bot.s,'#ff2a6d',0.55);   // something hot far down
+        if(cam.x>X-1)face([[-1,0,z0],[-1,0,z1],[-1,-D,z1],[-1,-D,z0]],'#1d0a33');   // walls you can see from where you are
+        if(cam.x<X+1)face([[1,0,z0],[1,0,z1],[1,-D,z1],[1,-D,z0]],'#1d0a33');
+        face([[-1,0,z1],[1,0,z1],[1,-D,z1],[-1,-D,z1]],'#2b1247');
+        g2.restore();
+        // the slab, breaking up and falling into the pit
+        if(drop<1){const y=-drop*drop*D*1.2;g2.globalAlpha=al*(1-drop);
+          for(let i=0;i<4;i++){const zz=o.z+i*o.len/4,tilt=(i%2?1:-1)*drop*0.35;face([[-0.95,y+tilt,zz+0.1],[0.95,y-tilt,zz+0.1],[0.95,y-tilt*0.5,zz+o.len/4-0.1],[-0.95,y+tilt*0.5,zz+o.len/4-0.1]],'#1a0b2e');}
+          g2.globalAlpha=al;}
+      }
+      // jagged glowing edges (cracks before it breaks)
+      const m=Math.min(a.s,c.s),pulse=0.6+0.4*Math.sin(now/90),jag=(p0,p1,n,seed)=>{g2.moveTo(p0.x,p0.y);for(let i=1;i<n;i++){const t=i/n,j=(((seed*7+i*13)%5)/5-0.4)*0.25;g2.lineTo(p0.x+(p1.x-p0.x)*t,p0.y+(p1.y-p0.y)*t+j*m);}g2.lineTo(p1.x,p1.y);};
+      g2.globalCompositeOperation='lighter';g2.strokeStyle=rgba('#ff2a6d',(drop>0?0.9:0.55)*pulse);g2.lineWidth=Math.max(1.2,Math.min(4*U,0.08*m));
+      g2.beginPath();if(o.z>=cam.z+0.6)jag(a,b,7,o.z);g2.moveTo(b.x,b.y);jag(b,c,9,o.z+1);jag(c,d,7,o.z+2);jag(d,a,9,o.z+3);g2.stroke();
+      if(drop>0&&drop<1){g2.fillStyle=rgba('#ff6ec7',0.8);for(let i=0;i<8;i++){const x=a.x+(b.x-a.x)*((i*0.37+o.z)%1),y=a.y+(c.y-a.y)*((i*0.23)%1)+drop*drop*30*U;g2.fillRect(x,y,2*U,2*U);}}
       g2.globalCompositeOperation='source-over';g2.globalAlpha=1;
     }
   }
@@ -688,7 +706,11 @@
       for(const [x,ww] of [[0,w],[W-w,w]]){const gr=g2.createLinearGradient(x?W:0,0,x?W-w:w,0);gr.addColorStop(0,`rgba(255,42,109,${a})`);gr.addColorStop(1,'rgba(255,42,109,0)');g2.fillStyle=gr;g2.fillRect(x,0,ww,H);}}
   }
   function drawMe(cam,now){
-    const s=run.s,X=s.x*C.ROAD,sinkY=-Math.sin(Math.min(1,s.sink/450)*Math.PI)*0.9,p=proj(X,s.y+sinkY,s.z,cam),g0=proj(X,0,s.z,cam);if(!p||!g0)return;
+    const s=run.s,sk=s.sink>0?1-s.sink/C.SINK_MS:0,X=(sk?s.fallX:s.x)*C.ROAD,sinkY=-sk*sk*3,p=proj(X,s.y+sinkY,s.z,cam),g0=proj(X,0,s.z,cam);if(!p||!g0)return;
+    // a ring left on the road where you took off
+    const jr=(now-jumpAt)/450;if(jr<1){const q=proj(jumpX,0,jumpZ,cam);if(q){g2.globalCompositeOperation='lighter';g2.strokeStyle=rgba('#05d9e8',0.8*(1-jr));g2.lineWidth=Math.max(1,3*U*(1-jr));
+      g2.beginPath();g2.ellipse(q.x,q.y,(0.4+1.1*jr)*q.s,(0.4+1.1*jr)*q.s*0.3,0,0,TAU);g2.stroke();g2.globalCompositeOperation='source-over';}}
+    let hole=null;if(sk){for(const o of run.T.holes)if(!o.gone&&s.z>=o.z-0.5&&s.z<=o.z+o.len+6&&Math.abs(s.fallX-E.laneX(o.lane))<0.4){hole=o;break;}}
     const big=s.giant>0?1+0.8*Math.min(1,s.giant/300,(C.ITEM_MS.giant-s.giant)/300):1;p.s*=big;
     // shadow and a soft neon glow on the road
     const sw=0.9*g0.s*big*(1-Math.min(0.6,s.y/3));
@@ -696,18 +718,27 @@
       A.runner(g2,wallet?.skin||0,{x:q.x,y:q.y,k:q.s,pose:'run',ph:s.z*1.9-i,lean:0,t:now});g2.globalAlpha=1;g2.globalCompositeOperation='source-over';}
       glowDot(g0.x,g0.y-0.9*g0.s,1.6*g0.s,rainbow(now/4),0.35);}
     if(s.giant>0)glowDot(g0.x,g0.y-1.2*g0.s*big,1.3*g0.s*big,'#ff6ec7',0.3);
-    glowDot(g0.x,g0.y,sw*1.2,'#05d9e8',0.22);ellShadow(g0.x,g0.y,sw*0.55,'rgba(13,2,33,.6)');
-    if(s.hit>0&&Math.floor(now/80)%2)return;
+    if(!sk){glowDot(g0.x,g0.y,sw*1.2,'#05d9e8',0.22);ellShadow(g0.x,g0.y,sw*0.55,'rgba(13,2,33,.6)');}
+    if(s.hit>0&&!sk&&Math.floor(now/80)%2)return;
     const pose=s.crush>0?'flat':s.slide>0?'slide':s.y>0.05||s.fly>0?(s.vy<0&&!s.fly?'fall':'jump'):'run';
     const ph=s.v<0.5?0:s.z*1.9,ln=s.ph==='run'?Math.max(-1,Math.min(1,lean/3)):0;
     const skin=wallet?.skin||0,o={x:p.x,y:p.y,k:p.s,pose,ph,lean:ln,t:now};
     loadRunner(skin);
+    // squash and stretch so a jump and a slide read at a glance (the slide picture alone looked like running)
+    const lk=(now-landAt)/160,[sx,sy]=pose==='slide'?[1.12,0.75]:pose==='jump'?[0.9,1.12]:lk<1&&s.y<0.05?[1+0.18*(1-lk),1-0.16*(1-lk)]:[1,1];
+    if(pose==='slide'){g2.globalCompositeOperation='lighter';g2.lineCap='round';
+      for(let i=0;i<7;i++){const a=(i*0.37+now/70)%1,side=i%2?1:-1,y=p.y-(0.1+0.5*((i*0.29)%1))*p.s,x=p.x+side*(0.45+0.2*a)*p.s;
+        g2.strokeStyle=rgba(i%3?'#05d9e8':'#ffffff',0.7*(1-a));g2.lineWidth=Math.max(1,0.04*p.s);g2.beginPath();g2.moveTo(x,y);g2.lineTo(x+side*(0.5+0.8*a)*p.s,y+0.15*p.s);g2.stroke();}
+      g2.globalCompositeOperation='source-over';if(Math.random()<0.5)burst(s.z+0.1,X,0.02,'#f9c80e',1,0.4);}
+    g2.save();if(hole){const q=proj(X,0,Math.max(hole.z,cam.z+0.6),cam);if(q){g2.beginPath();g2.rect(0,0,W,q.y);g2.clip();}}
+    g2.translate(p.x,p.y);g2.scale(sx,sy);g2.translate(-p.x,-p.y);
     if(s.boost>0||s.fly>0){const q=proj(X,s.y,s.z-0.7,cam);if(q){g2.globalAlpha=0.3;A.runner(g2,skin,{...o,x:q.x,y:q.y,k:q.s});g2.globalAlpha=1;}}
     if(s.fly>0){ // rocket pack flames
       const f=proj(X,s.y+0.9,s.z+0.05,cam);if(f){const fl=0.7+Math.random()*0.5;
         for(const i of [-1,1]){const fx=f.x+i*0.1*f.s,gr=g2.createLinearGradient(0,f.y,0,f.y+0.9*f.s*fl);gr.addColorStop(0,'#ffffff');gr.addColorStop(0.3,'#f9c80e');gr.addColorStop(1,'rgba(255,42,109,0)');
           g2.fillStyle=gr;g2.beginPath();g2.moveTo(fx-0.08*f.s,f.y);g2.lineTo(fx+0.08*f.s,f.y);g2.lineTo(fx,f.y+0.9*f.s*fl);g2.closePath();g2.fill();}}}
     A.runner(g2,skin,o);
+    g2.restore();
     if(s.fly>0){const q=proj(X,s.y+1.15,s.z+0.04,cam);if(q){for(const i of [-1,1]){g2.fillStyle=A.lin(g2,q.x+i*0.1*q.s-0.07*q.s,0,q.x+i*0.1*q.s+0.07*q.s,0,['#ffffff','#c9d1e6']);g2.beginPath();A.rr(g2,q.x+i*0.1*q.s-0.075*q.s,q.y-0.22*q.s,0.15*q.s,0.42*q.s,0.06*q.s);g2.fill();g2.strokeStyle=A.INK;g2.lineWidth=0.03*q.s;g2.stroke();
       g2.fillStyle='#ff2a6d';g2.fillRect(q.x+i*0.1*q.s-0.075*q.s,q.y-0.22*q.s,0.15*q.s,0.08*q.s);}}}
     if(s.shield){const c=proj(X,s.y+0.95,s.z,cam);if(c){const rx=0.75*c.s,ry=1.1*c.s,a=0.75+0.25*Math.sin(now/150);

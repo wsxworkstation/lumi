@@ -75,10 +75,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .pop{position:absolute;font-family:var(--pix),var(--zh);font-weight:900;font-size:24px;animation:up .9s ease-out forwards}
 .pop.good{color:var(--yel);text-shadow:0 0 10px var(--ora)}.pop.bad{color:var(--pink);text-shadow:0 0 10px var(--pink)}
 #toasts{position:fixed;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top)) + 56px);display:flex;flex-direction:column;align-items:center;gap:5px;z-index:7;pointer-events:none;padding:0 10px}
-.toast{background:rgba(13,2,33,.85);color:var(--white);padding:6px 13px;border-radius:999px;font-size:13px;font-weight:700;text-align:center;box-shadow:0 0 0 1.5px var(--cyan),0 0 12px rgba(5,217,232,.3);animation:toast 2.2s ease forwards}
+.toast{background:rgba(13,2,33,.7);color:var(--white);padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;text-align:center;box-shadow:0 0 0 1.5px var(--cyan),0 0 12px rgba(5,217,232,.3);animation:toast 2.2s ease forwards}
 .toast.good{box-shadow:0 0 0 1.5px var(--grn),0 0 12px rgba(57,255,20,.35)}.toast.bad{box-shadow:0 0 0 1.5px var(--pink),0 0 14px rgba(255,42,109,.5);color:var(--pink3)}
-#hint{position:fixed;left:0;right:0;top:34%;text-align:center;color:var(--ice);font-family:var(--pix),var(--zh);font-weight:700;font-size:13px;line-height:1.8;text-shadow:0 0 8px rgba(5,217,232,.7),0 1px 3px var(--ink);z-index:4;pointer-events:none;padding:0 10px}
-#hint small{display:block;font-family:var(--zh);font-weight:500;font-size:11px;opacity:.85}
+#hint{position:fixed;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top)) + 58px);text-align:center;color:var(--ice);font-family:var(--pix),var(--zh);font-weight:700;font-size:11px;line-height:1.6;text-shadow:0 0 8px rgba(5,217,232,.7),0 1px 3px var(--ink);z-index:4;pointer-events:none;padding:0 10px}
+#hint small{display:block;font-family:var(--zh);font-weight:500;font-size:10px;opacity:.8}
 #pause{position:fixed;inset:0;display:grid;place-items:center;background:rgba(13,2,33,.72);z-index:9;padding:20px}
 .panel{padding:20px;width:min(340px,100%);text-align:center}
 .panel h2{font-family:var(--pix),var(--zh);font-weight:900;font-size:20px;margin:4px 0 6px;color:var(--cyan);text-shadow:var(--glow-c)}
@@ -154,12 +154,12 @@ h2,h3{margin:8px 0}
 #item:active{transform:scale(.9)}
 @keyframes itemGlow{50%{box-shadow:0 0 0 3.5px var(--c,#f9c80e),0 0 34px var(--c,#f9c80e)}}
 @keyframes itemGot{from{transform:scale(2.2);opacity:0}}
-#evBanner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);z-index:7;pointer-events:none;opacity:0;text-align:center;width:min(92vw,440px);
-  padding:14px 12px 12px;border-radius:18px;background:rgba(13,2,33,.82);box-shadow:0 0 0 2px var(--evc,#ff2a6d),0 0 40px var(--evc,#ff2a6d);transition:opacity .2s,transform .25s cubic-bezier(.2,1.5,.4,1)}
-#evBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1);animation:evShake .45s ease-in-out 2}
-#evBanner b{display:block;font-family:var(--zh);font-weight:900;font-size:30px;color:var(--white);text-shadow:0 0 12px var(--evc,#ff2a6d),0 0 30px var(--evc,#ff2a6d)}
-#evBanner span{display:block;margin-top:4px;font-family:var(--zh);font-weight:700;font-size:15px;color:var(--ice)}
-#evBanner small{display:block;margin-top:2px;font-family:var(--pix),var(--zh);font-size:10px;letter-spacing:.06em;color:var(--evc,#ff2a6d)}
+#evBanner{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 58px);transform:translate(-50%,-12px);z-index:7;pointer-events:none;opacity:0;text-align:center;width:min(92vw,440px);
+  padding:6px 12px;border-radius:12px;background:rgba(13,2,33,.72);box-shadow:0 0 0 1.5px var(--evc,#ff2a6d),0 0 18px var(--evc,#ff2a6d);transition:opacity .2s,transform .25s ease}
+#evBanner.show{opacity:1;transform:translate(-50%,0);animation:evShake .45s ease-in-out 2}
+#evBanner b{display:block;font-family:var(--zh);font-weight:900;font-size:18px;color:var(--white);text-shadow:0 0 10px var(--evc,#ff2a6d)}
+#evBanner span{display:block;margin-top:1px;font-family:var(--zh);font-weight:700;font-size:12px;color:var(--ice)}
+#evBanner small{display:none;font-family:var(--pix),var(--zh);font-size:10px;letter-spacing:.06em;color:var(--evc,#ff2a6d)}
 #evBanner.ev-laser{--evc:#f9c80e}#evBanner.ev-collapse{--evc:#ff2a6d}#evBanner.ev-rocks{--evc:#ff9f1c}#evBanner.ev-drone{--evc:#05d9e8}#evBanner.ev-tunnel{--evc:#39ff14}
 @keyframes evShake{25%{margin-left:-5px}75%{margin-left:5px}}
 #hBoost.fever{color:#fff;background:linear-gradient(90deg,#ff2a6d,#f9c80e,#39ff14,#05d9e8,#b967ff);background-size:300% 100%;box-shadow:0 0 16px #ff6ec7;animation:feverBg .8s linear infinite}

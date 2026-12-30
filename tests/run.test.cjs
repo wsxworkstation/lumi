@@ -322,6 +322,14 @@ test('falling into a hole: a bump, and you are put back on a lane that is still 
   const r2=E.createRun({questions:LONG,seed:4}),s2=r2.s;r2.start();r2.tick(16);
   r2.T.holes=[{k:'hole',lane:1,z:s2.z+0.5,len:3,hit:false}];s2.lane=1;s2.x=0;s2.item='shield';r2.input('item');
   for(let i=0;i<15;i++)r2.tick(16);assert.equal(s2.hits,0);assert.equal(s2.shield,0);
+  assert.ok(s2.sink>0||s2.lane!==1,'a shield still drops you through (no cost), it does not walk on air');
+  // just hit: you still fall (a hole never looks like solid road) but it costs nothing; fever bounces across
+  const r3=E.createRun({questions:LONG,seed:4}),s3=r3.s;r3.start();r3.tick(16);r3.T.obs=[];
+  r3.T.holes=[{k:'hole',lane:1,z:s3.z+0.5,len:10,hit:false}];s3.lane=1;s3.x=0;s3.boost=0;s3.safe=2000;const c0=s3.coins;
+  for(let i=0;i<10;i++)r3.tick(16);assert.equal(s3.hits,0);assert.equal(s3.coins,c0);assert.notEqual(s3.lane,1);assert.ok(s3.sink>0);
+  const r4=E.createRun({questions:LONG,seed:4}),s4=r4.s;r4.start();r4.tick(16);r4.T.obs=[];
+  r4.T.holes=[{k:'hole',lane:1,z:s4.z+0.5,len:10,hit:false}];s4.lane=1;s4.x=0;s4.fever=true;let up=0;
+  for(let i=0;i<60;i++){r4.tick(16);if(s4.y>0.05)up++;}assert.equal(s4.hits,0);assert.equal(s4.sink,0);assert.ok(up>10,'bounces');
 });
 
 test('fever: three first-try answers in a row; faster, cannot be hurt, smash for coins; ends at the next gate; a coin tunnel pays double', () => {

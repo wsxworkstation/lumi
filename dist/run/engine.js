@@ -36,7 +36,7 @@
     FIRST:55,GAP:106,                // first gate, distance between gates (metres)
     LINE:5,SLOW:22,CLEAR:34,         // stop line before a gate; braking distance; no obstacles this close to a gate
     AFTER:16,FINISH:46,              // obstacles start this far after a gate; the finish line after the last gate
-    JUMP_V:9.6,GRAV:29,SLIDE_MS:620, // a jump lasts about 0.66 s and goes 1.6 m high
+    JUMP_V:11,GRAV:31,SLIDE_MS:620,  // a jump lasts about 0.71 s and goes 2 m high (2026-12-30: 1.6 m was hard to see)
     HIT_MS:850,SAFE_MS:1500,HIT_LOSE:5,
     DASH_V:11,BOUNCE_MS:520,
     LANE_V:8,                        // how fast the runner slides sideways (road-width units per second)
@@ -57,6 +57,7 @@
     EV_LEN:84,EV_WARN:14,            // every stretch after the first ends in an event: 84 m of it, starting 14 m after the warning spot
     SAFE_S:2,PART:42,                // after a gate: about 2 s of open road (coins only), then 42 m of ordinary rows, then the event
     HOLE_LEN:10,HOLE_GAP:9,          // the road falls away in 10 m pieces with 9 m of solid road between
+    SINK_MS:600,HOP_V:5,             // falling into a hole takes 0.6 s; fever / giant / dash bounce across a hole instead
     ROCK_K:1.0,ROCK_PARK:45,BEAM_GAP:16,BOMB_GAP:12,TUNNEL_X:2,
   };
   const POWERS=['wave','slow','giant','shield','rocket'];   // what a mystery box can hold (and a heart when you lost one)
@@ -325,16 +326,20 @@
     }
     const inTunnel=()=>T.tunnels.some(u=>s.z>=u.z0&&s.z<=u.z1);
     const tough=()=>s.fever||s.giant>0||s.boost>0||s.fly>0;
-    /* the road under you is gone: you fall in (unless you are in the air, flying, giant, in fever or just hit) */
+    /* the road under you is gone: you fall in and come back up on a lane that is still there. In the air or flying you
+       pass over; in fever, giant or a dash you bounce across. Just hit or with a shield: you still fall (so a hole never
+       looks like solid road, the user 2026-12-30), but it costs nothing. */
     function holes(){
-      if(s.y>0.05||s.safe>0||tough())return;
+      if(s.y>0.05||s.sink>0)return;
       for(const o of T.holes){
         if(o.gone||s.z<o.z||s.z>o.z+o.len||Math.abs(s.x-laneX(o.lane))>0.3)continue;
+        if(tough()){s.vy=Math.max(s.vy,C.HOP_V);return;}
         const bad=new Set(T.holes.filter(h=>!h.gone&&h.z===o.z).map(h=>h.lane));
         const to=[0,1,2].filter(l=>!bad.has(l)).sort((p,q)=>Math.abs(laneX(p)-s.x)-Math.abs(laneX(q)-s.x))[0];
-        if(to!=null)s.lane=to;
+        s.fallX=s.x;s.sink=C.SINK_MS;if(to!=null){s.lane=to;s.x=laneX(to);}
+        if(s.safe>0){emit('fall',{what:'hole'});return;}
         if(s.shield){s.shield=0;s.safe=900;emit('shield',{what:'hole'});return;}
-        const lose=Math.min(C.HIT_LOSE,s.coins);s.coins-=lose;s.lost+=lose;s.hits++;s.hit=C.HIT_MS;s.safe=C.SAFE_MS;s.v*=0.5;s.sink=450;
+        const lose=Math.min(C.HIT_LOSE,s.coins);s.coins-=lose;s.lost+=lose;s.hits++;s.hit=C.HIT_MS;s.safe=C.SAFE_MS;s.v*=0.5;
         s.bd-=C.BD_HIT;
         emit('hit',{what:'hole',lose,bd:s.bd});return;
       }
