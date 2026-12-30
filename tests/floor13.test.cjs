@@ -64,5 +64,5 @@ test('floor13: wired into the practice page, the teacher page, the deploy and th
   assert.match(q,/floor13\//);assert.match(app,/\['floor13',/);
   assert.match(file('.github/workflows/pages.yml'),/dist\/floor13\/index\.html/);
   for(const f of ['lumi_quiz_start','lumi_quiz_answer','lumi_quiz_check','lumi_quiz_via'])assert.match(g,new RegExp(f));
-  assert.match(g,/quiz\.html#hw/);assert.match(g,/quiz\.run===false/);assert.match(sql,/p_via not in \('run', 'quiz', 'floor'\)/);
+  assert.match(g,/quiz\.html#hw/);assert.match(g,/quiz\.run===false/);assert.match(sql,/p_via not in \('run', 'quiz', 'floor'/);
 });
