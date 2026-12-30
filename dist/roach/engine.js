@@ -65,9 +65,9 @@
   function build(songId,seg,n,diff,seed=1,calm=0){
     const song=SONGS.find(s=>s.id===songId)||SONGS[0],D=DIFF[diff],pl=plan(seg,n),r=rng(seed*7919+seg*131+calm);
     const p=n?Math.min(1,seg/n):1,bpm=Math.round(song.bpm[0]+(song.bpm[1]-song.bpm[0])*p),s16=15/bpm,up=pl.king?2:0;
-    const lead=16*s16,at=k=>lead+(k+(k%2?song.swing:0))*s16;   // one bar of count-in first; swing: the odd sixteenths come late
+    const lead=32*s16,at=k=>lead+(k+(k%2?song.swing:0))*s16;   // two bars of count-in first; swing: the odd sixteenths come late
     const ev=[],mel=[],add=(i,k,o={})=>ev.push({i,t:at(k),...o});
-    for(let b=0;b<4;b++)ev.push({i:'stick',t:b*4*s16,v:b===3?1:0.7});
+    for(let b=0;b<8;b++)ev.push({i:'stick',t:b*4*s16,v:b%2?0.45:1});   // 3 · 2 · 1 · go, two beats each
     let bars=0;
     for(const part of pl.parts){
       const P=song[part]||song.A,ch=P.ch.split(' ');

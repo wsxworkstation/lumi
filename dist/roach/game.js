@@ -62,7 +62,7 @@
   const kingName=()=>E.KINGS[chart?.notes.find(n=>n.k==='king')?.v||0];
   const NEW={skate:['滑板蟑螂','先慢慢来，最后突然冲刺'],hop:['弹簧蟑螂','跟着拍子跳，落在盘子上就打'],ninja:['忍者蟑螂','中途会消失一下'],dizzy:['头晕蟑螂','歪歪扭扭，可是不会换路'],fly:['飞行蟑螂','中途飞去旁边那条路'],lid:['锅盖蟑螂','要打两下'],gold:['黄金蟑螂','打到加 400 分，漏掉没关系']};
   const nSeg=()=>brk.length;
-  const big=(t,sub='',ms=900)=>{const b=$('#big');b.innerHTML=t?`<span${t.length>6?' style="font-size:42px"':''}>${esc(t)}${sub?`<small>${esc(sub)}</small>`:''}</span>`:'';clearTimeout(big.t);if(t&&ms)big.t=setTimeout(()=>b.innerHTML='',ms);};
+  const big=(t,sub='',ms=900)=>{const b=$('#big');b.innerHTML=t?`<span${t.length>6?' style="font-size:42px"':t.length<2?' style="font-size:120px"':''}>${esc(t)}${sub?`<small>${esc(sub)}</small>`:''}</span>`:'';clearTimeout(big.t);if(t&&ms)big.t=setTimeout(()=>b.innerHTML='',ms);};
   const judge=(t,c='')=>{const j=$('#judge');j.innerHTML=`<span class="${c}">${t}</span>`;};
   const hudOn=on=>{for(const i of ['#hud','#items'])$(i).classList.toggle('hidden',!on);document.body.classList.toggle('playing',on);};
   /* the next segment is painted while the student reads the question */
@@ -73,7 +73,7 @@
     try{bufs=await me0.p;}catch{big('');return fail('声音准备不了，请再试一次。',()=>{prepare();startSeg(again);});}
     if(me0!==ready)return;
     S.stopCalm();chart=me0.ch;run[again?'retry':'start'](chart);fx=[];countShown=-1;kingGone=0;combo0=0;down.clear();hudOn(true);drawItems();
-    if(chart.king){big(kingName()+'来了！','打掉手下，最后一起狂拍',2000);S.sound('king');buzz([80,60,160]);}else big('');
+    big('');if(chart.king){S.sound('king');buzz([80,60,160]);}
     play(0);
   }
   function play(from){zero=S.play(bufs,from);S.layer(run.combo);sync(true);mode='play';wake();}
@@ -81,7 +81,7 @@
 
   function pause(){if(mode!=='play')return;mode='pause';const at=Math.max(0,pos()+S.delay+off);S.stop(0.02);[...down.values()].forEach(L=>run.release(L,run.t));down.clear();
     ui.innerHTML=`<div class="card"><h2>暂停</h2><button class="btn" id="go">继续 Continue</button><button class="btn alt" id="cal">声音和蟑螂对不准？</button><button class="btn alt" id="out">离开 Leave</button><p class="sub">已经答对的题会留着。<br>Answers you got right are kept.</p></div>`;
-    const back=()=>{ui.innerHTML='';mode='load';S.init();let n=3;const tick=()=>{if(mode!=='load')return;if(!n){big('');return play(at);}big(String(n--),'',0);S.sound('tick');setTimeout(tick,500);};tick();};
+    const back=()=>{ui.innerHTML='';mode='load';S.init();let n=3;const tick=()=>{if(mode!=='load')return;if(!n){big('');return play(at);}big(String(n--),'',0);S.sound('tick');setTimeout(tick,750);};tick();};
     $('#go').onclick=back;$('#cal').onclick=()=>calibrate(back);$('#out').onclick=leave;}
   $('#hPause').onclick=pause;
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='play')pause();else if(S.ctx){S.stop();S.ctx.suspend();}}else if(S.ctx&&mode!=='play')S.ctx.resume();});
@@ -266,11 +266,11 @@
     for(const f of fx)if(f.f==='mist'){const a=(now-f.at)/1100;if(a<1){g.fillStyle=`rgba(190,245,222,${0.75*(1-a)})`;for(let i=0;i<14;i++){g.beginPath();g.arc(W*((i*0.37)%1),H*(0.85-a*0.6-((i*0.23)%0.3)),W*(0.12+a*0.2),0,7);g.fill();}}}
     if(fx.length>60)fx.splice(0,30);
     A.cake(g,W/2,H-H*0.075,W*0.42,run.hp,C.HP,now-eatAt<350?Math.sin(now/22)*0.06:pulse*0.012);
-    if(chart.fresh&&t<chart.lead){const k=Math.min(1,Math.max(0,t)*5),q=G.lw*1.5*k;g.fillStyle='#fff6e3';g.strokeStyle='#ffb52e';g.lineWidth=6;g.beginPath();g.arc(W/2,H*0.25,q*0.6,0,7);g.fill();g.stroke();A.bug(g,chart.fresh,fr,0,W/2,H*0.25,q,Math.sin(t*8)*0.1,1,1);
-      g.font='700 16px "Noto Sans SC",sans-serif';g.textAlign='center';g.lineWidth=6;g.strokeStyle='#3b1d10';g.fillStyle='#fff';g.strokeText(NEW[chart.fresh][1],W/2,H*0.36+134);g.fillText(NEW[chart.fresh][1],W/2,H*0.36+134);}
+    if(chart.fresh&&t<chart.lead){const q=G.lw*1.4*Math.min(1,0.4+Math.max(0,t)*4);g.fillStyle='#fff6e3';g.strokeStyle='#ffb52e';g.lineWidth=6;g.beginPath();g.arc(W/2,H*0.21,q*0.6,0,7);g.fill();g.stroke();A.bug(g,chart.fresh,fr,0,W/2,H*0.21,q,Math.sin(t*8)*0.1,1,1);
+      g.font='700 16px "Noto Sans SC",sans-serif';g.textAlign='center';g.lineWidth=6;g.strokeStyle='#3b1d10';g.fillStyle='#fff';g.strokeText(NEW[chart.fresh][1],W/2,H*0.36+196);g.fillText(NEW[chart.fresh][1],W/2,H*0.36+196);}
     if(slip&&mode==='play'){g.fillStyle='#ffb52e';g.fillRect(0,G.line+G.lw*0.55,W*(run.slipT-t)/C.SLIPPER,5);}
     if(mode==='play'){
-      const c=t<chart.lead?Math.floor(t/beat):9;if(c!==countShown){countShown=c;if(!chart.king){if(c>=0&&c<3)big(String(3-c),chart.fresh?`新来的：${NEW[chart.fresh][0]}`:'',0);else if(c===3)big('打！','',500);}}
+      const c=t<chart.lead?Math.max(0,Math.floor(t/beat/2)):9;if(c!==countShown){countShown=c;if(c<3)big(String(3-c),chart.king?`${kingName()}来了！打掉手下，最后一起狂拍`:chart.fresh?`新来的：${NEW[chart.fresh][0]}`:'准备拍盘子 Get ready',0);else if(c===3)big('打！','',700);}
       $('#hScore').textContent=run.score;const m=E.mult(run.combo);$('#hMult').textContent=m>1?'×'+m:'';$('#hSeg').textContent=chart.king?kingName():`第 ${seg+1} 段 / ${nSeg()}`;$('#hBar').style.width=Math.max(0,Math.min(100,(t-chart.lead)/(chart.end-chart.lead)*100))+'%';
     }
   }
