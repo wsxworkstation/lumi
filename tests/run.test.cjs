@@ -201,7 +201,7 @@ test('the page: loads the zoom guard first, is stamped on deploy, and the practi
   assert.ok(html.indexOf('../touch-guard.js?v=__V__')>0&&html.indexOf('../touch-guard.js')<html.indexOf('run.css'));
   for(const f of ['engine.js','art.js','audio.js','game.js','run.css'])assert.ok(html.includes(`./${f}?v=__V__`),f);
   const yml=fs.readFileSync(path.join(root,'.github/workflows/pages.yml'),'utf8');assert.ok(yml.includes('dist/run/index.html'));
-  const quiz=fs.readFileSync(path.join(root,'dist/quiz-app.js'),'utf8');assert.ok(quiz.includes('./run/?quiz='));
+  const quiz=fs.readFileSync(path.join(root,'dist/quiz-app.js'),'utf8');assert.ok(quiz.includes('./${k}/?quiz=')&&quiz.includes("['run','霓虹冲刺"));
   assert.ok(fs.readFileSync(path.join(root,'dist/quiz.html'),'utf8').includes('name="lumi-version" content="__V__"'));
 });
 

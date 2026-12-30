@@ -68,10 +68,10 @@ test('floor13: questions: all asked once before the king; a half-done practice g
 test('floor13: caught by the king: go on from the last gate',()=>{
   const r=play({seed:3,total:3,monsters:false,on:(e,run)=>{if(e.k==='through'&&run.s.gate===2&&!run.hit){run.hit=1;run.s.ph='scare';run.s.t=0;run.s.hearts=2;}}});assert.equal(r.s.ph,'win');assert.ok(r.log.includes('wake'));
 });
-test('floor13: wired into the practice page, the teacher page, the deploy and the cloud',()=>{
+test('floor13: taken off the student and teacher pages (2026-12-30); the game itself still works by its link',()=>{
   const g=file('dist/floor13/game.js'),q=file('dist/quiz-app.js'),app=file('dist/app.js'),sql=file('supabase/setup.sql');
   assert.match(file('dist/floor13/index.html'),/touch-guard\.js/);
-  assert.match(q,/floor13\//);assert.match(app,/\['floor13',/);
+  assert.doesNotMatch(q,/floor13/);assert.doesNotMatch(app,/\['floor13',/);
   assert.match(file('.github/workflows/pages.yml'),/dist\/floor13\/index\.html/);
   for(const f of ['lumi_quiz_start','lumi_quiz_answer','lumi_quiz_check','lumi_quiz_via'])assert.match(g,new RegExp(f));
   assert.match(g,/quiz\.html#hw/);assert.match(g,/quiz\.run===false/);assert.match(sql,/p_via not in \('run', 'quiz', 'floor'/);

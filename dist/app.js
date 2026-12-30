@@ -393,7 +393,7 @@
         const r=LumiQuiz.parse(await ExcelWorkbook.read(file));
         for(const q of r.questions)if(q.image)q.image=await shrinkImage(q.image);
         const can=!r.errors.length&&r.questions.length;
-        out.innerHTML=quizPreview(r)+(!can?'':window.StudyCloud?`<div class="quiz-next">${button(a.quiz?t('重新发布（换成这份题目）','Publish again with these questions'):t('发布给学生','Publish to students'),'quiz-publish','primary','type="button"','upload')}<label class="quiz-run-check"><input type="checkbox" id="quiz-run" ${a.quiz?.run===false?'':'checked'}> ${t('学生也可以用游戏来做（霓虹冲刺、第 13 楼、节拍打蟑螂）','Students may also do it as a game (Neon Dash, Floor 13, Roach Beat)')}</label><p class="help">${t('学生选年级、点自己的名字就能做。全部答对才算交，会自动帮你记「已交」。','Students pick their level and name. Finishing with all answers right marks the homework submitted.')}</p></div>`:`<p class="help quiz-next">${t('要登录云端才能发布给学生。','Sign in to the cloud to publish to students.')}</p>`);quizBrokenPics(out);
+        out.innerHTML=quizPreview(r)+(!can?'':window.StudyCloud?`<div class="quiz-next">${button(a.quiz?t('重新发布（换成这份题目）','Publish again with these questions'):t('发布给学生','Publish to students'),'quiz-publish','primary','type="button"','upload')}<label class="quiz-run-check"><input type="checkbox" id="quiz-run" ${a.quiz?.run===false?'':'checked'}> ${t('学生也可以用游戏来做（霓虹冲刺、节拍打蟑螂、末班电梯）','Students may also do it as a game (Neon Dash, Roach Beat, Last Lift)')}</label><p class="help">${t('学生选年级、点自己的名字就能做。全部答对才算交，会自动帮你记「已交」。','Students pick their level and name. Finishing with all answers right marks the homework submitted.')}</p></div>`:`<p class="help quiz-next">${t('要登录云端才能发布给学生。','Sign in to the cloud to publish to students.')}</p>`);quizBrokenPics(out);
         modal.querySelector('[data-action=quiz-publish]')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();publishQuiz(a,r.questions,e.currentTarget,modal.querySelector('#quiz-run')?.checked!==false);});
       }catch(e){out.innerHTML=`<div class="import-message error-list"><strong>${t('读不到这个文件','Could not read this file')}</strong><p>${esc(e.message)}</p></div>`;}
       input.value='';
@@ -744,7 +744,7 @@
     const rows=ids.map(id=>({id,p:live[id]})).filter(x=>x.p);
     const done=rows.filter(x=>x.p.done).length,ran=rows.filter(x=>x.p.via?.includes('run')).length,lift=rows.filter(x=>x.p.via?.includes('floor')).length,beat=rows.filter(x=>x.p.via?.includes('roach')).length,last=rows.filter(x=>x.p.via?.includes('lift')).length,plain=rows.filter(x=>x.p.via?.includes('quiz')).length;
     const runOn=a.quiz.run!==false;
-    let html=`<div class="quiz-run-row"><div><strong>🏃🧸🪳🛗 ${t('用游戏来做（霓虹冲刺、第 13 楼、节拍打蟑螂、末班电梯）','Do it as a game (Neon Dash, Floor 13, Roach Beat, Last Lift)')}</strong><small>${runOn?t('开着：学生可以选游戏或普通作答','On: students choose a game or normal answering'):t('关着：学生只能普通作答','Off: normal answering only')}</small></div><button type="button" class="btn sm ${runOn?'':'primary'}" data-run>${runOn?t('关掉','Turn off'):t('打开','Turn on')}</button></div>`;
+    let html=`<div class="quiz-run-row"><div><strong>🏃🪳🛗 ${t('用游戏来做（霓虹冲刺、节拍打蟑螂、末班电梯）','Do it as a game (Neon Dash, Roach Beat, Last Lift)')}</strong><small>${runOn?t('开着：学生可以选游戏或普通作答','On: students choose a game or normal answering'):t('关着：学生只能普通作答','Off: normal answering only')}</small></div><button type="button" class="btn sm ${runOn?'':'primary'}" data-run>${runOn?t('关掉','Turn off'):t('打开','Turn on')}</button></div>`;
     html+=`<p class="help">${t(`全班 ${ids.length} 人 · ${done} 人完成`,`${ids.length} students · ${done} finished`)}${ran||plain||lift||beat||last?t(` · 🏃 霓虹冲刺 ${ran} 人 · ${lift?`🧸 第 13 楼 ${lift} 人 · `:''}${beat?`🪳 节拍打蟑螂 ${beat} 人 · `:''}${last?`🛗 末班电梯 ${last} 人 · `:''}📝 普通作答 ${plain} 人`,` · 🏃 Neon Dash ${ran} · ${lift?`🧸 Floor 13 ${lift} · `:''}${beat?`🪳 Roach Beat ${beat} · `:''}${last?`🛗 Last Lift ${last} · `:''}📝 normal ${plain}`):''}</p>`;
     const qs=detail?.questions||[],keys=detail?.answers||[],n=a.quiz.count||qs.length;
     if(!rows.length)html+=`<p class="help">${t('还没有学生开始做。','No one has started yet.')}</p>`;
@@ -912,13 +912,12 @@
     ['pirate','海盗金库','Pirate Vault','答对开宝箱，可以偷别人的金币，小游戏挡偷。','Answer to open chests, steal gold, block thieves with mini-games.','个人赛','Solo'],
     ['lava','地板是岩浆','Floor is Lava','音乐停了快站上发亮的格子；闯关模式全班合作。','When the music stops, stand on a glowing tile; level mode is co-op.','个人／合作','Solo / co-op'],
     ['run','霓虹冲刺','Neon Dash','学生自己玩的跑酷，跑进对的门。发布线上练习时勾选就有。','Solo runner through answer doors; turn it on when publishing a practice.','自己玩','Self-paced'],
-    ['floor13','第 13 楼','Floor 13','恐怖玩具店：拿手电筒找电梯零件，躲开会追人的玩偶。答完线上练习就算交。','A spooky toy store: find the lift parts by torchlight and hide from the toys that hunt you. Uses a practice.','自己玩','Self-paced'],
     ['roach','节拍打蟑螂','Roach Beat','跟着音乐拍蟑螂，9 首歌。答完线上练习就算交。','Swat bugs on the beat, 9 songs. Uses a practice.','自己玩','Self-paced'],
     ['lift','末班电梯','Last Lift','废弃酒店的电梯一层一层往下开门：是人就救，是妖怪就快关门。答完线上练习就算交。','An old hotel lift opens on every floor: save the people, shut out the monsters. Uses a practice.','自己玩','Self-paced']];
   function gamesPage(){
-    const card=([k,zh,en,dz,de,tz,te])=>{const solo=k==='run'||k==='floor13'||k==='roach'||k==='lift',live=!solo;
+    const card=([k,zh,en,dz,de,tz,te])=>{const solo=k==='run'||k==='roach'||k==='lift',live=!solo;
       return `<a class="game-card" data-game="${k}" href="${live?`./${k}/host.html`:'#records'}" ${live?'target="_blank" rel="noopener"':'data-page="records"'}>
-        <span class="game-cover">${solo?'':`<img src="./${k}/img/cover.webp" alt="" loading="lazy" onerror="this.remove()">`}<b>${zh}</b></span>
+        <span class="game-cover"><img src="./${k}/img/cover.webp" alt="" loading="lazy" onerror="this.remove()"><b>${zh}</b></span>
         <span class="game-body"><strong>${t(zh,en)}</strong><small class="game-tag">${t(tz,te)}</small><span class="help">${t(dz,de)}</span>
         <span class="game-go">${live?t('打开老师页','Open teacher page'):t('去功课与成绩发布','Publish from Records')} ${icon('arrow')}</span></span></a>`;};
     return heading(t('课堂游戏','Class games'),t('点一个游戏，就打开它的老师页。学生扫「我的功课」那个 QR 就能进游戏。','Tap a game to open its teacher page. Students join from the homework QR.'))+

@@ -48,7 +48,7 @@ test('lift: no clock on questions; half-done practice goes on; out of hearts kee
 test('lift: wired into the practice page, the teacher page, the deploy and the cloud',()=>{
   const g=file('dist/lift/game.js'),h=file('dist/lift/index.html');
   assert.match(h,/touch-guard\.js/);for(const f of h.matchAll(/(?:src|href)="\.\/([\w.]+)\?v=__V__"/g))assert.ok(fs.existsSync(path.join(__dirname,'../dist/lift',f[1])),f[1]);
-  assert.match(file('dist/quiz-app.js'),/\.\/lift\/\?quiz=/);assert.match(file('dist/app.js'),/\['lift',/);assert.match(file('.github/workflows/pages.yml'),/dist\/lift\/index\.html/);
+  assert.match(file('dist/quiz-app.js'),/\['lift','末班电梯/);assert.match(file('dist/app.js'),/\['lift',/);assert.match(file('.github/workflows/pages.yml'),/dist\/lift\/index\.html/);
   for(const f of ['lumi_quiz_start','lumi_quiz_answer','lumi_quiz_check','lumi_quiz_via'])assert.match(g,new RegExp(f));
   assert.match(g,/quiz\.html#hw/);assert.match(g,/quiz\.run===false/);assert.match(file('supabase/setup.sql'),/p_via not in \([^)]*'lift'/);
 });

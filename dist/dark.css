@@ -403,7 +403,7 @@ html[data-theme=dark] .game-card[data-game=paint] .game-cover{background:linear-
 html[data-theme=dark] .game-card[data-game=pirate] .game-cover{background:linear-gradient(135deg,#30698f,#1a8fa8)}
 html[data-theme=dark] .game-card[data-game=lava] .game-cover{background:radial-gradient(circle at 50% 120%,#c88a29,#e8431a 45%,#3a120c 80%)}
 html[data-theme=dark] .game-card[data-game=run] .game-cover{background:linear-gradient(135deg,#1b0b3a,#ff2fa8 60%,#032b31)}
-html[data-theme=dark] .game-card[data-game=floor13] .game-cover{background:radial-gradient(circle at 50% 20%,#c88944,#8e4e4e 45%,#150a0e 85%)}
+html[data-theme=dark] .game-card[data-game=lift] .game-cover{background:radial-gradient(circle at 50% 40%,#c28d32,#97464e 50%,#16090f)}
 html[data-theme=dark] .game-card[data-game=roach] .game-cover{background:radial-gradient(circle at 50% 20%,#2d1f01,#e8433f 55%,#a43c35 95%)}
 html[data-theme=dark] .game-cover b{color:#fff;text-shadow:0 2px 8px #000000ff}
 html[data-theme=dark] .game-tag{background:#101717;color:#5fbab4}
