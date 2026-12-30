@@ -57,13 +57,23 @@
     if(!bad){g.moveTo(-.17,.56);g.quadraticCurveTo(0,.56+.1*Math.sin((o.t||0)/170),.17,.56);}else{g.moveTo(-.2,.55);g.quadraticCurveTo(0,.68,.2,.55);}g.stroke();
     if(kid)for(const s of [-1,1]){g.fillStyle='rgba(222,92,80,.32)';g.beginPath();g.arc(s*.55,.34,.15,0,TAU);g.fill();}
   }
-  /* Codex pictures of the guests (img/): a body strip of 5 poses and a sheet of 8 heads. Until both are there, the drawing below is used. */
-  const NECK=[234,250,296,359,234,265,246,242,285,234,226,254,273,234,254,242],HEAD=[.37,.37,.36,.35,.4,.37,.38,.37,.37,.37,.38,.37,.37,.42,.37,.38].map(v=>v*1.28),FACE={grin:2,hollow:3,noface:4,back:5,eyes:6},IMG={};
-  function load(){if(!load.p)load.p=Promise.all(['limb','claws',...WHO.flatMap((_,i)=>['body-'+i,'head-'+i])].map((n,i)=>new Promise(r=>{let k=0;const go=()=>{const m=new Image();m.onload=()=>{IMG[n]=m;r();};m.onerror=()=>k++<3?setTimeout(go,900*k):r();m.src=`./img/${n}.webp?v=${load.v}`;};go();})));return load.p;}
+  /* Codex pictures (img/). A guest is a body strip of 5 poses and a sheet of 8 heads; a monster is two poses. Until they are there, the drawings below are used. */
+  const NECK=[234,250,296,359,234,265,246,242,285,234,226,254,273,234,254,242],HEAD=[.37,.37,.36,.35,.4,.37,.38,.37,.37,.37,.38,.37,.37,.42,.37,.38].map(v=>v*1.28),FACE={grin:2,hollow:3,noface:4,back:5,eyes:6},IMG={},MON={beast:1,crawl:1,case:1,lady:1,boss:.9,cat:1.1},SCARE=['beast','crawl','case','lady','boss','grin','hollow','noface','eyes'];   // MON: size
+  function load(){if(!load.p)load.p=Promise.all(['limb','claws',...WHO.flatMap((_,i)=>['body-'+i,'head-'+i]),...Object.keys(MON).flatMap(k=>[k+'-1',k+'-2']),...SCARE.map(k=>'scare-'+k)].map((n,i)=>new Promise(r=>{let k=0;const go=()=>{const m=new Image();m.onload=()=>{IMG[n]=m;r();};m.onerror=()=>k++<3?setTimeout(go,900*k):r();m.src=`./img/${n}.webp?v=${load.v}`;};go();})));return load.p;}
   load.v=document.querySelector('meta[name="lift-version"]')?.content||'';
-  const ready=w=>!!(IMG['body-'+w]&&IMG['head-'+w]);
+  const ready=w=>w in MON?!!(IMG[w+'-1']&&IMG[w+'-2']):!!(IMG['body-'+w]&&IMG['head-'+w]);
   const cell=(w,o)=>o.rage?7:o.away?5:FACE[o.odd]??(o.talk?1:0),headPic=(g,w,o)=>{const f=cell(w,o);g.drawImage(IMG['head-'+w],f%4*256,(f>>2)*256,256,256,0,0,256,256);};
-  const eyes=w=>ready(w)?[(552-NECK[w]-24+108*HEAD[w])/390,37*HEAD[w]/390]:[.925*WHO[w].h,.036*WHO[w].h];   // where the white points of the hollow face go
+  const GLOW={lady:[.908,.017,.03,.92,.035,.09,'190,225,255'],beast:[1.02,.015,.035,.73,.075,.2,'205,220,255'],boss:[.924,.02,.035,.934,.023,.1,'255,60,40']};
+  function eyes(a){   // where the shining points go: height, half the distance, size, colour
+    if(a.k==='person'){const w=a.who;return ready(w)?[(552-NECK[w]-24+108*HEAD[w])/390,37*HEAD[w]/390,.05,'255,242,205']:[.925*WHO[w].h,.036*WHO[w].h,.07,'255,242,205'];}
+    const q=GLOW[a.k];return [...q.slice(ready(a.k)?0:3).slice(0,3),q[6]];
+  }
+  function monPic(g,k,o){   // feet on 192,552; the one on the ceiling is drawn hanging, its hands on y 24
+    const t=o.t||0,ph=(o.step||0)*TAU,mv=o.still?0:1,hot=o.rage||o.hold,two=k==='beast'||k==='crawl'?Math.floor((o.step||0)*2)%2:k==='cat'?o.away:hot,s=MON[k]/390;g.save();g.scale(s,s);
+    if(k==='crawl'){if('up' in o)g.scale(1,-1);else g.translate(0,-400);g.rotate(.03*Math.sin(t/260));g.translate(-192,-24);}
+    else{g.translate(0,-Math.abs(Math.sin(ph))*(k==='lady'||k==='boss'?0:6)*mv);g.rotate((k==='case'?.035:k==='cat'?.03:.012)*Math.sin(ph)*mv+(k==='lady'||k==='boss'?.008*Math.sin(t/(hot?90:800)):0));g.translate(-192,-552);}
+    g.drawImage(IMG[k+(two?'-2':'-1')],0,0);if(k==='beast'){g.globalCompositeOperation='source-atop';g.fillStyle='rgba(8,4,26,.5)';g.fillRect(0,0,384,576);}g.restore();
+  }
   function personPic(g,w,o){   // the cells are 390 px to one unit, feet on 192,552
     const odd=o.odd,t=o.t||0,rage=!!o.rage,ph=(o.step||0)*TAU,mv=o.still?0:1,s=HEAD[w],bad=odd&&!rage,up=odd==='tall'?100:0,nk=odd==='neck'?82:0,x=(rage?2:(o.away?3:0)+(mv||o.away?Math.floor((o.step||0)*2)%2:0))*384,ny=NECK[w],hip=Math.round(ny+(552-ny)*.52);
     g.save();g.scale(1/390,1/390);g.translate(0,(odd==='float'&&!o.flat?-40-6*Math.sin(t/500):0)-Math.abs(Math.sin(ph))*5*mv);g.rotate((bad?.045:.02)*Math.sin(ph)*mv+(o.still?.004*Math.sin(t/700+w):0));g.translate(-192,-552);
@@ -220,6 +230,7 @@
     g.restore();
   }
   function cat(g,o={}){
+    if(ready('cat'))return monPic(g,'cat',o);
     const ph=(o.step||0)*Math.PI*2,t=o.t||0,c='#d58a3c',sit=o.still;g.save();
     line(g,[[.1,-.1],[.2,-.2-.02*Math.sin(t/300)],[.17,-.33+.02*Math.sin(t/260)]],.035,INK);line(g,[[.1,-.1],[.2,-.2-.02*Math.sin(t/300)],[.17,-.33+.02*Math.sin(t/260)]],.024,c);
     for(const s of [-1,1]){const f=sit?0:Math.max(0,Math.sin(ph+(s>0?Math.PI:0)))*.03;limb(g,[[s*.05,-.12],[s*.05,-.015-f]],.035,c);}
@@ -242,8 +253,8 @@
     const w=.62,op=o.rage?.75:.26,m=shape(q=>{q.moveTo(-w,.28);q.quadraticCurveTo(0,.62,w,.28);q.quadraticCurveTo(.4,.58+op,0,.6+op);q.quadraticCurveTo(-.4,.58+op,-w,.28);});g.fillStyle='#12060a';g.fill(m);g.save();g.clip(m);g.fillStyle='#e9e0c9';for(let i=0;i<10;i++){const x=-w+(i+.5)*2*w/10;g.fillRect(x-.052,.2,.1,.36);g.fillRect(x-.052,.5+op*.75,.1,.5);}g.restore();g.strokeStyle='#17110f';g.lineWidth=.04;g.stroke(m);
     line(g,[[-.16,.25],[0,.19],[.16,.25]],.07,'#1a1518');fill(g,shape(q=>{q.moveTo(-.84,-.3);q.bezierCurveTo(-.95,-1.35,.95,-1.35,.84,-.3);q.quadraticCurveTo(.6,-.75,0,-.74);q.quadraticCurveTo(-.6,-.75,-.84,-.3);}),'#1a171d',{r:1,line:.05});line(g,[[0,-1.12],[-.02,-.76]],.03,'#5a525c');
   }
-  const figure=(g,a,o)=>a.k==='person'?person(g,a.who,{...o,odd:a.odd}):a.k==='beast'?beast(g,o):a.k==='crawl'?crawl(g,o):a.k==='lady'?lady(g,o):a.k==='case'?suitcase(g,o):a.k==='cat'?cat(g,o):boss(g,o);
-  const bigHead=(g,a,o)=>{if(a.k==='person')head(g,a.who,{...o,odd:a.odd});else if(a.k==='beast')beastHead(g,o);else if(a.k==='crawl')crawlHead(g,o);else if(a.k==='lady')ladyHead(g,o);else if(a.k==='boss')bossHead(g,o);else{g.save();g.translate(0,1.5);g.scale(4.4,4.4);suitcase(g,o);g.restore();}};
+  const figure=(g,a,o)=>a.k!=='person'&&ready(a.k)?monPic(g,a.k,o):a.k==='person'?person(g,a.who,{...o,odd:a.odd}):a.k==='beast'?beast(g,o):a.k==='crawl'?crawl(g,o):a.k==='lady'?lady(g,o):a.k==='case'?suitcase(g,o):a.k==='cat'?cat(g,o):boss(g,o);
+  const bigHead=(g,a,o)=>{const pic=a.k==='person'?o.late&&IMG['scare-'+a.odd]:IMG['scare-'+a.k];if(pic)g.drawImage(pic,-1.28,-1.28,2.56,2.56);else if(a.k==='person')head(g,a.who,{...o,odd:a.odd});else if(a.k==='beast')beastHead(g,o);else if(a.k==='crawl')crawlHead(g,o);else if(a.k==='lady')ladyHead(g,o);else if(a.k==='boss')bossHead(g,o);else{g.save();g.translate(0,1.5);g.scale(4.4,4.4);suitcase(g,o);g.restore();}};
   function claws(){   // the wrong shadow: far bigger than its owner, with long fingers
     if(IMG.claws)return IMG.claws;
     const c=mk(256,384),g=c.getContext('2d');g.fillStyle='rgba(4,2,8,.93)';g.fill(soft([96,20],[76,120],[88,190],[60,240],[72,330],[128,370],[184,330],[196,240],[168,190],[180,120],[160,20]));for(const s of [-1,1]){line(g,[[128+s*36,240],[128+s*92,190],[128+s*100,290]],20,'rgba(4,2,8,.95)');for(let i=-2;i<=2;i++)line(g,[[128+s*100,285],[128+s*100+i*12,350]],7,'rgba(4,2,8,.95)');line(g,[[128+s*24,350],[128+s*46,382]],16,'rgba(4,2,8,.95)');}return c;

@@ -116,7 +116,7 @@
     if(mild){const q=Math.sin(Math.min(1,t*1.1)*Math.PI),r=Math.min(W,H)*.19;g.fillStyle='rgba(8,3,8,.45)';g.fillRect(0,0,W,H);g.save();g.translate(cx,H+r*1.6-q*r*3);g.scale(r,r);A.bigHead(g,a,o);g.restore();return;}
     const z=t<.13?.35+t/.13*.75:1.1+t*.12,r=Math.min(W*.6,H*.36)*z,q=t<.75?12*(1-t):0;g.fillStyle='rgba(6,1,4,.82)';g.fillRect(0,0,W,H);
     const l=g.createRadialGradient(cx,cy,0,cx,cy,r*1.9);l.addColorStop(0,'rgba(190,60,30,.5)');l.addColorStop(1,'rgba(40,5,8,0)');g.fillStyle=l;g.fillRect(0,0,W,H);
-    g.save();g.translate(cx+(Math.random()-.5)*q,cy+(Math.random()-.5)*q);g.rotate(Math.sin(clock/60)*.05);g.scale(r,r);A.bigHead(g,a,{...o,rage:1});g.restore();if(t>.78){g.fillStyle=`rgba(4,1,4,${(t-.78)/.22})`;g.fillRect(0,0,W,H);}
+    g.save();g.translate(cx+(Math.random()-.5)*q,cy+(Math.random()-.5)*q);g.rotate(Math.sin(clock/60)*.05);g.scale(r,r);A.bigHead(g,a,{...o,rage:1,late:t>.36});g.restore();if(t>.78){g.fillStyle=`rgba(4,1,4,${(t-.78)/.22})`;g.fillRect(0,0,W,H);}
   }
   function puff(n,c,y=.5,sp=6){for(let i=0;i<n;i++){const a=Math.random()*TAU,q=Math.random()*sp;parts.push({x:W/2,y:H*y,vx:Math.cos(a)*q,vy:Math.sin(a)*q-3,r:2+Math.random()*4,c:c[i%c.length],life:400+Math.random()*600});}}
 
@@ -211,7 +211,7 @@
   let hudKey='',faces=0;
   function hud(){const s=run.s,k=[s.hearts,s.power,run.floor(),s.saved.length,s.ph==='lobby'].join();
     if(k!==hudKey){hudKey=k;$('#hearts').innerHTML=Array.from({length:C.HEARTS},(_,i)=>i<s.hearts?HEART:HEART.replace('<svg','<svg class="off"')).join('');$('#power').innerHTML=Array.from({length:C.POWER},(_,i)=>`<i class="${i<s.power?'on':''}"></i>`).join('');$('#floorNo').textContent=s.ph==='lobby'?'G':run.floor()+'F';
-      const b=$('#saved');b.innerHTML='';s.saved.forEach(w=>{const c=A.mk(68,68),q=c.getContext('2d');q.translate(34,38);if(w==='cat'){q.translate(0,62);q.scale(230,230);A.cat(q,{still:1,t:900});}else{q.scale(21,21);A.head(q,w,{t:900});}b.append(c);});}
+      const b=$('#saved');b.innerHTML='';s.saved.forEach(w=>{const c=A.mk(68,68),q=c.getContext('2d');q.translate(34,38);if(w==='cat'){q.translate(0,74);q.scale(300,300);A.cat(q,{still:1,t:900});}else{q.scale(21,21);A.head(q,w,{t:900});}b.append(c);});}
     const on=s.ph==='level';act.classList.toggle('hidden',!on);act.classList.toggle('hot',on&&creep>.6);askB.classList.toggle('hidden',!(on&&run.target()));document.body.classList.toggle('riding',s.ph==='ride');}
   function around(){   // footsteps, heard from where they are
     for(const a of run.outside()){if(a.hid||a.k==='boss'||a.k==='lady')continue;const n=Math.floor(a.step*(a.k==='beast'||a.k==='crawl'?1.5:2.3));if(feet[a.id]!==n){feet[a.id]=n;from(a.k==='person'?a.odd==='float'?'pad':a.odd?'odd':'walk':a.k==='case'?'wheel':a.k==='cat'?'pad':a.k,a,a.st==='rush'?1.3:1);}
@@ -257,7 +257,7 @@
   }
   function portrait(c,k,black){
     const d=Math.min(2,devicePixelRatio||1),w=c.clientWidth||170,h=c.clientHeight||180;c.width=w*d;c.height=h*d;const q=c.getContext('2d'),a=asActor(k);q.scale(d,d);const l=q.createRadialGradient(w/2,h*.4,5,w/2,h*.45,h*.8);l.addColorStop(0,black?'#2f221e':'#8a6844');l.addColorStop(1,'#1a100c');q.fillStyle=l;q.fillRect(0,0,w,h);
-    if(black)q.filter='brightness(0)';const z=k==='neck'||k==='arms'||k==='shadow'?.76:k==='case'?1.35:k==='beast'||k==='crawl'?1.05:k==='tall'?.72:.88;q.translate(w/2,h*(k==='shadow'?.8:.96));if(k==='shadow'){q.save();q.translate(0,0);q.drawImage(A.claws(),-h*.24,-h*.03,h*.48,h*.24);q.restore();}q.scale(h*z,h*z);A.figure(q,a,{t:900,step:.2,rage:k==='case'?1:0});
+    if(black)q.filter='brightness(0)';const z=k==='neck'||k==='arms'||k==='shadow'?.76:k==='case'?1.35:k==='beast'||k==='crawl'?A.ready(k)?.85:1.05:k==='tall'?.72:.88;q.translate(w/2,h*(k==='shadow'?.8:.96));if(k==='shadow'){q.save();q.translate(0,0);q.drawImage(A.claws(),-h*.24,-h*.03,h*.48,h*.24);q.restore();}q.scale(h*z,h*z);A.figure(q,a,{t:900,step:.2,rage:k==='case'?1:0});
     if(black){q.setTransform(d,0,0,d,0,0);q.filter='none';q.fillStyle='#caa04a';q.font='900 44px Georgia';q.textAlign='center';q.fillText('?',w/2,h*.6);}
   }
   function monBook(){
