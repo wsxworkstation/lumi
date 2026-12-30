@@ -187,7 +187,7 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
     show(`<div class="top"><button class="link" id="back">← 我的功课</button></div><h1>${esc(q.title)}</h1><p class="sub">${q.count} 题 · 选一种方式 Choose how to do it</p>
       <div class="list">
         ${SOLO.map(([k,name,todo,again])=>`<a class="solo" href="./${k}/?quiz=${tail}">${cover(k,name)}<span class="solo-t"><span><b>${name}</b><small>${q.done?again:todo}</small></span><span class="pill go">GO</span></span></a>`).join('')}
-        ${q.done?'':`<button class="card mode" id="plain"><span class="grow"><b>📝 普通作答 Normal</b><small>一题一题做${q.step?`（做到 ${q.step}/${q.count}）`:''}</small></span><span class="pill">开始</span></button>`}
+        ${q.done?'':`<button class="solo" id="plain">${cover('quiz','普通作答 Normal')}<span class="solo-t"><span><b>普通作答 Normal Quiz</b><small>不玩游戏，一题一题做，答完就交功课${q.step?`（做到 ${q.step}/${q.count}）`:''}</small></span><span class="pill go">GO</span></span></button>`}
       </div>`);
     root.querySelector('#back').onclick=quizList;
     const plain=root.querySelector('#plain');if(plain)plain.onclick=()=>openQuiz(q.id);
