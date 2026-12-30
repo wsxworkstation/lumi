@@ -145,7 +145,7 @@ create table if not exists public.lumi_quiz_progress (
   done_at timestamptz,
   primary key (quiz_id, student_id)
 );
--- 2026-12-06：老师可以关掉某份练习的霓虹冲刺（run）；记下学生用哪种方式作答（via：'run' 霓虹冲刺、'floor' 第 13 楼、'quiz' 普通作答）
+-- 2026-12-06：老师可以关掉某份练习的霓虹冲刺（run）；记下学生用哪种方式作答（via：'run' 霓虹冲刺、'floor' 第 13 楼、'roach' 节拍打蟑螂、'quiz' 普通作答）
 alter table public.lumi_quizzes add column if not exists run boolean not null default true;
 alter table public.lumi_quiz_progress add column if not exists via jsonb not null default '[]'::jsonb;
 alter table public.lumi_quizzes enable row level security;
@@ -314,11 +314,11 @@ begin
 end;
 $$;
 
--- 记下这个学生用哪种方式作答过（答第一题时送一次）：'run' 霓虹冲刺、'floor' 第 13 楼、'quiz' 普通作答
+-- 记下这个学生用哪种方式作答过（答第一题时送一次）：'run' 霓虹冲刺、'floor' 第 13 楼、'roach' 节拍打蟑螂、'quiz' 普通作答
 create or replace function public.lumi_quiz_via(p_quiz uuid, p_student text, p_via text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  if p_via is null or p_via not in ('run', 'quiz', 'floor') then raise exception 'LUMI_QUIZ_INVALID'; end if;
+  if p_via is null or p_via not in ('run', 'quiz', 'floor', 'roach') then raise exception 'LUMI_QUIZ_INVALID'; end if;
   update public.lumi_quiz_progress x set via = x.via || to_jsonb(p_via)
     where x.quiz_id = p_quiz and x.student_id = p_student and not (x.via ? p_via);
   return jsonb_build_object('ok', true);

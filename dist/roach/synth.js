@@ -32,6 +32,16 @@
       for(let i=0;i<N;i++){const t=i/sr;buf[i]*=t<hold?at(t):end*(1-(t-hold)/r);}
       return buf;
     }
+    /* struck and plucked things: every overtone dies away at its own speed (piano, marimba, music box, plucked strings) */
+    const PART={piano:[[1,1,1.5],[2.001,.55,1.1],[3.004,.3,.8],[4.01,.2,.55],[5.02,.11,.4],[6.03,.07,.3],[7.05,.05,.2],[1.0012,.5,1.7]],
+      mari:[[1,1,.4],[3.93,.3,.09],[9.2,.1,.04],[2.0,.08,.2]],bell:[[1,1,.9],[2.0,.3,.6],[3.01,.18,.4],[5.4,.16,.18],[8.9,.05,.08]],
+      pizz:[[1,1,.24],[2.0,.55,.17],[3.0,.33,.12],[4.0,.2,.08],[5.0,.1,.05]],ep:[[1,1,1.1],[2,.18,.5],[3,.08,.3],[7,.07,.07],[14,.05,.03],[1.002,.35,1.2]],
+      up:[[1,1,.55],[2,.5,.35],[3,.28,.22],[4,.14,.14],[5,.08,.09]],timp:[[1,1,.45],[1.5,.5,.3],[1.99,.3,.2],[2.44,.15,.12]]};
+    function strike(kind,n,d){
+      const f=hz(n),slow=Math.pow(2,(60-n)/30),r=.12,N=Math.ceil(Math.min(d+r,2.2)*sr),b=new Float32Array(N);
+      for(const [q,l,dec] of PART[kind]){if(f*q>sr*.42)continue;const w=TAU*f*q/sr,k=Math.exp(-1/(dec*slow*sr)),c=2*Math.cos(w);let y1=Math.sin(-w),y2=Math.sin(-2*w),e=l;for(let i=0;i<N;i++){const y=c*y1-y2;y2=y1;y1=y;b[i]+=y*e;e*=k;}}
+      const at=Math.round(.0025*sr),R=Math.round(r*sr);for(let i=0;i<at;i++)b[i]*=i/at;for(let i=0;i<R&&i<N;i++)b[N-1-i]*=i/R;return b;
+    }
     function hiss(d,type,f,q=0.8,to=0){const N=Math.ceil(d*sr),b=NOISE.slice(0,N);filt(b,type,f,to,d,q);const k=Math.log(0.0015)/N;for(let i=0;i<N;i++)b[i]*=Math.exp(k*i);const e=Math.min(N,64);for(let i=0;i<e;i++)b[N-1-i]*=i/e;return b;}
     function thump(f0,f1,d,sweep){const N=Math.ceil(d*1.5*sr),b=new Float32Array(N);let p=0;for(let i=0;i<N;i++){const t=i/sr;p+=(t<sweep?f0*Math.pow(f1/f0,t/sweep):f1)/sr;b[i]=Math.sin(TAU*p)*(t<d*0.25?1:Math.exp(-(t-d*0.25)/(d*0.22)))*Math.min(1,i/24)*Math.min(1,(N-i)/200);}return b;}
 
@@ -41,8 +51,9 @@
       const both=(to,b,t,v)=>{mix(to[0],b,t,v);mix(to[1],b,t,v);};
       const V=(to,id,t,n,d,o,v,wide)=>{const k=`${style}${id}|${n}|${Math.round(d*500)}`,L=one(k,()=>note(n,d,o,0));if(to.length!==2)return mix(to,L,t,v);mix(to[0],L,t,v);mix(to[1],wide?one(k+'R',()=>note(n,d,o,1)):L,t,v);};
       const H=(to,t,v,...a)=>{const b=one('h'+a.join(),()=>hiss(...a));to.length===2?both(to,b,t,v):mix(to,b,t,v);},T=(t,v,...a)=>both(drum,one('t'+a.join(),()=>thump(...a)),t,v);
-      const chip=style==='chip',funk=style==='funk';
-      const LEAD=funk?{osc:[['saw',-7,.5],['saw',7,.5]],f0:1100,f1:3600,fd:.06,vib:14,a:.012,sus:.7}:chip?{osc:[['sq',0,.62],['sq',1207,.16],['tri',0,.4]],f0:7500,vib:16,sus:.8}:{osc:[['saw',-11,.36],['saw',11,.36],['sq',0,.24]],f0:6500,f1:2600,fd:.22,vib:9,sus:.65};
+      const P=(to,kind,t,n,d,v,pan=0)=>{const b=one(`p${kind}|${n}|${Math.round(d*200)}`,()=>strike(kind,n,d));if(to.length!==2)return mix(to,b,t,v);mix(to[0],b,t,v*(1-pan));mix(to[1],b,t,v*(1+pan));};
+      const still0=style==='calm',chip=style==='chip',funk=style==='funk',soft=style==='lofi'||style==='trop',still=style==='polka'||style==='epic';
+      const LEAD=funk?{osc:[['saw',-7,.5],['saw',7,.5]],f0:900,f1:2400,fd:.06,vib:12,a:.012,sus:.6}:chip?{osc:[['sq',0,.4],['tri',0,.7]],f0:4200,vib:14,sus:.7}:{osc:[['saw',-11,.36],['saw',11,.36],['sq',0,.24]],f0:4200,f1:1700,fd:.22,vib:8,sus:.5};
       const BAND={
         kick(e){T(e.t,.95*e.v,funk?130:170,funk?52:47,.34,.05);H(drum,e.t,.3*e.v,.012,2,2500);},
         clap(e){for(const x of [0,.011])H(drum,e.t+x,.5*e.v,.02,1,1500,1.1);H(drum,e.t+.023,.6*e.v,.15,1,1500,1.1);H(wet,e.t,.2*e.v,.12,1,1800);},
@@ -59,15 +70,33 @@
         stab(e){for(const n of e.n)V(duck,'st',e.t,n+(funk?0:12),e.d,{osc:chip?[['sq',0,.6],['sq',9,.4]]:[['saw',-9,.5],['saw',9,.5]],f0:funk?900:4200,f1:funk?3400:1100,fd:.07,sus:.6,r:.07},(chip?.075:.12)*e.v,true);},
         clav(e){for(const n of e.n)V(duck,'cl',e.t,n,e.d,{osc:[['sq',0,.7],['saw',5,.3]],bp:1,f0:2300,f1:900,fd:.07,q:1.4,sus:.35,dec:.05,r:.02},.13*e.v,true);},
         arp(e){V(duck,'ar',e.t,e.n,e.d,{osc:chip?[['sq',0,.7]]:[['tri',0,.7],['saw',6,.3]],f0:5200,f1:1400,fd:.1,sus:.35,dec:.05},.13*e.v,true);V(echo,'are',e.t,e.n,e.d,{osc:[['tri',0,1]],sus:.3},.05*e.v);},
-        lead(e){V(lead,'ld',e.t,e.n,e.d,LEAD,(chip?.22:.27)*(e.v||1),true);V(echo,'lde',e.t,e.n,e.d*.8,{osc:[['tri',0,.6],['saw',5,.25]],f0:3000},.085);},
+        rim(e){T(e.t,.34*e.v,1250,820,.05,.01);H(drum,e.t,.34*e.v,.04,1,2400,2);},
+        keys(e){for(const [i,n] of e.n.entries()){P(duck,'piano',e.t,n,e.d,.13*e.v,(i-1)*.25);P(wet,'piano',e.t,n,e.d,.035*e.v);}},
+        upright(e){P(duck,'up',e.t,e.n,e.d,.5*e.v);V(duck,'sub',e.t,e.n,e.d,{osc:[['sin',0,1]],sus:.9},.16*e.v);H(duck,e.t,.05*e.v,.015,1,1500,1.5);},
+        sub8(e){V(duck,'s8',e.t,e.n,e.d,{osc:[['sin',0,1],['tri',0,.3]],sus:.75,dec:.3,r:.12},.55*e.v);},
+        strings(e){for(const n of e.n){V(duck,'str',e.t,n,e.d,{osc:[['saw',-9,.34],['saw',2,.33],['saw',11,.33]],f0:1700,a:.06,sus:.9,r:.2,vib:7},.06*e.v,true);V(wet,'str',e.t,n,e.d,{osc:[['saw',-9,.34],['saw',2,.33],['saw',11,.33]],f0:1700,a:.06,sus:.9,r:.2,vib:7},.03*e.v);}},
+        oom(e){for(const n of e.n)V(duck,'om',e.t,n,e.d,{osc:[['sq',-7,.35],['saw',7,.45]],f0:1900,sus:.8,a:.008,r:.05},.085*e.v,true);},
+        mari(e){P(duck,'mari',e.t,e.n,e.d,.2*e.v,.3);P(echo,'mari',e.t,e.n,e.d,.05*e.v);},
+        bell(e){P(duck,'bell',e.t,e.n,e.d,.13*e.v,-.3);P(echo,'bell',e.t,e.n,e.d,.06*e.v);},
+        pizz(e){P(duck,'pizz',e.t,e.n,e.d,.3*e.v);P(wet,'pizz',e.t,e.n,e.d,.07*e.v);},
+        timp(e){P(drum,'timp',e.t,e.n,.7,.5*e.v);H(drum,e.t,.12*e.v,.05,0,600);P(wet,'timp',e.t,e.n,.7,.09*e.v);},
+        lead(e){
+          const v=e.v||1,X=(k,g,dn=0,d=e.d)=>{P(lead,k,e.t,e.n+dn,d,g*v);P(wet,k,e.t,e.n+dn,d,g*v*.22);P(echo,k,e.t,e.n+dn,d,g*v*.13);};
+          if(e.tim==='piano'){X('piano',.18,0,e.d+.15);return X('piano',.06,12,e.d+.1);}
+          if(e.tim==='marimba'){X('mari',.34);X('piano',.08,0);return X('bell',.04,12);}
+          if(e.tim==='bell'){X('bell',.2,12,e.d+.3);return X('piano',.14,0,e.d+.1);}
+          if(e.tim==='reed'){X('piano',.13,0);X('mari',.1,12);V(lead,'rd',e.t,e.n,e.d*.9,{osc:[['sq',-6,.32],['saw',6,.36],['tri',1200,.3]],f0:3000,sus:.75,a:.01,vib:10},.3*v,true);return;}
+          if(e.tim==='pizz'){X('pizz',e.e>1?.25:.42);if(e.e>0)X('mari',.12,12);if(e.e>1)V(lead,'br',e.t,e.n-12,e.d*.92,{osc:[['saw',-8,.5],['saw',8,.5]],f0:900,f1:2600,fd:.07,sus:.75,a:.015},.5*v,true);return;}
+          if(e.tim==='funk')X('ep',.2);if(e.tim==='saw')X('piano',.17);if(e.tim==='chip')X('bell',.1,12);
+          V(lead,'ld',e.t,e.n,e.d,LEAD,(chip?.68:funk?.42:.34)*v,true);V(echo,'lde',e.t,e.n,e.d*.8,{osc:[['tri',0,.7]]},.06);},
         pad(e){for(const n of e.n)V(wet,'pd',e.t,n,e.d,{osc:[['tri',-5,.5],['tri',5,.5]],a:.25,f0:1500,sus:.9,r:.6},.09*e.v);for(const n of e.n)V(duck,'pd2',e.t,n,e.d,{osc:[['tri',-5,.5],['tri',5,.5]],a:.25,f0:1200,sus:.9,r:.6},.07*e.v,true);},
         soft(e){V(duck,'sf',e.t,e.n,e.d,{osc:[['tri',0,1]],f0:700,sus:.6,r:.1},.3*e.v);},
         pluck(e){const o={osc:[['sin',0,.8],['tri',0,.2]],sus:.05,dec:.16,r:.1};V(lead,'pk',e.t,e.n,e.d,o,.12*e.v);V(echo,'pk',e.t,e.n,e.d,o,.07*e.v);},
       };
       for(const e of ev)if(BAND[e.i])BAND[e.i](e);
       // the kick pushes bass and chords down for a moment: the "pumping" that makes you nod
-      if(pump){const w=Math.round(Math.min(.24,s16*2)*sr),lo=funk?.6:.3;for(const e of ev)if(e.i==='kick'){const s=Math.round(e.t*sr);for(let i=0;i<w&&s+i<N;i++){const k=lo+(1-lo)*i/w;duck[0][s+i]*=k;duck[1][s+i]*=k;}}}
-      const out=[0,1].map(c=>{const o=new Float32Array(N);for(let i=0;i<N;i++)o[i]=drum[c][i]*.72+duck[c][i]*.62+lead[c][i]*(chip?1.35:1.75);return o;});
+      if(pump){const w=Math.round(Math.min(.24,s16*2)*sr),lo=funk||soft?.6:still?.85:.35;for(const e of ev)if(e.i==='kick'){const s=Math.round(e.t*sr);for(let i=0;i<w&&s+i<N;i++){const k=lo+(1-lo)*i/w;duck[0][s+i]*=k;duck[1][s+i]*=k;}}}
+      const out=[0,1].map(c=>{const o=new Float32Array(N);for(let i=0;i<N;i++)o[i]=drum[c][i]*(soft?1.05:style==='epic'||style==='trap'?.9:.72)+duck[c][i]*(funk?1.35:style==='edm'||style==='epic'?1:.62)+lead[c][i]*(chip?1.35:1.75);return o;});
       // echo: every three sixteenths, right, left, right
       const D=Math.round(s16*3*sr);let g=1;for(let k=1;k<4;k++){g*=.62;const [a,b]=k%2?[.3,.95]:[.95,.3];for(let i=D*k;i<N;i++){const x=echo[i-D*k]*g;out[0][i]+=x*a;out[1][i]+=x*b;}}
       // room: four echoing walls and two smoothing steps per ear
@@ -75,8 +104,12 @@
       [0,1].forEach(c=>{
         const sum=new Float32Array(N);for(const m of [1557,1617,1491,1422]){const L=Math.round((m+c*23)*sr/44100),b=new Float32Array(L);let p=0,lp=0;for(let i=0;i<N;i++){const y=b[p];lp=y*.72+lp*.28;b[p]=wet[i]+lp*.78;if(++p>=L)p=0;sum[i]+=y;}}
         for(const m of [225,556]){const L=Math.round((m+c*23)*sr/44100),b=new Float32Array(L);let p=0;for(let i=0;i<N;i++){const y=b[p],x=sum[i];b[p]=x+y*.5;sum[i]=y-x;if(++p>=L)p=0;}}
-        for(let i=0;i<N;i++){const x=(out[c][i]+sum[i]*.2)*(pump?.8:2.3),a=Math.abs(x);out[c][i]=a<.6?x:Math.sign(x)*(.6+.36*Math.tanh((a-.6)/.36));}   // round off the peaks instead of cutting them
+        for(let i=0;i<N;i++)out[c][i]+=sum[i]*.2;
       });
+      // every song equally loud, then the highest peaks are rounded off instead of cut
+      let e=0;for(let i=0;i<N;i+=7)e+=out[0][i]*out[0][i]+out[1][i]*out[1][i];
+      const gain=still0?2.3:Math.min(4,(pump?.24:.055)/(Math.sqrt(e/(2*N/7))||1));
+      for(const o of out)for(let i=0;i<N;i++){const x=o[i]*gain,a=Math.abs(x);o[i]=a<.6?x:Math.sign(x)*(.6+.36*Math.tanh((a-.6)/.36));}
       return out;
     };
   }

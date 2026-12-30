@@ -30,19 +30,21 @@
     start:()=>DEMO?Promise.resolve({title:'示范题目 Sample questions',questions:DEMO_Q,step:0,done:false}):rpc('lumi_quiz_start',{p_quiz:QUIZ,p_student:me.id}),
     async answer(i,ans){
       if(DEMO){const q=DEMO_Q[i];return {correct:q.type==='fill'?q.accept.some(a=>norm(a)===norm(ans)):JSON.stringify([...ans].sort())===JSON.stringify(q.a)};}
-      return replay?rpc('lumi_quiz_check',{p_quiz:QUIZ,p_student:me.id,p_step:i,p_answer:ans}):rpc('lumi_quiz_answer',{p_quiz:QUIZ,p_student:me.id,p_answer:ans});
+      return replay?rpc('lumi_quiz_check',{p_quiz:QUIZ,p_student:me.id,p_step:i,p_answer:ans}):rpc('lumi_quiz_answer',{p_quiz:QUIZ,p_student:me.id,p_answer:ans}).then(r=>{
+        if(!viaSent){viaSent=true;const who={p_quiz:QUIZ,p_student:me.id};rpc('lumi_quiz_via',{...who,p_via:'roach'}).catch(()=>rpc('lumi_quiz_via',{...who,p_via:'run'}).catch(()=>{}));}   // before the newest setup.sql is run only 'run' is known
+        return r;});
     },
   };
-  let quiz=null,replay=false,brk=[],firstOk=0,asked=0,hard=[];
+  let viaSent=false,quiz=null,replay=false,brk=[],firstOk=0,asked=0,hard=[];
 
   /* ---------------- screen ---------------- */
   let W=360,H=640,dpr=1,qual=1,bg=null;
-  const G={top:90,line:480,lw:90,x(i,y){const s=0.6+0.4*(y-this.top)/(this.line-this.top);return W/2+(i-1.5)*this.lw*Math.min(1.12,s);},s(y){return Math.min(1.12,0.6+0.4*(y-this.top)/(this.line-this.top));}};
+  const G={top:90,line:480,lw:90,x(i,y){const s=0.6+0.4*(y-this.top)/(this.line-this.top);return W/2+(i-1)*this.lw*Math.min(1.12,s);},s(y){return Math.min(1.12,0.6+0.4*(y-this.top)/(this.line-this.top));}};
   function resize(){
     H=innerHeight;W=Math.min(innerWidth,Math.round(H*0.62));dpr=Math.min(2,(devicePixelRatio||1)*(window.TouchGuard?.scale?.()||1))*qual;
     cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+'px';cv.style.height=H+'px';
-    G.top=Math.round(Math.max(78,H*0.125));G.line=Math.round(H*0.735);G.lw=W/4;
-    A.setRes(Math.min(256,Math.round(G.lw*1.25*dpr/16)*16));
+    G.top=Math.round(Math.max(78,H*0.125));G.line=Math.round(H*0.735);G.lw=W/3;
+    A.setRes(Math.min(256,Math.round(G.lw*1.05*dpr/16)*16));
     bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const q=bg.getContext('2d');q.scale(dpr,dpr);A.scene(q,W,H,G);
   }
   addEventListener('resize',resize);
@@ -56,9 +58,11 @@
 
   /* ---------------- a game ---------------- */
   let song=E.SONGS.find(s=>s.id===store.get('song',''))||E.SONGS[0],diff=store.get('diff',0),seed=1;
-  let run=null,chart=null,bufs=null,seg=0,calm=0,tries=0,mode='menu',fx=[],slap=[-9,-9,-9,-9],down=new Map(),shake=0,eatAt=-9,kingGone=0,countShown=-1,combo0=0,comboAt=0;
+  let run=null,chart=null,bufs=null,seg=0,calm=0,tries=0,mode='menu',fx=[],slap=[-9,-9,-9],down=new Map(),shake=0,eatAt=-9,kingGone=0,countShown=-1,combo0=0,comboAt=0;
+  const kingName=()=>E.KINGS[chart?.notes.find(n=>n.k==='king')?.v||0];
+  const NEW={skate:['滑板蟑螂','先慢慢来，最后突然冲刺'],hop:['弹簧蟑螂','跟着拍子跳，落在盘子上就打'],ninja:['忍者蟑螂','中途会消失一下'],dizzy:['头晕蟑螂','歪歪扭扭，可是不会换路'],fly:['飞行蟑螂','中途飞去旁边那条路'],lid:['锅盖蟑螂','要打两下'],gold:['黄金蟑螂','打到加 400 分，漏掉没关系']};
   const nSeg=()=>brk.length;
-  const big=(t,sub='',ms=900)=>{const b=$('#big');b.innerHTML=t?`<span>${esc(t)}${sub?`<small>${esc(sub)}</small>`:''}</span>`:'';clearTimeout(big.t);if(t&&ms)big.t=setTimeout(()=>b.innerHTML='',ms);};
+  const big=(t,sub='',ms=900)=>{const b=$('#big');b.innerHTML=t?`<span${t.length>6?' style="font-size:42px"':''}>${esc(t)}${sub?`<small>${esc(sub)}</small>`:''}</span>`:'';clearTimeout(big.t);if(t&&ms)big.t=setTimeout(()=>b.innerHTML='',ms);};
   const judge=(t,c='')=>{const j=$('#judge');j.innerHTML=`<span class="${c}">${t}</span>`;};
   const hudOn=on=>{for(const i of ['#hud','#items'])$(i).classList.toggle('hidden',!on);document.body.classList.toggle('playing',on);};
   /* the next segment is painted while the student reads the question */
@@ -69,7 +73,7 @@
     try{bufs=await me0.p;}catch{big('');return fail('声音准备不了，请再试一次。',()=>{prepare();startSeg(again);});}
     if(me0!==ready)return;
     S.stopCalm();chart=me0.ch;run[again?'retry':'start'](chart);fx=[];countShown=-1;kingGone=0;combo0=0;down.clear();hudOn(true);drawItems();
-    if(chart.king){big('蟑螂王来了！','打掉手下，最后一起狂拍',2000);S.sound('king');buzz([80,60,160]);}else big('');
+    if(chart.king){big(kingName()+'来了！','打掉手下，最后一起狂拍',2000);S.sound('king');buzz([80,60,160]);}else big('');
     play(0);
   }
   function play(from){zero=S.play(bufs,from);S.layer(run.combo);sync(true);mode='play';wake();}
@@ -90,9 +94,9 @@
     const now=performance.now(),at=ts&&now-ts<250&&now>=ts?ts:now;S.init();slap[L]=now;
     down.set(id,L);run.tap(L,pos(at));take();}
   function up(id,ts){const L=down.get(id);if(L==null)return;down.delete(id);if(mode==='play'){run.release(L,pos());take();}}
-  cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;e.preventDefault();const r=cv.getBoundingClientRect();hit(Math.max(0,Math.min(3,Math.floor((e.clientX-r.left)/W*4))),e.timeStamp,e.pointerId);});
+  cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;e.preventDefault();const r=cv.getBoundingClientRect();hit(Math.max(0,Math.min(2,Math.floor((e.clientX-r.left)/W*3))),e.timeStamp,e.pointerId);});
   for(const t of ['pointerup','pointercancel'])addEventListener(t,e=>up(e.pointerId));
-  const KEYS={d:0,f:1,j:2,k:3,arrowleft:0,arrowdown:1,arrowup:2,arrowright:3};
+  const KEYS={d:0,f:1,j:2,arrowleft:0,arrowdown:1,arrowup:1,arrowright:2};
   addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(mode!=='play'||e.repeat)return;if(k in KEYS){e.preventDefault();hit(KEYS[k],e.timeStamp,'k'+k);}else if(k==='1'||k==='2')useItem(+k-1);else if(k==='escape'||k==='p')pause();});
   addEventListener('keyup',e=>up('k'+e.key.toLowerCase()));
 
@@ -105,11 +109,11 @@
     for(const o of run.flush()){
       const now=performance.now(),x=o.lane!=null?G.x(o.lane,G.line):W/2;
       if(o.k==='kill'){const n=o.n,p=place(n,run.t),king=n.k==='king';fx.push({f:'flat',n,x:king?W/2:p.x,y:king?G.line-20:n.te&&n.k==='train'?G.line:Math.min(p.y,G.line+30),s:p.s,at:now,rot:(n.id*1.7)%1-0.5});burst(x,G.line,king?40:o.q===0?12:7);
-        S.sound(king?'crush':'splat',o.q);if(king){shake=now+500;kingGone=now;buzz(200);big('打扁了！','蟑螂王投降',1600);}else{judge(['完美','不错','可以'][o.q],o.q?'':'p');buzz(8);}}
+        S.sound(king?'crush':'splat',o.q);if(king){shake=now+500;kingGone=now;buzz(200);big('打扁了！',kingName()+'投降',1600);}else{judge(n.k==='gold'?'黄金 +400':['完美','不错','可以'][o.q],o.q?'':'p');buzz(8);}}
       else if(o.k==='mash'){S.sound('mash',o.n.hits);o.n.sq=now;burst(o.n.k==='king'?G.x(o.lane,G.line):x,G.line-10,4);buzz(8);}
       else if(o.k==='grab'){S.sound('grab');judge('按住！');}
       else if(o.k==='air')S.sound('air');
-      else if(o.k==='eat'){S.sound('eat');eatAt=now;judge(o.n.k==='king'?'蟑螂王咬了一大口！':'漏掉了','bad');buzz(35);if(o.n.k==='king')kingGone=-now;}
+      else if(o.k==='eat'){S.sound('eat');eatAt=now;judge(o.n.k==='king'?kingName()+'咬了一大口！':'漏掉了','bad');buzz(35);if(o.n.k==='king')kingGone=-now;}
       else if(o.k==='lady'){S.sound('lady');judge('瓢虫不能打！','bad');fx.push({f:'flat',n:o.n,x,y:G.line,s:1,at:now,rot:0});}
       else if(o.k==='slipoff'){S.sound('slip');judge('太早放手','bad');}
       else if(o.k==='heal'){S.sound('heal');judge('补回一块蛋糕','p');}
@@ -134,7 +138,7 @@
   function ask(i,last){return new Promise(done=>{
     const q=quiz.questions[i],n=quiz.questions.length;let busy=false,wrong=0;
     ui.innerHTML=`<div class="card"><div class="qtop"><span>第 ${i+1} 题 / ${n}</span><span>慢慢想，不计时</span></div><p class="q">${esc(q.text)}</p>${q.image?`<img class="qimg" src="${esc(q.image)}" alt="">`:''}
-      ${q.type==='fill'?'<input class="fill" id="fill" autocomplete="off" autocapitalize="off" placeholder="写答案 Your answer">':`<div class="opts">${q.options.map((o,k)=>`<button class="opt" data-n="${k+1}"><span class="k" style="--c:${[...A.LANE,'#9b6bdf'][k%5]}">${'ABCDE'[k]}</span><span>${esc(o)}</span></button>`).join('')}</div>`}
+      ${q.type==='fill'?'<input class="fill" id="fill" autocomplete="off" autocapitalize="off" placeholder="写答案 Your answer">':`<div class="opts">${q.options.map((o,k)=>`<button class="opt" data-n="${k+1}"><span class="k" style="--c:${['#ff5d5d','#ffb52e','#2fbf8f','#4f8dff','#9b6bdf'][k%5]}">${'ABCDE'[k]}</span><span>${esc(o)}</span></button>`).join('')}</div>`}
       ${q.type==='multi'?'<p class="sub">选出全部正确答案 Choose all correct answers</p>':''}${q.type==='mc'?'':'<button class="btn" id="send">确定 OK</button>'}<p class="msg" id="msg"></p></div>`;
     ui.scrollTop=0;const msg=$('#msg'),opts=[...ui.querySelectorAll('.opt')];
     const say=(t,c)=>{msg.textContent=t;msg.className='msg '+c;};
@@ -159,7 +163,7 @@
     const [,b,s]=brag.length?brag[Math.floor(Math.random()*brag.length)]:[0,`打扁 ${run.kills} 只蟑螂`,'厨房干净多了'];
     const weak=[...new Set(hard)].slice(0,3).map(i=>quiz.questions[i].text);
     S.sound('win');mode='end';
-    ui.innerHTML=`<div class="card"><h2>${kingGone>0?'蟑螂王被打扁了！':'蟑螂王逃走了！'}</h2><div class="stars">${[1,2,3].map(i=>STAR.replace('<svg',`<svg class="${i<=st?'on':''}"`)).join('')}</div>
+    ui.innerHTML=`<div class="card"><h2>${kingName()}${kingGone>0?'被打扁了！':'逃走了！'}</h2><div class="stars">${[1,2,3].map(i=>STAR.replace('<svg',`<svg class="${i<=st?'on':''}"`)).join('')}</div>
       <div class="pts">${run.score}<small>${run.score>old?(old?`新纪录！比上次多 ${run.score-old}`:'第一个纪录！'):`最高纪录 ${old}`}</small></div>
       <div class="brag"><b>${esc(b)}</b>${esc(s)}</div>
       ${weak.length?`<div class="again"><b>再练这几题</b>${weak.map(t=>`<p>· ${esc(t)}</p>`).join('')}</div>`:''}
@@ -171,7 +175,7 @@
   let hear=0;
   async function listen(){   // the chorus of the chosen song
     const my=++hear;S.init();S.stop(0.05);
-    try{const ch=E.build(song.id,1,2,1,1),b=await S.render(ch);if(my===hear&&mode==='menu'){S.play(b,ch.lead);S.layer(30);}}catch{}
+    try{const ch=E.build(song.id,...(song.hook==='A'?[2,3]:[1,2]),1,1),b=await S.render(ch);if(my===hear&&mode==='menu'){S.play(b,ch.lead);S.layer(30);}}catch{}
   }
   function menu(){
     mode='menu';hudOn(false);big('');S.stopCalm();run=null;chart=null;
@@ -181,7 +185,7 @@
       <div class="lab">难度</div><div class="diff">${E.DIFF.map((d,i)=>`<button data-d="${i}" class="${i===diff?'on':''}">${d.name}</button>`).join('')}</div>
       <button class="btn" id="go">开打！</button><button class="btn alt" id="cal">用蓝牙耳机？先对一对拍子</button>
       <p class="sub">${esc(quiz.title)} · ${quiz.questions.length-quiz.step} 题</p></div>`;
-    $('#he').append(A.icon('bug'),A.icon('king'),A.icon('fly'));
+    $('#he').append(A.icon('ninja'),A.icon('king'),A.icon('gold'));
     const mark=()=>ui.querySelectorAll('.song').forEach(b=>b.classList.toggle('on',b.dataset.s===song.id));mark();
     ui.querySelectorAll('.song').forEach(b=>b.onclick=()=>{song=E.SONGS.find(s=>s.id===b.dataset.s);store.set('song',song.id);mark();listen();});
     ui.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{diff=+b.dataset.d;store.set('diff',diff);S.init();S.sound('tap');ui.querySelectorAll('[data-d]').forEach(x=>x.classList.toggle('on',x===b));ui.querySelectorAll('.song').forEach(x=>x.querySelector('.best').textContent=best(E.SONGS.find(s=>s.id===x.dataset.s))||'');});
@@ -192,7 +196,7 @@
   }
   function how(next){
     ui.innerHTML=`<div class="card"><h2>怎么玩</h2><p class="sub">蟑螂走到盘子上的那一刻，拍那条路。<br>Tap the lane when a bug reaches the plate.</p><div class="how" id="hw"></div><p class="sub">漏掉的蟑螂会偷吃蛋糕。每段歌后有题目，不计时，一次答对送道具。</p><button class="btn" id="go">知道了</button></div>`;
-    for(const [k,t] of [['fat','肥蟑螂<br>连拍几下'],['train','戴腰带的<br>按住不放'],['fly','会飞的<br>会换路'],['lady','瓢虫<br>不能打']]){const d=document.createElement('div');d.append(A.icon(k));d.insertAdjacentHTML('beforeend',t);$('#hw').append(d);}
+    for(const [k,t] of [['fat','肥蟑螂<br>连拍几下'],['train','戴腰带的<br>按住不放'],['lid','锅盖<br>打两下'],['twin','双胞胎<br>两只一起打'],['fly','会飞的<br>会换路'],['ninja','忍者<br>会消失'],['gold','黄金<br>加很多分'],['lady','瓢虫<br>不能打']]){const d=document.createElement('div');d.append(A.icon(k));d.insertAdjacentHTML('beforeend',t);$('#hw').append(d);}
     $('#go').onclick=()=>next();
   }
   /* tap along with 12 ticks: the middle of the differences is how late the sound arrives */
@@ -210,7 +214,10 @@
 
   /* ---------------- drawing ---------------- */
   function place(n,t){
-    const p=1-(n.t-t)/chart.fall,held=n.need&&!n.st&&t>n.t,q=held?1:p,y=G.top+(G.line-G.top)*q;let lane=n.lane,lift=0;
+    // whatever a bug does on the way, at its moment (p=1) it stands on its own plate
+    const p=1-(n.t-t)/chart.fall,held=n.need&&!n.st&&t>n.t,q=held?1:n.k==='skate'?(p<0.6?p*0.55:0.33+(p-0.6)*1.675):p,y=G.top+(G.line-G.top)*q;let lane=n.lane,lift=0;
+    if(n.k==='hop'&&p<1)lift=Math.abs(Math.sin((n.t-t)/(chart.s16*4)*Math.PI))*1.3;
+    if(n.k==='dizzy'&&p<1)lane+=Math.sin((1-p)*17)*0.3*Math.min(1,(1-p)*3);
     if(n.k==='fly'){const m=Math.max(0,Math.min(1,(p-0.35)/0.3)),e=m*m*(3-2*m);lane=n.from+(n.lane-n.from)*e;lift=Math.sin(m*Math.PI);}
     return {x:n.k==='king'?W/2:G.x(lane,y),y:y-lift*30,s:G.s(y)*(1+lift*0.25),p,lift};
   }
@@ -226,15 +233,15 @@
     if(mode==='play'){sync();t=pos(now);run.step(t);take();if(mode==='play'&&t>chart.end)segDone();}
     const beat=chart.s16*4,ph=((t-chart.lead)/beat%1+1)%1,pulse=Math.pow(1-ph,3),fr=Math.floor(t/chart.s16/1)&3;
     // lights that come with the combo
-    const heat=Math.min(1,run.combo/40);if(heat>0.2&&mode==='play'){g.globalCompositeOperation='lighter';for(let i=0;i<4;i++){g.globalAlpha=heat*0.16*(0.4+pulse);g.fillStyle=A.LANE[i];const x=G.x(i,G.top),sw=Math.sin(t*1.3+i*1.8)*W*0.22;g.beginPath();g.moveTo(x-6,G.top-16);g.lineTo(x+6,G.top-16);g.lineTo(x+sw+W*0.16,H);g.lineTo(x+sw-W*0.16,H);g.fill();}g.globalAlpha=1;g.globalCompositeOperation='source-over';}
+    const heat=Math.min(1,run.combo/40);if(heat>0.2&&mode==='play'){g.globalCompositeOperation='lighter';for(let i=0;i<3;i++){g.globalAlpha=heat*0.16*(0.4+pulse);g.fillStyle=A.LANE[i];const x=G.x(i,G.top),sw=Math.sin(t*1.3+i*1.8)*W*0.22;g.beginPath();g.moveTo(x-6,G.top-16);g.lineTo(x+6,G.top-16);g.lineTo(x+sw+W*0.16,H);g.lineTo(x+sw-W*0.16,H);g.fill();}g.globalAlpha=1;g.globalCompositeOperation='source-over';}
     // the plates answer the beat and the finger
-    for(let i=0;i<4;i++){const x=G.x(i,G.line),on=[...down.values()].includes(i),r=G.lw*(0.44+pulse*0.045);g.strokeStyle=A.LANE[i];g.lineWidth=on?9:3+pulse*3;g.globalAlpha=on?1:0.35+pulse*0.5;g.beginPath();g.ellipse(x,G.line,r,r*0.86,0,0,7);g.stroke();
+    for(let i=0;i<3;i++){const x=G.x(i,G.line),on=[...down.values()].includes(i),r=G.lw*(0.41+pulse*0.04);g.strokeStyle=A.LANE[i];g.lineWidth=on?9:3+pulse*3;g.globalAlpha=on?1:0.35+pulse*0.5;g.beginPath();g.ellipse(x,G.line,r,r*0.86,0,0,7);g.stroke();
       if(on){g.globalAlpha=0.16;g.fillStyle=A.LANE[i];g.beginPath();g.moveTo(G.x(i-.5,G.top),G.top);g.lineTo(G.x(i+.5,G.top),G.top);g.lineTo(G.x(i+.5,H),H);g.lineTo(G.x(i-.5,H),H);g.fill();}}
     g.globalAlpha=1;
     if(run.combo>2){const y=G.top+(G.line-G.top)*0.36,k=1+Math.max(0,1-(now-comboAt)/140)*0.22;g.textAlign='center';g.fillStyle=run.combo>=30?'#e8433f':run.combo>=10?'#d98200':'#8a5a35';g.globalAlpha=0.5;g.font=`700 ${Math.round(96*k)}px Fredoka,sans-serif`;g.fillText(run.combo,W/2,y);g.font='400 24px "ZCOOL KuaiLe",sans-serif';g.fillText('连击',W/2,y+30);g.globalAlpha=1;}   // on the table, under the bugs
-    const size=G.lw*0.92;
+    const size=G.lw*0.78;
     // the king watches from the cupboard until it is his turn
-    if(chart.king&&!kingGone){const k=run.notes.find(n=>n.k==='king');if(k&&t<k.t-chart.fall){A.bug(g,'king',fr,0,W/2+Math.sin(t*1.6)*W*0.2,G.top+14,size*0.95,0,1+pulse*0.06,1-pulse*0.06);}}
+    if(chart.king&&!kingGone){const k=run.notes.find(n=>n.k==='king');if(k&&t<k.t-chart.fall){A.bug(g,'king',fr,k.v,W/2+Math.sin(t*1.6)*W*0.2,G.top+14,size*0.95,0,1+pulse*0.06,1-pulse*0.06);}}
     for(const f of fx)if(f.f==='flat'){const a=(now-f.at)/(f.n.k==='king'?2200:620);if(a<1){g.globalAlpha=Math.min(1,(1-a)*2);A.splat(g,f.n.k,f.n.v,f.x,f.y,size*f.s*(f.n.k==='king'?2.3:f.n.k==='fat'?1.45:1.1)*(a<0.08?0.75+a*4:1.07),f.rot);}}
     g.globalAlpha=1;
     for(let i=run.notes.length-1;i>=0;i--){
@@ -244,25 +251,30 @@
         for(let q=tail;q<t-step*0.6;q+=step){const o=1-(n.t-q)/chart.fall;if(o<0||n.st===1&&o>1||o>1.3)continue;const y=G.top+(G.line-G.top)*o;A.bug(g,'part',(fr+Math.round(q/step))&3,0,G.x(n.lane,y),y,size*G.s(y)*0.92);}
         const o=n.st===1?1:p.p;if(o<=1.3){const y=G.top+(G.line-G.top)*o,x=G.x(n.lane,y);if(n.st===1){A.splat(g,'train',0,x,y,size*1.05,0);if(Math.random()<0.35)burst(x,y,1);}else A.bug(g,'train',fr,0,x,y,size*G.s(y),0,bob,2-bob);}
         continue;}
-      if(n.need){const sq=Math.max(0,1-(now-(n.sq||0))/130),k=n.k==='king'?2.15*Math.min(1,0.5+p.p*0.5):1.5;A.bug(g,n.k,fr,0,p.x,p.y-(n.k==='king'?s*0.35:0),s*k,Math.sin(t*18)*0.05*(p.p>=1?1:0),1+sq*0.25,1-sq*0.3);
+      if(n.need){const sq=Math.max(0,1-(now-(n.sq||0))/130),k=n.k==='king'?2.15*Math.min(1,0.5+p.p*0.5):n.k==='lid'?1.1:1.5;A.bug(g,n.k,fr,n.k==='king'?n.v:0,p.x,p.y-(n.k==='king'?s*0.35:0),s*k,Math.sin(t*18)*0.05*(p.p>=1?1:0),1+sq*0.25,1-sq*0.3);
         if(p.p>0.2){const left=n.need-n.hits,y=p.y-s*(n.k==='king'?1.5:0.98);g.font=`700 ${n.k==='king'?34:24}px Fredoka,sans-serif`;g.textAlign='center';g.lineWidth=6;g.strokeStyle='#3b1d10';g.fillStyle='#ffe36b';g.strokeText('×'+left,p.x,y);g.fillText('×'+left,p.x,y);}
         if(n.k==='king'&&p.p>=1&&!n.said){n.said=1;big('狂拍！','全部手指一起来',1200);}continue;}
       if(p.lift>0){g.fillStyle='rgba(60,25,10,.2)';g.beginPath();g.ellipse(p.x,p.y+p.lift*34+s*0.3,s*0.28,s*0.1,0,0,7);g.fill();}
-      A.bug(g,n.k,fr+n.id,n.v,p.x,p.y,s,Math.sin(t*9+n.id)*0.07,bob,2-bob);
+      if(n.k==='twin'&&!n.v){const m=run.notes.find(o=>o.k==='twin'&&o.v&&o.t===n.t);if(m&&m.st===n.st){const e=place(m,t),d=Math.sign(e.x-p.x)*s*0.3;g.strokeStyle='#ff5d9e';g.lineWidth=s*0.07;g.lineCap='round';g.beginPath();g.moveTo(p.x+d,p.y);g.quadraticCurveTo((p.x+e.x)/2,p.y+s*0.3,e.x-d,e.y);g.stroke();}}   // the twins hold a rope
+      if(n.k==='skate'&&p.p>0.6&&p.p<1){g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=3;for(const d of [-0.3,0,0.3]){g.beginPath();g.moveTo(p.x+d*s,p.y-s*0.6);g.lineTo(p.x+d*s,p.y-s*(0.85+Math.abs(d)));g.stroke();}}
+      if(n.k==='ninja'){const a=Math.max(0.06,Math.min(1,Math.abs(p.p-0.5)*9-0.6));g.globalAlpha=a;if(a<1&&a>0.06){g.fillStyle='rgba(120,130,170,.35)';for(let i=0;i<5;i++){g.beginPath();g.arc(p.x+Math.cos(i*1.26)*s*0.3,p.y+Math.sin(i*1.26)*s*0.26,s*0.24*(1-a*0.5),0,7);g.fill();}}}
+      A.bug(g,n.k,fr+n.id,n.v,p.x,p.y,s,Math.sin(t*9+n.id)*(n.k==='dizzy'?0.3:0.07),bob,2-bob);g.globalAlpha=1;
     }
     const slip=run.slip(t);
-    for(let i=0;i<4;i++){const a=(now-slap[i])/170;if(a<1){g.globalAlpha=a<0.55?1:1-(a-0.55)/0.45;A.slipper(g,i,G.x(i,G.line)+G.lw*0.12,G.line+G.lw*0.12,G.lw*(slip?1.9:1.15),0.32-Math.min(1,a*4)*0.22,a<0.2?1.35-a*1.75:1);g.globalAlpha=1;}}
+    for(let i=0;i<3;i++){const a=(now-slap[i])/170;if(a<1){g.globalAlpha=a<0.55?1:1-(a-0.55)/0.45;A.slipper(g,i,G.x(i,G.line)+G.lw*0.12,G.line+G.lw*0.12,G.lw*(slip?1.6:0.95),0.32-Math.min(1,a*4)*0.22,a<0.2?1.35-a*1.75:1);g.globalAlpha=1;}}
     for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t-=dt;if(b.t<=0){bits.splice(i,1);continue;}b.vy+=620*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;g.globalAlpha=Math.min(1,b.t*4);g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.r,0,7);g.fill();}g.globalAlpha=1;
     for(const f of fx)if(f.f==='mist'){const a=(now-f.at)/1100;if(a<1){g.fillStyle=`rgba(190,245,222,${0.75*(1-a)})`;for(let i=0;i<14;i++){g.beginPath();g.arc(W*((i*0.37)%1),H*(0.85-a*0.6-((i*0.23)%0.3)),W*(0.12+a*0.2),0,7);g.fill();}}}
     if(fx.length>60)fx.splice(0,30);
     A.cake(g,W/2,H-H*0.075,W*0.42,run.hp,C.HP,now-eatAt<350?Math.sin(now/22)*0.06:pulse*0.012);
+    if(chart.fresh&&t<chart.lead){const k=Math.min(1,Math.max(0,t)*5),q=G.lw*1.5*k;g.fillStyle='#fff6e3';g.strokeStyle='#ffb52e';g.lineWidth=6;g.beginPath();g.arc(W/2,H*0.25,q*0.6,0,7);g.fill();g.stroke();A.bug(g,chart.fresh,fr,0,W/2,H*0.25,q,Math.sin(t*8)*0.1,1,1);
+      g.font='700 16px "Noto Sans SC",sans-serif';g.textAlign='center';g.lineWidth=6;g.strokeStyle='#3b1d10';g.fillStyle='#fff';g.strokeText(NEW[chart.fresh][1],W/2,H*0.36+134);g.fillText(NEW[chart.fresh][1],W/2,H*0.36+134);}
     if(slip&&mode==='play'){g.fillStyle='#ffb52e';g.fillRect(0,G.line+G.lw*0.55,W*(run.slipT-t)/C.SLIPPER,5);}
     if(mode==='play'){
-      const c=t<chart.lead?Math.floor(t/beat):9;if(c!==countShown){countShown=c;if(!chart.king){if(c>=0&&c<3)big(String(3-c),'',0);else if(c===3)big('打！','',500);}}
-      $('#hScore').textContent=run.score;const m=E.mult(run.combo);$('#hMult').textContent=m>1?'×'+m:'';$('#hSeg').textContent=chart.king?'蟑螂王':`第 ${seg+1} 段 / ${nSeg()}`;$('#hBar').style.width=Math.max(0,Math.min(100,(t-chart.lead)/(chart.end-chart.lead)*100))+'%';
+      const c=t<chart.lead?Math.floor(t/beat):9;if(c!==countShown){countShown=c;if(!chart.king){if(c>=0&&c<3)big(String(3-c),chart.fresh?`新来的：${NEW[chart.fresh][0]}`:'',0);else if(c===3)big('打！','',500);}}
+      $('#hScore').textContent=run.score;const m=E.mult(run.combo);$('#hMult').textContent=m>1?'×'+m:'';$('#hSeg').textContent=chart.king?kingName():`第 ${seg+1} 段 / ${nSeg()}`;$('#hBar').style.width=Math.max(0,Math.min(100,(t-chart.lead)/(chart.end-chart.lead)*100))+'%';
     }
   }
-  function idle(now){const t=now/1000,size=G.lw*0.92;for(let i=0;i<7;i++){const p=(t*0.14+i*0.37)%1.25,y=G.top+(G.line-G.top)*p;A.bug(g,i===3?'lady':i===5?'fly':'bug',Math.floor(t*9)+i,i%3,G.x((i*3)%4,y),y,size*G.s(y),Math.sin(t*7+i)*0.08);}A.cake(g,W/2,H-H*0.075,W*0.42,C.HP,C.HP,0);}
+  function idle(now){const t=now/1000,size=G.lw*0.78;for(let i=0;i<7;i++){const p=(t*0.14+i*0.37)%1.25,y=G.top+(G.line-G.top)*p;A.bug(g,['bug','ninja','bug','lady','gold','fly','skate'][i],Math.floor(t*9)+i,i%3,G.x((i*2)%3,y),y,size*G.s(y),Math.sin(t*7+i)*0.08);}A.cake(g,W/2,H-H*0.075,W*0.42,C.HP,C.HP,0);}
 
   /* ---------------- start ---------------- */
   async function boot(){
