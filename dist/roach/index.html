@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <script src="../touch-guard.js?v=__V__"></script>
+  <meta name="theme-color" content="#7c3a20">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>节拍打蟑螂 ROACH BEAT</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="./roach.css?v=__V__">
+</head>
+<body>
+  <canvas id="cv"></canvas>
+  <header id="hud" class="hidden">
+    <b id="hScore">0</b><span id="hMult"></span>
+    <div class="prog"><small id="hSeg"></small><div><i id="hBar"></i></div></div>
+    <button class="ib" id="hSnd" aria-label="声音 Sound"></button>
+    <button class="ib" id="hPause" aria-label="暂停 Pause">❚❚</button>
+  </header>
+  <div id="judge"></div>
+  <div id="items" class="hidden"></div>
+  <div id="big"></div>
+  <div id="ui"></div>
+  <script src="../cloud-config.js?v=__V__"></script>
+  <script src="./engine.js?v=__V__"></script>
+  <script src="./art.js?v=__V__"></script>
+  <script src="./audio.js?v=__V__"></script>
+  <script src="./game.js?v=__V__"></script>
+</body>
+</html>

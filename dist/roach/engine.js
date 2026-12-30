@@ -1,0 +1,205 @@
+/* 节拍打蟑螂 ROACH BEAT: the rules, without screen or sound (also runs in Node for the tests).
+   A game = short pieces of one song ("segments"), a question break after each, then the king.
+   build() writes the music of one segment as a list of events AND the bugs from the same list, so a bug always lands
+   exactly on something you hear. Run judges the taps. Times are seconds from the start of the segment's sound. */
+(function(root){
+  'use strict';
+  const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+  const STEP={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  const midi=s=>STEP[s[0]]+(s[1]==='#'?1:0)+12*(+s.slice(-1)+1);
+  /* "E5.3 r.1" = E5 for 3 sixteenths, rest for 1; one string per bar */
+  const bar=str=>{let at=0;const out=[];for(const tok of str.split(' ')){const [n,l]=tok.split('.');if(n!=='r')out.push({s:at,n:midi(n),l:+l});at+=+l;}out.len=at;return out;};
+  const CH={Am:[57,60,64],F:[53,57,60],C:[48,52,55],G:[55,59,62],E:[52,56,59],Em:[52,55,59,62],A7:[57,61,64,67],Cm7:[48,52,55,59],D:[50,54,57],B7:[47,51,54,57],Am7:[57,60,64,67],Bm7:[47,50,54,57],
+    Dm:[50,53,57],Bb:[46,50,53],Cc:[48,52,55],A:[45,49,52],Gm:[55,58,62],Fc:[53,57,60]};
+
+  const SONGS=[
+    {id:'rave',name:'厨房大扫荡',en:'Kitchen Rave',tag:'电子舞曲 · 重拍',bpm:[126,130],swing:0,style:'edm',
+      A:{ch:'Am F C G Am F C G',m:['E5.4 D5.2 C5.2 A4.4 r.4','C5.4 D5.2 C5.2 A4.4 r.4','G4.4 C5.2 D5.2 E5.8','D5.4 C5.2 B4.2 G4.4 r.4','E5.4 E5.2 D5.2 C5.4 A4.4','C5.4 C5.2 D5.2 F5.4 E5.4','E5.4 D5.2 C5.2 G5.8','G5.2 F5.2 E5.2 D5.2 B4.4 r.4']},
+      B:{ch:'Am F C G Am F C G',m:['A4.3 C5.3 E5.2 E5.3 D5.3 C5.2','C5.3 A4.3 C5.2 D5.6 C5.2','E5.3 E5.3 G5.2 E5.3 D5.3 C5.2','D5.3 B4.3 D5.2 G5.8','A5.3 G5.3 E5.2 E5.3 D5.3 C5.2','C5.3 D5.3 E5.2 F5.4 E5.4','E5.3 D5.3 C5.2 G5.3 E5.3 D5.2','D5.2 D5.2 E5.2 D5.2 B4.8']},
+      C:{ch:'F G Am C F G Am E',m:['A4.2 C5.2 F5.2 A5.2 G5.4 F5.4','G5.2 D5.2 B4.2 D5.2 G5.8','E5.2 C5.2 A4.2 C5.2 E5.4 C5.4','E5.2 G5.2 E5.2 C5.2 D5.8','A4.2 C5.2 F5.2 A5.2 G5.4 F5.4','B5.4 A5.2 G5.2 D5.8','C6.3 B5.3 A5.2 E5.8','E5.2 G#5.2 B5.2 G#5.2 E5.8']}},
+    {id:'funk',name:'蟑螂放克',en:'Roach Funk',tag:'搞怪放克 · 贝斯很跳',bpm:[104,110],swing:0.24,style:'funk',
+      A:{ch:'Em A7 Em A7 Em A7 Em A7',m:['E5.2 r.1 E5.1 G5.2 E5.2 D5.2 E5.2 r.4','C#5.2 r.1 C#5.1 E5.2 C#5.2 B4.2 A4.2 r.4','E5.2 r.1 E5.1 G5.2 A5.2 B5.2 A5.2 G5.4','E5.2 G5.2 E5.2 C#5.2 E5.8','B5.2 r.1 B5.1 A5.2 G5.2 E5.2 G5.2 r.4','A5.2 r.1 A5.1 G5.2 E5.2 C#5.2 E5.2 r.4','E5.2 G5.2 A5.2 A#5.2 B5.4 A5.2 G5.2','E5.4 D5.2 B4.2 E5.8']},
+      B:{ch:'Cm7 D Em Em Cm7 D G B7',m:['G5.4 E5.2 G5.4 E5.2 G5.2 A5.2','F#5.4 D5.2 F#5.4 D5.2 F#5.2 G5.2','E5.2 G5.2 B5.4 A5.2 G5.2 E5.4','E5.2 D5.2 B4.2 D5.2 E5.8','G5.4 E5.2 G5.4 E5.2 G5.2 A5.2','F#5.4 D5.2 F#5.4 A5.2 G5.2 F#5.2','B5.2 A5.2 G5.2 D5.2 G5.4 B5.4','A5.2 F#5.2 D#5.2 F#5.2 B5.8']},
+      C:{ch:'Am7 Bm7 Cm7 D Am7 Bm7 Em Em',m:['A4.2 C5.2 r.2 E5.2 r.2 D5.2 C5.4','B4.2 D5.2 r.2 F#5.2 r.2 E5.2 D5.4','C5.2 E5.2 r.2 G5.2 r.2 F#5.2 E5.4','D5.2 F#5.2 A5.4 F#5.8','A4.2 C5.2 r.2 E5.2 r.2 D5.2 C5.4','B4.2 D5.2 r.2 F#5.2 r.2 E5.2 D5.4','G5.2 r.1 G5.1 E5.2 D5.2 B4.2 D5.2 E5.4','E5.2 G5.2 B5.2 D6.2 E6.8']}},
+    {id:'arcade',name:'街机狂奔',en:'Arcade Rush',tag:'8-bit · 越来越快',bpm:[134,160],swing:0,style:'chip',
+      A:{ch:'Dm Bb Cc A Dm Bb Cc A',m:['D5.2 F5.2 A5.2 F5.2 D5.2 F5.2 A5.4','D5.2 F5.2 A#5.2 F5.2 D5.2 F5.2 A#5.4','E5.2 G5.2 C6.2 G5.2 E5.2 G5.2 C6.4','C#5.2 E5.2 A5.2 E5.2 C#5.4 A5.4','D6.4 A5.2 F5.2 A5.4 D5.4','A#5.4 F5.2 D5.2 F5.4 A#4.4','C6.2 A#5.2 A5.2 G5.2 E5.4 G5.4','A5.8 C#6.4 E6.4']},
+      B:{ch:'Bb Cc Dm Dm Bb Cc Fc A',m:['D6.3 C6.3 A#5.2 F5.4 A#5.4','C6.3 A#5.3 G5.2 E5.4 G5.4','A5.3 G5.3 F5.2 D5.4 F5.4','A5.2 A5.2 G5.2 F5.2 A5.8','D6.3 C6.3 A#5.2 F5.4 A#5.4','C6.3 D6.3 E6.2 G5.4 C6.4','F6.4 E6.2 C6.2 A5.4 C6.4','C#6.2 E6.2 C#6.2 A5.2 E5.8']},
+      C:{ch:'Gm Dm A Dm Gm Dm A A',m:['A#5.4 G5.4 D5.4 G5.4','A5.4 F5.4 D5.4 F5.4','E5.2 F5.2 G5.2 A5.2 C#5.4 E5.4','F5.2 E5.2 D5.4 A4.8','A#5.2 A5.2 G5.2 A5.2 A#5.4 D6.4','A5.2 G5.2 F5.2 G5.2 A5.4 D6.4','C#6.4 A5.2 E5.2 G5.4 E5.4','A5.2 B5.2 C#6.2 D6.2 E6.8']}},
+  ];
+  const DIFF=[   // gap: shortest time between two bugs · fall: seconds on screen · win: timing window
+    {id:'easy',name:'简单',en:'Easy',gap:0.42,fall:1.9,win:1.25,mash:3,king:8,lady:0.35,dbl:0},
+    {id:'normal',name:'普通',en:'Normal',gap:0.25,fall:1.55,win:1,mash:4,king:12,lady:0.6,dbl:1},
+    {id:'hard',name:'困难',en:'Hard',gap:0.16,fall:1.25,win:0.9,mash:5,king:17,lady:0.8,dbl:2},
+  ];
+  const C={PERFECT:0.055,GOOD:0.1,OK:0.15,HP:10,HEAL:20,MAXSEG:8,SLIPPER:8,SPRAY:2.4,ITEMS:['slipper','spray','cake']};
+  const mult=c=>c>=60?4:c>=30?3:c>=10?2:1;
+
+  /* which part of the song segment i of n is; energy = how many instruments play */
+  const plan=(i,n)=>i>=n?{parts:['C','B'],energy:3,king:true}:{parts:['ABABCB'[i%6]==='A'?'A':'ABABCB'[i%6]],energy:Math.min(3,Math.round(i/Math.max(1,n-1)*2+('ABABCB'[i%6]==='B'?1:0))),king:false};
+
+  /* segment seg of n (seg===n: the king). calm: 0, or how often this segment was already lost (fewer bugs each time). */
+  function build(songId,seg,n,diff,seed=1,calm=0){
+    const song=SONGS.find(s=>s.id===songId)||SONGS[0],D=DIFF[diff],pl=plan(seg,n),r=rng(seed*7919+seg*131+calm);
+    const p=n?Math.min(1,seg/n):1,bpm=Math.round(song.bpm[0]+(song.bpm[1]-song.bpm[0])*p),s16=15/bpm,up=pl.king?2:0;
+    const lead=16*s16,at=k=>lead+(k+(k%2?song.swing:0))*s16;   // one bar of count-in first; swing: the odd sixteenths come late
+    const ev=[],mel=[],add=(i,k,o={})=>ev.push({i,t:at(k),...o});
+    for(let b=0;b<4;b++)ev.push({i:'stick',t:b*4*s16,v:b===3?1:0.7});
+    let bars=0;
+    for(const part of pl.parts){
+      const P=song[part],ch=P.ch.split(' ');
+      P.m.forEach((str,b)=>{const k0=bars*16;for(const x of bar(str)){mel.push({s:k0+x.s,l:x.l,n:x.n+up});}
+        band(song.style,add,k0,CH[ch[b]].map(x=>x+up),pl.energy,b,s16);bars++;});
+    }
+    for(const m of mel)add('lead',m.s,{n:m.n,d:m.l*s16*0.92,v:m.s%4?0.85:1});
+    const total=bars*16,ch0=CH[song[pl.parts.at(-1)].ch.split(' ')[0]].map(x=>x+up);
+    for(let k=0;k<4;k++)add('snare',total-4+k,{v:0.35+k*0.15});
+    ev.push({i:'crash',t:at(0),v:0.7},{i:'crash',t:at(total),v:1},{i:'kick',t:at(total),v:1},{i:'chord',t:at(total),n:ch0,d:s16*10,v:1.1},{i:'bass',t:at(total),n:ch0[0]-12,d:s16*8,v:1});
+    ev.sort((a,b)=>a.t-b.t);
+    const chart={song:song.id,style:song.style,bpm,s16,lead,bars,energy:pl.energy,king:pl.king,ev,fall:D.fall,win:D.win,end:at(total)+1.1,notes:bugs()};
+    return chart;
+
+    function bugs(){
+      const gap=D.gap*(1.3-0.3*p)*(1+0.5*calm),out=[];
+      // what can carry a bug: the melody, and the clap on beats 2 and 4; strong beats first
+      const kingAt=pl.king?total-32:Infinity,w=k=>k%8===0?4:k%4===0?3:k%2===0?2:1,cand=new Map();
+      for(const m of mel)cand.set(m.s,{s:m.s,l:m.l,n:m.n,w:w(m.s)+0.5});
+      for(let k=4;k<total;k+=8)if(!cand.has(k))cand.set(k,{s:k,l:2,n:null,w:3});
+      // fat bugs: the last two beats of every fourth bar (from the second segment on), unless the tune holds a long note there
+      const fat=[];
+      if(seg>0||pl.king)for(let b=3;b<bars;b+=4){const k=b*16+8,long=mel.some(m=>m.s===k&&m.l>=8);if(k<kingAt&&(!long||(b+1)%8===0&&seg%2))fat.push(k);}
+      const taken=[];
+      for(const c of [...cand.values()].sort((a,b)=>b.w-a.w||a.s-b.s)){
+        if(c.s>=kingAt||fat.some(k=>c.s<k+10&&at(k)-at(c.s)<Math.max(gap,s16*1.5)))continue;
+        if(taken.every(o=>Math.abs(at(o.s)-at(c.s))>=gap-1e-6))taken.push(c);
+      }
+      for(const k of fat){taken.push({s:k,l:8,n:null,fat:true});for(let j=0;j<8;j+=2)add('snare',k+j,{v:0.55});}
+      taken.sort((a,b)=>a.s-b.s);
+      ev.sort((a,b)=>a.t-b.t);
+      const ps=mel.map(m=>m.n),lo=Math.min(...ps),hi=Math.max(...ps);
+      let last=-1,lastS=-99,ln=(lo+hi)/2;
+      taken.forEach((c,i)=>{
+        if(c.n!=null)ln=c.n;
+        let lane=Math.max(0,Math.min(3,Math.round((ln-lo)/(hi-lo)*3+(r()-0.5)*1.4)));
+        if(lane===last&&at(c.s)-at(lastS)<0.75&&r()<0.8)lane=(lane+(r()<0.5?1:3))%4;
+        const nx=taken[i+1],free=(nx?nx.s:total)-c.s,o={t:at(c.s),lane,k:'bug',v:Math.floor(r()*3)};
+        if(c.fat)Object.assign(o,{k:'fat',need:D.mash,te:at(c.s+8)});
+        else if(c.l>=6&&free>=6)Object.assign(o,{k:'train',te:at(c.s+Math.min(c.l,free-2,8))});
+        else if(seg>1&&r()<0.13)Object.assign(o,{k:'fly',from:(lane+(r()<0.5?1:3))%4});
+        out.push(o);last=lane;lastS=c.s;
+        if(D.dbl&&o.k==='bug'&&c.s%(D.dbl===2?16:32)===0&&pl.energy>1&&!calm&&free>=2)out.push({t:o.t,lane:(lane+2)%4,k:'bug',v:Math.floor(r()*3)});
+      });
+      // ladybugs walk between the others: never close to a bug in the same lane
+      if(seg>0||pl.king)for(let k=6;k<Math.min(total,kingAt)-4;k+=8){
+        if(r()>D.lady)continue;const t=at(k),L=Math.floor(r()*4);
+        if(out.every(o=>o.lane!==L&&o.from!==L||t<o.t-0.45||t>(o.te||o.t)+0.45)&&out.every(o=>!(o.k==='fat'&&t>o.t-0.3&&t<o.te)))out.push({t,lane:L,k:'lady'});
+      }
+      if(pl.king)out.push({t:at(kingAt),te:at(total)-0.1,lane:0,k:'king',need:Math.round(D.king*(1-0.2*calm))});
+      out.sort((a,b)=>a.t-b.t);out.forEach((o,i)=>o.id=i);
+      return out;
+    }
+  }
+
+  /* the band: one bar of drums, bass, chords. top:1 = the extra layer that gets louder with the combo */
+  function band(style,add,k0,ch,e,b,s16){
+    const T={top:1},each=(arr,fn)=>arr.forEach((x,i)=>fn(k0+x,x,i)),root=ch[0]>52?ch[0]-24:ch[0]-12;
+    if(style==='edm'){
+      each([0,4,8,12],k=>add('kick',k,{v:1}));each([4,12],k=>add('clap',k,{v:0.9}));
+      each([2,6,10,14],k=>{add('bass',k,{n:root,d:s16*1.7,v:1});add('ohat',k,{v:0.5});});
+      if(e>1)each([3,7,11,15],k=>add('bass',k,{n:root+12,d:s16*0.8,v:0.6}));
+      if(e>0)add('chord',k0,{n:ch,d:s16*15.5,v:0.8});else each([0,3,6,10],k=>add('stab',k,{n:ch,d:s16*1.4,v:0.7}));
+      for(let i=0;i<16;i++){add('hat',k0+i,{v:i%4===2?0.6:0.32,...T});add('arp',k0+i,{n:ch[[0,1,2,1,2,0,1,2][i%8]]+12+(i%8>4?12:0),d:s16*0.9,v:e>0?0.7:0.45,...T});}
+    }else if(style==='funk'){
+      each(b%2?[0,7,10]:[0,3,10],k=>add('kick',k,{v:1}));each([4,12],k=>add('snare',k,{v:1}));each([7,9,15],k=>add('snare',k,{v:0.16}));
+      const five=root+7,seven=root+10,oct=root+12;
+      (b%2?[[0,root,2],[3,oct,1],[4,seven,1],[6,root,2],[8,root,1],[10,five,1],[11,seven,1],[13,oct,1],[14,seven,2]]
+          :[[0,root,2],[3,oct,1],[6,seven,1],[7,oct,1],[8,root,2],[11,root,1],[12,five,1],[14,seven,1],[15,oct,1]]).forEach(([s,n,l])=>add('slap',k0+s,{n,d:s16*l*0.85,v:s===0?1:0.8}));
+      each([2,5,7,10,13],k=>add('clav',k,{n:ch.map(x=>x+12),d:s16*0.6,v:0.65}));
+      if(e>1)each([6,14],k=>add('stab',k,{n:ch.map(x=>x+12),d:s16*1.6,v:0.6}));
+      for(let i=0;i<16;i++)add('hat',k0+i,{v:i%4===0?0.6:i%2?0.25:0.42,...T});
+      each([0,3,6,10,12],k=>add('cow',k,{v:0.4,...T}));each([2,3,7,10,11,14],(k,x)=>add('conga',k,{n:x%3?62:57,v:0.6,...T}));
+    }else{
+      each(e>1?[0,4,8,12]:[0,6,8],k=>add('kick',k,{v:1}));each([4,12],k=>add('snare',k,{v:0.95}));
+      for(let i=0;i<16;i+=2)add('chipbass',k0+i,{n:root+(i%4?12:0),d:s16*1.7,v:1});
+      each([0,6,12],k=>add('stab',k,{n:ch,d:s16*1.6,v:0.45}));
+      for(let i=0;i<16;i++){add('hat',k0+i,{v:i%2?0.2:0.42,...T});add('arp',k0+i,{n:ch[i%ch.length]+24,d:s16*0.8,v:0.5,...T});}
+    }
+  }
+  /* four quiet bars that loop while a question is open */
+  function calmLoop(songId){
+    const song=SONGS.find(s=>s.id===songId)||SONGS[0],s16=15/(song.bpm[0]*0.8),ev=[],ch=song.A.ch.split(' ').slice(0,4);
+    ch.forEach((c,b)=>{const n=CH[c],k=b*16;ev.push({i:'pad',t:k*s16,n:n.map(x=>x+12),d:15*s16,v:0.7},{i:'soft',t:k*s16,n:n[0]>52?n[0]-12:n[0],d:6*s16,v:0.8},{i:'soft',t:(k+10)*s16,n:n[0]>52?n[0]-12:n[0],d:4*s16,v:0.6});
+      [4,6,10,12].forEach((x,i)=>ev.push({i:'pluck',t:(k+x)*s16,n:n[i%n.length]+24,d:s16*3,v:0.45}));[4,12].forEach(x=>ev.push({i:'hat',t:(k+x)*s16,v:0.25}));});
+    return {ev,len:64*s16,s16,style:'calm'};
+  }
+
+  class Run{
+    constructor(o={}){this.hp=C.HP;this.score=0;this.combo=0;this.best=0;this.perfect=0;this.good=0;this.ok=0;this.miss=0;this.kills=0;this.items=[];this.slipT=-1;this.last='';Object.assign(this,o);}
+    start(chart){this.ch=chart;this.notes=chart.notes.map(n=>({...n,st:0,hits:0}));this.hp=C.HP;this.dead=false;this.slipT=-1;this.t=0;this.save={score:this.score,perfect:this.perfect,good:this.good,ok:this.ok,miss:this.miss,kills:this.kills,items:this.items.slice()};this.out=[];}
+    retry(chart){const s=this.save;Object.assign(this,{...s,items:s.items.slice(),combo:0});this.start(chart);}
+    fx(k,o){this.out.push({k,...o});}
+    flush(){const o=this.out;this.out=[];return o;}
+    gain(n,q){   // q: 0 perfect 1 good 2 ok
+      this.combo++;this.best=Math.max(this.best,this.combo);this[['perfect','good','ok'][q]]++;
+      this.score+=[100,60,30][q]*mult(this.combo);
+      if(this.combo%C.HEAL===0&&this.hp<C.HP){this.hp++;this.fx('heal',{});}
+    }
+    kill(n,q,t){n.st=2;n.kt=t;n.q=q;this.kills++;this.gain(n,q);this.fx('kill',{n,q,lane:n.lane});}
+    hurt(n,d){this.combo=0;this.hp=Math.max(0,this.hp-d);this.fx('eat',{n,lane:n.lane,d});if(!this.hp&&!this.dead){this.dead=true;this.fx('dead',{});}}
+    slip(t){return t<this.slipT;}
+    /* a finger comes down on lane L at time t */
+    tap(L,t){
+      if(this.dead)return;
+      const W=C.OK*this.ch.win*(this.slip(t)?1.3:1),near=n=>n.lane===L||n.k==='king'||this.slip(t)&&Math.abs(n.lane-L)<2;
+      let hit=null,d=9;
+      for(const n of this.notes){
+        if(n.t>t+W)break;
+        if(n.st||!near(n))continue;
+        const dt=Math.abs(t-n.t);
+        if(n.need){if(t<=n.te+0.05&&(!hit||n.lane===L)){hit=n;d=0;}continue;}
+        if(dt>W||n.k==='lady')continue;
+        if(!hit||dt+(n.lane===L?0:1)<d){hit=n;d=dt+(n.lane===L?0:1);}
+      }
+      if(!hit){
+        const lb=this.slip(t)?null:this.notes.find(n=>n.k==='lady'&&!n.st&&n.lane===L&&Math.abs(t-n.t)<=C.GOOD);
+        if(lb){lb.st=2;lb.kt=t;this.combo=0;this.fx('lady',{n:lb,lane:L});}else this.fx('air',{lane:L});
+        return;
+      }
+      if(hit.need){hit.hits++;this.score+=20;this.fx('mash',{n:hit,lane:L});if(hit.hits>=hit.need)this.kill(hit,0,t);return;}
+      const dt=Math.abs(t-hit.t)/this.ch.win,q=dt<=C.PERFECT?0:dt<=C.GOOD?1:2;hit.dt=t-hit.t;
+      if(hit.k==='train'){hit.st=1;hit.q=q;hit.hl=L;this.fx('grab',{n:hit,lane:hit.lane,q});return;}
+      this.kill(hit,q,t);
+    }
+    release(L,t){
+      const n=this.notes.find(n=>n.st===1&&n.hl===L);if(!n)return;
+      if(t>=n.te-0.2){this.kill(n,n.q,t);return;}
+      n.st=3;n.kt=t;this.combo=0;this.miss++;this.fx('slipoff',{n,lane:n.lane});   // let go too early: the combo ends, the cake is safe
+    }
+    step(t){
+      this.t=t;if(this.dead)return;
+      const W=C.OK*this.ch.win;
+      for(const n of this.notes){
+        if(n.t>t)break;
+        if(n.st===1&&t>=n.te){this.kill(n,n.q,t);continue;}
+        if(n.st)continue;
+        if(n.k==='lady'){if(t>n.t+W)n.st=3;continue;}
+        if(t>(n.need?n.te+0.05:n.t+W)){n.st=3;n.kt=t;this.miss++;this.hurt(n,n.k==='king'?3:n.k==='fat'?2:1);if(this.dead)return;}
+      }
+    }
+    give(r=Math.random){let p=C.ITEMS.filter(x=>x!==this.last);const x=p[Math.floor(r()*p.length)];this.last=x;if(this.items.length>1)this.items.shift();this.items.push(x);return x;}
+    use(i,t){
+      const x=this.items[i];if(!x||this.dead)return null;
+      if(x==='cake'&&this.hp>=C.HP)return 'full';
+      this.items.splice(i,1);
+      if(x==='cake')this.hp=Math.min(C.HP,this.hp+4);
+      if(x==='slipper')this.slipT=t+C.SLIPPER;
+      if(x==='spray')for(const n of this.notes)if(n.st<2&&n.k!=='lady'&&n.k!=='king'&&n.t<t+C.SPRAY&&(n.te||n.t)>=t-0.2)this.kill(n,1,t);
+      this.fx('item',{x});return x;
+    }
+    get accuracy(){const a=this.perfect+this.good+this.ok+this.miss;return a?(this.perfect+this.good*0.75+this.ok*0.45)/a:0;}
+  }
+  /* the questions still open (from step on) spread over the segments: [[0,1],[2],…] */
+  function breaks(step,count){const R=Math.max(0,count-step),S=Math.min(C.MAXSEG,R);return Array.from({length:S},(_,i)=>{const a=Math.floor(i*R/S),b=Math.floor((i+1)*R/S);return Array.from({length:b-a},(_,j)=>step+a+j);});}
+  const stars=a=>a>=0.85?3:a>=0.6?2:1;
+  root.RoachEngine={C,SONGS,DIFF,CH,bar,rng,build,calmLoop,Run,breaks,mult,stars,plan};
+  if(typeof module!=='undefined')module.exports=root.RoachEngine;
+})(typeof window!=='undefined'?window:globalThis);
