@@ -48,12 +48,16 @@
     arms:['长手人','Long Arms','手拖到地上。','The hands reach the floor.'],
     arm3:['四只手','Four Arms','多了一双手。','There is a second pair of arms.'],
     shadow:['影子不对','Wrong Shadow','人很正常，影子却有爪子。','The person looks fine. The shadow has claws.'],
+    eyes:['很多眼睛','Many Eyes','脸上不只两只眼睛。','More than two eyes.'],
+    upside:['脸倒过来','Upside Down','整个头是倒过来的。','The head is upside down.'],
+    tall:['腿太长','Long Legs','两条腿又细又长。','The legs are much too long.'],
     float:['飘着走','The Floater','脚没有碰到地。','The feet do not touch the floor.'],
     beast:['黑影兽','Shadow Beast','在黑暗里追人，也会从房间冲出来。','It hunts people, or bursts out of a room.'],
     crawl:['天花板的它','Ceiling Crawler','走在天花板上。记得看上面！','It walks on the ceiling. Look up!'],
     case:['会咬人的行李箱','The Biting Case','没有人推，它自己走过来。','Nobody pushes it. It comes by itself.'],
+    lady:['白衣女人','The Lady in White','从来不走路。灯一灭，她就近一点。','She never walks. Each time the light goes out she is nearer.'],
     boss:['酒店经理','The Manager','每次灯一灭，他就近一点。他会用手挡住门！','Nearer each time the light goes out. He holds the doors.']};
-  const MON=Object.keys(BOOK),kindOf=a=>a.k==='person'?a.odd:a.k,asActor=k=>C.ODD.includes(k)?{k:'person',who:C.ODD.indexOf(k)%8,odd:k}:{k};
+  const MON=Object.keys(BOOK),kindOf=a=>a.k==='person'?a.odd:a.k,asActor=k=>C.ODD.includes(k)?{k:'person',who:(C.ODD.indexOf(k)+8)%C.WHO,odd:k}:{k};
   const SAY=[   // what an ordinary person answers, by who they are
     [['我迷路了，拜托让我进去！','I am lost. Please let me in!'],['我只是来旅行的……','I am only a tourist…']],
     [['我加班到现在，只想回家','I worked late. I just want to go home.'],['等等我！我有工作证！','Wait! I have my staff card!']],
@@ -62,22 +66,31 @@
     [['厨房里有怪声音，快带我走！','Strange noises in the kitchen. Take me with you!'],['我的汤还没煮好……算了，逃命要紧！','Forget the soup. Run!']],
     [['这一层我扫了三次，还是有脚印','I mopped three times. The footprints come back.'],['小朋友，阿姨跟你一起下去','I will go down with you, dear.']],
     [['欢迎光……不，快让我进去！','Welcome to… no, let me in!'],['我第一天上班，就遇到这种事！','My first day at work!']],
-    [['我洗澡洗到一半，灯就灭了！','The light went out in the middle of my bath!'],['不要看我，我没穿鞋子……','Do not look, I am in my slippers…']]];
-  const ODDSAY={grin:['我 很 开 心。你 也 要 笑。','I am happy. You will smile too.'],hollow:['我闻得到你……','I can smell you…'],noface:['……（没有声音）','… (no sound)'],back:['我看得到后面。你后面也有人。','I can see behind me. Somebody is behind you too.'],neck:['我 住 在 墙 里','I live in the walls'],arms:['不用等我，我的手已经到了','No need to wait. My hands are already there.'],arm3:['我们三个人一起进去，好吗？','May the three of us come in?'],shadow:['我的影子肚子饿了','My shadow is hungry.'],float:['走路？我很久没有走路了','Walk? I have not walked for years.']};
+    [['我洗澡洗到一半，灯就灭了！','The light went out in the middle of my bath!'],['不要看我，我没穿鞋子……','Do not look, I am in my slippers…']],
+    [['我来补习的，怎么变成这样？','I only came for tuition! What happened?'],['我的功课还没写完，不能死在这里！','My homework is not done. I cannot end here!']],
+    [['我是医生，有人受伤吗？','I am a doctor. Is anybody hurt?'],['我刚才量过那个人……他没有心跳','I checked that man… he has no heartbeat.']],
+    [['快！我只能挡住它一下子！','Quick! I can only hold it for a moment!'],['我巡逻十年，没看过这种东西','Ten years on patrol. I never saw that.']],
+    [['我的婚礼在宴会厅，客人都不见了！','My wedding guests have all vanished!'],['裙子太长了，等我一下！','My dress is too long. Wait for me!']],
+    [['年轻人，帮爷爷按住门','Hold the door for grandpa.'],['我的眼镜呢？前面是电梯吗？','Where are my glasses? Is that the lift?']],
+    [['这不是我变的魔术！真的！','This is not one of my tricks! Really!'],['我的兔子不见了，我也要跑了','My rabbit is gone and so am I.']],
+    [['水管里有声音在叫我的名字','The pipes were calling my name.'],['电梯不是我修的，不过我要坐！','I did not fix this lift, but I am taking it!']],
+    [['我唱到一半，台下的人都没有脸！','Half way through my song, nobody had a face!'],['嘘……唱歌它们会听到','Shh… they can hear singing.']]];
+  const ODDSAY={grin:['我 很 开 心。你 也 要 笑。','I am happy. You will smile too.'],hollow:['我闻得到你……','I can smell you…'],noface:['……（没有声音）','… (no sound)'],back:['我看得到后面。你后面也有人。','I can see behind me. Somebody is behind you too.'],neck:['我 住 在 墙 里','I live in the walls'],arms:['不用等我，我的手已经到了','No need to wait. My hands are already there.'],arm3:['我们三个人一起进去，好吗？','May the three of us come in?'],shadow:['我的影子肚子饿了','My shadow is hungry.'],eyes:['我 看 见 你。看 见 你。看 见 你。','I see you. See you. See you.'],upside:['你怎么站反了？','Why are you upside down?'],tall:['我走得很快。你跑不掉。','I walk fast. You cannot run.'],float:['走路？我很久没有走路了','Walk? I have not walked for years.']};
   const THANKS=['谢谢你！','得救了！','吓死我了……','你真好！','快走快走！'],CHAT=['还有多久才到大堂？','刚才那个……是人吗？','不要乱按按钮啊','你有听到上面的声音吗？','我以后再也不住这间酒店'];
 
   /* ---------------- state ---------------- */
   let quiz=null,replay=false,startStep=0,run=null,mode='boot',paused=false,mild=store.get('mode',me?.level==='F1'?'mild':'full')==='mild',wrongAt=new Set(),book=store.get('book',{}),lesson=false;
-  const glc=$('#gl');let V=null,W=0,H=0,D=1,Q=1.5,slow=0,shake=0,flash=0,fade=0,blink=0,clock=0,parts=[],creep=0,view={yaw:0,pitch:0,glance:0,until:0},drag=null,ride=null,feet={},zoom=1;
+  const glc=$('#gl');let V=null,W=0,H=0,D=1,Q=1.5,slow=0,shake=0,flash=0,fade=0,blink=0,clock=0,parts=[],creep=0,alarm=0,view={yaw:0,pitch:0},drag=null,ride=null,feet={},zoom=1;
   function resize(){W=innerWidth;H=innerHeight;D=Math.min(2,(devicePixelRatio||1)*(window.TouchGuard?TouchGuard.scale():1));cv.width=Math.round(W*D);cv.height=Math.round(H*D);sizeGl();}
   function sizeGl(){const d=Math.min(Q,(devicePixelRatio||1)*(window.TouchGuard?TouchGuard.scale():1));glc.width=Math.max(2,Math.round(W*d));glc.height=Math.max(2,Math.round(H*d));}
 
   /* ---------------- the way down: the shaft flies past the glass; it sticks, goes dark, drops ---------------- */
-  const fall={y:0,v:0,ev:null,t:0,next:2600};
+  const fall={y:0,v:0,ev:null,t:0,next:2600,n:-1};
   function fallTick(ms,wild){
-    const f=fall;let want=wild?1.5:.4;f.t+=ms;const end=()=>{f.ev=null;f.t=0;f.next=3600+Math.random()*4600;};
-    if(wild&&!f.ev&&f.t>f.next){f.ev=['stuck','face','dark',mild?'dark':'peek'][Math.floor(Math.random()*4)];f.t=0;
+    const f=fall;let want=wild?1.5:.4;f.t+=ms;const end=()=>{f.ev=null;f.t=0;f.n=-1;f.next=3600+Math.random()*4600;};
+    if(wild&&!f.ev&&f.t>f.next){f.ev=['stuck','face','dark',mild?'dark':'peek',mild?'stuck':'slap'][Math.floor(Math.random()*5)];f.t=0;
       if(f.ev==='stuck'){S.play('stuck');jolt(12);buzz(80);}if(f.ev==='dark')S.play('buzz');if(f.ev==='peek')S.play('scrape');if(f.ev==='face')f.goal=(Math.floor(f.y/2)+1)*2+1.02;}
+    if(f.ev==='slap'){want=.9;if(Math.floor(f.t/420)!==f.n){f.n=Math.floor(f.t/420);if(f.n<4){S.play('bang');if(f.n)S.play('crack');jolt(14);buzz(50);}}if(f.t>1700)end();}
     if(f.ev==='stuck'){want=0;f.v*=.6;if(f.t>1500){end();S.play('drop');f.v=5;jolt(9);}}
     else if(f.ev==='dark'){blink=60;if(f.t>1100)end();}
     else if(f.ev==='peek'&&f.t>2600)end();
@@ -88,11 +101,13 @@
   /* ---------------- the picture ---------------- */
   function scene(s,ms){
     const asp=W/H,fov=asp<1?Math.min(1.68,2*Math.atan(.5/asp)):1.04,card=!$('#card').classList.contains('hidden'),riding=!s||s.ph==='ride';
-    let ty=0,tp=0;if(s&&riding&&card){asp<1?tp=-.4:ty=.36;}else if(!s)tp=asp<1?-.16:0;if(clock<view.until)ty=view.glance;const k=Math.min(1,ms/(clock<view.until||card?170:420));
+    let ty=0,tp=0;if(s&&riding&&card){asp<1?tp=-.4:ty=.36;}else if(!s)tp=asp<1?-.16:0;const k=Math.min(1,ms/(card?170:420));
     const walker=s?.ph==='level'&&s.d<.05&&!s.boss&&run.outside().some(a=>a.z<5.5&&a.z>1.1&&!a.hid&&a.st==='walk'&&!a.up);zoom+=((walker?.76:1)-zoom)*Math.min(1,ms/500);   // lean forward to look at a face
     if(!drag){view.yaw+=(ty-view.yaw)*k;view.pitch+=(tp-view.pitch)*k;}
     const near=s?.ph==='level'?run.outside().filter(a=>a.bad&&!a.hid).reduce((m,a)=>Math.max(m,a.st==='walk'?Math.max(0,.55-a.z/12):1),0):0;creep+=(near-creep)*Math.min(1,ms/300);S.near(creep);
-    V.draw(s,{clock,shake,danger:creep*(.6+.3*Math.sin(clock/140)),mild,fov:2*Math.atan(Math.tan(fov/2)*zoom),yaw:view.yaw,pitch:view.pitch,floor:run?(s.ph==='lobby'||s.ph==='win'?'G':run.floor()+'F'):'？？',y:fall.y,v:fall.v,light:blink>0?0:1,peek:fall.ev==='peek'&&riding?Math.sin(Math.min(1,fall.t/2600)*Math.PI):0});
+    const hot=s?.ph==='level'&&run.outside().some(a=>['rush','grab','hold'].includes(a.st));alarm=hot?1:Math.max(0,alarm-ms/500);const beat=Math.max(0,Math.sin(clock/(260-creep*120)))**6*creep;
+    V.draw(s,{clock,shake,danger:creep*(.6+.3*Math.sin(clock/140)),mild,alarm:alarm>.3,fov:2*Math.atan(Math.tan(fov/2)*zoom*(1-beat*(mild?.015:.045))),yaw:view.yaw,pitch:view.pitch,floor:run?(s.ph==='lobby'||s.ph==='win'?'G':run.floor()+'F'):'？？',y:fall.y,v:fall.v,light:blink>0?0:1,peek:fall.ev==='peek'&&riding?Math.sin(Math.min(1,fall.t/2600)*Math.PI):0});
+    if(alarm>0&&!mild){g.fillStyle=`rgba(255,20,10,${alarm*(.05+.06*Math.abs(Math.sin(clock/170)))})`;g.fillRect(0,0,W,H);}
     if(s?.ph==='level'&&s.d>.02){const w=Math.min(250,W*.56),y=H*.7,hold=s.boss||run.outside().some(a=>a.st==='grab');g.fillStyle='rgba(14,8,6,.75)';g.fillRect(W/2-w/2-4,y-4,w+8,22);g.fillStyle=hold?'#ff6a4a':'#ffc95e';g.fillRect(W/2-w/2,y,w*Math.min(1,s.d),14);}
   }
   function scare(s){
@@ -127,20 +142,21 @@
       else if(lesson&&run.s.lv===0)say('看起来是普通人，等他走进来','He looks fine. Let him come in.','good',3200);else if(lesson&&run.s.lv===1)say('看清楚他的脸……','Look at the face…','',2200);
       else say(`${run.floor()} 楼 · ${T.zh}`,e.type.startsWith('dark')?'停电了…… The power is out.':T.en,'',1500);
       if(e.type==='chase'||e.type==='slow')setTimeout(()=>{if(run?.s.ph==='level'){const a=run.outside().find(q=>!q.bad);if(a){from('help',a);say(e.type==='slow'?'后面有东西在追婆婆！等她进来再关门':'救命！后面有东西追我！',e.type==='slow'?'Let her in first, then shut the door.':'Help! Something is after me!','',2600);}}},1100);},
-    rush(e){S.play('spot');jolt(8);buzz([60,40,60]);if(e.a.st==='rush')say('是妖怪！狂按关门！','Monster! Tap CLOSE!','bad',1300);},
+    rush(e){S.play('spot');S.play('siren');jolt(12);flash=mild?0:.5;buzz([60,40,60]);if(e.a.st==='rush')say('是妖怪！狂按关门！','Monster! Tap CLOSE!','bad',1300);},
+    late(e){S.play('bang');say('它冲过来了！狂按！','It is coming! Tap!','bad',1500);},pound(){S.play('bang');S.play('crack');jolt(16);buzz(70);},
     burst(e){from('slam',e.a,1.2);},peek(e){from('knock',e.a);say('有人从房间里走出来','Somebody comes out of a room.','',1500);},
     knock(){S.play('knock');say('你把普通人关在外面了！','You are shutting out a real person!','bad',1300);},
     grab(){S.play('grab');jolt(10);buzz(120);say('它抓住门了！再按 3 下！','It holds the door! 3 more taps!','bad',1800);},
     ask(e){const a=e.a,l=a.odd?ODDSAY[a.odd]:pick(SAY[a.who]);S.play('ask');if(a.odd)S.play('weird');say(`「${l[0]}」`,l[1],a.odd?'talk odd':'talk',2600);},
     tap(){S.play('tap');jolt(3);buzz(12);},
-    saved(e){S.play(e.who==='cat'?'meow':'saved');buzz(30);const i=run.s.saved.length-1;view.glance=i%2?.8:-.8;view.until=clock+(run.outside().length?0:850);puff(12,['#ffe9a8','#ffc95e','#fff']);say(e.who==='cat'?'喵～ 猫也上电梯了':`${A.WHO[e.who].zh}：${pick(THANKS)}`,e.who==='cat'?'The cat comes along.':'Saved!','good',1500);},
+    saved(e){S.play(e.who==='cat'?'meow':'saved');buzz(30);puff(12,['#ffe9a8','#ffc95e','#fff']);say(e.who==='cat'?'喵～ 猫也上电梯了':`${A.WHO[e.who].zh}：${pick(THANKS)}`,e.who==='cat'?'The cat comes along.':'Saved!','good',1500);},
     heart(){S.play('heart');say('救了 4 个，多 1 颗心！','4 saved: one more heart!','good',1700);},
     blocked(e){meet(e.a);S.play('blocked');jolt(9);buzz(60);if(!run.s.boss)say('挡住了！','Shut out!','good',1200);},
     missed(e){S.play('refused');say(`${A.WHO[e.a.who]?.zh||'猫'}没有上来……他是普通人`,'That was a real person.','bad',2200);},
     shut(){S.play('slam');jolt(5);},
-    nearer(){S.play('buzz');S.play('odd');buzz(40);},hold(){S.play('boss');S.play('grab');jolt(14);buzz([120,60,120]);say('他抓住门了！一直狂按！','He holds the doors! Keep tapping!','bad',2600);},free(){S.play('blocked');jolt(16);meet({k:'boss'});say('门关上了！','The door is shut!','good',1500);},
+    nearer(e){if(e.a.k==='lady')say('灯灭一次，她就近一点……','Nearer each time the light goes out…','',900);jolt(5);S.play('buzz');S.play('odd');buzz(40);},hold(){S.play('boss');S.play('grab');jolt(14);buzz([120,60,120]);say('他抓住门了！一直狂按！','He holds the doors! Keep tapping!','bad',2600);},free(){S.play('blocked');jolt(16);meet({k:'boss'});say('门关上了！','The door is shut!','good',1500);},
     ride(){S.scene('ride');S.near(0);S.play('drop');jolt(9);rideStart();},
-    scare(e){S.near(0);$('#say').classList.add('hidden');meet(e.a);S.play('scare');jolt(16);if(!mild)flash=1;buzz(mild?80:[200,60,300]);fade=0;view.until=0;},
+    scare(e){S.near(0);$('#say').classList.add('hidden');meet(e.a);S.play('scare');jolt(16);if(!mild)flash=1;buzz(mild?80:[200,60,300]);fade=0;},
     wake(){fade=1;const k=kindOf(run.s.by);if(BOOK[k]&&run.s.hearts>0)say(`是「${BOOK[k][0]}」：${BOOK[k][2]}`,BOOK[k][3],'bad',3200);},
     lobby(){S.scene('ride');S.near(0);S.play('ding');say('1 楼！天亮了！大家快出去！','Ground floor! Everybody out!','good',4200);},
     over(){setTimeout(over,150);},win(){flash=1;setTimeout(win,900);}};
@@ -148,7 +164,7 @@
   function hideCard(){$('#card').classList.add('hidden');$('#card').innerHTML='';}
 
   /* between two floors: the questions. No clock. */
-  function rideStart(){ride={t:0,asked:false,chat:Math.random()<.55};Object.assign(fall,{ev:null,t:0,v:3,next:2600});}
+  function rideStart(){ride={t:0,asked:false,chat:Math.random()<.55};Object.assign(fall,{ev:null,t:0,v:3,next:2600,n:-1});}
   function rideTick(ms){
     fallTick(ms,true);if(!ride)return;ride.t+=ms;if(ride.asked)return;   // a question is on the screen
     if(ride.t>500&&ride.chat){ride.chat=false;const w=pick(run.s.saved);if(w!=null&&w!=='cat')say(`${A.WHO[w].zh}：${pick(CHAT)}`,'','talk',2000);}
@@ -183,7 +199,7 @@
   const press=()=>{if(!live())return;act.classList.add('down');setTimeout(()=>act.classList.remove('down'),70);run.tap();};
   act.addEventListener('pointerdown',e=>{e.preventDefault();press();});askB.addEventListener('pointerdown',e=>{e.preventDefault();if(live())run.ask();});
   cv.addEventListener('pointerdown',e=>{if(!run||mode!=='play')return;cv.setPointerCapture?.(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};});
-  addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;view.yaw=Math.max(-1.2,Math.min(1.2,view.yaw-(e.clientX-drag.x)*.005));view.pitch=Math.max(-.6,Math.min(.6,view.pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;});
+  addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;view.yaw=Math.max(-3.1,Math.min(3.1,view.yaw-(e.clientX-drag.x)*.0075));view.pitch=Math.max(-.6,Math.min(.6,view.pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;});
   const up=e=>{if(drag?.id===e.pointerId)drag=null;};addEventListener('pointerup',up);addEventListener('pointercancel',up);addEventListener('blur',()=>drag=null);
   addEventListener('keydown',e=>{if(!live()||e.repeat)return;if(e.code==='Space'||e.code==='Enter'){e.preventDefault();press();}if(e.code==='KeyE'||e.code==='KeyQ')run.ask();});
 
@@ -195,7 +211,7 @@
       const b=$('#saved');b.innerHTML='';s.saved.forEach(w=>{const c=A.mk(68,68),q=c.getContext('2d');q.translate(34,38);if(w==='cat'){q.translate(0,62);q.scale(230,230);A.cat(q,{still:1,t:900});}else{q.scale(21,21);A.head(q,w,{t:900});}b.append(c);});}
     const on=s.ph==='level';act.classList.toggle('hidden',!on);act.classList.toggle('hot',on&&creep>.6);askB.classList.toggle('hidden',!(on&&run.target()));document.body.classList.toggle('riding',s.ph==='ride');}
   function around(){   // footsteps, heard from where they are
-    for(const a of run.outside()){if(a.hid||a.k==='boss')continue;const n=Math.floor(a.step*(a.k==='beast'||a.k==='crawl'?1.5:2.3));if(feet[a.id]!==n){feet[a.id]=n;from(a.k==='person'?a.odd==='float'?'pad':a.odd?'odd':'walk':a.k==='case'?'wheel':a.k==='cat'?'pad':a.k,a,a.st==='rush'?1.3:1);}
+    for(const a of run.outside()){if(a.hid||a.k==='boss'||a.k==='lady')continue;const n=Math.floor(a.step*(a.k==='beast'||a.k==='crawl'?1.5:2.3));if(feet[a.id]!==n){feet[a.id]=n;from(a.k==='person'?a.odd==='float'?'pad':a.odd?'odd':'walk':a.k==='case'?'wheel':a.k==='cat'?'pad':a.k,a,a.st==='rush'?1.3:1);}
       if(lesson&&run.s.lv===1&&a.odd&&a.z<5&&!a.told){a.told=1;say(`${BOOK[a.odd][2]}狂按「关门」！`,'That is a monster. Tap CLOSE!','bad',2600);}}
   }
   const tune={q:0,was:0,t:0};
@@ -238,7 +254,7 @@
   }
   function portrait(c,k,black){
     const d=Math.min(2,devicePixelRatio||1),w=c.clientWidth||170,h=c.clientHeight||180;c.width=w*d;c.height=h*d;const q=c.getContext('2d'),a=asActor(k);q.scale(d,d);const l=q.createRadialGradient(w/2,h*.4,5,w/2,h*.45,h*.8);l.addColorStop(0,black?'#2f221e':'#8a6844');l.addColorStop(1,'#1a100c');q.fillStyle=l;q.fillRect(0,0,w,h);
-    if(black)q.filter='brightness(0)';const z=k==='neck'||k==='arms'||k==='shadow'?.76:k==='case'?1.35:k==='beast'||k==='crawl'?1.05:.88;q.translate(w/2,h*(k==='shadow'?.8:.96));if(k==='shadow'){q.save();q.translate(0,0);q.drawImage(A.claws(),-h*.24,-h*.03,h*.48,h*.24);q.restore();}q.scale(h*z,h*z);A.figure(q,a,{t:900,step:.2,rage:k==='case'?1:0});
+    if(black)q.filter='brightness(0)';const z=k==='neck'||k==='arms'||k==='shadow'?.76:k==='case'?1.35:k==='beast'||k==='crawl'?1.05:k==='tall'?.72:.88;q.translate(w/2,h*(k==='shadow'?.8:.96));if(k==='shadow'){q.save();q.translate(0,0);q.drawImage(A.claws(),-h*.24,-h*.03,h*.48,h*.24);q.restore();}q.scale(h*z,h*z);A.figure(q,a,{t:900,step:.2,rage:k==='case'?1:0});
     if(black){q.setTransform(d,0,0,d,0,0);q.filter='none';q.fillStyle='#caa04a';q.font='900 44px Georgia';q.textAlign='center';q.fillText('?',w/2,h*.6);}
   }
   function monBook(){

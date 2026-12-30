@@ -23,7 +23,7 @@ test('lift: always shutting the door saves nobody; never shutting it ends the ri
 });
 test('lift: first a person, then an easy monster, no scene twice running, people on at least a third of the floors',()=>{
   for(let seed=1;seed<=200;seed++){const R=E.rng(seed),d=E.deck(9,R);assert.equal(d[0],'calm');assert.equal(d[1],'fake');for(let i=1;i<9;i++)assert.notEqual(d[i],d[i-1]);
-    assert.ok(d.some(k=>['mixed','chase'].includes(k)));assert.ok(d.filter(k=>['calm','two','mixed','chase','dark','slow','cat','boo'].includes(k)).length>=3,d.join());}
+    assert.ok(d.some(k=>['mixed','chase'].includes(k)));assert.ok(d.filter(k=>['calm','two','mixed','chase','dark','slow','cat','boo','late'].includes(k)).length>=3,d.join());}
   for(const k of C.SCENES){const L=E.scene(k,E.rng(3));assert.ok(L.actors.length,k);for(const a of L.actors)assert.equal(a.bad,a.k==='person'?!!a.odd:a.k!=='cat',k);}
 });
 test('lift: a hand in the door needs three more taps; a half-shut door opens again for a person',()=>{

@@ -3,16 +3,16 @@
    corridor is K long here. People are flat pictures (art.js) that turn to the student. */
 (() => {
   'use strict';
-  const A=window.LastLiftArt,K=.62,EYE=.98,CZ=1.22,LW=.86,LH=1.68,LD=1.75,DW=.56,DH=1.49,SIZE=1.28,SEG=2.25;
+  const A=window.LastLiftArt,K=.62,EYE=.98,CZ=1.22,LW=.86,LH=1.68,LD=3.8,DW=.56,DH=1.49,SIZE=1.28,SEG=2.25;
   const VS=`attribute vec3 p;attribute vec2 t;attribute vec3 n;uniform mat4 vp;uniform vec4 bill;uniform vec3 size;uniform vec2 rt,off;varying vec2 uv;varying vec3 w,nn;
 void main(){vec3 q=p;if(size.z>.5){q=vec3(bill.x+rt.x*p.x*size.x,bill.y+p.y*size.y,bill.z+rt.y*p.x*size.x);}else q.xy+=off;w=q;uv=t;nn=n;gl_Position=vp*vec4(q,1.);}`;
   const FS=`precision mediump float;varying vec2 uv;varying vec3 w,nn;uniform sampler2D tex;uniform vec3 cam,amb,fog;uniform vec4 lp[6];uniform vec3 lc[6];uniform vec4 mode;uniform vec2 res;uniform float time,danger;
 void main(){vec2 tuv=uv;if(mode.y>0.)tuv+=vec2(sin(w.z*9.+time*.0021),cos(w.x*11.+time*.0017))*.03*mode.y*mode.y;vec4 c=texture2D(tex,tuv);if(mode.x>1.5){gl_FragColor=vec4(c.rgb*mode.w*c.a,1.);return;}
 bool ghost=mode.x<-.5;if(!ghost&&c.a<.35)discard;float l=length(w-cam);bool flat_=mode.x>.5;vec3 v=(w-cam)/l,e=amb;
 for(int i=0;i<6;i++){vec3 q=lp[i].xyz-w;float r=length(q);float k=flat_?.8:max(dot(nn,q/r),0.)*.8+.2;e+=lc[i]*k/(1.+lp[i].w*r*r);if(mode.y>0.)e+=lc[i]*pow(max(dot(reflect(v,nn),q/r),0.),24.)*1.4*mode.y;}
-e=mix(e,vec3(1.),mode.z);vec3 o=mix(fog,c.rgb*e,exp(-l*.075));o=o*1.25/(o*.45+.9);
-vec2 s=gl_FragCoord.xy/res-.5;float g=fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453);
-o+=(g-.5)*.05;o*=1.-dot(s,s)*.6;o.r+=danger*dot(s,s)*1.1;gl_FragColor=vec4(o,ghost?c.a*mode.w:1.);}`;
+e=mix(e,vec3(1.),mode.z);vec3 o=mix(fog,c.rgb*e,exp(-l*.06));o=o*1.25/(o*.45+.9);
+float y=dot(o,vec3(.3,.59,.11));o=max(mix(vec3(y),o,1.32),0.);o=mix(o,o*o*(3.-2.*min(o,1.)),.45)*1.12;vec2 s=gl_FragCoord.xy/res-.5;float g=fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453);
+o+=(g-.5)*.05;o*=1.-dot(s,s)*(.7+danger*.9);o.r+=danger*dot(s,s)*1.5;gl_FragColor=vec4(o,ghost?c.a*mode.w:1.);}`;
 
   function create(cv){
     const gl=cv.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});if(!gl)return null;
@@ -68,7 +68,7 @@ o+=(g-.5)*.05;o*=1.-dot(s,s)*.6;o.r+=danger*dot(s,s)*1.1;gl_FragColor=vec4(o,gho
     const savedTex=who=>still('in'+who,()=>{const c=A.mk(FW,FH),g=c.getContext('2d');g.translate(FW/2,FH-30);g.scale(FK,FK);who==='cat'?A.cat(g,{still:1,t:900}):A.person(g,who,{still:1,inside:1,t:900});return c;});
     const glow=c3=>still('glow'+c3,()=>{const c=A.mk(64,64),g=c.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,31);l.addColorStop(0,`rgba(${c3},.9)`);l.addColorStop(1,`rgba(${c3},0)`);g.fillStyle=l;g.fillRect(0,0,64,64);return c;});
     const blob=still('blob',()=>{const c=A.mk(64,64),g=c.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,31);l.addColorStop(0,'rgba(0,0,0,.75)');l.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=l;g.fillRect(0,0,64,64);return c;}),claw=still('claw',A.claws);
-    const slot=i=>{const s=i%2?1:-1,r=Math.floor(i/2);return {x:s*(.67-(r%2)*.09),z:.5+(r%4)*.24};};
+    const slot=i=>({x:[-.14,.3,-.44,.44][i%4]*(i%4>1?1:1-(Math.floor(i/4)%2)*.5),z:2.75+(Math.floor(i/4)%3)*.3});   // behind the student, out of the way
 
     const vp=new Float32Array(16);
     function camera(x,y,z,a,pitch,roll,fov,asp){
@@ -81,12 +81,13 @@ o+=(g-.5)*.05;o*=1.-dot(s,s)*.6;o.r+=danger*dot(s,s)*1.1;gl_FragColor=vec4(o,gho
       const t=o.clock,L=s?.L,riding=!L||s.ph==='ride'||s.ph==='idle'||s.ph==='over';if(!riding&&F?.L!==L)build(s.ph==='lobby'||s.ph==='win'?'lobby':s.theme,L);if(!riding&&(s.ph==='lobby'||s.ph==='win')&&F.theme!=='lobby')build('lobby',L);
       const T=riding?null:F.T,jit=()=>(Math.random()-.5)*o.shake,yaw=o.yaw-Math.PI/2+jit()*.002,cx=jit()*.0025,cy=EYE+jit()*.0025+Math.sin(t/900)*.004,on=o.light;
       gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.015,.01,.015,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);camera(cx,cy,CZ,yaw,o.pitch,jit()*.0015+Math.sin(t/1300)*.003,o.fov,cv.width/cv.height);
+      const chaser=!riding&&s.ph==='level'?L.actors.filter(a=>a.bad&&!a.hid&&['rush','grab'].includes(a.st)).reduce((m,a)=>Math.min(m,-a.z*K+.3),0):0;   // the lamps die behind whatever runs at us
       const rt=[-Math.sin(yaw),Math.cos(yaw)];gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform3f(u.cam,cx,cy,CZ);gl.uniform2f(u.rt,...rt);gl.uniform2f(u.res,cv.width,cv.height);gl.uniform1f(u.time,t%100000);gl.uniform1f(u.danger,o.danger);gl.uniform2f(u.off,0,0);
-      const flick=on?1:.06,li=[{x:0,y:LH-.2,z:.75,c:[1,.78,.5],k:.62*flick,q:1.1}];
+      const al=o.alarm,flick=on?1:.06,li=[{x:0,y:LH-.2,z:.75,c:al?[1,.1,.06]:[1,.74,.42],k:(al?.55+.75*Math.abs(Math.sin(t/170)):.8)*flick,q:.9},Math.abs(o.yaw)>1.3?{x:0,y:1.25,z:1.5,c:[1,.9,.8],k:.55*flick,q:.7}:{x:0,y:1.2,z:-.5,c:al?[1,.35,.25]:[1,.9,.8],k:riding?0:.34*flick*(L.dark?.5:1),q:.9}];
       if(riding)for(const k of [0,1]){const y=((o.y*SEG*.5+k*2.6)%5.2)-1.2;li.push({x:.7,y,z:-.1,c:[1,.55,.25],k:.8,q:1.6});}
-      else for(const q of F.lamps){const dark=L.dark,fl=dark?(Math.sin(t/1000*2.3)+Math.sin(t/1000*5.1)>1.05||t%2600<150?1:.02):q.dead?.04:q.f&&Math.sin(t/83+q.z*9)+Math.sin(t/37+q.z*5)>1.05?.12:1;q.k=fl*(s.boss&&s.ph!=='lobby'&&!s.light?.02:1);li.push({x:q.x,y:q.y-.12,z:q.z,c:T.light,k:q.k*(T===A.LOOK.lobby?1.1:1.3),q:.85});}
+      else for(const q of F.lamps){const dark=L.dark,fl=dark?(Math.sin(t/1000*2.3)+Math.sin(t/1000*5.1)>1.05||t%2600<150?1:.02):q.dead?.04:q.f&&Math.sin(t/83+q.z*9)+Math.sin(t/37+q.z*5)>1.05?.12:1;q.k=fl*(s.ph==='level'&&!s.light?.02:1)*(chaser&&q.z<chaser?.03:1);li.push({x:q.x,y:q.y-.12,z:q.z,c:T.light,k:q.k*(T===A.LOOK.lobby?1.1:1.3),q:.85});}
       const lp=[],lc=[];for(let i=0;i<6;i++){const q=li[i]||{x:0,y:0,z:0,c:[0,0,0],k:0,q:1};lp.push(q.x,q.y,q.z,q.q);lc.push(...q.c.map(v=>v*q.k));}gl.uniform4fv(u.lp,lp);gl.uniform3fv(u.lc,lc);
-      const am=T?T.amb*(o.mild?1.45:1)*(L.dark?.95:1)*(s.boss&&!s.light&&s.ph==='level'?.3:1):.2;gl.uniform3f(u.amb,am*(T?.6+T.light[0]*.4:1),am*(T?.6+T.light[1]*.4:.85),am*(T?.7+T.light[2]*.4:.75));T?gl.uniform3f(u.fog,.05*T.light[0],.045*T.light[1],.05*T.light[2]):gl.uniform3f(u.fog,.02,.015,.015);
+      const am=T?T.amb*(o.mild?1.4:1)*(L.dark?.6:1)*(!s.light&&s.ph==='level'?.22:1):.3,sd=T?T.shade:[.3,.35,.5];gl.uniform3f(u.amb,am*(sd[0]+(al?.35:0)),am*sd[1]*(al?.6:1),am*sd[2]*(al?.6:1));T?gl.uniform3f(u.fog,.13*sd[0],.13*sd[1],.13*sd[2]):gl.uniform3f(u.fog,.02,.015,.015);
       gl.uniform3f(u.size,1,1,0);gl.disable(gl.BLEND);gl.depthMask(true);
       const put=(me,tx,a,b,c,d)=>{gl.bindTexture(gl.TEXTURE_2D,tx);gl.uniform4f(u.mode,a,b,c,d);bind(me);gl.drawArrays(gl.TRIANGLES,0,me.n);};
       const list=[],add=(x,y,z,w,h,tx,x2={})=>list.push({x,y,z,w,h,tx,d:Math.hypot(x-cx,z-CZ),...x2});
@@ -96,20 +97,22 @@ o+=(g-.5)*.05;o*=1.-dot(s,s)*.6;o.r+=danger*dot(s,s)*1.1;gl_FragColor=vec4(o,gho
         for(const q of F.m)if(q.lamp){let i=0;for(const l of F.lamps){gl.bindTexture(gl.TEXTURE_2D,q.t);gl.uniform4f(u.mode,0,0,Math.max(.05,l.k)*.95,1);bind(q.m);gl.drawArrays(gl.TRIANGLES,i*6,6);i++;}}else put(q.m,q.t,0,q.wet||0,q.glow||0,1);
         for(const q of F.props)add(q.x,q.y,q.z,q.s,q.s,still('prop'+q.k,()=>A.prop(q.k)),{glow:q.k==='tank'||q.k==='chandelier'?.35:0});
         if(s.ph!=='lobby'&&s.ph!=='win'){const act=L.actors.filter(a=>a.st!=='in'&&!a.hid&&!(a.st==='gone'&&(s.ph!=='shut'&&s.ph!=='scare'||!a.bad&&s.ph==='scare'))).slice(0,4);
+          for(const a of L.actors)if(a.st==='in'&&s.clock-a.at<460){const e=(s.clock-a.at)/460,side=a.id%2?1:-1;add(a.x*.9*(1-e)+side*.66*Math.min(1,e*1.6),-.075,-.05+e*1.25,SIZE*FW/FK,SIZE*FH/FK,savedTex(a.k==='cat'?'cat':a.who));}   // walks past, to the back
           act.forEach((a,i)=>{const v=live[i],angry=['rush','grab'].includes(a.st)||a.st==='gone'&&a.bad,z=-(a.z*K+.1),size=(a.k==='boss'?1.72:SIZE)*(a.k==='case'?.95:1),dt=a.z<2.5||angry?30:55;if(v.id!==a.id||t-v.at>dt)drawLive(v,a,t,{rage:angry?1:0,hold:a.st==='hold'||a.k==='boss'&&a.st==='gone',up:a.up>.5,still:a.wait>0});
             const h=size*FH/FK,w=size*FW/FK,up=a.up>.5,y=up?T.h-size*FH/FK+.06:a.up*(T.h-size)*.6+(angry?Math.abs(Math.sin(a.step*9))*.05:0)-30/FK*size*(up?-1:1)-(a.k==='boss'&&a.z<.6?.3:0);
             add(a.x*Math.min(1.35,T.w)*(a.wait>0?1:.9),y,z,w,h,v.t,{flip:up});
             if(!up){const wrong=a.odd==='shadow'&&!angry;floorPic(a.x*.9*Math.min(1.35,T.w),z+(wrong?.42:.02),wrong?.95:.42,wrong?1.05:.24,wrong?claw:blob,wrong?.95:.8);}
-            if(a.k==='beast'||a.odd==='hollow'||a.k==='boss'){const e=a.k==='beast'?[.73,.075,.2,'205,220,255']:a.k==='boss'?[.934,.023,.1,'255,60,40']:[.925*A.WHO[a.who].h,.036*A.WHO[a.who].h,.07,'255,242,205'];for(const k of [-1,1])add(a.x*.9*Math.min(1.35,T.w)+k*e[1]*size,y+30/FK*size+e[0]*size-e[2]*.5,z+.03,e[2],e[2],glow(e[3]),{add:1});}});}
-        else s.saved.forEach((w,i)=>{const p=slot(i),k=Math.max(0,s.t/1000-1.9-i*.22)*1.15,z=p.z-k;if(k>0)add(p.x*Math.max(.35,1-k*.6),-.05,Math.max(-5.6,z),SIZE*FW/FK,SIZE*FH/FK,savedTex(w));});
+            if(a.k==='beast'||a.odd==='hollow'||a.k==='boss'||a.k==='lady'&&angry){const e=a.k==='lady'?[.92,.035,.09,'190,225,255']:a.k==='beast'?[.73,.075,.2,'205,220,255']:a.k==='boss'?[.934,.023,.1,'255,60,40']:[.925*A.WHO[a.who].h,.036*A.WHO[a.who].h,.07,'255,242,205'];for(const k of [-1,1])add(a.x*.9*Math.min(1.35,T.w)+k*e[1]*size,y+30/FK*size+e[0]*size-e[2]*.5,z+.03,e[2],e[2],glow(e[3]),{add:1});}});}
+        else s.saved.forEach((w,i)=>{const p=slot(i),k=Math.max(0,s.t/1000-1.5-i*.16)*1.9,z=p.z-k,side=i%2?1:-1;if(k>0)add(z>-.2?side*.6:side*Math.max(.18,.6+(z+.2)*.3),-.05,Math.max(-5.6,z),SIZE*FW/FK,SIZE*FH/FK,savedTex(w));});
       }
       // floor pictures: a soft shadow, or the shadow that does not fit its owner
       function floorPic(x,z,w,h,tx,a){floors.push([x,z,w,h,tx,a]);}
       if(floors.length){gl.enable(gl.BLEND);gl.depthMask(false);for(const [x,z,w,h,tx,a] of floors){const b=one([x-w/2,.018,z+h/2],[x+w/2,.018,z+h/2],[x+w/2,.018,z-h/2],[x-w/2,.018,z-h/2],[0,1,0],0,1,1,0);put(b,tx,-1,0,0,a);gl.deleteBuffer(b.b);}floors.length=0;gl.depthMask(true);gl.disable(gl.BLEND);}
       // the lift: walls, number, buttons, the two halves of the door
       for(const [n,m] of cab)put(m,cabTex(n),0,0,0,1);put(numberMesh,numTex(o.floor,riding&&o.v>.3),0,0,on?.95:.2,1);put(btn,still('panel',()=>A.panel(3)),0,0,.15,1);
-      const d=riding?1:s.d;for(const k of [0,1]){gl.uniform2f(u.off,(k?1:-1)*DW*.97*(1-d)+(d>0&&d<1?jit()*.003:0),0);put(door[k],still('door',A.liftDoor),0,0,0,1);}gl.uniform2f(u.off,0,0);
-      if(s&&s.ph!=='lobby'&&s.ph!=='win'||riding&&s)s.saved.forEach((w,i)=>{if(i<8){const p=slot(i);add(p.x,-.075+Math.sin(t/700+i)*.004,p.z,SIZE*FW/FK,SIZE*FH/FK,savedTex(w));}});
+      const d=riding?1:s.d,pound=s?.ph==='shut'&&s.bang>1?Math.max(0,1-((s.t-(s.bang-1)*430)/200)):0;for(const k of [0,1]){gl.uniform2f(u.off,(k?1:-1)*DW*.97*(1-d)+(d>0&&d<1?jit()*.003:0)+(k?-1:1)*pound*-.025,pound*.012);put(door[k],still('door',A.liftDoor),0,0,0,1);
+        const n=Math.min(4,s?.blocked||0);if(n){gl.enable(gl.BLEND);put(door[k],still('prints'+n,()=>A.prints(n)),-1,0,.35,.9);gl.disable(gl.BLEND);}}gl.uniform2f(u.off,0,0);
+      if(s&&s.ph!=='lobby'&&s.ph!=='win'||riding&&s)s.saved.forEach((w,i)=>{if(i<12&&Math.abs(o.yaw)>.5){const p=slot(i);add(p.x,-.075+Math.sin(t/700+i)*.004,p.z,SIZE*FW/FK,SIZE*FH/FK,savedTex(w));}});
       list.sort((a,b)=>b.d-a.d);
       for(const q of list){if(q.add){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);}
         gl.uniform4f(u.bill,q.x,q.y,q.z,1);gl.uniform3f(u.size,q.w,q.h,1);if(q.add){put(unit,q.tx,2,0,0,.8);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.BLEND);gl.depthMask(true);}else put(q.flip?flip:unit,q.tx,1,0,q.glow||0,1);}

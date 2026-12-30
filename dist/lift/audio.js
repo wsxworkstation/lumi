@@ -32,6 +32,7 @@
     buzz(t){noise(t,.16,{type:'highpass',f:3600,vol:.14,wet:1});tone(t,118,.2,{type:'sawtooth',vol:.09,lp:900});},
     saved(t){[72,76,79].forEach((n,i)=>bell(t+i*.09,n,.13));},knock(t){for(let i=0;i<3;i++)thump(t+i*.17,.55,95);},help(t){tone(t,400,.22,{type:'triangle',to:520,vol:.16,wet:1});tone(t+.24,520,.3,{type:'triangle',to:380,vol:.15,wet:1});},
     ask(t){noise(t,.05,{type:'bandpass',f:1500,q:4,vol:.4});tone(t+.03,660,.1,{type:'triangle',vol:.12});},weird(t){for(const [n,d] of [[52,0],[53,14],[58,-10]])tone(t,f(n),.9,{type:'sawtooth',to:f(n)*.94,det:d,vol:.11,lp:900,a:.08,wet:1});},
+    siren(t){for(let i=0;i<4;i++)tone(t+i*.34,f(57),.3,{type:'sawtooth',to:f(63),vol:mild?.03:.09,lp:1300,a:.03,wet:1});},crack(t){for(let i=0;i<5;i++)noise(t+i*.03+Math.random()*.02,.05,{type:'highpass',f:3200+i*500,vol:.22,wet:1});},
     lock(t){thump(t,.5,120);noise(t+.02,.12,{type:'bandpass',f:2600,q:6,vol:.6});},
     foot(t){noise(t,.05,{f:420,vol:.5});},    stomp(t){thump(t,.55,48);noise(t,.09,{f:340,vol:.3});},hide(t){noise(t,.45,{type:'bandpass',f:380,to:260,q:12,vol:1,a:.12});thump(t+.45,.35,85);},
     spot(t){if(mild){SFX.rear(t);return;}for(const [f0,d] of [[233,0],[247,8],[466,-9]])tone(t,f0,.7,{type:'sawtooth',to:f0*1.500,det:d,vol:.3,lp:2600,wet:1});SFX.rear(t);noise(t,.3,{type:'bandpass',f:1200,to:2600,vol:.35});},
@@ -88,6 +89,10 @@
     startBed();bed.g.gain.setTargetAtTime(scene==='play'?1.1:.45,t,.5);
     if(scene!=='play'){if(noteAt<t-1)noteAt=t+.05;while(noteAt<t+.15){lounge(noteAt,noteI++);noteAt+=noteI%2?.142:.122;}}
     else{
+      if(t>noteAt){   // low strings that never rest: slow while the corridor is empty, faster and higher as something comes
+        const b=noteI++%16,v=.05+near*.1,n=[33,33,34,33,33,36,34,33,33,33,34,33,39,38,34,32][b];noteAt=t+.3-near*.15;
+        tone(t,f(n),.16,{type:'sawtooth',vol:v*1.5,lp:360+near*900,bus:music});tone(t,f(n+12),.1,{type:'sawtooth',vol:v*.5,lp:700+near*1200,bus:music,det:9});if(near>.3)thump(t,near*.22,58);
+        if(b%8===0){const h=[69,70,72,70][(noteI>>3)%4]+(near>.45?12:0);for(const q of [0,1])tone(t,f(h+q),2.2,{type:'sawtooth',vol:.007+near*.016,lp:2600,a:.7,bus:music,wet:1});}}
       if(near>.12&&t>beatAt){beatAt=t+1.05-near*.66;const v=.12+near*.38;thump(t,v,50);thump(t+.16,v*.7,46);}
       if(t>creakAt){creakAt=t+3+Math.random()*6;if(Math.random()<.6)noise(t,.7,{type:'bandpass',f:420+Math.random()*500,to:300,q:18,vol:.28,a:.2,wet:1,bus:music});else thump(t,.12,70);}
     }
