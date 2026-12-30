@@ -59,7 +59,9 @@
   }
   /* Codex pictures (img/). A guest is a body strip of 5 poses and a sheet of 8 heads; a monster is two poses. Until they are there, the drawings below are used. */
   const NECK=[234,250,296,359,234,265,246,242,285,234,226,254,273,234,254,242],HEAD=[.37,.37,.36,.35,.4,.37,.38,.37,.37,.37,.38,.37,.37,.42,.37,.38].map(v=>v*1.28),FACE={grin:2,hollow:3,noface:4,back:5,eyes:6},IMG={},MON={beast:1,crawl:1,case:1,lady:1,boss:.9,cat:1.1},SCARE=['beast','crawl','case','lady','boss','grin','hollow','noface','eyes'];   // MON: size
-  function load(){if(!load.p)load.p=Promise.all(['limb','claws',...WHO.flatMap((_,i)=>['body-'+i,'head-'+i]),...Object.keys(MON).flatMap(k=>[k+'-1',k+'-2']),...SCARE.map(k=>'scare-'+k)].map((n,i)=>new Promise(r=>{let k=0;const go=()=>{const m=new Image();m.onload=()=>{IMG[n]=m;r();};m.onerror=()=>k++<3?setTimeout(go,900*k):r();m.src=`./img/${n}.webp?v=${load.v}`;};go();})));return load.p;}
+  const LIFT=['lift-door','cab-wall','cab-front','cab-floor','cab-ceil','panel','glass-1','glass-2',...[0,1,2,3,4,5,6,7].map(i=>'shaft-'+i)],HOTEL=[...['rooms','kitchen','pool','ball','boiler','garden','laundry','boss','lobby'].flatMap(k=>['wall-'+k,'floor-'+k,'ceil-'+k,'end-'+k]),'door-rooms','door-steel','door-boss','door-open','plant','cart','lamp','chair','table','sheet','barrel','tank','bush','sign','ring','chandelier','frame'];
+  const has=n=>!!IMG[n],pic=(name,old,extra)=>(...a)=>{const m=IMG[name(...a)];if(!m)return old(...a);if(!extra)return m;const c=mk(m.width,m.height),g=c.getContext('2d');g.drawImage(m,0,0);extra(g,m,...a);return c;};   // the picture, or the drawing until it is there
+  function load(){if(!load.p)load.p=Promise.all([...LIFT,'limb','claws',...WHO.flatMap((_,i)=>['body-'+i,'head-'+i]),...Object.keys(MON).flatMap(k=>[k+'-1',k+'-2']),...HOTEL,...SCARE.map(k=>'scare-'+k)].map((n,i)=>new Promise(r=>{let k=0;const go=()=>{const m=new Image();m.onload=()=>{IMG[n]=m;r();};m.onerror=()=>k++<3?setTimeout(go,900*k):r();m.src=`./img/${n}.webp?v=${load.v}`;};go();})));return load.p;}
   load.v=document.querySelector('meta[name="lift-version"]')?.content||'';
   const ready=w=>w in MON?!!(IMG[w+'-1']&&IMG[w+'-2']):!!(IMG['body-'+w]&&IMG['head-'+w]);
   const cell=(w,o)=>o.rage?7:o.away?5:FACE[o.odd]??(o.talk?1:0),headPic=(g,w,o)=>{const f=cell(w,o);g.drawImage(IMG['head-'+w],f%4*256,(f>>2)*256,256,256,0,0,256,256);};
@@ -267,7 +269,7 @@
     pool:{w:1.9,h:2.3,len:7,light:[.1,.9,1],shade:[.36,.14,.7],amb:.42,zh:'游泳池',en:'Swimming pool'},
     ball:{w:1.9,h:2.6,len:7,light:[1,.62,.48],shade:[.38,.12,.62],amb:.46,zh:'宴会厅',en:'Ballroom'},
     boiler:{w:1,h:1.8,len:6.2,light:[1,.42,.06],shade:[.5,.08,.2],amb:.42,zh:'锅炉房',en:'Boiler room'},
-    garden:{w:1.5,h:2.3,len:7,light:[.45,.8,1],shade:[.28,.16,.75],amb:.46,zh:'空中花房',en:'Glasshouse'},
+    garden:{w:1.5,h:2.3,len:7,light:[.45,.8,1],shade:[.28,.3,.75],amb:.72,zh:'空中花房',en:'Glasshouse'},
     laundry:{w:1.3,h:1.85,len:6.2,light:[.62,.95,1],shade:[.42,.22,.5],amb:.42,zh:'洗衣房',en:'Laundry'},
     boss:{w:1,h:2.1,len:6.4,light:[1,.16,.12],shade:[.36,.06,.5],amb:.42,zh:'经理办公室',en:'The manager',door:1},
     lobby:{w:2,h:2.6,len:6.5,light:[1,.88,.6],shade:[.95,.85,.75],amb:.8,zh:'大堂',en:'Lobby'}};
@@ -324,9 +326,11 @@
     g.fillStyle='#1d1207';g.fillRect(252,0,8,512);return c;
   }
   function prints(n){   // what the last ones left on the glass (same shape as liftDoor)
+    const pics=has('glass-1')&&has('glass-2');
     const c=mk(512,512),g=c.getContext('2d'),R=rnd(77);g.save();g.beginPath();g.rect(34,34,188,316);g.rect(290,34,188,316);g.clip();
-    for(let i=0;i<n;i++){const x=[150,350,92,430][i],y=[190,230,280,120][i];g.save();g.translate(x,y);g.rotate((R()-.5)*.9);g.fillStyle='rgba(214,232,236,.5)';g.beginPath();g.ellipse(0,0,21,25,0,0,TAU);g.fill();for(let j=0;j<5;j++){const a=-2.3+j*.42;line(g,[[Math.cos(a)*20,Math.sin(a)*22],[Math.cos(a)*(j?52:40),Math.sin(a)*(j?56:34)]],10,'rgba(214,232,236,.5)');}for(let j=0;j<3;j++)line(g,[[-10+j*10,20],[-12+j*11,60+R()*40]],7,'rgba(214,232,236,.22)');g.restore();
-      const cx=[200,310,60,460][i],cy=[90,310,150,200][i];g.strokeStyle='rgba(240,250,255,.85)';for(let j=0;j<11;j++){let a=j*.57+R()*.3,px=cx,py=cy;g.lineWidth=2.4;g.beginPath();g.moveTo(px,py);for(let q=0;q<4;q++){a+=(R()-.5)*.6;px+=Math.cos(a)*(16+R()*22);py+=Math.sin(a)*(16+R()*22);g.lineTo(px,py);}g.stroke();}g.lineWidth=1.4;for(const r of [18,36]){g.beginPath();for(let j=0;j<=9;j++)g.lineTo(cx+Math.cos(j*.7)*r*(.8+R()*.4),cy+Math.sin(j*.7)*r*(.8+R()*.4));g.stroke();}}
+    for(let i=0;i<n;i++){if(pics&&i<2){const m=IMG['glass-'+(i+1)];g.drawImage(m,0,0);g.drawImage(m,0,0);continue;}
+      const x=[150,350,92,430][i],y=[190,230,280,120][i];if(!pics){g.save();g.translate(x,y);g.rotate((R()-.5)*.9);g.fillStyle='rgba(214,232,236,.5)';g.beginPath();g.ellipse(0,0,21,25,0,0,TAU);g.fill();for(let j=0;j<5;j++){const a=-2.3+j*.42;line(g,[[Math.cos(a)*20,Math.sin(a)*22],[Math.cos(a)*(j?52:40),Math.sin(a)*(j?56:34)]],10,'rgba(214,232,236,.5)');}for(let j=0;j<3;j++)line(g,[[-10+j*10,20],[-12+j*11,60+R()*40]],7,'rgba(214,232,236,.22)');g.restore();}
+      const cx=[200,310,60,460][i],cy=[90,310,150,200][i];g.strokeStyle='rgba(240,250,255,.85)';for(let j=0;j<11;j++){let a=j*.57+R()*.3,px=cx,py=cy;g.lineWidth=pics?1.3:2.4;g.beginPath();g.moveTo(px,py);for(let q=0;q<4;q++){a+=(R()-.5)*.6;px+=Math.cos(a)*(16+R()*22);py+=Math.sin(a)*(16+R()*22);g.lineTo(px,py);}g.stroke();}g.lineWidth=1.4;for(const r of [18,36]){g.beginPath();for(let j=0;j<=9;j++)g.lineTo(cx+Math.cos(j*.7)*r*(.8+R()*.4),cy+Math.sin(j*.7)*r*(.8+R()*.4));g.stroke();}}
     g.restore();return c;
   }
   function cabin(part){   // the lift's own walls: dark panels, brass, a mirror
@@ -341,10 +345,11 @@
   function panel(on){   // the buttons by the door
     const c=mk(128,256),g=c.getContext('2d');fill(g,shape(q=>q.roundRect(8,8,112,240,12)),'#b98a48',{x:64,y:128,r:110,line:5});for(let i=0;i<10;i++){const x=40+(i%2)*48,y=40+Math.floor(i/2)*42;g.fillStyle=on===i?'#ffd77a':'#3a2415';g.beginPath();g.arc(x,y,15,0,TAU);g.fill();g.fillStyle=on===i?'#3a2415':'#e9cf98';g.font='700 15px Georgia';g.textAlign='center';g.fillText([13,17,9,12,5,8,3,4,'G',1][i],x,y+5);}return c;
   }
+  function shaftSay(g,i){const say=['','还没到','','不要让他进来','','17','有人在看你',''][i%8];if(say){g.save();g.translate(256,120);g.rotate(-.05);g.fillStyle='rgba(205,60,48,.85)';g.font=`900 ${say.length>4?52:74}px "Noto Sans SC",sans-serif`;g.textAlign='center';g.fillText(say,0,0);g.restore();}}
   function shaft(i){   // 512 × 768: what goes past outside while the lift moves
     const c=mk(512,768),g=c.getContext('2d'),R=rnd(i*31+5);g.fillStyle='#3a3634';g.fillRect(0,0,512,768);for(let y=0;y<24;y++)for(let x=-1;x<7;x++){g.fillStyle=['#4b4541','#443e3b','#524b46'][Math.floor(R()*3)];g.fillRect(x*80+(y%2?40:0)+2,y*32+2,76,28);}
     g.fillStyle='#2a2422';g.fillRect(0,0,512,46);g.fillStyle='#6b5a4a';g.fillRect(0,10,512,12);for(const x of [46,452]){g.fillStyle='#17130f';g.fillRect(x,0,14,768);g.fillStyle='#7d6a52';g.fillRect(x+3,0,3,768);}
-    const say=['','还没到','','不要让他进来','','17','有人在看你',''][i%8];if(say){g.save();g.translate(256,120);g.rotate(-.05);g.fillStyle='rgba(205,60,48,.85)';g.font=`900 ${say.length>4?52:74}px "Noto Sans SC",sans-serif`;g.textAlign='center';g.fillText(say,0,0);g.restore();}
+    shaftSay(g,i);
     if(i%2){const th=['rooms','ball','pool','boiler'][(i>>1)%4],L=LOOK[th];g.fillStyle='#100b0a';g.fillRect(120,210,272,520);const m=g.createLinearGradient(0,220,0,730);m.addColorStop(0,`rgb(${L.light.map(v=>v*120|0)})`);m.addColorStop(1,`rgb(${L.light.map(v=>v*46|0)})`);g.fillStyle=m;g.fillRect(132,222,248,508);g.fillStyle='rgba(0,0,0,.35)';g.fill(poly([132,222],[210,330],[210,620],[132,730]));g.fill(poly([380,222],[302,330],[302,620],[380,730]));
       g.save();g.translate(256,726);g.scale(400,400);if(i%4===1)person(g,i%8,{still:1,odd:i%8===5?'grin':i%3?'back':null,t:900});else beast(g,{t:900});g.restore();const s=g.createLinearGradient(0,222,0,730);s.addColorStop(0,'rgba(6,3,6,.1)');s.addColorStop(1,'rgba(6,3,6,.55)');g.fillStyle=s;g.fillRect(132,222,248,508);g.strokeStyle='#6b4a22';g.lineWidth=12;g.strokeRect(126,216,260,520);}
     for(let j=0;j<9;j++){const x=R()*512,y=R()*768,r=60+R()*90,l=g.createRadialGradient(x,y,0,x,y,r);l.addColorStop(0,'rgba(8,4,4,.5)');l.addColorStop(1,'rgba(8,4,4,0)');if(!(i%2)||y<210){g.fillStyle=l;g.fillRect(x-r,y-r,2*r,2*r);}}return c;
@@ -365,5 +370,10 @@
     frame(g){fill(g,shape(q=>q.rect(40,20,176,220)),'#b98d44',{x:128,y:130,r:130,line:6});g.fillStyle='#1c1416';g.fillRect(60,40,136,180);g.save();g.beginPath();g.rect(60,40,136,180);g.clip();g.translate(128,140);g.scale(46,46);head(g,1,{odd:'noface'});g.restore();}};
   const DRESS={rooms:['plant','cart','lamp','chair'],kitchen:['barrel','cart','sign','barrel'],pool:['ring','chair','plant','sign'],ball:['table','chair','table','plant'],boiler:['tank','barrel','tank','barrel'],garden:['bush','plant','bush','lamp'],laundry:['sheet','sign','sheet','cart'],boss:['frame','plant','frame','frame'],lobby:['plant','cart','plant','lamp']};
   const prop=k=>{const c=mk(256,256);PROPS[k](c.getContext('2d'));return c;};
-  window.LastLiftArt={load,ready,eyes,mk,rnd,WHO,LOOK,DRESS,figure,person,cat,head,bigHead,claws,prints,surface,endWall,roomDoor,liftDoor,cabin,front,panel,shaft,prop,mixC};
+  const plate=(g,t,x,y,px)=>{g.fillStyle='#24150e';g.textAlign='center';g.font=`900 ${px}px "Noto Sans SC",Georgia,sans-serif`;g.fillText(t,x,y);};
+  const hotel={surface:pic((k,part)=>part+'-'+k,surface),prop:pic(k=>k,prop),liftDoor:pic(()=>'lift-door',liftDoor),panel:pic(()=>'panel',panel),front:pic(()=>'cab-front',front),
+    cabin:pic(p=>'cab-'+p,cabin,(g,m,p)=>{if(p==='ceil')g.drawImage(m,2,0,500,512,0,0,512,512);}),shaft:pic(i=>'shaft-'+i,shaft,(g,m,i)=>shaftSay(g,i)),
+    endWall:pic(k=>'end-'+k,endWall,(g,m,k)=>{if(k==='boss')plate(g,'经理室',258,208,19);if(k==='lobby'){g.fillStyle='#17683f';g.fillRect(158,38,196,46);g.fillStyle='#fff';g.textAlign='center';g.font='900 32px "Noto Sans SC",sans-serif';g.fillText('出口 EXIT',256,73);}}),
+    roomDoor:pic((no,k,open)=>open?'door-open':'door-'+(k==='boss'?k:['rooms','ball','lobby'].includes(k)?'rooms':'steel'),roomDoor,(g,m,no,k,open)=>{if(!open)plate(g,no,128,123,26);})};
+  window.LastLiftArt={load,has,ready,eyes,mk,rnd,WHO,LOOK,DRESS,figure,person,cat,head,bigHead,claws,prints,mixC,...hotel};
 })();

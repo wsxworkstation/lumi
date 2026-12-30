@@ -106,7 +106,7 @@
     if(!drag){view.yaw+=(ty-view.yaw)*k;view.pitch+=(tp-view.pitch)*k;}
     const near=s?.ph==='level'?run.outside().filter(a=>a.bad&&!a.hid).reduce((m,a)=>Math.max(m,a.st==='walk'?Math.max(0,.55-a.z/12):1),0):0;creep+=(near-creep)*Math.min(1,ms/300);S.near(creep);
     const hot=s?.ph==='level'&&run.outside().some(a=>['rush','grab','hold'].includes(a.st));alarm=hot?1:Math.max(0,alarm-ms/500);const beat=Math.max(0,Math.sin(clock/(260-creep*120)))**6*creep;
-    V.draw(s,{clock,shake,danger:creep*(.6+.3*Math.sin(clock/140)),mild,alarm:alarm>.3,fov:2*Math.atan(Math.tan(fov/2)*zoom*(1-beat*(mild?.015:.045))),yaw:view.yaw,pitch:view.pitch,floor:run?(s.ph==='lobby'||s.ph==='win'?'G':sign(s)+'F'):'？？',y:fall.y,v:fall.v,light:blink>0?0:1,talker:clock<talkTill&&clock%360<210?talker:null,peek:fall.ev==='peek'&&riding?Math.sin(Math.min(1,fall.t/2600)*Math.PI):0});
+    V.draw(s,{ahead:run?.ahead(),clock,shake,danger:creep*(.6+.3*Math.sin(clock/140)),mild,alarm:alarm>.3,fov:2*Math.atan(Math.tan(fov/2)*zoom*(1-beat*(mild?.015:.045))),yaw:view.yaw,pitch:view.pitch,floor:run?(s.ph==='lobby'||s.ph==='win'?'G':sign(s)+'F'):'？？',y:fall.y,v:fall.v,light:blink>0?0:1,talker:clock<talkTill&&clock%360<210?talker:null,peek:fall.ev==='peek'&&riding?Math.sin(Math.min(1,fall.t/2600)*Math.PI):0});
     if(alarm>0&&!mild){g.fillStyle=`rgba(255,20,10,${alarm*(.05+.06*Math.abs(Math.sin(clock/170)))})`;g.fillRect(0,0,W,H);}
     if(s?.ph==='level'&&s.d>.02){const w=Math.min(250,W*.56),y=H*.7,hold=s.boss||run.outside().some(a=>a.st==='grab');g.fillStyle='rgba(14,8,6,.75)';g.fillRect(W/2-w/2-4,y-4,w+8,22);g.fillStyle=hold?'#ff6a4a':'#ffc95e';g.fillRect(W/2-w/2,y,w*Math.min(1,s.d),14);}
   }

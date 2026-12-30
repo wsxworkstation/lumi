@@ -50,11 +50,12 @@
     const R=rng(seed),N=floorsFor(total),plan=deck(N,R,first),nums=numbers(N,R),blank=R()<.6?1+Math.floor(R()*(N-1)):-1,fin=['boss','lady','crowd'][Math.floor(R()*3)],themes=[];while(themes.length<N)themes.push(...shuffle(C.THEMES.slice(),R).filter((t,i)=>i||t!==themes[themes.length-1]));
     let lv=0;while(start>0&&lv<N-1&&endOf(lv,total)<=start)lv++;
     const s={ph:'idle',t:0,time:0,clock:0,lv,q:start,hearts:C.HEARTS,power:1,d:1,tapAt:-9999,L:null,theme:'rooms',boss:false,bang:0,saved:[],met:0,missed:0,blocked:0,caught:0,by:null,first:0,answered:0,continues:0,fresh:start===0,fin,end:0,light:1};
+    const last={boss:'boss',lady:'garden',crowd:'ball'}[fin];
     const ev=[],emit=(k,o={})=>ev.push({k,...o}),pace=()=>(mild?.8:1)*(1+.3*(N>1?s.lv/(N-1):0));
     const outside=()=>s.L?s.L.actors.filter(a=>a.st!=='in'&&a.st!=='gone'):[];
     let twice=R()<.75?2+Math.floor(R()*(N-3)):-1;
     function arrive(again){
-      const was=s.L?.seed;s.L=scene(s.boss?'boss':again?'again':plan[s.lv],R,{fin,easy:mild||s.lv<3,skips:!mild&&s.lv>1});s.theme=s.boss?{boss:'boss',lady:'garden',crowd:'ball'}[fin]:themes[s.lv];s.L.seed=again?was:Math.floor(R()*1e6)+1;s.ph='arrive';s.t=0;s.d=1;s.end=again?-2000:0;s.light=1;s.bang=0;s.met+=s.L.actors.filter(a=>!a.bad).length;emit('arrive',{type:s.L.type});
+      const was=s.L?.seed;s.L=scene(s.boss?'boss':again?'again':plan[s.lv],R,{fin,easy:mild||s.lv<3,skips:!mild&&s.lv>1});s.theme=s.boss?last:themes[s.lv];s.L.seed=again?was:Math.floor(R()*1e6)+1;s.ph='arrive';s.t=0;s.d=1;s.end=again?-2000:0;s.light=1;s.bang=0;s.met+=s.L.actors.filter(a=>!a.bad).length;emit('arrive',{type:s.L.type});
     }
     function enter(a){a.st='in';a.at=s.clock;s.saved.push(a.k==='cat'?'cat':a.who);emit('saved',{who:a.k==='cat'?'cat':a.who,n:s.saved.length});if(s.saved.length%C.MEND===0&&s.hearts<C.HEARTS){s.hearts++;emit('heart');}}
     function closed(){   // whoever is still outside stays there
@@ -83,7 +84,7 @@
       else if(a.st==='hold'){s.d=Math.max(.12,s.d-ms/1000*(mild?.13:.21));if(a.t>(mild?20000:13000))caught(a);}
     }
     const run={s,ev,C,N,plan,outside,
-      floor:()=>s.boss?1:nums[s.lv],label:()=>s.boss?1:s.lv===blank?'??':nums[s.lv],dest:()=>s.boss||s.lv>=N-1?1:nums[s.lv+1],nums,total,
+      floor:()=>s.boss?1:nums[s.lv],label:()=>s.boss?1:s.lv===blank?'??':nums[s.lv],ahead:()=>s.boss?'lobby':s.ph==='idle'?themes[s.lv]:s.lv<N-1?themes[s.lv+1]:last,dest:()=>s.boss||s.lv>=N-1?1:nums[s.lv+1],nums,total,
       begin(){arrive();},
       target(){return s.boss?null:outside().filter(a=>a.k==='person'&&!a.hid&&a.st==='walk'&&!a.asked&&a.z<7.6).sort((a,b)=>a.z-b.z)[0]||null;},
       ask(){const a=s.ph==='level'?run.target():null;if(a){a.asked=true;if(!a.bad)a.wait=0;emit('ask',{a});}},

@@ -55,4 +55,7 @@ test('lift: wired into the practice page, the teacher page, the deploy and the c
 test('lift: every picture the game asks for is there and small enough for a phone',()=>{
   const art=file('dist/lift/art.js'),n=art.match(/\{zh:'[^']+',en:'[^']+',skin:/g).length;let sum=0;assert.equal(n,16);
   for(const k of ['limb','claws',...Array.from({length:n},(_,i)=>['body-'+i,'head-'+i]).flat(),...['beast','crawl','case','lady','boss','cat'].flatMap(k=>[k+'-1',k+'-2']),...['beast','crawl','case','lady','boss','grin','hollow','noface','eyes'].map(k=>'scare-'+k)])sum+=fs.statSync(path.join(__dirname,'..','dist/lift/img',k+'.webp')).size;assert.ok(sum<3.2e6,`${sum}`);
+  // the hotel: read the two lists out of art.js
+  const src=art.match(/const LIFT=(\[.*?\]),HOTEL=(\[.*\]);/),hotel=[...eval(src[1]),...eval(src[2])];assert.equal(new Set(hotel).size,69);
+  sum=0;for(const k of hotel)sum+=fs.statSync(path.join(__dirname,'..','dist/lift/img',k+'.webp')).size;assert.ok(sum<3e6,`${sum}`);
 });
