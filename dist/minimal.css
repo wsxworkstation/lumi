@@ -373,6 +373,7 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .game-card[data-game=pirate] .game-cover{background:linear-gradient(135deg,#0b4a6e,#1a8fa8)}
 .game-card[data-game=lava] .game-cover{background:radial-gradient(circle at 50% 120%,#ffb02e,#e8431a 45%,#3a120c 80%)}
 .game-card[data-game=run] .game-cover{background:linear-gradient(135deg,#1b0b3a,#ff2fa8 60%,#2ee6ff)}
+.game-card[data-game=floor13] .game-cover{background:radial-gradient(circle at 50% 20%,#c98a45,#5a1f22 45%,#150a0e 85%)}
 .game-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .game-cover b{font-size:26px;color:#fff;text-shadow:0 2px 8px #0008;letter-spacing:.06em}
 .game-cover img~b{display:none}
