@@ -87,15 +87,15 @@
   /* ---------------- the way down: the shaft flies past the glass; it sticks, goes dark, drops ---------------- */
   const fall={y:0,v:0,ev:null,t:0,next:2600,n:-1};
   function fallTick(ms,wild){
-    const f=fall;let want=wild?1.5:.4;f.t+=ms;const end=()=>{f.ev=null;f.t=0;f.n=-1;f.next=3600+Math.random()*4600;};
-    if(wild&&!f.ev&&f.t>f.next){f.ev=['stuck','face','dark',mild?'dark':'peek',mild?'stuck':'slap'][Math.floor(Math.random()*5)];f.t=0;
+    const f=fall,up=wild&&run?.dest()>run?.floor();let want=up?-1.3:wild?1.5:.4;f.t+=ms;const end=()=>{f.ev=null;f.t=0;f.n=-1;f.next=3600+Math.random()*4600;};
+    if(wild&&!up&&!f.ev&&f.t>f.next){f.ev=['stuck','face','dark',mild?'dark':'peek',mild?'stuck':'slap'][Math.floor(Math.random()*5)];f.t=0;
       if(f.ev==='stuck'){S.play('stuck');jolt(12);buzz(80);}if(f.ev==='dark')S.play('buzz');if(f.ev==='peek')S.play('scrape');if(f.ev==='face')f.goal=(Math.floor(f.y/2)+1)*2+1.02;}
     if(f.ev==='slap'){want=.9;if(Math.floor(f.t/420)!==f.n){f.n=Math.floor(f.t/420);if(f.n<4){S.play('bang');if(f.n)S.play('crack');jolt(14);buzz(50);}}if(f.t>1700)end();}
     if(f.ev==='stuck'){want=0;f.v*=.6;if(f.t>1500){end();S.play('drop');f.v=5;jolt(9);}}
     else if(f.ev==='dark'){blink=60;if(f.t>1100)end();}
     else if(f.ev==='peek'&&f.t>2600)end();
     else if(f.ev==='face'){const d=f.goal-f.y;if(d>0){want=f.v=Math.max(.2,Math.min(1.5,d*2));if(d<.02){f.y=f.goal;f.t=0;S.play('ding');}}else{want=f.v=0;if(f.t>1900){end();S.play('drop');f.v=4;jolt(6);}}}   // stops at a floor that is not ours
-    f.v+=(want-f.v)*Math.min(1,ms/260);f.y+=f.v*ms/1000;if(wild&&f.v>.4&&shake<1.2)shake=1.2;
+    f.v+=(want-f.v)*Math.min(1,ms/260);f.y+=f.v*ms/1000;if(wild&&Math.abs(f.v)>.4&&shake<1.2)shake=1.2;
   }
 
   /* ---------------- the picture ---------------- */
@@ -106,10 +106,11 @@
     if(!drag){view.yaw+=(ty-view.yaw)*k;view.pitch+=(tp-view.pitch)*k;}
     const near=s?.ph==='level'?run.outside().filter(a=>a.bad&&!a.hid).reduce((m,a)=>Math.max(m,a.st==='walk'?Math.max(0,.55-a.z/12):1),0):0;creep+=(near-creep)*Math.min(1,ms/300);S.near(creep);
     const hot=s?.ph==='level'&&run.outside().some(a=>['rush','grab','hold'].includes(a.st));alarm=hot?1:Math.max(0,alarm-ms/500);const beat=Math.max(0,Math.sin(clock/(260-creep*120)))**6*creep;
-    V.draw(s,{clock,shake,danger:creep*(.6+.3*Math.sin(clock/140)),mild,alarm:alarm>.3,fov:2*Math.atan(Math.tan(fov/2)*zoom*(1-beat*(mild?.015:.045))),yaw:view.yaw,pitch:view.pitch,floor:run?(s.ph==='lobby'||s.ph==='win'?'G':run.floor()+'F'):'？？',y:fall.y,v:fall.v,light:blink>0?0:1,peek:fall.ev==='peek'&&riding?Math.sin(Math.min(1,fall.t/2600)*Math.PI):0});
+    V.draw(s,{clock,shake,danger:creep*(.6+.3*Math.sin(clock/140)),mild,alarm:alarm>.3,fov:2*Math.atan(Math.tan(fov/2)*zoom*(1-beat*(mild?.015:.045))),yaw:view.yaw,pitch:view.pitch,floor:run?(s.ph==='lobby'||s.ph==='win'?'G':sign(s)+'F'):'？？',y:fall.y,v:fall.v,light:blink>0?0:1,peek:fall.ev==='peek'&&riding?Math.sin(Math.min(1,fall.t/2600)*Math.PI):0});
     if(alarm>0&&!mild){g.fillStyle=`rgba(255,20,10,${alarm*(.05+.06*Math.abs(Math.sin(clock/170)))})`;g.fillRect(0,0,W,H);}
     if(s?.ph==='level'&&s.d>.02){const w=Math.min(250,W*.56),y=H*.7,hold=s.boss||run.outside().some(a=>a.st==='grab');g.fillStyle='rgba(14,8,6,.75)';g.fillRect(W/2-w/2-4,y-4,w+8,22);g.fillStyle=hold?'#ff6a4a':'#ffc95e';g.fillRect(W/2-w/2,y,w*Math.min(1,s.d),14);}
   }
+  function sign(s){if(s.ph!=='ride')return run.label();const a=run.floor(),b=run.dest(),k=Math.floor(Math.max(0,s.t-500)/260);return a>b?Math.max(b,a-k):Math.min(b,a+k);}   // the numbers run past on the way
   function scare(s){
     const t=s.t/C.SCARE,a=s.by,o={odd:a.odd,t:clock},cx=W/2,cy=H*.45;
     if(mild){const q=Math.sin(Math.min(1,t*1.1)*Math.PI),r=Math.min(W,H)*.19;g.fillStyle='rgba(8,3,8,.45)';g.fillRect(0,0,W,H);g.save();g.translate(cx,H+r*1.6-q*r*3);g.scale(r,r);A.bigHead(g,a,o);g.restore();return;}
@@ -122,7 +123,7 @@
   /* ---------------- playing ---------------- */
   const HOW='<ul class="how"><li>门一开，<b>看清楚走过来的是谁</b><small>The door opens. Look well.</small></li><li>有地方不对劲＝妖怪：<b class="do">狂按「关门」！</b><small>Something wrong? It is a monster. Tap CLOSE fast!</small></li><li>普通人：<b class="ok2">不要按，等他走进来</b>，救他一起逃<small>An ordinary person? Do not tap. Let them in.</small></li><li>看不出来？按<b>「问一问」</b>，听他怎么回答<small>Not sure? Tap ASK and listen.</small></li></ul>';
   function begin(){
-    S.init();S.setMild(mild);wrongAt=new Set();feet={};run=E.create({seed:DEMO&&qs.has('seed')?+qs.get('seed'):Date.now()%1e9,total:quiz.questions.length,start:startStep,mild});
+    S.init();S.setMild(mild);wrongAt=new Set();feet={};run=E.create({seed:DEMO&&qs.has('seed')?+qs.get('seed'):Date.now()%1e9,total:quiz.questions.length,start:startStep,mild,first:!store.get('how',0)});
     ui.innerHTML='';mode='play';paused=false;creep=0;ride=null;hudKey='';view.yaw=view.pitch=0;document.body.classList.add('playing');$('#hud').classList.remove('hidden');fade=1;V.warm();
     lesson=!store.get('how',0);S.scene('ride');if(!lesson){run.begin();return;}
     S.play('card');showCard(`<div class="note"><h2>怎么玩 How to play</h2><canvas id="two"></canvas><div class="names"><span class="ok2">✓ 让他进来<small>Let in</small></span><span class="do">✗ 快关门！<small>Shut out</small></span></div>${HOW}<button class="btn big" id="ok">我知道了 OK</button></div>`);
@@ -136,11 +137,13 @@
   const from=(k,a,v=1)=>S.at(k,a.x*.8,v*Math.min(1.3,2.4/(1+a.z*.28)));
   const meet=a=>{const k=kindOf(a);if(k&&k!=='cat'){book[k]=(book[k]||0)+1;store.set('book',book);}};
   const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const FIN={boss:['经理来了！他会挡住门，准备狂按！','The manager! Get ready to tap!'],lady:['白衣女人在等你！她会挡住门，准备狂按！','The Lady in White! Get ready to tap!'],crowd:['一大群假人来了！它们会挡住门，准备狂按！','A whole crowd of them! Get ready to tap!']};
   const ON={
-    arrive(){S.play('open');},
-    level(e){S.scene('play');const T=A.LOOK[run.s.theme];if(run.s.boss)say('经理来了！他会挡住门，准备狂按！','The manager! Get ready to tap!','bad',2400);
+    arrive(e){S.play('open');if(e.type==='again'){jolt(7);say('门自己又开了……','The door opens again by itself…','bad',1500);}},
+    level(e){S.scene('play');const T=A.LOOK[run.s.theme];if(run.s.boss)say(...FIN[run.s.fin],'bad',2400);
+      else if(e.type==='again')say('同一层……刚才外面的人呢？','The same floor… where did they go?','',2200);
       else if(lesson&&run.s.lv===0)say('看起来是普通人，等他走进来','He looks fine. Let him come in.','good',3200);else if(lesson&&run.s.lv===1)say('看清楚他的脸……','Look at the face…','',2200);
-      else say(`${run.floor()} 楼 · ${T.zh}`,e.type.startsWith('dark')?'停电了…… The power is out.':T.en,'',1500);
+      else say(run.label()==='??'?'这是几楼？地图上没有这一层……':`${run.label()} 楼 · ${T.zh}`,e.type.startsWith('dark')?'停电了…… The power is out.':T.en,'',1500);
       if(e.type==='chase'||e.type==='slow')setTimeout(()=>{if(run?.s.ph==='level'){const a=run.outside().find(q=>!q.bad);if(a){from('help',a);say(e.type==='slow'?'后面有东西在追婆婆！等她进来再关门':'救命！后面有东西追我！',e.type==='slow'?'Let her in first, then shut the door.':'Help! Something is after me!','',2600);}}},1100);},
     rush(e){S.play('spot');S.play('siren');jolt(12);flash=mild?0:.5;buzz([60,40,60]);if(e.a.st==='rush')say('是妖怪！狂按关门！','Monster! Tap CLOSE!','bad',1300);},
     late(e){S.play('bang');say('它冲过来了！狂按！','It is coming! Tap!','bad',1500);},pound(){S.play('bang');S.play('crack');jolt(16);buzz(70);},
@@ -154,8 +157,8 @@
     blocked(e){meet(e.a);S.play('blocked');jolt(9);buzz(60);if(!run.s.boss)say('挡住了！','Shut out!','good',1200);},
     missed(e){S.play('refused');say(`${A.WHO[e.a.who]?.zh||'猫'}没有上来……他是普通人`,'That was a real person.','bad',2200);},
     shut(){S.play('slam');jolt(5);},
-    nearer(e){if(e.a.k==='lady')say('灯灭一次，她就近一点……','Nearer each time the light goes out…','',900);jolt(5);S.play('buzz');S.play('odd');buzz(40);},hold(){S.play('boss');S.play('grab');jolt(14);buzz([120,60,120]);say('他抓住门了！一直狂按！','He holds the doors! Keep tapping!','bad',2600);},free(){S.play('blocked');jolt(16);meet({k:'boss'});say('门关上了！','The door is shut!','good',1500);},
-    ride(){S.scene('ride');S.near(0);S.play('drop');jolt(9);rideStart();},
+    nearer(e){if(e.a.k==='lady'&&!run.s.boss)say('灯灭一次，她就近一点……','Nearer each time the light goes out…','',900);jolt(5);S.play('buzz');S.play('odd');buzz(40);},hold(){S.play('boss');S.play('grab');jolt(14);buzz([120,60,120]);say('门被抓住了！一直狂按！','The doors are held! Keep tapping!','bad',2600);},free(e){S.play('blocked');jolt(16);meet(e.a);say('门关上了！','The door is shut!','good',1500);},
+    ride(){S.scene('ride');S.near(0);const up=run.dest()>run.floor();S.play(up?'stuck':'drop');jolt(9);rideStart();if(up){ride.chat=false;fall.v=-2;say('电梯怎么往上了？！','Why are we going UP?!','bad',2200);}},
     scare(e){S.near(0);$('#say').classList.add('hidden');meet(e.a);S.play('scare');jolt(16);if(!mild)flash=1;buzz(mild?80:[200,60,300]);fade=0;},
     wake(){fade=1;const k=kindOf(run.s.by);if(BOOK[k]&&run.s.hearts>0)say(`是「${BOOK[k][0]}」：${BOOK[k][2]}`,BOOK[k][3],'bad',3200);},
     lobby(){S.scene('ride');S.near(0);S.play('ding');say('1 楼！天亮了！大家快出去！','Ground floor! Everybody out!','good',4200);},

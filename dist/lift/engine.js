@@ -12,9 +12,10 @@
   function rng(seed){let a=seed>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
   const shuffle=(a,R)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
   const floorsFor=total=>clamp(total,6,11),endOf=(i,total)=>Math.floor((i+1)*total/floorsFor(total));
-  function deck(n,R){   // the first floor is a person and the second an easy monster; after that anything, never the same twice running
-    const out=['calm','fake'];while(out.length<n){const a=shuffle(C.SCENES.slice(1),R);if(a[0]===out[out.length-1])a.push(a.shift());out.push(...a);}
-    out.length=n;if(n>5&&!out.some(k=>k==='mixed'||k==='chase'))out[3]='chase';return out;
+  const KIND=['calm','two','mixed','chase','dark','slow','cat','boo','late'];   // floors with somebody to save
+  function deck(n,R,first){   // the very first game starts with a person, then an easy monster; otherwise anything, never the same twice running
+    const out=first?['calm','fake']:[];while(out.length<n){const a=shuffle(C.SCENES.slice(first?1:0),R);if(a[0]===out[out.length-1])a.push(a.shift());out.push(...a);}
+    out.length=n;if(n>5&&!out.some(k=>k==='mixed'||k==='chase'))out[3]='chase';return out.filter(k=>KIND.includes(k)).length<n/3?deck(n,R,first):out;
   }
   let id=0;
   function scene(type,R,o={}){   // who comes, from where, how fast
@@ -36,18 +37,24 @@
     else if(type==='cat')a.push(A('cat',{v:1.3}));
     else if(type==='late')a.push(man({z:6.5}),A('beast',{z:4.6,hid:true,after:true}));   // it comes when the door is already closing
     else if(type==='lady')a.push(A('lady',{jump:1.45,every:1050}));
-    else if(type==='boss')a.push(A('boss',{z:7.6}));
+    else if(type==='again'){if(R()<.6)a.push(A('beast',{z:3.4,x:R()<.5?-.8:.8,v:2.3,wait:1800+R()*1800,hid:true}));}   // the same floor once more, and nobody there
+    else if(type==='boss'){if(o.fin==='crowd')for(const [x,off] of [[0,0],[-.42,.55],[.42,.7],[.12,1.3]])a.push(fake({x,off,z:7.6+off}));else a.push(A(o.fin||'boss',{z:7.6,big:o.fin==='lady'}));}
     if(o.skips)for(const q of a)if(q.odd&&R()<.6){q.jump=1;q.every=1500;}   // the light goes out for a moment and it is suddenly nearer (people never do that)
     return L;
   }
-  function create({seed=1,total,start=0,mild=false}){
-    const R=rng(seed),N=floorsFor(total),plan=deck(N,R),themes=[];while(themes.length<N)themes.push(...shuffle(C.THEMES.slice(),R).filter((t,i)=>i||t!==themes[themes.length-1]));
+  function numbers(N,R){   // where the lift stops: never the same way down, and once it may even go up
+    const top=20+Math.floor(R()*41),pool=shuffle(Array.from({length:top-3},(_,i)=>i+3).filter(n=>n!==13&&n!==4),R).slice(0,N-1);pool.push(R()<.5?13:4);pool.sort((a,b)=>b-a);
+    if(R()<.65){const i=2+Math.floor(R()*(N-3));let n=pool[i-1]+1+Math.floor(R()*6);while(pool.includes(n))n++;pool[i]=n;}return pool;
+  }
+  function create({seed=1,total,start=0,mild=false,first=false}){
+    const R=rng(seed),N=floorsFor(total),plan=deck(N,R,first),nums=numbers(N,R),blank=R()<.6?1+Math.floor(R()*(N-1)):-1,fin=['boss','lady','crowd'][Math.floor(R()*3)],themes=[];while(themes.length<N)themes.push(...shuffle(C.THEMES.slice(),R).filter((t,i)=>i||t!==themes[themes.length-1]));
     let lv=0;while(start>0&&lv<N-1&&endOf(lv,total)<=start)lv++;
-    const s={ph:'idle',t:0,time:0,clock:0,lv,q:start,hearts:C.HEARTS,power:1,d:1,tapAt:-9999,L:null,theme:'rooms',boss:false,bang:0,saved:[],met:0,missed:0,blocked:0,caught:0,by:null,first:0,answered:0,continues:0,fresh:start===0,end:0,light:1};
+    const s={ph:'idle',t:0,time:0,clock:0,lv,q:start,hearts:C.HEARTS,power:1,d:1,tapAt:-9999,L:null,theme:'rooms',boss:false,bang:0,saved:[],met:0,missed:0,blocked:0,caught:0,by:null,first:0,answered:0,continues:0,fresh:start===0,fin,end:0,light:1};
     const ev=[],emit=(k,o={})=>ev.push({k,...o}),pace=()=>(mild?.8:1)*(1+.3*(N>1?s.lv/(N-1):0));
     const outside=()=>s.L?s.L.actors.filter(a=>a.st!=='in'&&a.st!=='gone'):[];
-    function arrive(){
-      s.L=scene(s.boss?'boss':plan[s.lv],R,{easy:mild||s.lv<3,skips:!mild&&s.lv>1});s.theme=s.boss?'boss':themes[s.lv];s.ph='arrive';s.t=0;s.d=1;s.end=0;s.light=1;s.bang=0;s.met+=s.L.actors.filter(a=>!a.bad).length;emit('arrive',{type:s.L.type});
+    let twice=R()<.75?2+Math.floor(R()*(N-3)):-1;
+    function arrive(again){
+      const was=s.L?.seed;s.L=scene(s.boss?'boss':again?'again':plan[s.lv],R,{fin,easy:mild||s.lv<3,skips:!mild&&s.lv>1});s.theme=s.boss?{boss:'boss',lady:'garden',crowd:'ball'}[fin]:themes[s.lv];s.L.seed=again?was:Math.floor(R()*1e6)+1;s.ph='arrive';s.t=0;s.d=1;s.end=again?-2000:0;s.light=1;s.bang=0;s.met+=s.L.actors.filter(a=>!a.bad).length;emit('arrive',{type:s.L.type});
     }
     function enter(a){a.st='in';a.at=s.clock;s.saved.push(a.k==='cat'?'cat':a.who);emit('saved',{who:a.k==='cat'?'cat':a.who,n:s.saved.length});if(s.saved.length%C.MEND===0&&s.hearts<C.HEARTS){s.hearts++;emit('heart');}}
     function closed(){   // whoever is still outside stays there
@@ -58,7 +65,7 @@
     function rush(a){if(a.st!=='walk')return;a.st='rush';a.t=0;emit('rush',{a});}
     function move(a,ms){
       if(a.after)return;
-      a.t+=ms;if(a.wait>0){a.wait-=ms;if(a.wait<=0&&a.hid){a.hid=false;emit(a.bad?'burst':'peek',{a});if(a.bad)rush(a);}return;}
+      a.t+=ms;if(a.wait>0){a.wait=Math.max(0,a.wait-ms);if(a.wait<=0&&a.hid){a.hid=false;emit(a.bad?'burst':'peek',{a});if(a.bad)rush(a);}return;}
       if(a.st==='walk'){
         if(a.jump){const c=a.t*pace(),n=Math.floor(c/a.every);if(c%a.every>a.every-210)s.light=0;if(n!==a.n){a.n=n;if(n&&(a.k==='lady'||a.z>3.6)){a.z-=a.jump;emit('nearer',{a});}}if(a.k==='lady'){if(a.z<2.2)rush(a);return;}}
         const v=a.v*pace(),gz=a.z;a.z-=v*ms/1000;if(a.z<3)a.x+=(clamp(a.x,-.24,.24)-a.x)*ms/500;a.step+=gz-a.z;
@@ -69,19 +76,20 @@
         if(a.z<.3){a.z=.3;if(s.d<.5)return caught(a);a.st='grab';a.t=0;a.g=0;s.d=Math.min(s.d,.86);emit('grab',{a});}
       }else if(a.st==='grab'&&a.t>(mild?3400:2300))caught(a);
     }
-    function boss(a,ms){   // the manager: nearer each time the light goes out, then he holds the doors
+    function boss(a,ms){   // the last one (the manager, the lady or a crowd): nearer each time the light goes out, then they hold the doors
+      const lead=s.L.actors[0];if(a!==lead){const z=lead.z+a.off;a.step+=a.z-z;a.z=z;a.st=lead.st;return;}
       a.t+=ms;
-      if(a.st==='walk'){const n=Math.floor(a.t/1150);s.light=a.t%1150>870?0:1;if(n!==a.n){a.n=n;if(n>1){a.z=Math.max(.42,a.z-1.45);emit('nearer',{a});}}if(a.z<=.42){a.st='hold';a.t=0;s.light=1;s.d=clamp(s.d,.3,.6);emit('hold',{a});}}
+      if(a.st==='walk'){const n=Math.floor(a.t/1150);s.light=a.t%1150>870?0:1;if(n!==a.n){a.n=n;if(n>1){a.step+=.7;a.z=Math.max(.42,a.z-1.45);emit('nearer',{a});}}if(a.z<=.42){a.st='hold';a.t=0;s.light=1;s.d=clamp(s.d,.3,.6);emit('hold',{a});}}
       else if(a.st==='hold'){s.d=Math.max(.12,s.d-ms/1000*(mild?.13:.21));if(a.t>(mild?20000:13000))caught(a);}
     }
     const run={s,ev,C,N,plan,outside,
-      floor:()=>s.boss?1:Math.round(18-15*s.lv/(N-1)),total,
+      floor:()=>s.boss?1:nums[s.lv],label:()=>s.boss?1:s.lv===blank?'??':nums[s.lv],dest:()=>s.boss||s.lv>=N-1?1:nums[s.lv+1],nums,total,
       begin(){arrive();},
-      target(){return outside().filter(a=>a.k==='person'&&!a.hid&&a.st==='walk'&&!a.asked&&a.z<7.6).sort((a,b)=>a.z-b.z)[0]||null;},
+      target(){return s.boss?null:outside().filter(a=>a.k==='person'&&!a.hid&&a.st==='walk'&&!a.asked&&a.z<7.6).sort((a,b)=>a.z-b.z)[0]||null;},
       ask(){const a=s.ph==='level'?run.target():null;if(a){a.asked=true;if(!a.bad)a.wait=0;emit('ask',{a});}},
       tap(){
         if(s.ph!=='level')return;s.tapAt=s.clock;const b=s.boss&&outside()[0];
-        if(b){if(b.st==='hold'){s.d+=.095+.012*s.power;emit('tap');if(s.d>=1){b.st='gone';s.blocked++;emit('free');closed();}}else{emit('tap');s.d=Math.min(.6,s.d+.1);b.t+=250;}return;}
+        if(b){if(b.st==='hold'){s.d+=.095+.012*s.power;emit('tap');if(s.d>=1){b.st='gone';s.blocked++;emit('free',{a:b});closed();}}else{emit('tap');s.d=Math.min(.6,s.d+.1);b.t+=250;}return;}
         const g=outside().find(a=>a.st==='grab');emit('tap');
         if(g){if(++g.g>=C.GRAB)closed();return;}
         s.d+=C.TAP+.03*s.power;if(s.d>=1)closed();
@@ -90,12 +98,12 @@
         s.clock+=ms;s.t+=ms;
         if(s.ph==='arrive'){s.d=1-clamp((s.t-600)/900,0,1);if(s.t>1500){s.ph='level';s.t=0;s.d=0;emit('level',{type:s.L.type});}}
         else if(s.ph==='level'){
-          s.time+=ms;if(!s.boss)s.light=1;for(const a of outside()){a.k==='boss'?boss(a,ms):move(a,ms);if(s.ph!=='level')return;}
+          s.time+=ms;if(!s.boss)s.light=1;for(const a of outside()){s.boss?boss(a,ms):move(a,ms);if(s.ph!=='level')return;}
           const late=outside()[0]?.after&&outside()[0];
           if(!outside().length||late){s.end+=ms;if(s.end>450){s.d+=ms/650;if(late&&s.d>.42){late.after=late.hid=false;s.tapAt=s.clock;emit('late',{a:late});rush(late);}else if(s.d>=1)closed();}}
           else if(!s.boss&&s.d>0&&s.clock-s.tapAt>450&&!outside().some(a=>a.st==='grab'))s.d=Math.max(0,s.d-ms/1900);
         }
-        else if(s.ph==='shut'){if(s.bang&&s.bang<4&&s.t>s.bang*430){s.bang++;emit('pound');}if(s.t>(s.bang?2000:900)){if(s.boss){s.ph='lobby';s.t=0;s.d=1;emit('lobby');}else{s.ph='ride';s.t=0;emit('ride');}}}
+        else if(s.ph==='shut'){if(s.bang&&s.bang<4&&s.t>s.bang*430){s.bang++;emit('pound');}if(s.t>(s.bang?2000:900)){if(s.boss){s.ph='lobby';s.t=0;s.d=1;emit('lobby');}else if(s.lv===twice){twice=-1;arrive(true);}else{s.ph='ride';s.t=0;emit('ride');}}}
         else if(s.ph==='lobby'){s.d=1-clamp((s.t-500)/1200,0,1);if(s.t>4600){s.ph='win';emit('win');}}
         else if(s.ph==='scare'&&s.t>C.SCARE){if(s.hearts<=0){s.ph='over';emit('over');}else after();}
       },

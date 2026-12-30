@@ -39,13 +39,13 @@ o+=(g-.5)*.05;o*=1.-dot(s,s)*(.7+danger*.9);o.r+=danger*dot(s,s)*1.5;gl_FragColo
     const wall=one([-1.6,0,-.34],[1.6,0,-.34],[1.6,SEG,-.34],[-1.6,SEG,-.34],[0,0,1],-.35,0,1.35,1),btn=one([.6,.72,.012],[.79,.72,.012],[.79,1.1,.012],[.6,1.1,.012],[0,0,1]);
     let number=null,numAt='';const numC=A.mk(256,96),numberMesh=one([-.27,1.505,.012],[.27,1.505,.012],[.27,1.665,.012],[-.27,1.665,.012],[0,0,1]);
     function numTex(txt,dir){   // the little screen over the door
-      if(numAt!==txt+dir){numAt=txt+dir;const g=numC.getContext('2d');g.fillStyle='#170a06';g.fillRect(0,0,256,96);g.strokeStyle='#8d6630';g.lineWidth=8;g.strokeRect(4,4,248,88);g.fillStyle='#ff8a3c';g.textAlign='center';g.font='900 66px "Noto Sans SC",Georgia,sans-serif';g.fillText(txt+(dir?' ▼':''),128,72);if(number)texture(numC,number);else number=texture(numC);}return number;}
+      if(numAt!==txt+dir){numAt=txt+dir;const g=numC.getContext('2d');g.fillStyle='#170a06';g.fillRect(0,0,256,96);g.strokeStyle='#8d6630';g.lineWidth=8;g.strokeRect(4,4,248,88);g.fillStyle='#ff8a3c';g.textAlign='center';g.font='900 66px "Noto Sans SC",Georgia,sans-serif';g.fillText(txt+['',' ▼',' ▲'][dir],128,72);if(number)texture(numC,number);else number=texture(numC);}return number;}
 
     /* one floor */
     let F=null;
     function build(theme,L){
       if(F){for(const m of F.m)gl.deleteBuffer(m.m.b);for(const t of F.tex)gl.deleteTexture(t);}
-      const T=A.LOOK[theme],{w,h,len}=T,seed=(L.actors[0]?.id||0)*7+3,R=A.rnd(seed),tex=[],m=[],own=c=>{const t=texture(c);tex.push(t);return t;},G=(t,o,x={})=>m.push({t,m:mesh(o),...x}),z1=-len,shiny=theme==='pool'||theme==='laundry';
+      const T=A.LOOK[theme],{w,h,len}=T,seed=(L.seed||0)*7+3,R=A.rnd(seed),tex=[],m=[],own=c=>{const t=texture(c);tex.push(t);return t;},G=(t,o,x={})=>m.push({t,m:mesh(o),...x}),z1=-len,shiny=theme==='pool'||theme==='laundry';
       let o=[];quad(o,[-w,0,-.1],[w,0,-.1],[w,0,z1],[-w,0,z1],[0,1,0],0,0,w,len/2);G(own(A.surface(theme,'floor')),o,{wet:shiny?.3:0});
       o=[];quad(o,[-w,h,z1],[w,h,z1],[w,h,-.1],[-w,h,-.1],[0,-1,0],0,0,w,len/2);G(own(A.surface(theme,'ceil')),o);
       const wt=[own(A.surface(theme,'wall',1)),own(A.surface(theme,'wall',2))],n=Math.round(len/h);for(const s of [-1,1])for(let i=0;i<n;i++){const a=-.1-(len-.1)*i/n,b=-.1-(len-.1)*(i+1)/n,p=s<0?a:b,q=s<0?b:a;o=[];quad(o,[s*w,0,p],[s*w,0,q],[s*w,h,q],[s*w,h,p],[-s,0,0]);G(wt[(i+(s>0))%2],o);}
@@ -66,6 +66,7 @@ o+=(g-.5)*.05;o*=1.-dot(s,s)*(.7+danger*.9);o.r+=danger*dot(s,s)*1.5;gl_FragColo
     const FW=512,FH=768,FK=520,live=[0,1,2,3].map(()=>{const c=A.mk(FW,FH);return {c,g:c.getContext('2d'),t:texture(c),at:-1e9,id:0};});
     const drawLive=(v,a,t,o)=>{const g=v.g;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,FW,FH);g.translate(FW/2,FH-30);g.scale(FK,FK);A.figure(g,a,{t,step:a.step*1.15,...o});texture(v.c,v.t);v.at=t;v.id=a.id;};
     const savedTex=who=>still('in'+who,()=>{const c=A.mk(FW,FH),g=c.getContext('2d');g.translate(FW/2,FH-30);g.scale(FK,FK);who==='cat'?A.cat(g,{still:1,t:900}):A.person(g,who,{still:1,inside:1,t:900});return c;});
+    const awayTex=(who,f)=>still('away'+who+f,()=>{const c=A.mk(FW,FH),g=c.getContext('2d'),o={away:1,step:f?.75:.25,t:900};g.translate(FW/2,FH-30);g.scale(FK,FK);who==='cat'?A.cat(g,o):A.person(g,who,o);return c;});   // walking off, seen from behind
     const glow=c3=>still('glow'+c3,()=>{const c=A.mk(64,64),g=c.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,31);l.addColorStop(0,`rgba(${c3},.9)`);l.addColorStop(1,`rgba(${c3},0)`);g.fillStyle=l;g.fillRect(0,0,64,64);return c;});
     const blob=still('blob',()=>{const c=A.mk(64,64),g=c.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,31);l.addColorStop(0,'rgba(0,0,0,.75)');l.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=l;g.fillRect(0,0,64,64);return c;}),claw=still('claw',A.claws);
     const slot=i=>({x:[-.14,.3,-.44,.44][i%4]*(i%4>1?1:1-(Math.floor(i/4)%2)*.5),z:2.75+(Math.floor(i/4)%3)*.3});   // behind the student, out of the way
@@ -98,18 +99,18 @@ o+=(g-.5)*.05;o*=1.-dot(s,s)*(.7+danger*.9);o.r+=danger*dot(s,s)*1.5;gl_FragColo
         for(const q of F.props)add(q.x,q.y,q.z,q.s,q.s,still('prop'+q.k,()=>A.prop(q.k)),{glow:q.k==='tank'||q.k==='chandelier'?.35:0});
         if(s.ph!=='lobby'&&s.ph!=='win'){const act=L.actors.filter(a=>a.st!=='in'&&!a.hid&&!(a.st==='gone'&&(s.ph!=='shut'&&s.ph!=='scare'||!a.bad&&s.ph==='scare'))).slice(0,4);
           for(const a of L.actors)if(a.st==='in'&&s.clock-a.at<460){const e=(s.clock-a.at)/460,side=a.id%2?1:-1;add(a.x*.9*(1-e)+side*.66*Math.min(1,e*1.6),-.075,-.05+e*1.25,SIZE*FW/FK,SIZE*FH/FK,savedTex(a.k==='cat'?'cat':a.who));}   // walks past, to the back
-          act.forEach((a,i)=>{const v=live[i],angry=['rush','grab'].includes(a.st)||a.st==='gone'&&a.bad,z=-(a.z*K+.1),size=(a.k==='boss'?1.72:SIZE)*(a.k==='case'?.95:1),dt=a.z<2.5||angry?30:55;if(v.id!==a.id||t-v.at>dt)drawLive(v,a,t,{rage:angry?1:0,hold:a.st==='hold'||a.k==='boss'&&a.st==='gone',up:a.up>.5,still:a.wait>0});
-            const h=size*FH/FK,w=size*FW/FK,up=a.up>.5,y=up?T.h-size*FH/FK+.06:a.up*(T.h-size)*.6+(angry?Math.abs(Math.sin(a.step*9))*.05:0)-30/FK*size*(up?-1:1)-(a.k==='boss'&&a.z<.6?.3:0);
+          act.forEach((a,i)=>{const v=live[i],angry=['rush','grab'].includes(a.st)||a.st==='hold'&&a.k!=='boss'||a.st==='gone'&&a.bad,z=-(a.z*K+.1),size=(a.k==='boss'?1.72:a.big?1.5:SIZE)*(a.k==='case'?.95:1),dt=a.z<2.5||angry?30:55;if(v.id!==a.id||t-v.at>dt)drawLive(v,a,t,{rage:angry?1:0,hold:a.st==='hold'||a.k==='boss'&&a.st==='gone',up:a.up>.5,still:a.wait>0});
+            const h=size*FH/FK,w=size*FW/FK,up=a.up>.5,y=up?T.h-size*FH/FK+.06:a.up*(T.h-size)*.6+(angry?Math.abs(Math.sin(a.step*9))*.05:0)-30/FK*size*(up?-1:1)-(a.z<.6?a.k==='boss'?.3:a.big?.16:0:0);
             add(a.x*Math.min(1.35,T.w)*(a.wait>0?1:.9),y,z,w,h,v.t,{flip:up});
             if(!up){const wrong=a.odd==='shadow'&&!angry;floorPic(a.x*.9*Math.min(1.35,T.w),z+(wrong?.42:.02),wrong?.95:.42,wrong?1.05:.24,wrong?claw:blob,wrong?.95:.8);}
             if(a.k==='beast'||a.odd==='hollow'||a.k==='boss'||a.k==='lady'&&angry){const e=a.k==='lady'?[.92,.035,.09,'190,225,255']:a.k==='beast'?[.73,.075,.2,'205,220,255']:a.k==='boss'?[.934,.023,.1,'255,60,40']:[.925*A.WHO[a.who].h,.036*A.WHO[a.who].h,.07,'255,242,205'];for(const k of [-1,1])add(a.x*.9*Math.min(1.35,T.w)+k*e[1]*size,y+30/FK*size+e[0]*size-e[2]*.5,z+.03,e[2],e[2],glow(e[3]),{add:1});}});}
-        else s.saved.forEach((w,i)=>{const p=slot(i),k=Math.max(0,s.t/1000-1.5-i*.16)*1.9,z=p.z-k,side=i%2?1:-1;if(k>0)add(z>-.2?side*.6:side*Math.max(.18,.6+(z+.2)*.3),-.05,Math.max(-5.6,z),SIZE*FW/FK,SIZE*FH/FK,savedTex(w));});
+        else s.saved.forEach((w,i)=>{const p=slot(i),k=Math.max(0,s.t/1000-1.5-i*.16)*1.9,z=p.z-k,side=i%2?1:-1;if(k>0)add(z>-.2?side*.6:side*Math.max(.18,.6+(z+.2)*.3),-.05,Math.max(-5.6,z),SIZE*FW/FK,SIZE*FH/FK,awayTex(w,Math.floor(k*2.6+i*.5)%2));});
       }
       // floor pictures: a soft shadow, or the shadow that does not fit its owner
       function floorPic(x,z,w,h,tx,a){floors.push([x,z,w,h,tx,a]);}
       if(floors.length){gl.enable(gl.BLEND);gl.depthMask(false);for(const [x,z,w,h,tx,a] of floors){const b=one([x-w/2,.018,z+h/2],[x+w/2,.018,z+h/2],[x+w/2,.018,z-h/2],[x-w/2,.018,z-h/2],[0,1,0],0,1,1,0);put(b,tx,-1,0,0,a);gl.deleteBuffer(b.b);}floors.length=0;gl.depthMask(true);gl.disable(gl.BLEND);}
       // the lift: walls, number, buttons, the two halves of the door
-      for(const [n,m] of cab)put(m,cabTex(n),0,0,0,1);put(numberMesh,numTex(o.floor,riding&&o.v>.3),0,0,on?.95:.2,1);put(btn,still('panel',()=>A.panel(3)),0,0,.15,1);
+      for(const [n,m] of cab)put(m,cabTex(n),0,0,0,1);put(numberMesh,numTex(o.floor,!riding||Math.abs(o.v)<.3?0:o.v>0?1:2),0,0,on?.95:.2,1);put(btn,still('panel',()=>A.panel(3)),0,0,.15,1);
       const d=riding?1:s.d,pound=s?.ph==='shut'&&s.bang>1?Math.max(0,1-((s.t-(s.bang-1)*430)/200)):0;for(const k of [0,1]){gl.uniform2f(u.off,(k?1:-1)*DW*.97*(1-d)+(d>0&&d<1?jit()*.003:0)+(k?-1:1)*pound*-.025,pound*.012);put(door[k],still('door',A.liftDoor),0,0,0,1);
         const n=Math.min(4,s?.blocked||0);if(n){gl.enable(gl.BLEND);put(door[k],still('prints'+n,()=>A.prints(n)),-1,0,.35,.9);gl.disable(gl.BLEND);}}gl.uniform2f(u.off,0,0);
       if(s&&s.ph!=='lobby'&&s.ph!=='win'||riding&&s)s.saved.forEach((w,i)=>{if(i<12&&Math.abs(o.yaw)>.5){const p=slot(i);add(p.x,-.075+Math.sin(t/700+i)*.004,p.z,SIZE*FW/FK,SIZE*FH/FK,savedTex(w));}});
