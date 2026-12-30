@@ -123,7 +123,7 @@
     if(run.combo!==combo0){if(run.combo>combo0){comboAt=performance.now();if([10,30,60,100].includes(run.combo))S.sound('combo');}combo0=run.combo;S.layer(run.combo);}
   }
   const bits=[];
-  function burst(x,y,n){for(let i=0;i<n&&bits.length<120;i++){const a=Math.random()*6.3,v=60+Math.random()*190;bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-90,r:2+Math.random()*4,c:['#b6e04a','#d6f27c','#ffe36b','#fff'][i%4],t:0.35+Math.random()*0.3});}}
+  function burst(x,y,n){for(let i=0;i<n&&bits.length<120;i++){const a=Math.random()*6.3,v=60+Math.random()*190;bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-90,r:2.5+Math.random()*4.5,c:['#b4e23c','#d6f27c','#8cc427','#ffe36b'][i%4],t:0.35+Math.random()*0.3});}}
   function lost(){mode='lost';tries++;calm=Math.min(2,calm+1);S.stop(0.15);S.sound('dead');buzz([60,50,120]);prepare();
     setTimeout(()=>{ui.innerHTML=`<div class="card"><h2>蛋糕被吃光了！</h2><div class="hero" id="he"></div><p class="sub">答对的题都还在。这一段再来一次，蟑螂会少一点。<br>Your answers are safe. Try this part again with fewer bugs.</p><button class="btn" id="go">再打一次</button>${tries>1?`<button class="btn alt" id="skip">${chart.king?'看成绩':'先去答题'}</button>`:''}</div>`;if($('#skip'))$('#skip').onclick=segDone;$('#he').append(A.icon('bug'),A.icon('cake'),A.icon('fat'));$('#go').onclick=()=>{S.init();startSeg(true);};},700);}
   async function segDone(){
@@ -238,10 +238,12 @@
     for(let i=0;i<3;i++){const x=G.x(i,G.line),on=[...down.values()].includes(i),r=G.lw*(0.41+pulse*0.04);g.strokeStyle=A.LANE[i];g.lineWidth=on?9:3+pulse*3;g.globalAlpha=on?1:0.35+pulse*0.5;g.beginPath();g.ellipse(x,G.line,r,r*0.86,0,0,7);g.stroke();
       if(on){g.globalAlpha=0.16;g.fillStyle=A.LANE[i];g.beginPath();g.moveTo(G.x(i-.5,G.top),G.top);g.lineTo(G.x(i+.5,G.top),G.top);g.lineTo(G.x(i+.5,H),H);g.lineTo(G.x(i-.5,H),H);g.fill();}}
     g.globalAlpha=1;
-    if(run.combo>2){const y=G.top+(G.line-G.top)*0.36,k=1+Math.max(0,1-(now-comboAt)/140)*0.22;g.textAlign='center';g.fillStyle=run.combo>=30?'#e8433f':run.combo>=10?'#d98200':'#8a5a35';g.globalAlpha=0.5;g.font=`700 ${Math.round(96*k)}px Fredoka,sans-serif`;g.fillText(run.combo,W/2,y);g.font='400 24px "ZCOOL KuaiLe",sans-serif';g.fillText('连击',W/2,y+30);g.globalAlpha=1;}   // on the table, under the bugs
+    if(run.combo>2){const y=G.top+(G.line-G.top)*0.36,k=1+Math.max(0,1-(now-comboAt)/140)*0.22;g.textAlign='center';g.fillStyle=run.combo>=30?'#ffd23e':run.combo>=10?'#ffe9a8':'#d8f3f2';g.globalAlpha=0.42;g.font=`700 ${Math.round(96*k)}px Fredoka,sans-serif`;g.fillText(run.combo,W/2,y);g.font='400 24px "ZCOOL KuaiLe",sans-serif';g.fillText('连击',W/2,y+30);g.globalAlpha=1;}   // on the table, under the bugs
     const size=G.lw*0.78;
     // the king watches from the cupboard until it is his turn
     if(chart.king&&!kingGone){const k=run.notes.find(n=>n.k==='king');if(k&&t<k.t-chart.fall){A.bug(g,'king',fr,k.v,W/2+Math.sin(t*1.6)*W*0.2,G.top+14,size*0.95,0,1+pulse*0.06,1-pulse*0.06);}}
+    // a hit: light and a ring on the plate
+    for(const f of fx)if(f.f==='flat'&&f.n.k!=='lady'){const a=(now-f.at)/320;if(a<1){const R=size*(f.n.k==='king'?2.4:1)*(0.45+a*0.75),m=g.createRadialGradient(f.x,f.y,0,f.x,f.y,R);m.addColorStop(0,`rgba(255,246,190,${0.75*(1-a)})`);m.addColorStop(1,'rgba(255,246,190,0)');g.fillStyle=m;g.fillRect(f.x-R,f.y-R,R*2,R*2);g.strokeStyle=f.n.q===0?`rgba(255,236,130,${1-a})`:`rgba(255,255,255,${0.8*(1-a)})`;g.lineWidth=7*(1-a)+1;g.beginPath();g.ellipse(f.x,f.y,R,R*0.86,0,0,7);g.stroke();}}
     for(const f of fx)if(f.f==='flat'){const a=(now-f.at)/(f.n.k==='king'?2200:620);if(a<1){g.globalAlpha=Math.min(1,(1-a)*2);A.splat(g,f.n.k,f.n.v,f.x,f.y,size*f.s*(f.n.k==='king'?2.3:f.n.k==='fat'?1.45:1.1)*(a<0.08?0.75+a*4:1.07),f.rot);}}
     g.globalAlpha=1;
     for(let i=run.notes.length-1;i>=0;i--){
@@ -262,10 +264,10 @@
     }
     const slip=run.slip(t);
     for(let i=0;i<3;i++){const a=(now-slap[i])/170;if(a<1){g.globalAlpha=a<0.55?1:1-(a-0.55)/0.45;A.slipper(g,i,G.x(i,G.line)+G.lw*0.12,G.line+G.lw*0.12,G.lw*(slip?1.6:0.95),0.32-Math.min(1,a*4)*0.22,a<0.2?1.35-a*1.75:1);g.globalAlpha=1;}}
-    for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t-=dt;if(b.t<=0){bits.splice(i,1);continue;}b.vy+=620*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;g.globalAlpha=Math.min(1,b.t*4);g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.r,0,7);g.fill();}g.globalAlpha=1;
+    for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t-=dt;if(b.t<=0){bits.splice(i,1);continue;}b.vy+=620*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;g.globalAlpha=Math.min(1,b.t*4);g.fillStyle='rgba(8,30,20,.35)';g.beginPath();g.arc(b.x+1.5,b.y+3,b.r,0,7);g.fill();g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.r,0,7);g.fill();g.fillStyle='rgba(255,255,255,.85)';g.beginPath();g.arc(b.x-b.r*0.3,b.y-b.r*0.35,b.r*0.3,0,7);g.fill();}g.globalAlpha=1;
     for(const f of fx)if(f.f==='mist'){const a=(now-f.at)/1100;if(a<1){g.fillStyle=`rgba(190,245,222,${0.75*(1-a)})`;for(let i=0;i<14;i++){g.beginPath();g.arc(W*((i*0.37)%1),H*(0.85-a*0.6-((i*0.23)%0.3)),W*(0.12+a*0.2),0,7);g.fill();}}}
     if(fx.length>60)fx.splice(0,30);
-    A.cake(g,W/2,H-H*0.075,W*0.42,run.hp,C.HP,now-eatAt<350?Math.sin(now/22)*0.06:pulse*0.012);
+    A.cake(g,W/2,H-H*0.075,W*0.44,run.hp,C.HP,now-eatAt<350?Math.sin(now/22)*0.06:pulse*0.012);
     if(chart.fresh&&t<chart.lead){const q=G.lw*1.4*Math.min(1,0.4+Math.max(0,t)*4);g.fillStyle='#fff6e3';g.strokeStyle='#ffb52e';g.lineWidth=6;g.beginPath();g.arc(W/2,H*0.21,q*0.6,0,7);g.fill();g.stroke();A.bug(g,chart.fresh,fr,0,W/2,H*0.21,q,Math.sin(t*8)*0.1,1,1);
       g.font='700 16px "Noto Sans SC",sans-serif';g.textAlign='center';g.lineWidth=6;g.strokeStyle='#3b1d10';g.fillStyle='#fff';g.strokeText(NEW[chart.fresh][1],W/2,H*0.36+196);g.fillText(NEW[chart.fresh][1],W/2,H*0.36+196);}
     if(slip&&mode==='play'){g.fillStyle='#ffb52e';g.fillRect(0,G.line+G.lw*0.55,W*(run.slipT-t)/C.SLIPPER,5);}
