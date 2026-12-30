@@ -104,7 +104,7 @@
     let ty=0,tp=0;if(s&&riding&&card){asp<1?tp=-.4:ty=.36;}else if(!s)tp=asp<1?-.16:0;const k=Math.min(1,ms/(card?170:420));
     const walker=s?.ph==='level'&&s.d<.05&&!s.boss&&run.outside().some(a=>a.z<5.5&&a.z>1.1&&!a.hid&&a.st==='walk'&&!a.up);zoom+=((walker?.76:1)-zoom)*Math.min(1,ms/500);   // lean forward to look at a face
     if(!drag){view.yaw+=(ty-view.yaw)*k;view.pitch+=(tp-view.pitch)*k;}
-    const near=s?.ph==='level'?run.outside().filter(a=>a.bad&&!a.hid).reduce((m,a)=>Math.max(m,a.st==='walk'?Math.max(0,.55-a.z/12):1),0):0;creep+=(near-creep)*Math.min(1,ms/300);S.near(creep);
+    const near=s?.ph==='level'?run.outside().filter(a=>a.bad&&!a.hid).reduce((m,a)=>Math.max(m,a.st==='walk'?Math.max(0,.55-a.z/12):1),0):0;creep+=(near-creep)*Math.min(1,ms/300);S.near(creep,s?.boss&&(s.ph==='level'||s.ph==='shut')?'boss':s?.ph==='level'&&run.outside().some(a=>a.bad&&!a.hid&&(a.st==='rush'||a.st==='grab'))||s?.ph==='shut'&&s.bang?'chase':'');
     const hot=s?.ph==='level'&&run.outside().some(a=>['rush','grab','hold'].includes(a.st));alarm=hot?1:Math.max(0,alarm-ms/500);const beat=Math.max(0,Math.sin(clock/(260-creep*120)))**6*creep;
     V.draw(s,{ahead:run?.ahead(),clock,shake,danger:creep*(.6+.3*Math.sin(clock/140)),mild,alarm:alarm>.3,fov:2*Math.atan(Math.tan(fov/2)*zoom*(1-beat*(mild?.015:.045))),yaw:view.yaw,pitch:view.pitch,floor:run?(s.ph==='lobby'||s.ph==='win'?'G':sign(s)+'F'):'？？',y:fall.y,v:fall.v,light:blink>0?0:1,talker:clock<talkTill&&clock%360<210?talker:null,peek:fall.ev==='peek'&&riding?Math.sin(Math.min(1,fall.t/2600)*Math.PI):0});
     if(alarm>0&&!mild){g.fillStyle=`rgba(255,20,10,${alarm*(.05+.06*Math.abs(Math.sin(clock/170)))})`;g.fillRect(0,0,W,H);}
@@ -156,12 +156,12 @@
     heart(){S.play('heart');say('救了 4 个，多 1 颗心！','4 saved: one more heart!','good',1700);},
     blocked(e){meet(e.a);S.play('blocked');jolt(9);buzz(60);if(!run.s.boss)say('挡住了！','Shut out!','good',1200);},
     missed(e){S.play('refused');say(`${A.WHO[e.a.who]?.zh||'猫'}没有上来……他是普通人`,'That was a real person.','bad',2200);},
-    shut(){S.play('slam');jolt(5);},
+    shut(){S.play('slam');S.play('lock',.4);jolt(5);},
     nearer(e){if(e.a.k==='lady'&&!run.s.boss)say('灯灭一次，她就近一点……','Nearer each time the light goes out…','',900);jolt(5);S.play('buzz');S.play('odd');buzz(40);},hold(){S.play('boss');S.play('grab');jolt(14);buzz([120,60,120]);say('门被抓住了！一直狂按！','The doors are held! Keep tapping!','bad',2600);},free(e){S.play('blocked');jolt(16);meet(e.a);say('门关上了！','The door is shut!','good',1500);},
     ride(){S.scene('ride');S.near(0);const up=run.dest()>run.floor();S.play(up?'stuck':'drop');jolt(9);rideStart();if(up){ride.chat=false;fall.v=-2;say('电梯怎么往上了？！','Why are we going UP?!','bad',2200);}},
     scare(e){S.near(0);$('#say').classList.add('hidden');meet(e.a);S.play('scare');jolt(16);if(!mild)flash=1;buzz(mild?80:[200,60,300]);fade=0;},
     wake(){fade=1;const k=kindOf(run.s.by);if(BOOK[k]&&run.s.hearts>0)say(`是「${BOOK[k][0]}」：${BOOK[k][2]}`,BOOK[k][3],'bad',3200);},
-    lobby(){S.scene('ride');S.near(0);S.play('ding');say('1 楼！天亮了！大家快出去！','Ground floor! Everybody out!','good',4200);},
+    lobby(){S.scene('win');S.near(0);S.play('ding');say('1 楼！天亮了！大家快出去！','Ground floor! Everybody out!','good',4200);},
     over(){setTimeout(over,150);},win(){flash=1;setTimeout(win,900);}};
   function showCard(html){const c=$('#card');c.innerHTML=html;c.classList.remove('hidden');c.scrollTop=0;c.style.animation='none';void c.offsetWidth;c.style.animation='';}
   function hideCard(){$('#card').classList.add('hidden');$('#card').innerHTML='';}
@@ -271,7 +271,7 @@
     $('#on').onclick=()=>{ui.innerHTML='';mode='play';document.body.classList.add('playing');$('#hud').classList.remove('hidden');run.revive();};const t=$('#t');if(t)t.onclick=title;
   }
   function win(){
-    leave('win');S.scene('title');S.play('win');const s=run.s,n=quiz.questions.length,done=s.answered,full=s.fresh&&s.met,old=store.get(bestKey(),0),pc=full?Math.round(100*s.saved.length/s.met):0,isBest=full&&pc>old;if(isBest)store.set(bestKey(),pc);
+    leave('win');S.scene('win');S.play('win');const s=run.s,n=quiz.questions.length,done=s.answered,full=s.fresh&&s.met,old=store.get(bestKey(),0),pc=full?Math.round(100*s.saved.length/s.met):0,isBest=full&&pc>old;if(isBest)store.set(bestKey(),pc);
     const again=[...wrongAt].slice(0,3).map(i=>quiz.questions[i].text);
     page('dark',`<div style="flex:1"></div>${LOGO}<div class="ticket panel"><h2>${s.met&&s.saved.length===s.met?'全部人都救出来了！':'逃出酒店了！'}</h2><p>You made it out!</p><canvas id="crew"></canvas><div class="nums"><div><b>${s.saved.length}/${s.met}</b><small>救出的人</small></div><div><b>${s.blocked}</b><small>挡住的妖怪</small></div><div><b>${s.caught}</b><small>被抓到</small></div></div>
       ${isBest&&old?'<p class="new">★ 你救最多的一次！</p>':old&&full&&pc<old?`<p>你最好的一次：救出 ${old}%</p>`:''}
@@ -296,7 +296,7 @@
     try{quiz=await api.start();}catch{return message('找不到这份练习，或者连不上网络','Practice not found, or no connection');}
     if(!quiz.questions?.length)return message('这份练习没有题目','No questions');
     if(quiz.run===false&&!DEMO)return message('这份练习老师只开了普通作答','Your teacher wants this one answered the normal way.','去普通作答 Go');
-    replay=!!(quiz.done||quiz.step>=quiz.questions.length);startStep=replay?0:quiz.step||0;A.load();title();
+    replay=!!(quiz.done||quiz.step>=quiz.questions.length);startStep=replay?0:quiz.step||0;A.load();S.load();title();
   }
   window.__lift={get run(){return run;},get fall(){return fall;},get view(){return view;},get Q(){return Q;},get mode(){return mode;}};
   boot();

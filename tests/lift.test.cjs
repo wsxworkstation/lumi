@@ -59,3 +59,8 @@ test('lift: every picture the game asks for is there and small enough for a phon
   const src=art.match(/const LIFT=(\[.*?\]),HOTEL=(\[.*\]);/),hotel=[...eval(src[1]),...eval(src[2])];assert.equal(new Set(hotel).size,69);
   sum=0;for(const k of hotel)sum+=fs.statSync(path.join(__dirname,'..','dist/lift/img',k+'.webp')).size;assert.ok(sum<3e6,`${sum}`);
 });
+test('lift: every recording is there, small enough, and on the listening page',()=>{
+  const a=file('dist/lift/audio.js'),h=file('dist/lift/sound.html'),fx=a.match(/FX='([^']+)'/)[1].split(' '),dir=path.join(__dirname,'../dist/lift/sound/'),size=n=>fs.statSync(dir+n+'.mp3').size;assert.equal(fx.length,39);
+  let pick=0;for(const k of ['title','ride','hall','hall-near','chase','boss','win'])pick+=size(k);for(const k of fx){pick+=Math.max(size(k+'-1'),size(k+'-2'));assert.ok(h.includes(`${k.includes('-')?`'${k}'`:k}:[`),k);}assert.ok(pick<2.1e6,`${pick}`);
+  assert.match(file('.github/workflows/pages.yml'),/dist\/lift\/sound\.html/);
+});

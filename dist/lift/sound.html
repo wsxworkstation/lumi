@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#143a2a">
+  <meta name="lift-version" content="__V__">
+  <title>末班电梯 声音试听</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:linear-gradient(#143a2a,#3b160f) fixed;font:500 15px "Noto Sans SC",sans-serif;color:#2a1a10}
+    main{max-width:860px;margin:0 auto;padding:18px 16px 40px;display:grid;gap:14px}
+    h1{margin:0;font-weight:900;font-size:26px;color:#fff}
+    .note{margin:0;color:#f6e6c8;line-height:1.7}
+    section{background:#fbf5e8;border-radius:16px;padding:14px 16px}
+    h2{margin:0 0 6px;font-size:17px;font-weight:900}
+    .item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #eadfc6}
+    .item small{display:block;color:#7a6248;font-size:12.5px}
+    .btns{display:flex;gap:6px;flex-wrap:wrap}
+    button{min-height:42px;padding:6px 14px;border-radius:999px;border:1.5px solid #cdb488;background:#fff;color:#2a1a10;font:700 14px "Noto Sans SC",sans-serif;cursor:pointer}
+    button.on{background:#b9701f;border-color:#b9701f;color:#fff}
+    button:focus-visible{outline:3px solid #e8b04a;outline-offset:2px}
+    .end{position:sticky;bottom:0;box-shadow:0 -8px 24px #0006}
+    #summary{line-height:1.6;margin:0 0 10px;max-height:1.6em;color:#7a6248;font-size:12.5px;overflow:auto;overflow-wrap:anywhere}
+    @media (max-width:600px){.item{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>末班电梯 · 声音试听</h1>
+    <p class="note">每个声音点一点，听哪个好。橘色是你选的（现在先选了 Codex 1）。戴耳机听最准。选好按最下面「复制」，贴给 Claude 就会改。这里只是试听，不会改到游戏。</p>
+    <div id="groups" style="display:grid;gap:14px"></div>
+    <section class="end"><p id="summary"></p><button id="copy">复制</button> <button id="stop">停止音乐</button></section>
+  </main>
+  <script src="./audio.js?v=__V__"></script>
+  <script>
+  (()=>{
+    const S=window.LastLiftAudio,$=s=>document.querySelector(s),pick=S.PICK;
+    const MUSIC={title:['开始画面'],ride:['电梯下降、答题时'],hall:['门开着，有人走来','听 12 秒：越来越近，越来越紧'],chase:['妖怪冲过来'],boss:['最后的大妖怪'],win:['逃出来，天亮了']};
+    const GROUPS={
+      '走过来的脚步（最重要，会从左边走到右边）':{walk:['普通人'],odd:['假人','和普通人很像，但有一点不对'],beast:['黑影兽'],crawl:['天花板的它'],wheel:['会咬人的行李箱'],pad:['猫、飘着走的假人']},
+      '妖怪':{weird:['假人回答你'],buzz:['灯灭一下'],spot:['它开始冲'],siren:['红灯警铃'],rear:['房门突然打开'],grab:['抓住电梯门'],bang:['在外面撞门'],crack:['玻璃裂开'],blocked:['挡住了'],scrape:['下降时刮外面'],giggle:['活板门探头的笑'],'boss-hit':['最后大妖怪抓住门'],scare:['被抓到','很大声！先把声音调小'],'scare-mild':['被抓到（轻微模式）']},
+      '电梯':{tap:['按关门'],ding:['到了一层'],open:['门打开'],slam:['门关上'],lock:['门锁好'],drop:['往下掉'],stuck:['卡住'],dud:['没电，按不动']},
+      '人和答题':{help:['普通人喊等一下'],ask:['按「问一问」'],saved:['人进电梯了'],refused:['把普通人关在外面'],meow:['猫'],knock:['普通人在敲门'],heart:['多一颗心'],right:['答对'],wrong:['答错'],card:['题目出现'],over:['心用完']}};
+    const NAME=['电脑版','Codex 1','Codex 2'],all={...MUSIC,...Object.assign({},...Object.values(GROUPS))};window.__listed=Object.keys(all);
+    const paint=()=>{$('#summary').textContent='末班电梯声音：'+Object.keys(all).map(k=>`${all[k][0]} ${k}=${pick[k]}`).join('，');};
+    let timer=0,turn=0;const quiet=()=>{turn++;clearInterval(timer);S.scene('off');};
+    async function hear(k){
+      quiet();const me=turn;S.init();S.setMode(0,true);await Promise.all(S.files(k).map(S.get));if(me!==turn)return;
+      if(MUSIC[k]){S.scene(k==='hall'||k==='chase'||k==='boss'?'play':k);let n=0;if(k==='hall')timer=setInterval(()=>S.near(Math.min(1,++n/60)),200);else if(k==='chase'||k==='boss')S.near(1,k);return;}
+      const mild=k==='scare-mild';S.setMild(mild);const g=k==='boss-hit'?'boss':mild?'scare':k;
+      if(k in GROUPS[Object.keys(GROUPS)[0]]){let n=0;const one=()=>{S.at(g,-.8+n*.32,.5+n*.13);if(++n>5)clearInterval(timer);};one();timer=setInterval(one,430);}else S.play(g);
+    }
+    const row=(box,k,opts)=>{const d=document.createElement('div');d.className='item';d.innerHTML=`<div><b>${all[k][0]}</b>${all[k][1]?`<small>${all[k][1]}</small>`:''}</div><div class="btns"></div>`;
+      for(const v of opts){const b=document.createElement('button');b.textContent=opts.length===2&&v?'Codex':NAME[v];b.classList.toggle('on',pick[k]===v);b.setAttribute('aria-pressed',pick[k]===v);
+        b.onclick=()=>{pick[k]=v;[...d.lastChild.children].forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b);});paint();hear(k);};d.lastChild.append(b);}
+      box.append(d);};
+    const sec=t=>{const s=document.createElement('section');s.innerHTML=`<h2>${t}</h2>`;$('#groups').append(s);return s;};
+    const m=sec('音乐');for(const k in MUSIC)row(m,k,[0,1]);
+    for(const t in GROUPS){const s=sec(t);for(const k in GROUPS[t])row(s,k,[0,1,2]);}
+    $('#stop').onclick=quiet;
+    $('#copy').onclick=async()=>{const t=$('#summary').textContent;try{await navigator.clipboard.writeText(t);$('#copy').textContent='已复制 ✓';}catch{getSelection().selectAllChildren($('#summary'));$('#copy').textContent='请按住文字复制';}setTimeout(()=>$('#copy').textContent='复制',1800);};
+    paint();
+  })();
+  </script>
+</body>
+</html>

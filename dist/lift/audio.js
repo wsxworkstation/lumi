@@ -1,4 +1,5 @@
-/* 末班电梯: every sound is made here with Web Audio (nothing to download).
+/* 末班电梯: Codex's recordings (sound/) where PICK says so; every sound also has a version made here with Web Audio, used
+   until the file is there.
    While the lift moves (and the student answers) a tired old lift tune plays, a little out of tune. With the door open the
    tune stops: a hum, a draught, creaks, footsteps, and a heartbeat that gets faster when a monster comes near.
    Sound setting (localStorage lumi-lift-sound): 0 all, 1 sounds only, 2 off. */
@@ -62,9 +63,31 @@
     over(t){[60,58,55,51,48].forEach((n,i)=>bell(t+i*.42,n,.13,{det:-i*18}));},
     win(t){[60,64,67,72,76,79,84,88].forEach((n,i)=>bell(t+i*.13,n,.14));[72,76,79,84].forEach(n=>bell(t+1.25,n,.1));},
   };
-  function play(k){init();if(!ctx||mode===2||!SFX[k])return;SFX[k](ctx.currentTime+.01);}
+
+  /* ---------- the recordings: PICK is 0 = made here, 1 or 2 = that file ---------- */
+  const LEN={title:32,ride:40,hall:24,'hall-near':24,chase:16,boss:24,win:12},FX='walk odd beast crawl wheel pad weird buzz spot siren rear grab bang crack blocked scrape giggle boss-hit scare scare-mild tap ding open slam lock drop stuck dud help ask saved refused meow knock heart right wrong card over'.split(' ');
+  const PICK=Object.fromEntries(['title','ride','hall','chase','boss','win',...FX].map(k=>[k,1])),VOL={title:.85,ride:.75,hall:1.2,chase:1.3,boss:1.4,win:1.1,walk:1.4,odd:1.4,beast:1.4,crawl:1.6,wheel:1.6,pad:1.3,tap:.35,ask:.4,siren:.35,lock:.4,ding:.45,buzz:.5,weird:.8,spot:.9,rear:.8,grab:.8,'boss-hit':.8,scare:.8,'scare-mild':1.3,giggle:1.2},buf={},asked={};
+  const fx=k=>k==='boss'?'boss-hit':mild&&k==='scare'?'scare-mild':mild&&k==='spot'?'rear':k,files=k=>!PICK[k]?[]:k==='hall'?['hall','hall-near']:[LEN[k]?k:`${k}-${PICK[k]}`];
+  function get(n){return asked[n]||(asked[n]=(async()=>{for(let i=0;i<3;i++)try{const r=await fetch(`./sound/${n}.mp3?v=${document.querySelector('meta[name="lift-version"]')?.content||''}`);if(!r.ok)throw 0;const d=await r.arrayBuffer(),O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    buf[n]=await new Promise((ok,no)=>new O(1,1,44100).decodeAudioData(d,ok,no));return;}catch{await new Promise(w=>setTimeout(w,1500));}asked[n]=null;})());}
+  async function load(){await Promise.all(FX.flatMap(files).map(get));for(const k of ['title','ride','hall','chase','boss','win'])await Promise.all(files(k).map(get));}
+  function file(k,bus,late=0){const b=buf[files(k)[0]];if(!b)return false;const s=ctx.createBufferSource();s.buffer=b;const g=ctx.createGain();g.gain.value=(VOL[k]??.6)*(mild&&k==='siren'?.35:1);g.connect(bus);s.connect(g);s.start(ctx.currentTime+late);return true;}
+
+  let cur=null,won=false,mood='',hush=0;const left={};
+  function track(n){   // one piece of music at a time; the lift tune goes on where it stopped
+    if((cur?.n||null)===n)return;const t=ctx.currentTime;
+    if(cur){const c=cur;left[c.n]=(c.off+t-c.at)%LEN[c.n];c.g.gain.cancelScheduledValues(t);c.g.gain.setTargetAtTime(0,t,n==='chase'||n==='boss'?.04:.25);for(const s of c.src){s.onended=null;s.stop(t+1.5);}cur=null;}
+    if(!n)return;const g=ctx.createGain(),at=t+.03,off=n==='ride'?left.ride||0:0;g.gain.setValueAtTime(.0001,at);g.gain.setTargetAtTime(VOL[n],at,n==='chase'?.02:.12);g.connect(music);cur={n,g,at,off,src:[],top:null};
+    for(const k of n==='hall'?['hall','hall-near']:[n]){const s=ctx.createBufferSource(),b=buf[k],pad=b.duration>LEN[k]+.01?.02506:0;s.buffer=b;let to=g;   // some browsers keep the silence an MP3 starts with
+      if(k==='hall-near'){to=cur.top=ctx.createGain();to.gain.value=0;to.connect(g);}s.connect(to);if(k!=='win'){s.loop=true;s.loopStart=pad;s.loopEnd=Math.min(b.duration,pad+LEN[k]);}else s.onended=()=>{won=true;};s.start(at,pad+off);cur.src.push(s);}
+  }
+  function recorded(t){   // true: a recording plays, the synthesiser rests
+    const n=scene==='off'?'':scene==='play'?mood||'hall':scene==='win'&&won?'title':scene,ok=n&&files(n).length&&files(n).every(k=>buf[k]);track(ok&&t>=hush?n:null);if(cur?.top)cur.top.gain.setTargetAtTime(near,t,.15);return ok||t<hush;
+  }
+
+  function play(k,late=0){init();if(!ctx||mode===2||!SFX[k])return;if(k==='win'&&PICK.win&&buf.win)return;if(k==='over')hush=ctx.currentTime+2.4;const n=fx(k);if(!file(n,sfx,late))SFX[k](ctx.currentTime+.01+late);}
   function at(k,pan,gain){   // heard from one side, softer when far
-    init();if(!ctx||mode===2||!SFX[k]||gain<.02)return;const v=ctx.createGain();v.gain.value=Math.min(1.300,gain);let n=v;if(ctx.createStereoPanner){n=ctx.createStereoPanner();n.pan.value=Math.max(-1,Math.min(1,pan));v.connect(n);}n.connect(sfx);dst=v;try{SFX[k](ctx.currentTime+.01);}finally{dst=null;}setTimeout(()=>n.disconnect(),4000);
+    init();if(!ctx||mode===2||!SFX[k]||gain<.02)return;const v=ctx.createGain();v.gain.value=Math.min(1.300,gain);let n=v;if(ctx.createStereoPanner){n=ctx.createStereoPanner();n.pan.value=Math.max(-1,Math.min(1,pan));v.connect(n);}n.connect(sfx);if(!file(fx(k),v)){dst=v;try{SFX[k](ctx.currentTime+.01);}finally{dst=null;}}setTimeout(()=>n.disconnect(),4000);
   }
 
   /* ---------- what is always there ---------- */
@@ -85,7 +108,7 @@
   }
   function tick(){
     if(!ctx||ctx.state!=='running')return;const t=ctx.currentTime;
-    if(scene==='off'){if(bed)bed.g.gain.setTargetAtTime(.0001,t,.4);return;}
+    if(recorded(t)||scene==='off'){if(bed)bed.g.gain.setTargetAtTime(.0001,t,.4);return;}
     startBed();bed.g.gain.setTargetAtTime(scene==='play'?1.1:.45,t,.5);
     if(scene!=='play'){if(noteAt<t-1)noteAt=t+.05;while(noteAt<t+.15){lounge(noteAt,noteI++);noteAt+=noteI%2?.142:.122;}}
     else{
@@ -97,8 +120,8 @@
       if(t>creakAt){creakAt=t+3+Math.random()*6;if(Math.random()<.6)noise(t,.7,{type:'bandpass',f:420+Math.random()*500,to:300,q:18,vol:.28,a:.2,wet:1,bus:music});else thump(t,.12,70);}
     }
   }
-  window.LastLiftAudio={init,play,at,
-    get mode(){return mode;},setMode(m){mode=m;try{localStorage.setItem(KEY,m);}catch{}apply();},
-    setMild(m){mild=m;apply();},scene(s){scene=s;near=0;},near(v){near=Math.max(0,Math.min(1,v));},
+  window.LastLiftAudio={init,play,at,load,get,PICK,FX,files,
+    get mode(){return mode;},setMode(m,once){mode=m;if(!once)try{localStorage.setItem(KEY,m);}catch{}apply();},
+    setMild(m){mild=m;apply();},scene(s){if(s!==scene)won=false;scene=s;near=0;mood='';},near(v,m=''){near=Math.max(0,Math.min(1,v));mood=m;},
     pause(p){if(ctx)p?ctx.suspend():ctx.resume();}};
 })();
