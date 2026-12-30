@@ -19,3 +19,8 @@ test('games: teacher cards, one student lobby, room links work in every game',()
   assert.match(dist('games/index.html'),/quiz\.html/);             // the /lumi/games QR forwards there
   assert.match(fs.readFileSync(path.join(__dirname,'..','.github','workflows','pages.yml'),'utf8'),/dist\/games\/index\.html/);
 });
+test('normal quiz: a finished practice can be done again without touching the homework record',()=>{
+  const q=dist('quiz-app.js');
+  assert.match(q,/quiz\.again\?rpc\('lumi_quiz_check'/);assert.match(q,/if\(quiz\.again\)r\.step=step\+1;else via\(\)/);
+  assert.ok(q.indexOf('id="plain"')<q.indexOf('href="./${k}/?quiz='));   // normal quiz comes first
+});

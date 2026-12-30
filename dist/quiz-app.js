@@ -181,22 +181,22 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
   }
   /* 普通作答, 霓虹冲刺 (the running game in run/) 节拍打蟑螂 (the music game in roach/) or 末班电梯 (person or monster? in lift/): all hand the homework in. A finished practice can be run again for coins. */
   function chooseMode(q){
-    if(q.run===false){if(q.done)return finished(q.title,true);return openQuiz(q.id);}   // the teacher turned the game off for this one
+    if(q.run===false){if(q.done)return finished(q.id,q.title,true);return openQuiz(q.id);}   // the teacher turned the game off for this one
     const v=document.querySelector('meta[name="lumi-version"]')?.content||'';
     const tail=`${encodeURIComponent(q.id)}${v&&v!=='__V__'?`&v=${v}`:''}`;
     show(`<div class="top"><button class="link" id="back">← 我的功课</button></div><h1>${esc(q.title)}</h1><p class="sub">${q.count} 题 · 选一种方式 Choose how to do it</p>
       <div class="list">
+        <button class="solo" id="plain">${cover('quiz','普通作答 Normal')}<span class="solo-t"><span><b>普通作答 Normal Quiz</b><small>${q.done?'已经交了，再练一次，不会改到功课':`不玩游戏，一题一题做，答完就交功课${q.step?`（做到 ${q.step}/${q.count}）`:''}`}</small></span><span class="pill go">GO</span></span></button>
         ${SOLO.map(([k,name,todo,again])=>`<a class="solo" href="./${k}/?quiz=${tail}">${cover(k,name)}<span class="solo-t"><span><b>${name}</b><small>${q.done?again:todo}</small></span><span class="pill go">GO</span></span></a>`).join('')}
-        ${q.done?'':`<button class="solo" id="plain">${cover('quiz','普通作答 Normal')}<span class="solo-t"><span><b>普通作答 Normal Quiz</b><small>不玩游戏，一题一题做，答完就交功课${q.step?`（做到 ${q.step}/${q.count}）`:''}</small></span><span class="pill go">GO</span></span></button>`}
       </div>`);
     root.querySelector('#back').onclick=quizList;
-    const plain=root.querySelector('#plain');if(plain)plain.onclick=()=>openQuiz(q.id);
+    root.querySelector('#plain').onclick=()=>openQuiz(q.id);
   }
   async function openQuiz(id){
     const me=read();let q;
     try{q=await rpc('lumi_quiz_start',{p_quiz:id,p_student:me.id});}catch{oops(()=>openQuiz(id));return;}
-    if(q.done||q.step>=q.questions.length)return finished(q.title,true);
-    ask(id,q,q.step);
+    q.again=q.done||q.step>=q.questions.length;   // handed in already: practise from the first question, the homework record stays as it is
+    ask(id,q,q.again?0:q.step);
   }
   function ask(id,quiz,step){
     const me=read(),qs=quiz.questions,item=qs[step],total=qs.length;
@@ -204,19 +204,19 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
     const body=item.type==='fill'
       ?`<input class="fill" id="fill" autocomplete="off" placeholder="写答案 Your answer"><button class="go" id="send">确定 Check</button>`
       :`<div class="opts">${item.options.map((o,i)=>`<button class="opt" data-n="${i+1}"><span class="k">${letter(i)}</span><span>${esc(o)}</span></button>`).join('')}</div>${item.type==='multi'?'<button class="go" id="send" disabled>确定 Check</button>':''}`;
-    show(`<div class="top"><button class="link" id="back">← 我的功课</button><small>${step+1} / ${total}</small></div><div class="bar"><i style="width:${step/total*100}%"></i></div>
+    show(`<div class="top"><button class="link" id="back">← 我的功课</button><small>${quiz.again?'再练一次 · ':''}${step+1} / ${total}</small></div><div class="bar"><i style="width:${step/total*100}%"></i></div>
       <p class="q">${esc(item.text)}</p>${item.image?`<img class="q-img" src="${esc(item.image)}" alt="">`:''}${item.type==='multi'?'<p class="sub">选出全部正确答案 Choose all correct answers</p>':''}${body}<p class="msg" id="msg"></p>`);
     root.querySelector('#back').onclick=quizList;
     const msg=root.querySelector('#msg');let busy=false;
     const via=()=>{if(viaSent.has(id))return;viaSent.add(id);rpc('lumi_quiz_via',{p_quiz:id,p_student:me.id,p_via:'quiz'}).catch(()=>{});};
     async function submit(answer,els){
       if(busy)return;busy=true;msg.textContent='';msg.className='msg';
-      let r;try{r=await rpc('lumi_quiz_answer',{p_quiz:id,p_student:me.id,p_answer:answer});}catch{busy=false;msg.textContent='连不上，请再按一次。';msg.className='msg no';return;}
-      via();
+      let r;try{r=await(quiz.again?rpc('lumi_quiz_check',{p_quiz:id,p_student:me.id,p_step:step,p_answer:answer}):rpc('lumi_quiz_answer',{p_quiz:id,p_student:me.id,p_answer:answer}));}catch{busy=false;msg.textContent='连不上，请再按一次。';msg.className='msg no';return;}
+      if(quiz.again)r.step=step+1;else via();
       if(r.correct){
         els.forEach(e=>e.classList.add('right'));msg.textContent='答对了！Correct!';msg.className='msg yes';
         root.querySelectorAll('.opt,.fill,#send').forEach(e=>e.disabled=true);
-        setTimeout(()=>r.done||r.step>=total?finished(quiz.title,false):ask(id,quiz,r.step),700);
+        setTimeout(()=>r.done||r.step>=total?finished(id,quiz.title,false,quiz.again):ask(id,quiz,r.step),700);
       }else{
         els.forEach(e=>{e.classList.remove('wrong');void e.offsetWidth;e.classList.add('wrong');});
         msg.textContent='再想想 🙂 Try again';msg.className='msg no';
@@ -235,9 +235,9 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
       root.querySelectorAll('.opt').forEach(b=>b.onclick=()=>submit([Number(b.dataset.n)],[b]));
     }
   }
-  function finished(title,already){
-    show(`<div class="done-box"><div class="big">🎉</div><h1>${already?'这份已经完成了':'全部答对！'}</h1><p class="sub">${esc(title)}<br>功课已经交给老师了。Your homework is handed in.</p><button class="go" id="more">回到我的功课 Back</button></div>`);
-    root.querySelector('#more').onclick=quizList;
+  function finished(id,title,already,again){
+    show(`<div class="done-box"><div class="big">🎉</div><h1>${already?'这份已经完成了':'全部答对！'}</h1><p class="sub">${esc(title)}<br>${again?'练完了！功课之前已经交了，记录没有改。Practice done.':'功课已经交给老师了。Your homework is handed in.'}</p><button class="go" id="more">回到我的功课 Back</button><button class="link" id="redo">再练一次 Practise again</button></div>`);
+    root.querySelector('#more').onclick=quizList;root.querySelector('#redo').onclick=()=>openQuiz(id);
   }
   start();
 })();
