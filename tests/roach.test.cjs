@@ -75,3 +75,21 @@ test('the synth: every sound a song asks for exists, nothing is broken or too lo
 });
 
 test('every picture the game asks for is there',()=>{const fs=require('node:fs'),d=__dirname+'/../dist/roach/',src=fs.readFileSync(d+'art.js','utf8'),names=[...src.match(/const ART=\[(.*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]);assert.equal(names.length,26);for(const n of [...names,'logo'])assert.ok(fs.existsSync(d+'img/'+n+'.webp'),n);});
+
+/* recordings: beat.js must hear what synth.js played, because there the right answer is known */
+const B=require('../dist/roach/beat.js');
+const listen=(id,seg=2)=>{const Y=require('../dist/roach/synth.js'),sr=22050,c=E.build(id,seg,4,1,3),r=Y.job({ev:c.ev,len:c.end+0.9,style:c.style,s16:c.s16,sr},Y.painter(sr));return {c,map:B.analyse(r[0].map((v,i)=>(v+r[1][i])/2),sr)};};
+test('beat.js hears the notes of a song within 30 ms and finds its beats',()=>{
+  for(const id of ['canon','ode','rave','arcade']){const {c,map}=listen(id),near=t=>Math.min(...map.notes.map(n=>Math.abs(n.t-t))),lead=c.ev.filter(e=>e.i==='kick'||e.i==='lead').map(e=>e.t);
+    assert.ok(lead.filter(t=>near(t)<0.03).length/lead.length>0.85,id);assert.ok(Math.abs(map.bpm-c.bpm)<=3,`${id} ${map.bpm} ${c.bpm}`);}
+});
+test('bugs on a recording: always on a heard note, playable at every level, even when the musician speeds up and slows down',()=>{
+  const r=E.rng(4),beats=[],notes=[];for(let i=0,t=2;i<300;i++){beats.push(t);const d=0.5+0.14*Math.sin(i/9)+0.03*r();for(const q of [0,0.25,0.5,0.75])if(r()<(q?0.55:0.9))notes.push({t:t+d*q+0.02*r(),v:0.5+r()*2,p:15+r()*25});t+=d;}
+  const map={beats,notes,bpm:120,level:0.1,dur:beats.at(-1)+1};
+  for(const n of [1,3,8])for(let d=0;d<3;d++)for(let i=0;i<=n;i++)for(const calm of [0,2]){const c=E.build({id:'x',map},i,n,d,7,calm),real=c.notes.filter(x=>x.k!=='lady'),at=`${n} ${d} ${i} ${calm}`;
+    assert.ok(real.length>=8,at);assert.ok(c.ev.every(e=>e.i==='stick'));assert.equal(real.some(x=>x.k==='king'),i===n);
+    for(const x of real)if(x.k!=='king')assert.ok(notes.some(m=>Math.abs(m.t-c.rec.from+c.lead-x.t)<1e-6),at);
+    for(let j=1;j<real.length;j++){const a=real[j-1],b=real[j];if(a.t!==b.t)assert.ok(b.t-a.t>=E.DIFF[d].gap-1e-6,at);if(a.te&&b.t>a.t)assert.ok(a.te>a.t&&a.te<=b.t,at);}}
+  assert.throws(()=>E.build({id:'x',map:{...map,beats:beats.slice(0,9)}},0,1,0),/SHORT/);
+});
+test('the music page offers only files that are there, each with player and source',()=>{const d=__dirname+'/../dist/roach/',h=fs.readFileSync(d+'music.html','utf8'),rows=[...h.matchAll(/^      \['([\w]+)','[^']+','[^']+','([^']+)','(sa\d|pd)',/gm)];assert.ok(rows.length>7);for(const [,k] of rows)assert.ok(fs.existsSync(d+'music/'+k+'.mp3'),k);});

@@ -61,27 +61,46 @@
   /* which part of the song segment i of n is; energy = how many instruments play */
   const plan=(i,n)=>i>=n?{parts:['C','B'],energy:3,king:true}:{parts:['ABABCB'[i%6]==='A'?'A':'ABABCB'[i%6]],energy:Math.min(3,Math.round(i/Math.max(1,n-1)*2+('ABABCB'[i%6]==='B'?1:0))),king:false};
 
+  /* A recording (song.map, written by beat.js): which bars this segment plays, and its notes laid on the same grid of
+     sixteenths the written songs use. at(k) gives the moment the musician really played, so the bugs follow a human hand. */
+  function piece(map,seg,n){
+    const B=map.beats,king=seg>=n,bar=4*60/map.bpm;
+    let bars=Math.max(4,Math.min(12,Math.round(15/bar/2)*2))*(king?2:1);bars=Math.min(bars,Math.floor((B.length-1)/4));
+    if(bars<4)throw Error('SHORT');
+    const last=B.length-1-bars*4,dense=b=>map.notes.reduce((s,x)=>s+(x.t>=B[b]&&x.t<B[b+bars*4]?x.v:0),0);
+    // in the order of the song; near its place the liveliest bars win
+    const want=king?last:last*seg/Math.max(1,n),room=king?last*0.5:last/Math.max(1,n)*0.25;let b0=0,top=-1;
+    for(let b=0;b<=last;b+=4)if(Math.abs(b-want)<=room+4){const d=dense(b);if(d>top){top=d;b0=b;}}
+    const t0=B[b0],total=bars*16,snap=[],got=[];let s16=(B[b0+4]-t0)/16;while(s16>0.15)s16/=2;
+    const grid=k=>{const i=Math.max(0,Math.min(bars*4-1,Math.floor(k/4)))+b0;return B[i]+(B[i+1]-B[i])*(k/4-(i-b0))-t0;};
+    let i=0;for(const x of map.notes){const t=x.t-t0;if(t<-0.05)continue;if(t>=grid(total)-0.05)break;while(i<total-1&&Math.abs(grid(i+1)-t)<=Math.abs(grid(i)-t))i++;if(!got[i]||x.v>got[i].v){got[i]=x;snap[i]=t;}}
+    const list=got.map((x,s)=>x&&{s,x}).filter(Boolean),rank=k=>{const a=list.map(o=>o.x[k]).sort((p,q)=>p-q);return v=>a.indexOf(v)/Math.max(1,a.length-1);},rv=rank('v'),rp=rank('p');
+    const mel=list.map(({s,x},j)=>({s,l:(list[j+1]?.s??total)-s,n:rp(x.p),v:rv(x.v)}));
+    return {bars,s16,t0,mel,snap,at:k=>snap[k]??grid(k),beats:B.slice(b0,b0+bars*4+1).map(t=>t-t0)};
+  }
+
   /* segment seg of n (seg===n: the king). calm: 0, or how often this segment was already lost (fewer bugs each time). */
   function build(songId,seg,n,diff,seed=1,calm=0){
-    const song=SONGS.find(s=>s.id===songId)||SONGS[0],D=DIFF[diff],pl=plan(seg,n),r=rng(seed*7919+seg*131+calm);
-    const p=n?Math.min(1,seg/n):1,bpm=Math.round(song.bpm[0]+(song.bpm[1]-song.bpm[0])*p),s16=15/bpm,up=pl.king?2:0;
-    const lead=32*s16,at=k=>lead+(k+(k%2?song.swing:0))*s16;   // two bars of count-in first; swing: the odd sixteenths come late
-    const ev=[],mel=[],add=(i,k,o={})=>ev.push({i,t:at(k),...o});
+    const song=songId.map?songId:SONGS.find(s=>s.id===songId)||SONGS[0],rec=song.map?piece(song.map,seg,n):null,D=DIFF[diff],pl=plan(seg,n),r=rng(seed*7919+seg*131+calm);
+    const p=n?Math.min(1,seg/n):1,bpm=rec?song.map.bpm:Math.round(song.bpm[0]+(song.bpm[1]-song.bpm[0])*p),s16=rec?rec.s16:15/bpm,up=pl.king?2:0;
+    const lead=32*s16,at=k=>lead+(rec?rec.at(k):(k+(k%2?song.swing:0))*s16);   // two bars of count-in first; swing: the odd sixteenths come late
+    const ev=[],mel=[],add=(i,k,o={})=>{if(!rec)ev.push({i,t:at(k),...o});};
     for(let b=0;b<8;b++)ev.push({i:'stick',t:b*4*s16,v:b%2?0.45:1});   // 3 · 2 · 1 · go, two beats each
     let bars=0;
-    for(const part of pl.parts){
+    if(rec){mel.push(...rec.mel);bars=rec.bars;}
+    else for(const part of pl.parts){
       const P=song[part]||song.A,ch=P.ch.split(' ');
       P.m.forEach((str,b)=>{const k0=bars*16;for(const x of bar(str)){mel.push({s:k0+x.s,l:x.l,n:x.n+up});}
         band(song,add,k0,CH[ch[b]].map(x=>x+up),pl.energy,b,s16);bars++;});
     }
-    for(const m of mel)add('lead',m.s,{n:m.n,tim:song.ld,e:pl.energy,d:m.l*s16*0.92,v:m.s%4?0.85:1});
-    const total=bars*16,ch0=CH[(song[pl.parts.at(-1)]||song.A).ch.split(' ')[0]].map(x=>x+up);
+    if(!rec)for(const m of mel)add('lead',m.s,{n:m.n,tim:song.ld,e:pl.energy,d:m.l*s16*0.92,v:m.s%4?0.85:1});
+    const total=bars*16,ch0=rec?null:CH[(song[pl.parts.at(-1)]||song.A).ch.split(' ')[0]].map(x=>x+up);
     for(let k=0;k<4;k++)add('snare',total-4+k,{v:0.35+k*0.15});
-    ev.push({i:'crash',t:at(0),v:0.7},{i:'crash',t:at(total),v:1},{i:'kick',t:at(total),v:1},{i:'chord',t:at(total),n:ch0,d:s16*10,v:1.1},{i:'bass',t:at(total),n:ch0[0]-12,d:s16*8,v:1});
+    if(!rec)ev.push({i:'crash',t:at(0),v:0.7},{i:'crash',t:at(total),v:1},{i:'kick',t:at(total),v:1},{i:'chord',t:at(total),n:ch0,d:s16*10,v:1.1},{i:'bass',t:at(total),n:ch0[0]-12,d:s16*8,v:1});
     ev.sort((a,b)=>a.t-b.t);
     const order=TRICKS.slice(),ro=rng(seed*31+7);for(let i=order.length-1;i>0;i--){const j=Math.floor(ro()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
     const tricks=pl.king?order.slice(0,4):order.slice(Math.max(0,seg-2),seg+2),fresh=pl.king?'':order[seg+1]||'';
-    const chart={fresh,song:song.id,style:song.style,bpm,s16,lead,bars,energy:pl.energy,king:pl.king,ev,fall:D.fall,win:D.win,end:at(total)+1.1,notes:bugs()};
+    const chart={rec:rec&&{from:rec.t0,to:at(total)-lead},beats:rec?.beats.map(t=>t+lead),fresh,song:song.id,style:song.style,bpm,s16,lead,bars,energy:pl.energy,king:pl.king,ev,fall:D.fall,win:D.win,end:at(total)+1.1,notes:bugs()};
     if(!chart.notes.some(n=>n.k===fresh))chart.fresh='';   // never announce what does not come
     return chart;
 
@@ -89,14 +108,14 @@
       const gap=D.gap*(1.3-0.3*p)*(1+0.5*calm),out=[];
       // what can carry a bug: the melody, and the clap on beats 2 and 4; strong beats first
       const kingAt=pl.king?total-32:Infinity,w=k=>k%8===0?4:k%4===0?3:k%2===0?2:1,cand=new Map();
-      for(const m of mel)cand.set(m.s,{s:m.s,l:m.l,n:m.n,w:w(m.s)+0.5});
-      for(let k=4;k<total;k+=8)if(!cand.has(k)&&!mel.some(m=>m.l>=6&&m.s<k&&m.s+m.l>k))/* a held note is kept free for a train */cand.set(k,{s:k,l:2,n:null,w:3});
+      for(const m of mel)cand.set(m.s,{s:m.s,l:m.l,n:m.n,w:rec?w(m.s)+m.v*4:w(m.s)+0.5});
+      if(!rec)for(let k=4;k<total;k+=8)if(!cand.has(k)&&!mel.some(m=>m.l>=6&&m.s<k&&m.s+m.l>k))/* a held note is kept free for a train */cand.set(k,{s:k,l:2,n:null,w:3});
       // fat bugs: the last two beats of every fourth bar (from the second segment on), unless the tune holds a long note there
       const fat=[];
-      if(seg>0||pl.king)for(let b=3;b<bars;b+=4){const k=b*16+8,long=mel.some(m=>m.s===k&&m.l>=8);if(k<kingAt&&(!long||(b+1)%8===0&&seg%2))fat.push(k);}
+      if(seg>0||pl.king)for(let b=3;b<bars;b+=4){const k=b*16+8,long=mel.some(m=>m.s===k&&m.l>=8);if((!rec||rec.snap[k]!=null)&&k<kingAt&&(!long||(b+1)%8===0&&seg%2))fat.push(k);}
       const taken=[];
       for(const c of [...cand.values()].sort((a,b)=>b.w-a.w||a.s-b.s)){
-        if(c.s>=kingAt||fat.some(k=>c.s<k+10&&at(k)-at(c.s)<Math.max(gap,s16*1.5)))continue;
+        if(c.s>=kingAt||rec&&at(kingAt)-at(c.s)<gap||fat.some(k=>c.s<k+10&&at(k)-at(c.s)<Math.max(gap,s16*1.5)))continue;
         if(taken.every(o=>Math.abs(at(o.s)-at(c.s))>=gap-1e-6))taken.push(c);
       }
       for(const k of fat){taken.push({s:k,l:8,n:null,fat:true});for(let j=0;j<8;j+=2)add('snare',k+j,{v:0.55});}
@@ -107,7 +126,7 @@
       let last=-1,lastS=-99,ln=(lo+hi)/2;
       taken.forEach((c,i)=>{
         if(c.n!=null)ln=c.n;
-        let lane=Math.max(0,Math.min(LANES-1,Math.round((ln-lo)/(hi-lo)*(LANES-1)+(r()-0.5)*1.2)));
+        let lane=Math.max(0,Math.min(LANES-1,Math.round((ln-lo)/((hi-lo)||1)*(LANES-1)+(r()-0.5)*1.2)));
         if(lane===last&&at(c.s)-at(lastS)<0.75&&r()<0.8)lane=other(lane);
         const nx=taken[i+1],free=(nx?nx.s:total)-c.s,o={t:at(c.s),lane,k:'bug',v:Math.floor(r()*3)};
         if(c.fat)Object.assign(o,{k:'fat',need:D.mash,te:at(c.s+8)});
@@ -127,7 +146,9 @@
         if(out.every(o=>o.lane!==L&&o.from!==L||t<o.t-0.45||t>(o.te||o.t)+0.45)&&out.every(o=>!(o.k==='fat'&&t>o.t-0.3&&t<o.te)))out.push({t,lane:L,k:'lady'});
       }
       if(pl.king)out.push({t:at(kingAt),te:at(total)-0.1,lane:1,k:'king',v:Math.floor(ro()*3),need:Math.round(D.king*(1-0.2*calm))});
-      out.sort((a,b)=>a.t-b.t);out.forEach((o,i)=>o.id=i);
+      out.sort((a,b)=>a.t-b.t);
+      if(rec)out.forEach((o,i)=>{const nx=o.te&&out.slice(i+1).find(x=>x.k!=='lady'&&x.t>o.t);if(nx)o.te=Math.min(o.te,nx.t-0.1);});   // a hand that hurries: never into the next bug
+      out.forEach((o,i)=>o.id=i);
       return out;
     }
   }
@@ -259,6 +280,6 @@
   /* the questions still open (from step on) spread over the segments: [[0,1],[2],…] */
   function breaks(step,count){const R=Math.max(0,count-step),S=Math.min(C.MAXSEG,R);return Array.from({length:S},(_,i)=>{const a=Math.floor(i*R/S),b=Math.floor((i+1)*R/S);return Array.from({length:b-a},(_,j)=>step+a+j);});}
   const stars=a=>a>=0.85?3:a>=0.6?2:1;
-  root.RoachEngine={C,LANES,TRICKS,KINGS,SONGS,DIFF,CH,bar,rng,build,calmLoop,Run,breaks,mult,stars,plan};
+  root.RoachEngine={C,LANES,TRICKS,KINGS,SONGS,DIFF,CH,bar,rng,build,piece,calmLoop,Run,breaks,mult,stars,plan};
   if(typeof module!=='undefined')module.exports=root.RoachEngine;
 })(typeof window!=='undefined'?window:globalThis);

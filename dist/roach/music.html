@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#7c3a20">
+  <title>节拍打蟑螂 选音乐</title>
+  <link rel="icon" href="../assets/studylog-starloop-96.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:#1c5a60;font:500 15px/1.6 "Noto Sans SC",sans-serif;color:#4a2413}
+    main{max-width:760px;margin:0 auto;padding:20px 14px 30px}
+    h1{margin:0 0 6px;font:400 32px/1.2 "ZCOOL KuaiLe",sans-serif;color:#ffe08a}
+    .note{margin:0 0 14px;color:#e4f3f1}
+    .row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;background:#fff8ea;border-radius:16px;padding:12px 14px;margin-bottom:10px;border:3px solid transparent}
+    .row.yes{border-color:#ffb52e}.row.no{opacity:.62}
+    .row b{font-size:18px;font-weight:900}.row p{margin:0;font-size:13px;color:#7b543b}
+    .row a{color:inherit}
+    .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    button,.play{min-height:44px;padding:6px 14px;border-radius:12px;border:2px solid #ecd3a8;background:#fff;color:#4a2413;font:700 15px "Noto Sans SC",sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+    .on{background:#ef4b46;border-color:#ef4b46;color:#fff}.want.on{background:#e59a12;border-color:#e59a12}
+    button:focus-visible,a:focus-visible{outline:3px solid #ffb52e;outline-offset:2px}
+    .end{position:sticky;bottom:0;background:#fff8ea;border-radius:16px 16px 0 0;padding:12px 14px;box-shadow:0 -8px 24px #0005;display:flex;gap:12px;align-items:center;justify-content:space-between}
+    #sum{font-size:13px;overflow-wrap:anywhere}
+    @media (max-width:560px){.row{grid-template-columns:1fr}.btns{justify-content:flex-start}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>节拍打蟑螂 · 选音乐</h1>
+    <p class="note">全部是真人演奏。先点「听」，喜欢再点「试打」看看好不好玩，要放进游戏的点「要」。选好按最下面「复制」，贴给 Claude。</p>
+    <div id="list"></div>
+    <div class="end"><span id="sum"></span><button id="copy" class="on">复制</button></div>
+  </main>
+  <script>
+  (()=>{
+    const W='https://commons.wikimedia.org/wiki/File:',BY={sa4:['CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/'],sa3:['CC BY-SA 3.0','https://creativecommons.org/licenses/by-sa/3.0/'],sa2:['CC BY-SA 2.0','https://creativecommons.org/licenses/by-sa/2.0/'],pd:['公有领域','']};
+    // file, name, how it feels, who plays, licence, page
+    const LIST=[
+      ['summer','《四季·夏》第三乐章','小提琴 · 很快，像暴风雨','John Harrison 与 Wichita State University Chamber Players','sa4','Vivaldi_-_Four_Seasons_2_Summer_mvt_3_Presto_-_John_Harrison_violin.oga'],
+      ['winter','《四季·冬》第一乐章','小提琴 · 紧张，越来越快','John Harrison 与 Wichita State University Chamber Players','sa4','Vivaldi_-_Four_Seasons_4_Winter_mvt_1_Allegro_non_molto_-_John_Harrison_violin.oga'],
+      ['spring','《四季·春》第一乐章','小提琴 · 开心，大家都听过','John Harrison 与 Wichita State University Chamber Players','sa4','Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga'],
+      ['czardas','查尔达什舞曲','小提琴 · 先慢，后面飞快','United States Air Force Band','pd','USAFB_Czardas.ogg'],
+      ['bee','野蜂飞舞','小提琴群 · 从头快到尾','United States Air Force Band, Strolling Strings','pd','Flight_of_the_Bumblebee_-_Strolling_Strings_-_United_States_Air_Force_Band.mp3'],
+      ['elise','致爱丽丝（甲）','钢琴','V Gao (Gaodifan)','pd','FurElise.ogg'],
+      ['elise2','致爱丽丝（乙）','钢琴 · 另一个人弹的，和甲二选一','eldüendesüarez','sa4','Beethoven_-_Fuer_Elise_(Piano_Performance_by_eldüendesüarez).wav'],
+      ['canon','卡农','钢琴 · 温柔，后面变华丽','Lee Galloway','sa3',"Pachelbel's_Canon.ogg"],
+      ['turca','土耳其进行曲','钢琴 · 轻快，音很多','Romuald Greiss','pd','Mozart-Marsz_turecki-(Romuald_Greiss).ogg'],
+      ['entertainer','The Entertainer（冰淇淋车那首）','钢琴（电子琴弹的）· 搞怪，很好打','IE（Wikipedia 用户）','pd','The_Entertainer_-_Scott_Joplin.ogg'],
+      ['winterwind','肖邦《冬风》练习曲','钢琴 · 又快又猛','Edward Neeman（Musopen）','pd',"Chopin_-_12_Études,_Op._25_-_No._11_in_A_minor_'Winter_Wind'_(Edward_Neeman).flac"],
+      ['beepiano','野蜂飞舞（双钢琴）','两部钢琴 · 只有一分钟，段落会重复','Neal and Nancy O’Doan','sa2','Nikolai_Rimsky-Korsakov_-_Bumblebee.ogg'],
+    ];
+    const list=document.querySelector('#list'),want=new Set(),a=new Audio();let on='';
+    const paint=()=>{for(const r of list.children){const k=r.dataset.k;r.classList.toggle('yes',want.has(k));r.querySelector('.hear').textContent=on===k?'停':'听';r.querySelector('.hear').classList.toggle('on',on===k);r.querySelector('.want').classList.toggle('on',want.has(k));r.querySelector('.want').textContent=want.has(k)?'✓ 要':'要';r.querySelector('.want').setAttribute('aria-pressed',want.has(k));}
+      document.querySelector('#sum').textContent=want.size?'要：'+LIST.filter(x=>want.has(x[0])).map(x=>x[1]).join('、'):'还没选';};
+    for(const [k,n,how,who,by,page] of LIST){const r=document.createElement('div');r.className='row';r.dataset.k=k;const [l,u]=BY[by];
+      r.innerHTML=`<div><b>${n}</b><p>${how}</p><p>演奏：${who} · <a href="${encodeURI(W+page)}" target="_blank" rel="noopener">来源</a> · ${u?`<a href="${u}" target="_blank" rel="noopener">${l}</a>`:l}（剪短、调过音量）</p></div><div class="btns"><button class="hear">听</button><a class="play" target="_blank" href="./index.html?demo&try=${k}&name=${encodeURIComponent(n)}">试打</a><button class="want">要</button></div>`;
+      r.querySelector('.hear').onclick=()=>{if(on===k){a.pause();on='';}else{a.src=`./music/${k}.mp3`;a.play().catch(()=>{});on=k;}paint();};
+      r.querySelector('.play').onclick=()=>{a.pause();on='';paint();};
+      r.querySelector('.want').onclick=()=>{want.has(k)?want.delete(k):want.add(k);paint();};list.append(r);}
+    a.onended=()=>{on='';paint();};paint();
+    document.querySelector('#copy').onclick=async e=>{const t='节拍打蟑螂 我要的音乐：'+LIST.filter(x=>want.has(x[0])).map(x=>`${x[1]}[${x[0]}]`).join('、');try{await navigator.clipboard.writeText(t);e.target.textContent='复制了';}catch{prompt('按 Ctrl+C 复制',t);}setTimeout(()=>e.target.textContent='复制',1500);};
+  })();
+  </script>
+</body>
+</html>

@@ -59,6 +59,7 @@
   /* ---------------- a game ---------------- */
   let song=E.SONGS.find(s=>s.id===store.get('song',''))||E.SONGS[0],diff=store.get('diff',0),seed=1;
   let run=null,chart=null,bufs=null,seg=0,calm=0,tries=0,mode='menu',fx=[],slap=[-9,-9,-9],down=new Map(),shake=0,eatAt=-9,kingGone=0,countShown=-1,combo0=0,comboAt=0;
+  const best0=s=>`best-${QUIZ||'demo'}-${s.id}-${diff}`;
   const kingName=()=>E.KINGS[chart?.notes.find(n=>n.k==='king')?.v||0];
   const NEW={skate:['滑板蟑螂','先慢慢来，最后突然冲刺'],hop:['弹簧蟑螂','跟着拍子跳，落在盘子上就打'],ninja:['忍者蟑螂','中途会消失一下'],dizzy:['头晕蟑螂','歪歪扭扭，可是不会换路'],fly:['飞行蟑螂','中途飞去旁边那条路'],lid:['锅盖蟑螂','要打两下'],gold:['黄金蟑螂','打到加 400 分，漏掉没关系']};
   const nSeg=()=>brk.length;
@@ -67,7 +68,7 @@
   const hudOn=on=>{for(const i of ['#hud','#items'])$(i).classList.toggle('hidden',!on);document.body.classList.toggle('playing',on);};
   /* the next segment is painted while the student reads the question */
   let ready=null;
-  function prepare(){const ch=E.build(song.id,seg,nSeg(),diff,seed,calm);ready={ch,p:S.render(ch)};ready.p.catch(()=>{});}
+  function prepare(){const ch=E.build(song.map?song:song.id,seg,nSeg(),diff,seed,calm);ready={ch,p:S.render(ch)};ready.p.catch(()=>{});}
   async function startSeg(again){
     const me0=ready;mode='load';ui.innerHTML='';big('准备…','',0);
     try{bufs=await me0.p;}catch{big('');return fail('声音准备不了，请再试一次。',()=>{prepare();startSeg(again);});}
@@ -129,7 +130,7 @@
   async function segDone(){
     mode='break';S.stop(0.3);hudOn(false);calm=tries=0;
     if(chart.king)return finish();
-    const list=brk[seg];seg++;prepare();S.calmOn(song.id);
+    const list=brk[seg];seg++;prepare();if(song.map)S.calmRec(chart.rec.from+chart.rec.to);else S.calmOn(song.id);
     for(const [i,q] of list.entries())await ask(q,i===list.length-1);
     startSeg();
   }
@@ -158,7 +159,7 @@
   /* ---------------- the end ---------------- */
   const STAR='<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z"/></svg>';
   function finish(){
-    const a=run.accuracy,st=E.stars(a),key=`best-${QUIZ||'demo'}-${song.id}-${diff}`,old=store.get(key,0),pct=Math.round(a*100);store.set(key,Math.max(old,run.score));
+    const a=run.accuracy,st=E.stars(a),key=best0(song),old=store.get(key,0),pct=Math.round(a*100);store.set(key,Math.max(old,run.score));
     const brag=[[run.best>=30,`${run.best} 连击`,'手又快又稳'],[pct>=85,`准度 ${pct}%`,'拍子抓得很准'],[asked>0&&firstOk===asked,`${firstOk} 题全部一次答对`,'头脑比拖鞋快'],[run.perfect>=20,`${run.perfect} 次完美`,'刚刚好踩在拍子上']].filter(x=>x[0]);
     const [,b,s]=brag.length?brag[Math.floor(Math.random()*brag.length)]:[0,`打扁 ${run.kills} 只蟑螂`,'厨房干净多了'];
     const weak=[...new Set(hard)].slice(0,3).map(i=>quiz.questions[i].text);
@@ -175,23 +176,48 @@
   let hear=0;
   async function listen(){   // the chorus of the chosen song
     const my=++hear;S.init();S.stop(0.05);
-    try{const ch=E.build(song.id,...(song.hook==='A'?[2,3]:[1,2]),1,1),b=await S.render(ch);if(my===hear&&mode==='menu'){S.play(b,ch.lead);S.layer(30);}}catch{}
+    try{const ch=E.build(song.map?song:song.id,...(song.hook==='A'?[2,3]:[1,2]),1,1),b=await S.render(ch);if(my===hear&&mode==='menu'){S.play(b,ch.lead);S.layer(30);}}catch{}
   }
   function menu(){
     mode='menu';hudOn(false);big('');S.stopCalm();run=null;chart=null;
-    const best=s=>store.get(`best-${QUIZ||'demo'}-${s.id}-${diff}`,0);
+    const best=s=>store.get(best0(s),0),list=mine?[...E.SONGS,mine]:E.SONGS;
     ui.innerHTML=`<div class="card"><h1><img src="./img/logo.webp" width="900" height="420" alt="节拍打蟑螂 ROACH BEAT"></h1>
-      <div class="lab">选一首歌（点了可以听）</div><div class="songs">${E.SONGS.map(s=>`<button class="song${s===song?' sel':''}" data-s="${s.id}"><span class="bars"><i></i><i></i><i></i></span><span><b>${s.name}</b><small>${s.tag}</small></span><span class="best">${best(s)||''}</span></button>`).join('')}</div>
+      <div class="lab">选一首歌（点了可以听）</div><div class="songs">${list.map(s=>`<button class="song${s===song?' sel':''}${s.map?' mine':''}" data-s="${esc(s.id)}"><span class="bars"><i></i><i></i><i></i></span><span><b>${esc(s.name)}</b><small>${s.tag}</small></span><span class="best">${best(s)||''}</span></button>`).join('')}</div>
+      <button class="btn alt own" id="own">🎵 ${mine?'换另一首歌':'放我的歌 My own song'}</button><input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" hidden>${song===mine&&mine?'<button class="btn alt own" id="tapit">拍子不准？跟着歌拍几下</button>':''}
       <div class="lab">难度</div><div class="diff">${E.DIFF.map((d,i)=>`<button data-d="${i}" class="${i===diff?'on':''}">${d.name}</button>`).join('')}</div>
       <button class="btn" id="go">开打！</button><button class="btn alt" id="cal">用蓝牙耳机？先对一对拍子</button>
       <p class="sub">${esc(quiz.title)} · ${quiz.questions.length-quiz.step} 题</p></div>`;
     const mark=()=>ui.querySelectorAll('.song').forEach(b=>b.classList.toggle('on',b.dataset.s===song.id));mark();
-    ui.querySelectorAll('.song').forEach(b=>b.onclick=()=>{song=E.SONGS.find(s=>s.id===b.dataset.s);store.set('song',song.id);mark();listen();});
-    ui.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{diff=+b.dataset.d;store.set('diff',diff);S.init();S.sound('tap');ui.querySelectorAll('[data-d]').forEach(x=>x.classList.toggle('on',x===b));ui.querySelectorAll('.song').forEach(x=>x.querySelector('.best').textContent=best(E.SONGS.find(s=>s.id===x.dataset.s))||'');});
+    ui.querySelectorAll('.song').forEach(b=>b.onclick=()=>{const was=song;song=list.find(s=>s.id===b.dataset.s);if(!song.map)store.set('song',song.id);if((song===mine)!==(was===mine)){const y=ui.scrollTop;menu();ui.scrollTop=y;}mark();listen();});
+    $('#own').onclick=()=>$('#file').click();$('#file').onchange=e=>{const f=e.target.files[0];if(f)ownSong(()=>f.arrayBuffer(),f.name.replace(/\.\w+$/,''),f.size);};
+    if($('#tapit'))$('#tapit').onclick=()=>{hear++;tapAlong();};
+    ui.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{diff=+b.dataset.d;store.set('diff',diff);S.init();S.sound('tap');ui.querySelectorAll('[data-d]').forEach(x=>x.classList.toggle('on',x===b));ui.querySelectorAll('.song').forEach(x=>x.querySelector('.best').textContent=best(list.find(s=>s.id===x.dataset.s))||'');});
     $('#cal').onclick=()=>{hear++;calibrate(menu);};
     $('#go').onclick=()=>{hear++;S.init();S.stop(0.1);
       seed=Math.floor(Math.random()*1e6);brk=E.breaks(quiz.step,quiz.questions.length);seg=0;calm=tries=0;firstOk=0;asked=0;hard=[];run=new E.Run();prepare();S.renderCalm?.(song.id);
       if(store.get('seen',0))return startSeg();store.set('seen',1);how(startSeg);};
+  }
+  /* the player's own MP3: opened on this phone, never uploaded */
+  let mine=null;
+  async function ownSong(get,name,size=0){
+    hear++;S.init();S.stop(0.05);ui.innerHTML='<div class="card"><h2>正在听这首歌…</h2><p class="sub">找出它的拍子，要几秒。<br>歌只留在这部机，不会上传。</p></div>';
+    const no=t=>{song=E.SONGS[0];mine=null;ui.innerHTML=`<div class="card"><h2>这首歌用不了</h2><p class="sub">${t}</p><button class="btn" id="go">回去选歌</button></div>`;$('#go').onclick=menu;};
+    if(size>40e6)return no('文件太大（超过 40 MB），请换一个 MP3。');
+    try{const map=await S.load(await get());mine={id:'mine-'+name,name,tag:'我的歌 · '+map.bpm+' 拍',map,hook:'B'};E.piece(map,0,1);}
+    catch(e){return no(e.message==='SHORT'?'太短了，或者听不出拍子。请选一首至少 30 秒的歌。':'打不开这个文件。请用 MP3。<br>Spotify、Apple Music、YouTube Music 里下载的歌有锁，不能用。');}
+    song=mine;menu();listen();
+  }
+  /* the player taps the beat of the song; that tells beat.js how fast it is and where the beats sit */
+  function tapAlong(){
+    ui.innerHTML='<div class="card"><h2>跟着歌拍</h2><button class="tapme" id="t">拍</button><p class="msg" id="msg">像拍手那样，一拍一下，拍 12 下</p><button class="btn alt" id="x">取消</button></div>';mode='cal';
+    const ch=E.build(song,1,2,1,1);let z=0,ds=[],live=true;const stop=()=>{live=false;S.stop();};
+    $('#x').onclick=()=>{stop();menu();};
+    S.render(ch).then(b=>{if(live){z=S.play(b,ch.lead);sync(true);}});
+    $('#t').onpointerdown=async e=>{e.preventDefault();if(!z||!live)return;sync();const now=performance.now(),at=now-e.timeStamp<250&&now>=e.timeStamp?e.timeStamp:now;ds.push(at/1000+base-z-S.delay-off-ch.lead+ch.rec.from);$('#msg').textContent=`${ds.length} / 12`;
+      if(ds.length<12)return;stop();$('#msg').textContent='重新排蟑螂…';
+      const gaps=ds.slice(1).map((t,i)=>t-ds[i]).sort((a,b)=>a-b),bpm=60/gaps[5];
+      if(bpm<45||bpm>220){$('#msg').textContent='拍得太快或太慢，请再试一次。';$('#x').textContent='再试';$('#x').onclick=tapAlong;return;}
+      try{mine.map=await S.hear({bpm,times:ds});mine.tag='我的歌 · '+mine.map.bpm+' 拍';}catch{}menu();listen();};
   }
   function how(next){
     ui.innerHTML=`<div class="card"><h2>怎么玩</h2><p class="sub">蟑螂走到盘子上的那一刻，拍那条路。<br>Tap the lane when a bug reaches the plate.</p><div class="how" id="hw"></div><p class="sub">漏掉的蟑螂会偷吃蛋糕。每段歌后有题目，不计时，一次答对送道具。</p><button class="btn" id="go">知道了</button></div>`;
@@ -230,7 +256,7 @@
     if(!chart||!run){idle(now);return;}
     let t=run.t;
     if(mode==='play'){sync();t=pos(now);run.step(t);take();if(mode==='play'&&t>chart.end)segDone();}
-    const beat=chart.s16*4,ph=((t-chart.lead)/beat%1+1)%1,pulse=Math.pow(1-ph,3),fr=Math.floor(t/chart.s16/1)&3;
+    const beat=chart.s16*4,bi=chart.beats&&t>=chart.lead?chart.beats.findIndex(b=>b>t):-1,ph=bi>0?(t-chart.beats[bi-1])/(chart.beats[bi]-chart.beats[bi-1]):((t-chart.lead)/beat%1+1)%1,pulse=Math.pow(1-ph,3),fr=Math.floor(t/chart.s16/1)&3;
     // lights that come with the combo
     const heat=Math.min(1,run.combo/40);if(heat>0.2&&mode==='play'){g.globalCompositeOperation='lighter';for(let i=0;i<3;i++){g.globalAlpha=heat*0.16*(0.4+pulse);g.fillStyle=A.LANE[i];const x=G.x(i,G.top),sw=Math.sin(t*1.3+i*1.8)*W*0.22;g.beginPath();g.moveTo(x-6,G.top-16);g.lineTo(x+6,G.top-16);g.lineTo(x+sw+W*0.16,H);g.lineTo(x+sw-W*0.16,H);g.fill();}g.globalAlpha=1;g.globalCompositeOperation='source-over';}
     // the plates answer the beat and the finger
@@ -282,6 +308,7 @@
     if(!me){ui.innerHTML='<div class="card"><h2>先选你的名字</h2><p class="sub">Pick your name first</p><button class="btn" id="go">去选名字</button></div>';$('#go').onclick=()=>location.href='../quiz.html#hw';return;}
     try{quiz=await api.start();}catch(e){return fail(String(e.message).includes('LUMI')?'这份练习没有开放。':'连不上，请检查网络。',boot);}
     replay=!DEMO&&(quiz.done||quiz.step>=quiz.questions.length);if(replay)quiz.step=0;menu();
+    const t=qs.get('try');if(t&&/^[\w-]+$/.test(t))ownSong(async()=>{const r=await fetch(`./music/${t}.mp3`);if(!r.ok)throw Error('file');return r.arrayBuffer();},qs.get('name')||t);   // from music.html
   }
   if(qs.has('local'))window.__roach={get run(){return run;},get chart(){return chart;},get mode(){return mode;},get seg(){return seg;},pos,geo:G,skip(){run.t=chart.end;zero-=chart.end-pos();}};   // for the test script
   resize();requestAnimationFrame(frame);boot();

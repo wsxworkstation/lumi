@@ -1,4 +1,4 @@
-/* 节拍打蟑螂 ROACH BEAT: sound. All made here, no sound files.
+/* 节拍打蟑螂 ROACH BEAT: sound. Written songs are made here; recordings (load) are cut into the same pieces.
    A segment's music (engine.js build().ev) is painted by synth.js into two recordings before it starts: "base" (drums, bass,
    chords, the tune you tap to) and "top" (hi-hats, arpeggio, percussion). They start on the same sample, so timing is
    exact and the phone has nothing to calculate while playing; the combo only turns "top" up. */
@@ -52,7 +52,26 @@
     return new Promise((ok,no)=>{const id=++ids;wait.set(id,[ok,no]);worker.postMessage({...d,id,sr:ctx.sampleRate});});
   }
   const buffer=(L,R)=>{const b=ctx.createBuffer(2,L.length,ctx.sampleRate);b.getChannelData(0).set(L);b.getChannelData(1).set(R);return b;};
-  async function render(ch){const r=await ask({ev:ch.ev,len:ch.end+0.9,style:ch.style,s16:ch.s16});return {base:buffer(r[0],r[1]),top:buffer(r[2],r[3])};}
+  async function render(ch){const r=await ask({ev:ch.ev,len:ch.end+0.9,style:ch.style,s16:ch.s16});const base=buffer(r[0],r[1]);return {base:ch.rec?lay(base,ch):base,top:buffer(r[2],r[3])};}
+  /* a recording: decoded here, never sent anywhere; beat.js writes down its notes and beats */
+  const MAX=300;let src=null;
+  function hear(tap){return new Promise((ok,no)=>{const b=src.buf,k=Math.max(1,Math.floor(b.sampleRate/22050)),n=Math.floor(b.length/k),x=new Float32Array(n),chs=Array.from({length:Math.min(2,b.numberOfChannels)},(_,c)=>b.getChannelData(c));
+    for(let i=0;i<n;i++){let s=0;for(const c of chs)for(let j=0;j<k;j++)s+=c[i*k+j];x[i]=s/k/chs.length;}
+    const w=new Worker('./beat.js'+(VER?'?'+VER:''));w.onmessage=e=>{w.terminate();if(e.data.error)return no(Error(e.data.error));src.map=e.data.r;ok(src.map);};w.onerror=()=>{w.terminate();no(Error('beat'));};w.postMessage({x,sr:b.sampleRate/k,tap},[x.buffer]);});}
+  async function load(data){
+    init();src=null;let b=await ctx.decodeAudioData(data);
+    if(b.duration>MAX){const c=ctx.createBuffer(Math.min(2,b.numberOfChannels),MAX*b.sampleRate,b.sampleRate);for(let i=0;i<c.numberOfChannels;i++)c.copyToChannel(b.getChannelData(i).subarray(0,c.length),i);b=c;}   // memory of small phones
+    src={buf:b};return hear();
+  }
+  /* the count-in is already in o; lay the piece of the recording behind it, always equally loud */
+  function lay(o,ch){
+    const b=src.buf,sr=b.sampleRate,L=Math.round(ch.lead*sr),F=Math.round(ch.rec.from*sr),n=Math.round(ch.rec.to*sr),fade=0.35*sr,tail=1.2*sr;
+    const a=[0,1].map(c=>b.getChannelData(Math.min(c,b.numberOfChannels-1)));let e=0,m=0;for(let i=0;i<n;i+=9){const v=a[0][F+i]||0;e+=v*v;m++;}
+    const g=Math.min(8,0.2/(Math.sqrt(e/m)||1));
+    for(let c=0;c<2;c++){const out=o.getChannelData(c);for(let i=-Math.round(fade);i<n+tail&&L+i<out.length;i++){const s=a[c][F+i];if(s===undefined)continue;
+      const x=s*g*(i<0?1+i/fade:i>n?Math.max(0,1-(i-n)/tail):1),y=Math.abs(x);out[L+i]+=y<0.6?x:Math.sign(x)*(0.6+0.36*Math.tanh((y-0.6)/0.36));}}
+    return o;
+  }
   const loops={};
   async function renderCalm(id){if(!loops[id]){const L=window.RoachEngine.calmLoop(id),r=await ask({ev:L.ev,len:L.len,s16:L.s16,loop:true});loops[id]=buffer(r[0],r[1]);}return loops[id];}
   function stop(fade=0.05){
@@ -67,6 +86,8 @@
   }
   const layer=combo=>{if(topG)topG.gain.setTargetAtTime(Math.min(1.05,0.3+combo/40),ctx.currentTime,0.25);};
   function calmOn(id){renderCalm(id).then(b=>{if(calm!==id)return;stopCalm.src?.stop();const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;s.loop=true;g.gain.value=0;g.gain.setTargetAtTime(0.4,ctx.currentTime,0.4);s.connect(g);g.connect(music);s.start();stopCalm.src=s;stopCalm.g=g;}).catch(()=>{});calm=id;}
+  /* while a question is open the recording itself plays on, soft and far away */
+  function calmRec(at){stopCalm();const s=ctx.createBufferSource(),g=ctx.createGain(),f=ctx.createBiquadFilter();s.buffer=src.buf;s.loop=true;f.type='lowpass';f.frequency.value=1500;g.gain.value=0;g.gain.setTargetAtTime(Math.min(2,0.05/(src.map.level||1)),ctx.currentTime,0.8);s.connect(f);f.connect(g);g.connect(music);s.start(0,at);stopCalm.src=s;stopCalm.g=g;}
   function stopCalm(){calm=null;if(stopCalm.src){stopCalm.g.gain.setTargetAtTime(0,ctx.currentTime,0.12);stopCalm.src.stop(ctx.currentTime+0.7);stopCalm.src=null;}}
 
   const V=(t,n,d,o)=>voice(ctx,sfx,t,n,d,o),H=(t,d,v,ty,f,q,to)=>hiss(ctx,sfx,noise,t,d,v,ty,f,q,to),B=(t,a,b,d,v,s)=>thump(ctx,sfx,t,a,b,d,v,s);
@@ -94,7 +115,7 @@
   };
   const sound=(k,arg)=>{if(ctx&&SFX[k])SFX[k](ctx.currentTime+0.001,arg);};
   function setMute(m){mute=m;try{localStorage.setItem(KEY,m?'1':'0');}catch{}if(ctx)master.gain.setTargetAtTime(m?0:0.9,ctx.currentTime,0.02);}
-  window.RoachAudio={init,render,play,stop,layer,calmOn,stopCalm,sound,setMute,get mute(){return mute;},get ctx(){return ctx;},SFX:Object.keys(SFX),
+  window.RoachAudio={init,load,hear,calmRec,render,play,stop,layer,calmOn,stopCalm,sound,setMute,get mute(){return mute;},get ctx(){return ctx;},SFX:Object.keys(SFX),
     /* how much later the ear hears it than the clock says */
     get delay(){return ctx?(ctx.outputLatency||ctx.baseLatency||0):0;}};
 })();
