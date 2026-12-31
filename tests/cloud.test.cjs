@@ -113,8 +113,9 @@ test('reopening with unsynced edits after another device saved shows conflict be
 });
 test('hand-ins are read in parts: long id lists and more than 1000 rows',async()=>{
   const cut=source.slice(source.indexOf('hwSubs:async ids=>')+7),fn=cut.slice(0,cut.indexOf('return all;}')+12),asked=[];
-  const request=async u=>{const q=new URL('http://x'+u).searchParams,n=q.get('hw').split(',').length,from=Number(q.get('offset'));asked.push([n,from]);return Array(n===80&&from===0?1000:3).fill({});};
+  const request=async u=>{const q=new URL('http://x'+u).searchParams,n=q.get('hw').split(',').length,from=Number(q.get('offset'));asked.push([n,from]);return Array(n===80&&from===0?1000:3).fill({items:[{ok:true}],first:'a'});};
   const hwSubs=vm.runInNewContext('('+fn+')',{request,encodeURIComponent});
-  assert.equal((await hwSubs(Array.from({length:100},(_,i)=>'h'+i))).length,1006);
+  const got=await hwSubs(Array.from({length:100},(_,i)=>'h'+i));
+  assert.equal(got.length,1006);assert.equal(JSON.stringify(got[0]),'{"feedback":{"items":[{"ok":true}],"summary":""},"history":[{"submitted_at":"a"}]}');
   assert.deepEqual(asked,[[80,0],[80,1000],[20,0]]);
 });

@@ -445,3 +445,20 @@ test('批改功课: one list for every class, filters, count in the menu, all-co
   assert.equal(api.hwEntries().find(x=>x.r.id==='x5').r.status,'checked','handed in again meanwhile: not passed');
   d.classes.find(c=>c.id===b.classId).archived=true;assert.ok(!api.hwEntries().some(x=>x.a===b),'a deleted class leaves the list');
 });
+test('writing on homework photos: small to save, turns back and forth, eraser hits, words are safe to show',()=>{
+  const ctx=vm.createContext({window:{},document:{}});vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist/hw-ink.js'),'utf8'),ctx);
+  const K=ctx.window.LumiInk,line=[];for(let i=0;i<=200;i++)line.push(i*2.5,300);
+  assert.deepEqual([...K.thin(line)],[0,300,500,300],'a straight line is two points');
+  const ring=[];for(let i=0;i<=120;i++)ring.push(500+200*Math.cos(i/19),500+200*Math.sin(i/19));
+  const t=K.thin(ring);assert.ok(t.length<ring.length/2&&t.length>16);
+  for(let r=0;r<4;r++){const p={h:1333,r};assert.deepEqual([...K.unturned(p,...K.turned(p,120,900))],[120,900],'turn '+r);}
+  assert.ok(K.hit({k:'p',w:6,d:[0,300,500,300]},250,304,3));assert.ok(!K.hit({k:'p',w:6,d:[0,300,500,300]},250,330,3));
+  assert.ok(K.hit({k:'t',t:'单位',x:100,y:100,s:40,a:0},150,100,0));assert.ok(!K.hit({k:'t',t:'单位',x:100,y:100,s:40,a:0},60,100,0));
+  assert.ok(K.hit({k:'t',t:'单位',x:100,y:100,s:40,a:90},100,150,0),'turned words are hit where they show');
+  const svg=K.photo('x.jpg',{0:{h:1333,r:1,m:[{k:'t',t:'<img onerror=1>',x:'"><b>',y:1,s:40,c:'red"x',a:0}]}},0);
+  assert.ok(!svg.includes('<img')&&!svg.includes('<b>')&&!svg.includes('red"'));assert.match(svg,/viewBox="0 0 1333 1000"/);
+  assert.match(K.photo('x.jpg',{},0),/^<img/);assert.equal(K.has({0:{h:1,r:0,m:[]}}),false);
+  const cloud=fs.readFileSync(path.join(__dirname,'../dist/cloud.js'),'utf8');
+  assert.match(cloud,/hwReview:[^\n]*return=representation/,'without this the cloud answers nothing and a save cannot be told from a miss');
+  assert.match(fs.readFileSync(path.join(__dirname,'../supabase/setup.sql'),'utf8'),/jsonb_build_object\('ink', s\.feedback -> 'ink'\)/);
+});

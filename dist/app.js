@@ -678,7 +678,7 @@
     app.querySelectorAll('[data-action=mk-pass],[data-action=mk-all],[data-mk]').forEach(b=>{b.disabled=true;});
     let done=0,again=0,failed=0;
     for(const r of rows)try{
-      const out=await StudyCloud.hwReview(r.id,r.round,{status:'pass',feedback:r.feedback,reviewed_at:new Date().toISOString()});
+      const out=await StudyCloud.hwReview(r.id,r.round,{status:'pass',reviewed_at:new Date().toISOString()});
       if(Array.isArray(out)&&!out.length)again++;else{r.status='pass';done++;}
     }catch{failed++;}
     mk.ticks.clear();render();
@@ -696,8 +696,8 @@
     return `<button type="button" class="hw-tag ${r.status}" data-action="hw-review" data-sid="${esc(sid)}">📷 ${hwState(r.status)}${r.round>1?t(` · 第 ${r.round} 次`,` · try ${r.round}`):''}</button>`;
   }
   const hwWhen=iso=>new Date(iso).toLocaleString(state.lang==='en'?'en-GB':'zh-CN',{timeZone:'Asia/Kuala_Lumpur',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  function hwFiles(files){
-    return `<div class="hw-files">${(files||[]).map((n,i)=>/\.pdf$/i.test(n)?`<a class="hw-pdf" href="${esc(StudyCloud.hwFile(n,true))}" target="_blank" rel="noopener">📄 PDF ${i+1}</a>`:`<a href="${esc(StudyCloud.hwFile(n,true))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(StudyCloud.hwFile(n))}" alt="${t(`第 ${i+1} 页`,`Page ${i+1}`)}"></a>`).join('')}</div>`;
+  function hwFiles(files,ink){
+    return `<div class="hw-files">${(files||[]).map((n,i)=>/\.pdf$/i.test(n)?`<a class="hw-pdf" href="${esc(StudyCloud.hwFile(n,true))}" target="_blank" rel="noopener">📄 PDF ${i+1}</a>`:`<a href="${esc(StudyCloud.hwFile(n,true))}" target="_blank" rel="noopener" data-page-no="${i}">${LumiInk.photo(StudyCloud.hwFile(n),ink,i,t(`第 ${i+1} 页`,`Page ${i+1}`))}</a>`).join('')}</div>`;
   }
   const HW_ORDER={checked:0,new:1,redo:2,pass:3};
   /* entries(): the {a,r} rows to go through (one homework, or the 批改功课 list); curId: the hand-in to open first. */
@@ -718,15 +718,20 @@
       const chip=(k,txt,n)=>`<button type="button" class="hw-chip ${filter===k?'on':''}" data-filter="${k||''}">${txt} <b>${n}</b></button>`;
       let html=`<div class="hw-chips">${chip(null,t('全部','All'),all.length)}${['checked','new','redo','pass'].map(k=>chip(k,hwState(k),all.filter(x=>x.r.status===k).length)).join('')}</div>`;
       if(!r){box.innerHTML=html+`<p class="help">${t('这里没有功课。','Nothing here.')}</p>`;bind(box,null);return;}
+      if(!r.full&&StudyCloud.hwSub){   // the list only has the scores; the notes, writing and earlier hand-ins come when a student is opened
+        box.innerHTML=html+`<p class="help">${t('读取中…','Loading…')}</p>`;bind(box,null);
+        StudyCloud.hwSub(r.id).then(x=>{if(!x)throw Error('gone');Object.assign(r,x,{full:true});if(cur===r.id)draw();}).catch(()=>{const p=box.querySelector('p.help');if(cur===r.id&&p)p.textContent=t('连不上云端，请关掉再打开一次。','Cannot reach the cloud. Close and open again.');});
+        return;
+      }
       const fb=r.feedback||{},items=fb.items||[],i=at(list,r);
       const first=r.history?.[0]?.submitted_at||r.submitted_at,late=a.due&&klDate(first)>a.due;
       html+=`<div class="hw-who"><div><strong>${esc(fullName(r.student_id))}</strong><small>${esc(label(classOf(a)))} · ${esc(label(a))}</small><small>${r.round>1?t(`第 ${r.round} 次（订正）`,`Try ${r.round} (correction)`)+' · ':''}${hwWhen(r.submitted_at)} ${t('交','handed in')}${late?` · <b class="hw-late">${t('迟交','Late')}</b>`:''}</small></div><span class="hw-pill ${r.status}">${hwState(r.status)}</span></div>
-        <div class="hw-body">${hwFiles(r.files)}
-        <div class="hw-side"><div class="hw-fb">${r.status==='new'&&!r.feedback?`<p class="help">${t('Claude 还没改。可以叫 Claude「改功课」，或者自己写评语直接过关／退回。','Claude has not marked this yet. Ask Claude to mark homework, or write your own note and pass / send back.')}</p>`:''}
+        <div class="hw-body">${hwFiles(r.files,fb.ink)}
+        <div class="hw-side"><div class="hw-fb">${r.status==='new'&&!items.length?`<p class="help">${t('Claude 还没改。可以叫 Claude「改功课」，或者自己写评语直接过关／退回。','Claude has not marked this yet. Ask Claude to mark homework, or write your own note and pass / send back.')}</p>`:''}
           ${items.length?`<div class="hw-items">${items.map((it,k)=>`<div class="hw-item"><button type="button" class="hw-ok ${it.ok?'yes':'no'}" data-ok="${k}" aria-label="${it.ok?t('对','Right'):t('错','Wrong')}">${it.ok?'✓':'✗'}</button><b>${esc(it.q||k+1)}</b><input data-note="${k}" value="${esc(it.note||'')}" placeholder="${t('评语','Note')}"></div>`).join('')}</div>`:''}
           <label class="form-field">${t('总评（学生会看到）','Overall note (students see this)')}<textarea data-summary rows="3">${esc(fb.summary||'')}</textarea></label>
           ${fb.skema==='claude'?`<small class="help">${t('答案是 Claude 自己算的，请看一下对不对。','Claude worked out these answers itself; please check them.')}</small>`:''}</div><div class="hw-actions"><button type="button" class="btn" data-decide="redo">↺ ${t('退回订正','Send back')}</button><button type="button" class="btn primary" data-decide="pass">✓ ${t('过关','Pass')}</button></div></div></div>
-        ${(r.history||[]).length?`<details class="hw-old"><summary>${t('之前交的','Earlier hand-ins')}</summary>${r.history.map(h=>`<p class="help">${t(`第 ${h.round} 次`,`Try ${h.round}`)} · ${hwWhen(h.submitted_at)}${h.feedback?.summary?` · ${esc(h.feedback.summary)}`:''}</p>${hwFiles(h.files)}`).join('')}</details>`:''}
+        ${(r.history||[]).length?`<details class="hw-old"><summary>${t('之前交的','Earlier hand-ins')}</summary>${r.history.map(h=>`<p class="help">${t(`第 ${h.round} 次`,`Try ${h.round}`)} · ${hwWhen(h.submitted_at)}${h.feedback?.summary?` · ${esc(h.feedback.summary)}`:''}</p>${hwFiles(h.files,h.feedback?.ink)}`).join('')}</details>`:''}
         <div class="hw-nav"><button type="button" class="btn sm" data-step="-1" ${i<=0?'disabled':''}>← ${t('上一份','Previous')}</button><span>${i+1} / ${list.length}</span><button type="button" class="btn sm" data-step="1" ${i>=list.length-1?'disabled':''}>${t('下一份','Next')} →</button></div>`;
       box.innerHTML=html;bind(box,r);
     };
@@ -739,13 +744,24 @@
       if(!r)return;
       box.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{r.feedback={...collect(box,r)};const it=r.feedback.items[b.dataset.ok];it.ok=!it.ok;draw();});
       box.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{const l=shown();r.feedback&&(r.feedback=collect(box,r));cur=l[at(l,r)+Number(b.dataset.step)]?.r.id;draw();});
-      box.querySelectorAll('.hw-files a:not(.hw-pdf)').forEach(el=>el.onclick=e=>{   // tap a photo: bigger, tap again: back (ctrl-click still opens it)
-        if(e.ctrlKey||e.metaKey)return;e.preventDefault();
-        const f=el.closest('.hw-files'),q=el.getBoundingClientRect(),x=(e.clientX-q.left)/q.width,y=(e.clientY-q.top)/q.height,big=f.classList.toggle('zoom');
-        f.scrollLeft=big?x*el.offsetWidth-f.clientWidth/2:0;f.scrollTop=el.offsetTop-f.offsetTop+y*el.offsetHeight-f.clientHeight/2;});
+      box.querySelectorAll('.hw-body [data-page-no]').forEach(el=>el.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();write(Number(el.dataset.pageNo));});
+      const write=start=>{let live=r,wrote=false;
+        LumiInk.open({files:r.files.map((n,i)=>({src:StudyCloud.hwFile(n),i,pdf:/\.pdf$/i.test(n)})).filter(f=>!f.pdf),start,ink:r.feedback?.ink,title:fullName(r.student_id),en:state.lang==='en',
+          save:async ink=>{
+            const put=()=>StudyCloud.hwReview(live.id,live.round,{feedback:live.feedback},live.status);
+            live.feedback={...collect(box,live),ink};wrote=true;
+            if((await put()).length)return;
+            // it changed in the cloud meanwhile: Claude marked it (keep those notes, add the writing), or the student handed in again
+            const now=await StudyCloud.hwSub(r.id);
+            if(!now||now.round!==r.round){toast(t('学生刚刚重新交了，请看新的那一份','The student just handed in again; please open the new one'));await syncHomework(true);throw Object.assign(Error('gone'),{gone:true});}
+            live=r;Object.assign(r,now,{full:true,feedback:{...(now.feedback||{}),ink}});draw();
+            if(!(await put()).length)throw Error('changed');
+          },
+          closed:()=>{if(wrote)draw();}});
+      };
       box.querySelectorAll('[data-decide]').forEach(b=>b.onclick=async()=>{
         const status=b.dataset.decide,feedback=collect(box,r);
-        if(status==='redo'&&!feedback.summary&&!feedback.items.some(x=>!x.ok||x.note)){box.querySelector('[data-summary]').focus();toast(t('退回时写一句要订正什么','Say what to correct'));return;}
+        if(status==='redo'&&!feedback.summary&&!feedback.items.some(x=>!x.ok||x.note)&&!LumiInk.has(feedback.ink)){box.querySelector('[data-summary]').focus();toast(t('退回时写一句要订正什么','Say what to correct'));return;}
         const l=shown(),next=l[at(l,r)+1]?.r.id;
         box.querySelectorAll('[data-decide]').forEach(x=>x.disabled=true);
         try{const out=await StudyCloud.hwReview(r.id,r.round,{status,feedback,reviewed_at:new Date().toISOString()});

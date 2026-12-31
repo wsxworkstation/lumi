@@ -106,8 +106,12 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
     const pass=h.status==='pass';
     return `<div class="fb ${pass?'pass':'redo'}"><div class="fb-head"><span class="fb-big">${pass?'🎉':'✏️'}</span><div><b>${pass?'过关！Well done!':'要订正 Please correct'}</b><small>${pass?'老师看过了，做得好。':'看下面的评语，改好再交一次。'}</small></div></div>
       ${fb.summary?`<p class="fb-sum">${esc(fb.summary)}</p>`:''}
-      ${(fb.items||[]).length?`<ul class="fb-items">${fb.items.map(it=>`<li class="${it.ok?'ok':'no'}"><span class="mark">${it.ok?'✓':'✗'}</span><span><b>${esc(it.q||'')}</b>${it.note?` ${esc(it.note)}`:''}</span></li>`).join('')}</ul>`:''}</div>`;
+      ${(fb.items||[]).length?`<ul class="fb-items">${fb.items.map(it=>`<li class="${it.ok?'ok':'no'}"><span class="mark">${it.ok?'✓':'✗'}</span><span><b>${esc(it.q||'')}</b>${it.note?` ${esc(it.note)}`:''}</span></li>`).join('')}</ul>`:''}</div>${markedHtml(h)}`;
   }
+  /* The pages the teacher wrote on; tap = full screen, two fingers to zoom. */
+  const markedPages=h=>LumiInk.has(h.feedback?.ink)?(h.files||[]).map((n,i)=>({src:fileUrl(n),i,n})).filter(f=>!/\.pdf$/i.test(f.n)&&LumiInk.has({[f.i]:h.feedback.ink[f.i]})):[];
+  function markedHtml(h){const list=markedPages(h);return list.length?`<h2 class="mini">老师写的 Teacher's marks</h2><div class="marked">${list.map(f=>`<button type="button" data-marked="${f.i}" aria-label="第 ${f.i+1} 页，点一下放大">${LumiInk.photo(f.src,h.feedback.ink,f.i)}</button>`).join('')}</div>`:'';}
+  const bindMarked=h=>root.querySelectorAll('[data-marked]').forEach(b=>b.onclick=()=>LumiInk.open({files:markedPages(h),ink:h.feedback.ink,start:Number(b.dataset.marked),title:h.title,readonly:true}));
   function thumbs(files){return `<div class="shots">${(files||[]).map((n,i)=>/\.pdf$/i.test(n)?`<a class="shot pdf" href="${esc(fileUrl(n,true))}" target="_blank" rel="noopener">📄<small>PDF</small></a>`:`<a class="shot" href="${esc(fileUrl(n,true))}" target="_blank" rel="noopener"><img src="${esc(fileUrl(n))}" alt="第 ${i+1} 页" loading="lazy"><i>${i+1}</i></a>`).join('')}</div>`;}
   function hwOpen(h,replace=false){
     const due=h.due?(()=>{const [,m,d]=h.due.split('-').map(Number);return `${m} 月 ${d} 日要交`;})():'';
@@ -116,7 +120,7 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
     if(h.status==='pass'||waiting){
       show(head+(waiting?`<div class="fb wait"><div class="fb-head"><span class="fb-big">⏳</span><div><b>已经交了！Handed in</b><small>老师看过后，这里会显示评语。</small></div></div></div>`:feedbackHtml(h))
         +`<h2 class="mini">你交的 Your pages</h2>${thumbs(h.files)}${waiting?'<button class="ghost" id="again">交错了？重新交（换掉）</button>':''}`);
-      root.querySelector('#back').onclick=quizList;
+      root.querySelector('#back').onclick=quizList;bindMarked(h);
       const again=root.querySelector('#again');if(again)again.onclick=()=>hwOpen(h,true);
       return;
     }
@@ -126,7 +130,7 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
         <div class="drop-btns"><label class="big-btn cam">📷 拍照<input type="file" accept="image/*" capture="environment" hidden id="cam"></label><label class="big-btn pick">🖼️ 选照片 / PDF<input type="file" accept="image/*,application/pdf" multiple hidden id="pick"></label></div></div>
       <div class="pages" id="pages"></div>
       <button class="go send" id="send" disabled>交出去 Submit</button><div class="up" id="up" hidden><i></i></div><p class="msg" id="msg"></p>`);
-    root.querySelector('#back').onclick=quizList;
+    root.querySelector('#back').onclick=quizList;bindMarked(h);
     const box=root.querySelector('#pages'),send=root.querySelector('#send'),msg=root.querySelector('#msg');
     const draw=()=>{
       box.innerHTML=pages.map((p,i)=>`<div class="page">${p.url?`<img src="${p.url}" alt="">`:`<span class="pdf-ico">📄<small>${esc(p.file.name.slice(0,18))}</small></span>`}<i>${i+1}</i><button class="x" data-x="${i}" aria-label="拿掉第 ${i+1} 页">✕</button></div>`).join('');

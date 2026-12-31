@@ -782,7 +782,9 @@ declare
 begin
   if uid is null then raise exception 'LUMI_HW_KEY'; end if;
   if jsonb_typeof(p_feedback) <> 'object' then raise exception 'LUMI_HW_INVALID'; end if;
-  update public.lumi_hw_sub s set feedback = p_feedback, status = 'checked', checked_at = now()
+  -- 老师已经在照片上写的（ink）要留着
+  update public.lumi_hw_sub s set feedback = case when s.feedback ? 'ink' then p_feedback || jsonb_build_object('ink', s.feedback -> 'ink') else p_feedback end,
+    status = 'checked', checked_at = now()
   where s.id = p_sub and s.round = p_round and s.status = 'new'
     and exists (select 1 from public.lumi_homework h where h.id = s.hw and h.owner = uid);
   return found;

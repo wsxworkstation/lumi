@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Long+Cang&family=Kaushan+Script&text=%E5%BE%AE%E5%85%89Lumi&display=swap">
+  <link rel="stylesheet" href="./hw-ink.css?v=__V__">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@chinese-fonts/zqfs@3.0.0/dist/ZhuqueFangsong-Regular/result.css">
   <style>
     :root{--bg:#f4f2ff;--card:#fff;--ink:#341a33;--muted:#897089;--line:#e6e4f5;--blue:#b627c1;--violet:#8b5cf6;--pink:#ec4899;--blue-soft:#faecf7;--green:#16a36a;--green-soft:#e6f8ef;--red:#e0435a;--red-soft:#ffeef1;--amber:#c27a06;--amber-soft:#fff5e0;--grad:linear-gradient(135deg,#b627c1 0%,#8b5cf6 55%,#ec4899 100%);--shadow:0 10px 30px -12px #a608a433,0 2px 6px #341a3310}
@@ -91,6 +92,7 @@
     .big-btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:15px 8px;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;transition:transform .12s}
     .big-btn.cam{background:var(--grad);color:#fff;box-shadow:0 10px 20px -10px #8b5cf6}
     .big-btn.pick{background:var(--blue-soft);color:var(--blue)}
+    .marked{display:grid;gap:12px;margin-bottom:16px}.marked button{display:block;width:100%;padding:0;border:0;border-radius:18px;overflow:hidden;background:#fff;box-shadow:var(--shadow);cursor:zoom-in}
     .pages,.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
     .page,.shot{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center;animation:pop .25s ease-out;color:inherit;text-decoration:none}
     .page img,.shot img{width:100%;height:100%;object-fit:cover}
@@ -163,6 +165,7 @@
   <main id="quiz-app"><p class="empty">载入中… Loading…</p></main>
   <script src="./cloud-config.js?v=__V__"></script>
   <script src="./games/lobby.js?v=__V__"></script>
+  <script src="./hw-ink.js?v=__V__"></script>
   <script src="./quiz-app.js?v=__V__"></script>
 </body>
 </html>

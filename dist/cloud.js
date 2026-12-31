@@ -18,12 +18,13 @@
   let state='syncing',syncedJSON=null,latest=null,seq=0,inflight=false,timer=0,retry=0,lastCheck=0,appLoaded=false,loggingOut=false,refreshing=null;
 
   /* ---------- HTTP ---------- */
-  async function request(path,{method='GET',body,auth=true}={},retried=false){
+  async function request(path,{method='GET',body,auth=true,prefer}={},retried=false){
     const headers={apikey:cfg.key,'Content-Type':'application/json'};
+    if(prefer)headers.Prefer=prefer;
     if(auth){await ensureFresh();headers.Authorization='Bearer '+session.access_token;}
     const res=await fetch(cfg.url+path,{method,headers,body});
     const text=await res.text();let json=null;try{json=text?JSON.parse(text):null;}catch{}
-    if(res.status===401&&auth&&!retried){await ensureFresh(true);return request(path,{method,body,auth},true);}
+    if(res.status===401&&auth&&!retried){await ensureFresh(true);return request(path,{method,body,auth,prefer},true);}
     if(!res.ok){const e=Error(json?.message||json?.msg||json?.error_description||res.statusText);e.status=res.status;e.code=json?.error_code||json?.code;throw e;}
     return json;
   }
@@ -226,13 +227,16 @@
     /* Students hand in homework (photos / PDF): publish, read submissions, pass or send back. */
     hwPublish:p=>request('/rest/v1/rpc/lumi_hw_publish',{method:'POST',body:JSON.stringify(p)}),
     hwSet:(id,patch)=>request(`/rest/v1/lumi_homework?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(patch)}),
-    /* In parts: a year of homework makes the address too long, and the cloud returns at most 1000 rows at a time. */
+    /* Scores only: the teacher's writing can be big, so hwSub fetches it for one hand-in when it is opened.
+       In parts: a year of homework makes the address too long, and the cloud returns at most 1000 rows at a time. */
     hwSubs:async ids=>{const all=[],PAGE=1000;
       for(let i=0;i<ids.length;i+=80)for(let from=0;;from+=PAGE){
-        const rows=await request(`/rest/v1/lumi_hw_sub?select=id,hw,student_id,files,round,status,feedback,history,submitted_at,checked_at,reviewed_at&hw=in.(${ids.slice(i,i+80).map(encodeURIComponent).join(',')})&order=id&limit=${PAGE}&offset=${from}`);
-        all.push(...rows);if(rows.length<PAGE)break;}
+        const rows=await request(`/rest/v1/lumi_hw_sub?select=id,hw,student_id,files,round,status,items:feedback->items,summary:feedback->>summary,first:history->0->>submitted_at,submitted_at,checked_at,reviewed_at&hw=in.(${ids.slice(i,i+80).map(encodeURIComponent).join(',')})&order=id&limit=${PAGE}&offset=${from}`);
+        all.push(...rows.map(({items,summary,first,...r})=>({...r,feedback:items||summary?{items:items||[],summary:summary||''}:null,history:first?[{submitted_at:first}]:[]})));if(rows.length<PAGE)break;}
       return all;},
-    hwReview:(id,round,patch)=>request(`/rest/v1/lumi_hw_sub?id=eq.${encodeURIComponent(id)}&round=eq.${Number(round)}`,{method:'PATCH',body:JSON.stringify(patch)}),
+    hwSub:id=>request(`/rest/v1/lumi_hw_sub?select=files,round,status,feedback,history,submitted_at&id=eq.${encodeURIComponent(id)}`).then(r=>r[0]||null),
+    /* round (and status, when given) must still be the same, otherwise nothing is saved and the answer is [] */
+    hwReview:(id,round,patch,status)=>request(`/rest/v1/lumi_hw_sub?id=eq.${encodeURIComponent(id)}&round=eq.${Number(round)}${status?`&status=eq.${status}`:''}&select=id`,{method:'PATCH',prefer:'return=representation',body:JSON.stringify(patch)}),
     hwNewKey:()=>request('/rest/v1/rpc/lumi_hw_newkey',{method:'POST',body:'{}'}),
     hwUpload:async(name,blob)=>{await ensureFresh();
       const res=await fetch(`${cfg.url}/storage/v1/object/lumi-hw/${name}`,{method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+session.access_token,'Content-Type':blob.type||'application/octet-stream'},body:blob});

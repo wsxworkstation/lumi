@@ -1,0 +1,39 @@
+/* Writing on homework photos (hw-ink.js). Own colours: it looks the same in light and dark mode and on the student page. */
+.ink-sheet{display:block;width:100%;height:auto}
+.ink-dlg{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#25202b;color:#f4eff7;overflow:hidden;overscroll-behavior:none;font-family:Figtree,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;animation:none}
+.ink-dlg[open]{display:flex;flex-direction:column}
+.ink-dlg button,.ink-dlg label.any{font:inherit;font-size:14px;color:inherit;background:#3a3342;border:0;border-radius:10px;min-height:40px;padding:0 13px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.ink-dlg button:hover{background:#4a4154}.ink-dlg button:active{transform:scale(.95)}.ink-dlg button:disabled{opacity:.35;cursor:default}
+.ink-dlg button:focus-visible{outline:2px solid #8fd9d3;outline-offset:1px}
+.ink-top{flex:none;display:flex;align-items:center;gap:10px;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:#1c1821}
+.ink-top strong{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ink-pages,.ink-zoom{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}.ink-zoom [data-i=fit]{min-width:62px;padding:0 6px}
+.ink-state{min-width:64px;font-size:12.5px;color:#b9aec2}
+.ink-dlg .ink-done{background:linear-gradient(100deg,#8a2a86,#e0512b);color:#fff;font-weight:700;padding:0 20px}
+.ink-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+.ink-dlg.ro .ink-stage{cursor:grab}
+.ink-hold{position:absolute;left:0;top:0;transform-origin:0 0}.ink-hold .ink-sheet{max-width:none;background:#fff;box-shadow:0 6px 30px #0008}
+.ink-wait{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#b9aec2}.ink-wait[hidden],.ink-text[hidden]{display:none}
+.ink-text{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;gap:8px;width:min(560px,calc(100% - 20px));padding:8px;border-radius:14px;background:#fff;box-shadow:0 8px 30px #0009}
+.ink-dlg .ink-text textarea{flex:1;min-width:0;height:44px;padding:10px 12px;border:1px solid #d6cddc;border-radius:10px;background:#fff;color:#1c1c22;font:16px/1.4 inherit;font-family:inherit;resize:none;user-select:text;-webkit-user-select:text}
+.ink-dlg .ink-text button{background:#8a2a86;color:#fff}
+.ink-opts{flex:none;display:flex;align-items:center;justify-content:safe center;gap:8px;min-height:56px;padding:6px 12px;background:#1c1821;overflow-x:auto;scrollbar-width:none}
+.ink-opts [data-i] i{font-style:normal}
+.ink-opts small{color:#b9aec2;font-size:13px;white-space:nowrap}
+.ink-colours,.ink-emoji{display:flex;gap:7px;flex:none}
+.ink-dlg .ink-c{flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:var(--c);border:3px solid #5a5063}
+.ink-dlg .ink-c:hover{background:var(--c)}.ink-dlg .ink-c.on{border-color:#fff;box-shadow:0 0 0 2px #e0512b}
+.ink-dlg label.ink-c.any{display:block;overflow:hidden;background:conic-gradient(#f33,#fc0,#3c3,#0cf,#63f,#f3c,#f33)}.ink-c.any input{width:100%;height:100%;padding:0;border:0;opacity:0;cursor:pointer}
+.ink-dlg .ink-w{flex:none;width:46px;padding:0 9px;display:grid;align-items:center}.ink-w i{display:block;border-radius:9px;background:#f4eff7}.ink-dlg .ink-w.on{background:#8a2a86}
+.ink-dlg .ink-emoji button{width:42px;padding:0;font-size:22px}.ink-dlg .ink-emoji button.on{background:#8a2a86}
+.ink-tools{flex:none;display:flex;justify-content:safe center;gap:6px;padding:6px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:#1c1821;border-top:1px solid #38313f;overflow-x:auto;scrollbar-width:none}
+.ink-dlg .ink-tools button{flex:none;display:grid;justify-items:center;align-content:center;gap:2px;width:60px;min-height:54px;padding:4px 2px}
+.ink-tools b{font-size:20px;line-height:1.15}.ink-tools span{font-size:11.5px}
+.ink-dlg .ink-tools button.on{background:#8a2a86}.ink-tools .k-ok b{color:#63d596}.ink-tools .k-no b{color:#ff8178}.ink-tools .on b{color:#fff}
+@media(max-width:700px){
+.ink-top{flex-wrap:wrap;gap:6px 8px;padding-top:6px;padding-bottom:6px}.ink-top strong{flex:1 1 30%;order:-3}.ink-state{order:-2;min-width:0}.ink-dlg .ink-done{order:-1}.ink-pages{margin-right:auto}
+.ink-dlg button{padding:0 10px}.ink-zoom{gap:4px}
+.ink-tools{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.ink-dlg .ink-tools button{width:auto;min-height:46px}.ink-tools b{font-size:18px}
+.ink-opts{gap:6px;padding:6px 8px}.ink-colours{gap:5px}.ink-dlg .ink-c,.ink-dlg label.ink-c.any{width:31px;height:31px;min-height:31px}.ink-opts [data-i] i{display:none}.ink-opts:has([data-i=big])>small{display:none}
+}
+@media(max-height:480px){.ink-dlg .ink-tools button{min-height:40px;width:auto;padding:0 9px}.ink-tools span{display:none}.ink-opts{min-height:46px;padding:3px 12px}.ink-top{padding-top:4px;padding-bottom:4px}.ink-tools{padding-top:4px;padding-bottom:4px}}

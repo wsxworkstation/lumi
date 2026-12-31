@@ -451,4 +451,6 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .mk-when{font-size:12.5px;color:var(--muted);white-space:nowrap}
 .mk-score{font-size:13.5px;white-space:nowrap}.mk-score .ok{color:#3f9a6e}.mk-score .no{color:#d9534f;margin-left:4px}
 @media(max-width:760px){.card.mk-list{padding:2px 8px}.mk-tick{width:30px}.mk-open{grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:12px 4px}.mk-open .hw-pill{grid-column:2;grid-row:1}.mk-when{white-space:normal}.report-bar select{max-width:100%}.report-bar label{flex:1 1 100%}.report-bar label select{flex:1;min-width:0}}
-.hw-files a:not(.hw-pdf){cursor:zoom-in}.hw-files.zoom{overflow:auto;max-height:72vh}.hw-files.zoom a:not(.hw-pdf){width:230%;cursor:zoom-out}
+.hw-files a[data-page-no]{position:relative;display:block;color:inherit}.hw-files .ink-sheet{border-radius:10px;border:1px solid #e3e8f0}
+.hw-body a[data-page-no]{cursor:pointer}.hw-body a[data-page-no]::after{content:'✏️ 点照片批改';position:absolute;right:10px;top:10px;padding:7px 13px;border-radius:99px;background:#8a2a86;color:#fff;font-size:13px;font-weight:600;box-shadow:0 3px 12px #0004}
+html[lang=en] .hw-body a[data-page-no]::after{content:'✏️ Tap to write'}
