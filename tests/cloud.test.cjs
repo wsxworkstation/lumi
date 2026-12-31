@@ -111,3 +111,10 @@ test('reopening with unsynced edits after another device saved shows conflict be
   assert.equal(d.loaded.length,0);assert.equal(d.cloud().state,'conflict');
   assert.equal(JSON.parse(stored.get('studylog-demo-v1')).n,7);
 });
+test('hand-ins are read in parts: long id lists and more than 1000 rows',async()=>{
+  const cut=source.slice(source.indexOf('hwSubs:async ids=>')+7),fn=cut.slice(0,cut.indexOf('return all;}')+12),asked=[];
+  const request=async u=>{const q=new URL('http://x'+u).searchParams,n=q.get('hw').split(',').length,from=Number(q.get('offset'));asked.push([n,from]);return Array(n===80&&from===0?1000:3).fill({});};
+  const hwSubs=vm.runInNewContext('('+fn+')',{request,encodeURIComponent});
+  assert.equal((await hwSubs(Array.from({length:100},(_,i)=>'h'+i))).length,1006);
+  assert.deepEqual(asked,[[80,0],[80,1000],[20,0]]);
+});

@@ -226,7 +226,12 @@
     /* Students hand in homework (photos / PDF): publish, read submissions, pass or send back. */
     hwPublish:p=>request('/rest/v1/rpc/lumi_hw_publish',{method:'POST',body:JSON.stringify(p)}),
     hwSet:(id,patch)=>request(`/rest/v1/lumi_homework?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(patch)}),
-    hwSubs:ids=>request(`/rest/v1/lumi_hw_sub?select=id,hw,student_id,files,round,status,feedback,history,submitted_at,checked_at,reviewed_at&hw=in.(${ids.map(encodeURIComponent).join(',')})`),
+    /* In parts: a year of homework makes the address too long, and the cloud returns at most 1000 rows at a time. */
+    hwSubs:async ids=>{const all=[],PAGE=1000;
+      for(let i=0;i<ids.length;i+=80)for(let from=0;;from+=PAGE){
+        const rows=await request(`/rest/v1/lumi_hw_sub?select=id,hw,student_id,files,round,status,feedback,history,submitted_at,checked_at,reviewed_at&hw=in.(${ids.slice(i,i+80).map(encodeURIComponent).join(',')})&order=id&limit=${PAGE}&offset=${from}`);
+        all.push(...rows);if(rows.length<PAGE)break;}
+      return all;},
     hwReview:(id,round,patch)=>request(`/rest/v1/lumi_hw_sub?id=eq.${encodeURIComponent(id)}&round=eq.${Number(round)}`,{method:'PATCH',body:JSON.stringify(patch)}),
     hwNewKey:()=>request('/rest/v1/rpc/lumi_hw_newkey',{method:'POST',body:'{}'}),
     hwUpload:async(name,blob)=>{await ensureFresh();

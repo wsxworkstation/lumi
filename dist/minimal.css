@@ -434,3 +434,21 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 @media(max-width:760px){.sum-row{grid-template-columns:1fr 1fr}.sum-box b{font-size:24px}}
 /* 低于及格线的分数 */
 .fail{color:#d9534f;font-weight:700}
+/* 批改功课 */
+.mk-box{text-align:left;font:inherit;cursor:pointer;color:inherit;transition:border-color .15s,transform .1s}
+.mk-box:hover{border-color:#d5beda}.mk-box:active{transform:scale(.98)}
+.mk-box.on{border-color:#9840b6;box-shadow:0 0 0 2px #e6cdee}
+.mk-box.checked b{color:#b07a12}.mk-box.redo b{color:#d9534f}.mk-box.pass b{color:#3f9a6e}
+.mk-note{margin:0 0 14px;padding:10px 14px;border-radius:10px;font-size:13px}.mk-note.bad{background:#fff0ef;color:#a8433f}
+.mk-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;padding:10px 14px;border:1px solid #bfe0cc;border-radius:12px;background:#eaf6ef;color:#2f7a52;font-size:13px}.mk-bulk span{margin-right:auto;font-weight:600}
+.card.mk-list{padding:4px 14px}
+.mk-row{display:flex;align-items:center;border-bottom:1px solid var(--line)}.mk-row:last-child{border-bottom:0}
+.mk-tick{flex:none;width:36px;min-height:44px;display:grid;place-items:center;cursor:pointer}.mk-tick input{width:19px;height:19px;accent-color:#3f9a6e}
+.mk-open{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto 96px 104px;align-items:center;gap:14px;padding:13px 8px;border:0;border-radius:9px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.mk-open:hover{background:#faf6fb}
+.mk-open .hw-pill{grid-column:4;text-align:center;white-space:nowrap}
+.mk-name strong{display:block;font-size:15px;color:#2e2434}.mk-name small{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
+.mk-when{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.mk-score{font-size:13.5px;white-space:nowrap}.mk-score .ok{color:#3f9a6e}.mk-score .no{color:#d9534f;margin-left:4px}
+@media(max-width:760px){.card.mk-list{padding:2px 8px}.mk-tick{width:30px}.mk-open{grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:12px 4px}.mk-open .hw-pill{grid-column:2;grid-row:1}.mk-when{white-space:normal}.report-bar select{max-width:100%}.report-bar label{flex:1 1 100%}.report-bar label select{flex:1;min-width:0}}
+.hw-files a:not(.hw-pdf){cursor:zoom-in}.hw-files.zoom{overflow:auto;max-height:72vh}.hw-files.zoom a:not(.hw-pdf){width:230%;cursor:zoom-out}

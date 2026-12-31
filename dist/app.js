@@ -114,13 +114,13 @@
       if(roster().length)state.studentId=roster()[0].id;else state.page='students';
     }
   }
-  function nav(page,name,en,ico){return `<a href="#${page}" class="nav-item ${state.page===page?'active':''}" data-page="${page}">${icon(ico)}<span>${t(name,en)}</span>${page==='classes'?`<span class="nav-count">${classes().length}</span>`:''}</a>`;}
+  function nav(page,name,en,ico){return `<a href="#${page}" class="nav-item ${state.page===page?'active':''}" data-page="${page}">${icon(ico)}<span>${t(name,en)}</span>${page==='classes'?`<span class="nav-count">${classes().length}</span>`:page==='marking'?`<span class="nav-count" id="marking-count" ${hwToRead()?'':'hidden'}>${hwToRead()}</span>`:''}</a>`;}
   function shell(){
-    const names={groups:t('分组','Groups'),overview:t('学习概览','Overview'),records:t('快速录入','Quick entry'),imports:t('Excel 导入','Excel import'),students:t('学生档案','Students'),classes:t('我的班级','Classes'),goals:t('学习目标','Goals'),settings:t('设置','Settings'),games:t('课堂游戏','Class games'),report:t('班级报告','Class report'),trash:t('回收站','Recycle bin')};
+    const names={groups:t('分组','Groups'),overview:t('学习概览','Overview'),records:t('快速录入','Quick entry'),marking:t('批改功课','Marking'),imports:t('Excel 导入','Excel import'),students:t('学生档案','Students'),classes:t('我的班级','Classes'),goals:t('学习目标','Goals'),settings:t('设置','Settings'),games:t('课堂游戏','Class games'),report:t('班级报告','Class report'),trash:t('回收站','Recycle bin')};
     const years=[...new Set([2026,2027,2028,2029,state.year,...data.classes.map(c=>c.year)])].sort();
     return `<div class="mobile-overlay" data-action="menu"></div><aside class="sidebar">
       <a class="brand row" href="#overview" data-page="overview"><span class="brand-mark starloop-brand"><img src="./assets/studylog-starloop-3d.png" width="62" height="62" alt=""></span><div><strong>微光</strong><small>Lumi</small></div></a>
-      <nav>${nav('overview','班级工作台','Workspace','grid')}${nav('records','功课与成绩','Records','check')}${nav('students','学生','Students','users')}${nav('report','班级报告','Class report','chart')}${nav('classes','班级','Classes','book')}${nav('games','课堂游戏','Class games','play')}
+      <nav>${nav('overview','班级工作台','Workspace','grid')}${nav('records','功课与成绩','Records','check')}${nav('marking','批改功课','Marking','edit')}${nav('students','学生','Students','users')}${nav('report','班级报告','Class report','chart')}${nav('classes','班级','Classes','book')}${nav('games','课堂游戏','Class games','play')}
       <details class="more-nav" ${['imports','goals','settings','trash'].includes(state.page)?'open':''}><summary>${t('更多','More')}</summary>${nav('imports','批量导入','Import','upload')}${nav('goals','目标','Goals','target')}${nav('settings','设置','Settings','settings')}${nav('trash','回收站','Recycle bin','trash')}</details></nav>
       <div class="sidebar-bottom"><p class="help" style="margin-bottom:16px">${window.StudyCloud?t('资料同步到云端','Synced to the cloud'):t('资料保存在此浏览器','Saved in this browser')}</p>
       <div class="profile row"><span class="avatar">J</span><div><h3>${t('我的工作台','My workspace')}</h3><p class="tiny muted">${t('老师 / 管理员','Teacher / Admin')}</p></div></div></div>
@@ -541,7 +541,7 @@
   }
   /* 收功课 (2026-12-25): students upload photos / PDF on the student page; Claude marks them when the teacher says 「改功课」;
      the teacher reads (and may edit) Claude's notes, then 过关 or 退回订正. Students only see the notes after that. */
-  const hwLive={};let hwSyncAt=0;
+  const hwLive={};let hwSyncAt=0,hwFailed=false;
   const HW_STATE={new:['等 Claude 改','Waiting for Claude'],checked:['等你看','Ready for you'],redo:['退回订正','Sent back'],pass:['过关','Passed']};
   const hwState=k=>t(...(HW_STATE[k]||['','']));
   /* a.hw.auto: opened by the app itself. 'new' = everyone who has not handed in yet; 'old' = only students who owe it.
@@ -621,7 +621,7 @@
     if(!window.StudyCloud?.hwSubs||(!force&&(modal.open||Date.now()-hwSyncAt<15000)))return;   // not while a window is open: the review keeps unsaved notes
     const list=data.activities.filter(a=>a.hw?.id&&!a.archived);if(!list.length)return;
     hwSyncAt=Date.now();
-    let rows;try{rows=await StudyCloud.hwSubs(list.map(a=>a.hw.id));}catch{return;}
+    let rows;try{rows=await StudyCloud.hwSubs(list.map(a=>a.hw.id));hwFailed=false;}catch{hwFailed=true;if(state.page==='marking'&&!modal.open)render();return;}
     let changed=false;
     for(const a of list)hwLive[a.id]={};
     for(const r of rows){
@@ -635,7 +635,55 @@
       }
     }
     if(changed)persist();
-    if(state.page==='records'&&!modal.open)render();
+    if(['records','marking'].includes(state.page)&&!modal.open)render();else hwCount();
+  }
+  /* 批改功课 page: every class's hand-ins in one list. mk = what the page shows; ticks = rows chosen for passing together. */
+  const mk={status:null,cls:'',act:'',ticks:new Set()};
+  const hwEntries=()=>data.activities.filter(a=>a.hw?.id&&!a.archived&&data.classes.some(c=>c.id===a.classId&&!c.archived)).flatMap(a=>Object.values(hwLive[a.id]||{}).filter(r=>!student(r.student_id)?.archived).map(r=>({a,r})));
+  const hwToRead=()=>hwEntries().filter(x=>x.r.status==='checked').length;
+  function hwCount(){const el=document.querySelector('#marking-count'),n=hwToRead();if(el){el.textContent=n;el.hidden=!n;}}
+  const hwSort=(p,q)=>HW_ORDER[p.r.status]-HW_ORDER[q.r.status]||(p.r.status==='pass'?-1:1)*p.r.submitted_at.localeCompare(q.r.submitted_at);
+  const allRight=r=>r.status==='checked'&&!!r.feedback?.items?.length&&r.feedback.items.every(x=>x.ok);
+  const classOf=a=>data.classes.find(c=>c.id===a.classId);
+  const mkScope=()=>hwEntries().filter(x=>(!mk.cls||x.a.classId===mk.cls)&&(!mk.act||x.a.id===mk.act)).sort(hwSort);
+  function markingPage(){
+    const every=hwEntries();
+    if(mk.cls&&!every.some(x=>x.a.classId===mk.cls))mk.cls='';
+    if(mk.act&&!every.some(x=>x.a.id===mk.act&&(!mk.cls||x.a.classId===mk.cls)))mk.act='';
+    const all=mkScope(),n=k=>all.filter(x=>x.r.status===k).length;
+    const list=all.filter(x=>mk.status?x.r.status===mk.status:x.r.status!=='pass');
+    const perfect=list.filter(x=>allRight(x.r)).map(x=>x.r.id);
+    for(const id of mk.ticks)if(!perfect.includes(id))mk.ticks.delete(id);
+    const uniq=(rows,f)=>[...new Map(rows.map(f)).entries()];
+    const options=(items,cur,none)=>`<option value="">${none}</option>${items.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('')}`;
+    const box=(k,foot)=>`<button type="button" class="sum-box mk-box ${k} ${mk.status===k?'on':''}" data-action="mk-status" data-k="${k}" aria-pressed="${mk.status===k}"><span>${hwState(k)}</span><b>${n(k)}</b><small>${foot}</small></button>`;
+    const score=r=>{const it=r.feedback?.items||[],ok=it.filter(x=>x.ok).length;return it.length?`<span class="mk-score"><b class="ok">✓ ${ok}</b>${ok<it.length?` <b class="no">✗ ${it.length-ok}</b>`:''}</span>`:'';};
+    const late=({a,r})=>a.due&&klDate(r.history?.[0]?.submitted_at||r.submitted_at)>a.due;
+    const row=x=>{const {a,r}=x;return `<div class="mk-row">${perfect.includes(r.id)?`<label class="mk-tick"><input type="checkbox" data-mk="${esc(r.id)}" ${mk.ticks.has(r.id)?'checked':''} aria-label="${t('选','Select')} ${esc(fullName(r.student_id))}"></label>`:'<span class="mk-tick"></span>'}
+      <button type="button" class="mk-open" data-action="mk-open" data-id="${esc(r.id)}"><span class="mk-name"><strong>${esc(fullName(r.student_id))}</strong><small>${esc(label(classOf(a)))} · ${esc(label(a))}</small></span>
+      <span class="mk-when">${hwWhen(r.submitted_at)}${r.round>1?` · ${t(`第 ${r.round} 次`,`Try ${r.round}`)}`:''}${late(x)?` · <b class="hw-late">${t('迟交','Late')}</b>`:''}</span>${score(r)}<span class="hw-pill ${r.status}">${hwState(r.status)}</span></button></div>`;};
+    const waiting=!hwSyncAt&&!!window.StudyCloud?.hwSubs&&data.activities.some(a=>a.hw?.id&&!a.archived);
+    const SHOW=200;   // shortcut: only the first 200 rows are drawn; add paging if a filter is not enough
+    const none=waiting?t('读取中…','Loading…'):!every.length?t('还没有学生网上交功课','No online hand-ins yet'):mk.status==='checked'?t('都看完了','All reviewed'):t('这里没有功课','Nothing here');
+    return heading(t('批改功课','Marking'),t('全部班的功课都在这里。点一个学生就可以看，看完自动去下一个。','Every class in one place. Tap a student to review; the next one opens by itself.'),button(t('刷新','Refresh'),'hw-refresh'))
+      +(hwFailed?`<p class="mk-note bad">${t('连不上云端，这里可能不是最新的。请按「刷新」。','Cannot reach the cloud, this may be out of date. Tap Refresh.')}</p>`:'')
+      +`<div class="sum-row">${box('checked',t('Claude 改好了','Marked by Claude'))}${box('new',t('去 Claude 说「改功课」','Tell Claude: mark homework'))}${box('redo',t('等学生再交','Waiting for students'))}${box('pass',t('学生看得到评语','Students see the notes'))}</div>
+      <div class="report-bar"><label>${t('班级','Class')}<select id="mk-class">${options(uniq(every,x=>[x.a.classId,label(classOf(x.a))]).sort((p,q)=>p[1].localeCompare(q[1])),mk.cls,t('全部班','All classes'))}</select></label>
+      <label>${t('功课','Homework')}<select id="mk-act">${options(uniq(every.filter(x=>!mk.cls||x.a.classId===mk.cls).sort((p,q)=>q.a.date.localeCompare(p.a.date)),x=>[x.a.id,`${mk.cls?'':label(classOf(x.a))+' · '}${label(x.a)}`]),mk.act,t('全部功课','All homework'))}</select></label></div>
+      ${perfect.length?`<div class="mk-bulk"><span>${t(`${perfect.length} 份全部答对`,`${perfect.length} all correct`)}</span>${button(mk.ticks.size===perfect.length?t('取消勾选','Clear'):t('全部勾选','Select all'),'mk-all','sm')}${button(t(`✓ 一次过关（${mk.ticks.size}）`,`✓ Pass together (${mk.ticks.size})`),'mk-pass','sm primary',mk.ticks.size?'':'disabled')}</div>`:''}
+      <section class="card mk-list">${list.length?list.slice(0,SHOW).map(row).join('')+(list.length>SHOW?`<p class="help">${t(`还有 ${list.length-SHOW} 份没显示，请在上面选班级或功课。`,`${list.length-SHOW} more: pick a class or homework above.`)}</p>`:''):empty(none)}</section>`+footer();
+  }
+  async function passTicked(){
+    const rows=hwEntries().map(x=>x.r).filter(r=>mk.ticks.has(r.id)&&allRight(r));if(!rows.length)return;
+    app.querySelectorAll('[data-action=mk-pass],[data-action=mk-all],[data-mk]').forEach(b=>{b.disabled=true;});
+    let done=0,again=0,failed=0;
+    for(const r of rows)try{
+      const out=await StudyCloud.hwReview(r.id,r.round,{status:'pass',feedback:r.feedback,reviewed_at:new Date().toISOString()});
+      if(Array.isArray(out)&&!out.length)again++;else{r.status='pass';done++;}
+    }catch{failed++;}
+    mk.ticks.clear();render();
+    toast([t(`${done} 份过关`,`${done} passed`),again&&t(`${again} 份学生刚重新交，请再看`,`${again} just handed in again`),failed&&t(`${failed} 份没成功，请再试一次`,`${failed} failed, try again`)].filter(Boolean).join(' · '));
+    if(again||failed)syncHomework(true);
   }
   function hwBar(a){
     if(!a.hw)return '';
@@ -652,25 +700,27 @@
     return `<div class="hw-files">${(files||[]).map((n,i)=>/\.pdf$/i.test(n)?`<a class="hw-pdf" href="${esc(StudyCloud.hwFile(n,true))}" target="_blank" rel="noopener">📄 PDF ${i+1}</a>`:`<a href="${esc(StudyCloud.hwFile(n,true))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(StudyCloud.hwFile(n))}" alt="${t(`第 ${i+1} 页`,`Page ${i+1}`)}"></a>`).join('')}</div>`;
   }
   const HW_ORDER={checked:0,new:1,redo:2,pass:3};
-  async function hwReview(a,sid){
+  /* entries(): the {a,r} rows to go through (one homework, or the 批改功课 list); curId: the hand-in to open first. */
+  async function hwReview(title,entries,curId,filter=null){
     if(modal.open)modal.close();
-    showModal(esc(label(a)),`<div class="full" id="hw-review"><p class="help">${t('读取中…','Loading…')}</p></div>`,()=>{});
-    modal.classList.add('wide');modal.addEventListener('close',()=>modal.classList.remove('wide'),{once:true});
+    showModal(esc(title),`<div class="full" id="hw-review"><p class="help">${t('读取中…','Loading…')}</p></div>`,()=>{});
+    modal.classList.add('wide');modal.addEventListener('close',()=>{modal.classList.remove('wide');render();},{once:true});
     modal.querySelector('.modal-actions').hidden=true;
     modal.querySelector('form').onsubmit=e=>e.preventDefault();
-    let filter=null,cur=sid||null;
-    const subs=()=>Object.values(hwLive[a.id]||{}).sort((p,q)=>HW_ORDER[p.status]-HW_ORDER[q.status]||p.submitted_at.localeCompare(q.submitted_at));
-    const shown=()=>subs().filter(r=>!filter||r.status===filter);
+    let cur=curId||null;
+    const subs=()=>entries().sort(hwSort);
+    const shown=()=>subs().filter(x=>!filter||x.r.status===filter);
+    const at=(l,r)=>l.findIndex(x=>x.r.id===r.id);
     const draw=()=>{
       const box=modal.querySelector('#hw-review');if(!box)return;
       const all=subs(),list=shown();
-      let r=list.find(x=>x.student_id===cur)||list[0];cur=r?.student_id||null;
+      const {a,r}=list.find(x=>x.r.id===cur)||list[0]||{};cur=r?.id||null;
       const chip=(k,txt,n)=>`<button type="button" class="hw-chip ${filter===k?'on':''}" data-filter="${k||''}">${txt} <b>${n}</b></button>`;
-      let html=`<div class="hw-chips">${chip(null,t('全部','All'),all.length)}${['checked','new','redo','pass'].map(k=>chip(k,hwState(k),all.filter(x=>x.status===k).length)).join('')}</div>`;
+      let html=`<div class="hw-chips">${chip(null,t('全部','All'),all.length)}${['checked','new','redo','pass'].map(k=>chip(k,hwState(k),all.filter(x=>x.r.status===k).length)).join('')}</div>`;
       if(!r){box.innerHTML=html+`<p class="help">${t('这里没有功课。','Nothing here.')}</p>`;bind(box,null);return;}
-      const fb=r.feedback||{},items=fb.items||[],i=list.indexOf(r);
+      const fb=r.feedback||{},items=fb.items||[],i=at(list,r);
       const first=r.history?.[0]?.submitted_at||r.submitted_at,late=a.due&&klDate(first)>a.due;
-      html+=`<div class="hw-who"><div><strong>${esc(fullName(r.student_id))}</strong><small>${r.round>1?t(`第 ${r.round} 次（订正）`,`Try ${r.round} (correction)`)+' · ':''}${hwWhen(r.submitted_at)} ${t('交','handed in')}${late?` · <b class="hw-late">${t('迟交','Late')}</b>`:''}</small></div><span class="hw-pill ${r.status}">${hwState(r.status)}</span></div>
+      html+=`<div class="hw-who"><div><strong>${esc(fullName(r.student_id))}</strong><small>${esc(label(classOf(a)))} · ${esc(label(a))}</small><small>${r.round>1?t(`第 ${r.round} 次（订正）`,`Try ${r.round} (correction)`)+' · ':''}${hwWhen(r.submitted_at)} ${t('交','handed in')}${late?` · <b class="hw-late">${t('迟交','Late')}</b>`:''}</small></div><span class="hw-pill ${r.status}">${hwState(r.status)}</span></div>
         <div class="hw-body">${hwFiles(r.files)}
         <div class="hw-side"><div class="hw-fb">${r.status==='new'&&!r.feedback?`<p class="help">${t('Claude 还没改。可以叫 Claude「改功课」，或者自己写评语直接过关／退回。','Claude has not marked this yet. Ask Claude to mark homework, or write your own note and pass / send back.')}</p>`:''}
           ${items.length?`<div class="hw-items">${items.map((it,k)=>`<div class="hw-item"><button type="button" class="hw-ok ${it.ok?'yes':'no'}" data-ok="${k}" aria-label="${it.ok?t('对','Right'):t('错','Wrong')}">${it.ok?'✓':'✗'}</button><b>${esc(it.q||k+1)}</b><input data-note="${k}" value="${esc(it.note||'')}" placeholder="${t('评语','Note')}"></div>`).join('')}</div>`:''}
@@ -688,16 +738,20 @@
       box.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter||null;cur=null;draw();});
       if(!r)return;
       box.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{r.feedback={...collect(box,r)};const it=r.feedback.items[b.dataset.ok];it.ok=!it.ok;draw();});
-      box.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{const l=shown();r.feedback&&(r.feedback=collect(box,r));cur=l[l.indexOf(r)+Number(b.dataset.step)]?.student_id;draw();});
+      box.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{const l=shown();r.feedback&&(r.feedback=collect(box,r));cur=l[at(l,r)+Number(b.dataset.step)]?.r.id;draw();});
+      box.querySelectorAll('.hw-files a:not(.hw-pdf)').forEach(el=>el.onclick=e=>{   // tap a photo: bigger, tap again: back (ctrl-click still opens it)
+        if(e.ctrlKey||e.metaKey)return;e.preventDefault();
+        const f=el.closest('.hw-files'),q=el.getBoundingClientRect(),x=(e.clientX-q.left)/q.width,y=(e.clientY-q.top)/q.height,big=f.classList.toggle('zoom');
+        f.scrollLeft=big?x*el.offsetWidth-f.clientWidth/2:0;f.scrollTop=el.offsetTop-f.offsetTop+y*el.offsetHeight-f.clientHeight/2;});
       box.querySelectorAll('[data-decide]').forEach(b=>b.onclick=async()=>{
         const status=b.dataset.decide,feedback=collect(box,r);
         if(status==='redo'&&!feedback.summary&&!feedback.items.some(x=>!x.ok||x.note)){box.querySelector('[data-summary]').focus();toast(t('退回时写一句要订正什么','Say what to correct'));return;}
-        const l=shown(),next=l[l.indexOf(r)+1]?.student_id;
+        const l=shown(),next=l[at(l,r)+1]?.r.id;
         box.querySelectorAll('[data-decide]').forEach(x=>x.disabled=true);
         try{const out=await StudyCloud.hwReview(r.id,r.round,{status,feedback,reviewed_at:new Date().toISOString()});
           if(Array.isArray(out)&&!out.length){toast(t('学生刚刚重新交了，请再看一次','The student just handed in again; please look again'));await syncHomework(true);draw();return;}
-          Object.assign(r,{status,feedback});toast(status==='pass'?t(`${fullName(r.student_id)} 过关`,`${fullName(r.student_id)} passed`):t('已退回，学生会看到要订正','Sent back for correction'));
-          cur=filter&&filter!==status?next:(next||r.student_id);draw();}
+          Object.assign(r,{status,feedback});hwCount();toast(status==='pass'?t(`${fullName(r.student_id)} 过关`,`${fullName(r.student_id)} passed`):t('已退回，学生会看到要订正','Sent back for correction'));
+          cur=next||r.id;draw();box.closest('dialog').scrollTop=0;}
         catch{box.querySelectorAll('[data-decide]').forEach(x=>x.disabled=false);toast(t('连不上云端，请再试一次。','Cannot reach the cloud. Try again.'));}
       });
     };
@@ -933,11 +987,11 @@
   function render(){
     normalize();document.documentElement.lang=state.lang==='zh'?'zh-Hans':'en';
     app.innerHTML=shell();
-    const pages={groups:groupsPage,overview,records,imports:importsPage,students:studentList,student:studentPage,classes:classesPage,goals:goalsPage,settings:settingsPage,games:gamesPage,report:reportPage,trash:trashPage};
+    const pages={groups:groupsPage,overview,records,marking:markingPage,imports:importsPage,students:studentList,student:studentPage,classes:classesPage,goals:goalsPage,settings:settingsPage,games:gamesPage,report:reportPage,trash:trashPage};
     document.querySelector('#content').innerHTML=(pages[state.page]||overview)();
     if(restoredView){restoredView=false;if(state.page==='records'&&state.focusStudentId)app.querySelector(`[data-result=score][data-sid="${esc(state.focusStudentId)}"]`)?.focus?.({preventScroll:true});window.scrollTo({top:state.scrollY||0});}
     saveView();
-    if(state.page==='records')syncQuizzes();
+    if(state.page==='records'||state.page==='marking')syncQuizzes();
   }
   function field(name,title,type='text',value='',attrs=''){return `<label class="form-field">${title}<input name="${name}" type="${type}" value="${esc(value)}" ${attrs}></label>`;}
   function selectField(name,title,options,value=''){return `<label class="form-field">${title}<select name="${name}">${options.map(([v,l])=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`;}
@@ -1205,7 +1259,11 @@
     else if(action==='quiz-refresh')syncQuizzes(true);
     else if(action==='quiz-manage')quizManage();
     else if(action==='hw-setup'){const a=selectedActivity();if(a)hwSetup(a);}
-    else if(action==='hw-review'){const a=selectedActivity();if(a?.hw)hwReview(a,el.dataset.sid);}
+    else if(action==='hw-review'){const a=selectedActivity();if(a?.hw)hwReview(label(a),()=>Object.values(hwLive[a.id]||{}).map(r=>({a,r})),hwLive[a.id]?.[el.dataset.sid]?.id);}
+    else if(action==='mk-status'){mk.status=mk.status===el.dataset.k?null:el.dataset.k;render();}
+    else if(action==='mk-open'){const x=hwEntries().find(x=>x.r.id===id);if(x)hwReview(t('批改功课','Marking'),mkScope,id,x.r.status);}
+    else if(action==='mk-all'){const ids=mkScope().filter(x=>allRight(x.r)).map(x=>x.r.id),on=mk.ticks.size<ids.length;mk.ticks.clear();if(on)ids.forEach(v=>mk.ticks.add(v));render();}
+    else if(action==='mk-pass')passTicked();
     else if(action==='hw-share'){const a=selectedActivity();if(a?.hw)quizShare(a);}
     else if(action==='hw-toggle'){const a=selectedActivity();if(a?.hw)hwSetOpen(a,!a.hw.open);}
     else if(action==='hw-refresh')syncHomework(true);
@@ -1329,6 +1387,9 @@
     if(el.id==='activity-select'){state.activityId=el.value;render();return;}
     if(el.id==='record-filter'){state.filter=el.value;render();return;}
     if(el.id==='exam-filter'){state.examFilter=el.value;render();return;}
+    if(el.id==='mk-class'){mk.cls=el.value;mk.act='';render();return;}
+    if(el.id==='mk-act'){mk.act=el.value;render();return;}
+    if(el.dataset.mk){if(el.checked)mk.ticks.add(el.dataset.mk);else mk.ticks.delete(el.dataset.mk);render();return;}
     if(el.id==='student-class'){state.classId=el.value;render();return;}
     if(el.dataset.result){
       const a=selectedActivity(),sid=el.dataset.sid;if(!a)return;

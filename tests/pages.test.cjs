@@ -19,14 +19,14 @@ function boot(saved,view,cloud){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist/core.js'),'utf8'),ctx);
   const source=fs.readFileSync(path.join(__dirname,'../dist/app.js'),'utf8').replace(
     '  persist();render();\n})();',
-    '  globalThis.testApp={reportTsv,state,render,selectClass,onClick,validateBackup,recordDate,studentNameLines,applyResults,undoLast,stat,parentMessage,applyQuizProgress,quizBar,quizTag,rosterLevels,tidyQuizzes,classless,quizDetailHtml,syncHomework,hwBar,hwTag,tidyHomework,getData:()=>data};persist();render();\n})();'
+    '  globalThis.testApp={reportTsv,state,render,selectClass,onClick,validateBackup,recordDate,studentNameLines,applyResults,undoLast,stat,parentMessage,applyQuizProgress,quizBar,quizTag,rosterLevels,tidyQuizzes,classless,quizDetailHtml,syncHomework,hwEntries,hwBar,hwTag,tidyHomework,getData:()=>data};persist();render();\n})();'
   );
   vm.runInContext(source,ctx);
   return {ctx,elements,stored,api:ctx.testApp};
 }
 test('all primary pages render in both languages for both sample classes',()=>{
   const {api,elements}=boot();
-  for(const lang of ['zh','en'])for(const classId of ['c1','c2'])for(const page of ['overview','records','imports','students','student','report','games','classes','goals','settings','trash']){
+  for(const lang of ['zh','en'])for(const classId of ['c1','c2'])for(const page of ['overview','records','marking','imports','students','student','report','games','classes','goals','settings','trash']){
     Object.assign(api.state,{lang,classId,page,studentId:classId==='c1'?'s1':'s9'});
     api.render();
     const html=elements.get('#content').innerHTML;
@@ -416,4 +416,32 @@ test('homework opens for hand-in by itself: new unless unticked, old only when o
   assert.ok(!sets.find(x=>x[0]===neu.hw.id)[1].roster.some(s=>s.id===s3),'handed in on paper');
   assert.ok(!sets.some(x=>x[0]===old.hw.id),'online hand-in keeps its place');
   neu.quiz={id:'q2',open:true};sets.length=0;await api.tidyHomework();assert.equal(neu.hw.open,false,'a practice replaces the photo hand-in');
+});
+test('批改功课: one list for every class, filters, count in the menu, all-correct work passes together',async()=>{
+  let rows=[];const saved=[];
+  const cloud={label:()=>'',changed(){},hwSubs:async()=>rows,hwReview:async(id,round,p)=>{saved.push([id,round,p.status]);return id==='x5'?[]:[{id}];}};
+  const {api,elements}=boot(undefined,undefined,cloud),d=api.getData(),html=()=>elements.get('#content').innerHTML;
+  const event=dataset=>({preventDefault(){},target:{closest(s){return s==='[data-action]'?{dataset}:null;}}});
+  const hws=d.activities.filter(a=>a.kind==='homework'&&!a.archived),a=hws[0],b=hws.find(x=>x.classId!==a.classId);
+  a.hw={id:'h1',open:true};b.hw={id:'h2',open:true};
+  elements.get('#app').querySelectorAll=()=>[];
+  const sub=(id,hw,sid,status,items,when)=>({id,hw,student_id:sid,files:[],round:1,status,feedback:items&&{items},history:[],submitted_at:when});
+  const ok={ok:true},no={ok:false};
+  rows=[sub('x1','h1',a.students[0],'checked',[ok,no],'2027-03-02T00:00:00Z'),sub('x2','h1',a.students[1],'new',null,'2027-03-01T00:00:00Z'),
+    sub('x3','h2',b.students[0],'checked',[ok,ok],'2027-03-01T00:00:00Z'),sub('x4','h2',b.students[1],'pass',[ok],'2027-03-01T00:00:00Z'),
+    sub('x5','h1',a.students[2],'checked',[ok],'2027-03-03T00:00:00Z'),sub('x6','h1',a.students[3],'checked',null,'2027-03-04T00:00:00Z')];
+  api.state.page='marking';api.render();assert.match(html(),/还没有学生网上交功课|读取中/);
+  await api.syncHomework(true);
+  const ids=()=>[...html().matchAll(/data-action="mk-open" data-id="(\w+)"/g)].map(m=>m[1]);
+  assert.deepEqual(ids(),['x3','x1','x5','x6','x2'],'ready ones first, oldest first; passed ones hidden');
+  assert.deepEqual([...html().matchAll(/data-mk="(\w+)"/g)].map(m=>m[1]),['x3','x5'],'only marked and all correct can be ticked');
+  assert.match(elements.get('#app').innerHTML,/id="marking-count" >4</);
+  api.onClick(event({action:'mk-status',k:'pass'}));assert.deepEqual(ids(),['x4']);
+  api.onClick(event({action:'mk-status',k:'pass'}));
+  api.onClick(event({action:'mk-all'}));api.onClick(event({action:'mk-pass'}));
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(saved.sort(),[['x3',1,'pass'],['x5',1,'pass']]);
+  assert.equal(api.hwEntries().find(x=>x.r.id==='x3').r.status,'pass');
+  assert.equal(api.hwEntries().find(x=>x.r.id==='x5').r.status,'checked','handed in again meanwhile: not passed');
+  d.classes.find(c=>c.id===b.classId).archived=true;assert.ok(!api.hwEntries().some(x=>x.a===b),'a deleted class leaves the list');
 });
