@@ -94,6 +94,26 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
   const fileUrl=(n,open)=>window.LumiHwFile?window.LumiHwFile(n,open):`${cfg.url}/storage/v1/object/public/lumi-hw/${n}`;
   const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob);});
   const MAX_PAGES=15,MAX_BYTES=10*1024*1024;
+  /* A PDF becomes one photo per page on the student's phone, so the teacher and Claude can write on it.
+     pdf.js (vendor/pdf, 1.5 MB) is only fetched when a PDF is chosen; its extra fonts come from the CDN when a PDF needs them. */
+  async function pdfPhotos(file,max,step){
+    const base=new URL('./vendor/pdf/',document.baseURI).href,extra='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
+    const lib=await import(base+'pdf.min.js');lib.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.js';
+    const task=lib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false,cMapUrl:extra+'cmaps/',cMapPacked:true,standardFontDataUrl:extra+'standard_fonts/'});
+    try{
+      const doc=await task.promise,out=[],n=Math.min(max,doc.numPages);
+      for(let i=1;i<=n;i++){
+        step(i,n);
+        const page=await doc.getPage(i),one=page.getViewport({scale:1}),viewport=page.getViewport({scale:1600/Math.max(one.width,one.height)}),cv=document.createElement('canvas');
+        cv.width=Math.round(viewport.width);cv.height=Math.round(viewport.height);
+        await page.render({canvasContext:cv.getContext('2d'),viewport}).promise;
+        const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.85));cv.width=cv.height=0;page.cleanup();
+        if(!blob)throw Error('canvas');
+        out.push(blob);
+      }
+      return {photos:out,left:doc.numPages-n};
+    }finally{task.destroy();}
+  }
   async function shrink(f){
     if(f.type==='application/pdf')return {blob:f,ext:'pdf'};
     try{const bmp=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');
@@ -124,7 +144,7 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
       const again=root.querySelector('#again');if(again)again.onclick=()=>hwOpen(h,true);
       return;
     }
-    const pages=[];
+    const pages=[];let busy=false;
     show(head+feedbackHtml(h)+`
       <div class="drop" id="drop"><div class="drop-art">📸</div><b>${h.status==='redo'?'拍下你的订正':'拍下你的功课'}</b><small>可以拍很多页，也可以交 PDF<br>Take photos of every page, or choose a PDF</small>
         <div class="drop-btns"><label class="big-btn cam">📷 拍照<input type="file" accept="image/*" capture="environment" hidden id="cam"></label><label class="big-btn pick">🖼️ 选照片 / PDF<input type="file" accept="image/*,application/pdf" multiple hidden id="pick"></label></div></div>
@@ -135,19 +155,30 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
     const draw=()=>{
       box.innerHTML=pages.map((p,i)=>`<div class="page">${p.url?`<img src="${p.url}" alt="">`:`<span class="pdf-ico">📄<small>${esc(p.file.name.slice(0,18))}</small></span>`}<i>${i+1}</i><button class="x" data-x="${i}" aria-label="拿掉第 ${i+1} 页">✕</button></div>`).join('');
       box.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const [p]=pages.splice(Number(b.dataset.x),1);if(p.url)URL.revokeObjectURL(p.url);draw();});
-      send.disabled=!pages.length;send.textContent=pages.length?`交出去 · ${pages.length} 页 Submit`:'交出去 Submit';
+      send.disabled=busy||!pages.length;send.textContent=pages.length?`交出去 · ${pages.length} 页 Submit`:'交出去 Submit';
       root.querySelector('#drop').classList.toggle('has',pages.length>0);
     };
-    const add=files=>{
+    const add=async files=>{
+      if(busy)return;busy=true;
+      const picks=root.querySelectorAll('.drop input');picks.forEach(x=>x.disabled=true);
       msg.textContent='';msg.className='msg';
       for(const f of files){
         if(pages.length>=MAX_PAGES){msg.textContent=`最多 ${MAX_PAGES} 页。`;msg.className='msg no';break;}
         const pdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
         if(!pdf&&!/^image\//.test(f.type)){msg.textContent='只可以交照片或 PDF。';msg.className='msg no';continue;}
+        if(pdf){
+          msg.textContent='正在打开 PDF…';
+          try{
+            const {photos,left}=await pdfPhotos(f,MAX_PAGES-pages.length,(i,n)=>{msg.textContent=`正在把 PDF 变成照片 ${i}/${n}…`;});
+            for(const b of photos)pages.push({file:b,ready:true,url:URL.createObjectURL(b)});
+            msg.textContent=left>0?`最多 ${MAX_PAGES} 页，PDF 最后 ${left} 页没有放进来。`:'';msg.className=left>0?'msg no':'msg';draw();continue;
+          }catch(e){msg.textContent='';if(e?.name==='PasswordException'){msg.textContent='这个 PDF 有密码，请拍照交。';msg.className='msg no';continue;}
+            if(e?.name==='InvalidPDFException'){msg.textContent='这个 PDF 坏了，打不开，请拍照交。';msg.className='msg no';continue;}}   // an old phone: hand in the PDF itself, as before
+        }
         if(pdf&&f.size>MAX_BYTES){msg.textContent='这个 PDF 太大了（超过 10MB），请拍照交。';msg.className='msg no';continue;}
         pages.push({file:f,url:pdf?'':URL.createObjectURL(f)});
       }
-      draw();
+      busy=false;picks.forEach(x=>x.disabled=false);draw();
     };
     ['cam','pick'].forEach(id=>{const inp=root.querySelector('#'+id);inp.onchange=()=>{add([...inp.files]);inp.value='';};});
     send.onclick=async()=>{
@@ -157,7 +188,7 @@ const oops=(retry)=>{show(`<p class="empty">连不上网络，请再试一次。
         const slot=await rpc('lumi_hw_slot',{p_hw:h.id,p_student:me.id}),names=[];
         for(const [i,p] of pages.entries()){
           msg.textContent=`上传中 ${i+1}/${pages.length}…`;
-          const b=await shrink(p.file),ext=b.ext==='pdf'?'pdf':b.ext==='png'?'png':'jpg';let name=`${slot}/${i+1}.${ext}`;
+          const b=p.ready?{blob:p.file,ext:'jpg'}:await shrink(p.file),ext=b.ext==='pdf'?'pdf':b.ext==='png'?'png':'jpg';let name=`${slot}/${i+1}.${ext}`;
           if(cfg.drive){ // the teacher's Google Drive (Apps Script checks the slot with Supabase, saves, and returns gd:<id>.<ext>)
             const res=await fetch(cfg.drive,{method:'POST',body:JSON.stringify({slot,ext,data:await b64(b.blob)})});
             const j=await res.json().catch(()=>({error:'UP'}));

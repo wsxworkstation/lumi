@@ -460,5 +460,12 @@ test('writing on homework photos: small to save, turns back and forth, eraser hi
   assert.match(K.photo('x.jpg',{},0),/^<img/);assert.equal(K.has({0:{h:1,r:0,m:[]}}),false);
   const cloud=fs.readFileSync(path.join(__dirname,'../dist/cloud.js'),'utf8');
   assert.match(cloud,/hwReview:[^\n]*return=representation/,'without this the cloud answers nothing and a save cannot be told from a miss');
-  assert.match(fs.readFileSync(path.join(__dirname,'../supabase/setup.sql'),'utf8'),/jsonb_build_object\('ink', s\.feedback -> 'ink'\)/);
+  assert.match(fs.readFileSync(path.join(__dirname,'../supabase/setup.sql'),'utf8'),/lumi_hw_joinink\(s\.feedback -> 'ink', p_feedback -> 'ink'\)/);
+});
+test('a PDF hand-in becomes photos on the phone: the reader is ours, safe, and only fetched when needed',()=>{
+  const js=fs.readFileSync(path.join(__dirname,'../dist/quiz-app.js'),'utf8'),html=fs.readFileSync(path.join(__dirname,'../dist/quiz.html'),'utf8');
+  for(const f of ['pdf.min.js','pdf.worker.min.js','LICENSE'])assert.ok(fs.existsSync(path.join(__dirname,'../dist/vendor/pdf',f)),f);
+  assert.match(js,/import\(base\+'pdf\.min\.js'\)/);assert.match(js,/isEvalSupported:false/);assert.ok(!html.includes('vendor/pdf'));
+  const v=/pdfjs-dist@([\d.]+)\//.exec(js)[1];
+  assert.ok(fs.readFileSync(path.join(__dirname,'../dist/vendor/pdf/pdf.worker.min.js'),'utf8').includes(v),'the extra fonts must be the same version');
 });

@@ -46,7 +46,7 @@ function hit(m,x,y,slack){
 }
 function markSvg(m,on){
   const c=colour(m.c);
-  if(m.d)return `<path d="${pathD(m.d)}" fill="none" stroke="${c}" stroke-width="${num(m.w,6)}" stroke-linecap="round" stroke-linejoin="round"${m.k==='h'?' opacity=".38"':''}/>`;
+  if(m.d)return (on?`<path d="${pathD(m.d)}" fill="none" stroke="#1d5fe0" stroke-opacity=".3" stroke-width="${num(m.w,6)+16}" stroke-linecap="round" stroke-linejoin="round"/>`:'')+`<path d="${pathD(m.d)}" fill="none" stroke="${c}" stroke-width="${num(m.w,6)}" stroke-linecap="round" stroke-linejoin="round"${m.k==='h'?' opacity=".38"':''}/>`;
   const s=num(m.s,44),b=box({...m,s}),frame=on?`<rect x="${b[0]-8}" y="${b[1]-8}" width="${b[2]-b[0]+16}" height="${b[3]-b[1]+16}" rx="8" fill="#1d5fe014" stroke="#1d5fe0" stroke-width="2.5" stroke-dasharray="9 6"/>`:'';
   const g=inner=>`<g transform="translate(${num(m.x)} ${num(m.y)}) rotate(${num(m.a)})">${frame}${inner}</g>`;
   if(m.k!=='t'){const u=s/100,line=m.k==='ok'?`M${-42*u} ${4*u}Q${-24*u} ${14*u} ${-14*u} ${40*u}Q${6*u} ${-14*u} ${46*u} ${-42*u}`:`M${-36*u} ${-36*u}Q${2*u} ${-4*u} ${36*u} ${38*u}M${36*u} ${-38*u}Q${-4*u} ${-2*u} ${-38*u} ${38*u}`;
@@ -148,7 +148,7 @@ function open(o){
     else if(tool==='p'||tool==='h')html=colours+widths;
     else if(tool==='emoji')html=`<span class="ink-emoji">${EMOJI.map(e=>`<button type="button" data-e="${e}" class="${e===mem.emoji?'on':''}">${e}</button>`).join('')}</span>${size}`;
     else if(['ok','no','t'].includes(tool))html=colours+size+`<small>${tool==='t'?T('点照片上要写字的地方','Tap where the words go'):T('点一下就盖上去，按住可以拉动','Tap to stamp, drag to move')}</small>`;
-    else html=`<small>${tool==='rub'?T('擦到哪一笔，那一笔就不见','Rub a mark to remove it'):T('拉动照片；点文字、✓✗、表情可以移动或改','Drag the photo; tap words, ticks or emoji to change them')}</small>`;
+    else html=`<small>${tool==='rub'?T('擦到哪一笔，那一笔就不见','Rub a mark to remove it'):T('拉动照片；点圈、文字、✓✗ 可以移动或改','Drag the photo; tap a circle, words or a tick to change it')}</small>`;
     $('.ink-opts').innerHTML=html;
     $('.ink-tools').innerHTML=TOOLS.map(([k,ico,zh,en])=>`<button type="button" data-tool="${k}" class="${k===tool?'on':''} k-${k}" aria-pressed="${k===tool}"><b>${ico||mem.emoji}</b><span>${T(zh,en)}</span></button>`).join('')
       +`<button type="button" data-i="undo" ${undo.length?'':'disabled'}><b>↶</b><span>${T('撤销','Undo')}</span></button><button type="button" data-i="redo" ${redo.length?'':'disabled'}><b>↷</b><span>${T('重做','Redo')}</span></button>`;
@@ -157,7 +157,9 @@ function open(o){
     if(typing){typing.m={...typing.m,...patch};paintTyping();bar();return;}
     if(p?.m[sel])change(marks(p.m.map((m,i)=>i===sel?{...m,...patch}:m)));};
   function setColour(c){if(p?.m[sel])edit({c});if(tool==='h'&&!p?.m[sel])mem.hc=c;else mem.c=c;bar();}
-  function setSize(k){const m=typing?.m||p?.m[sel],kind=sizeKind(m),s=Math.round(Math.min(400,Math.max(14,(m?.s||mem.s[kind])*k)));mem.s[kind]=s;if(m)edit({s});else say(T(`大小 ${s}`,`Size ${s}`));}
+  function setSize(k){const m=typing?.m||p?.m[sel];
+    if(m?.d){const [a,b,c,e]=inside(m.d),x=(a+c)/2,y=(b+e)/2;if(k>1?Math.max(c-a,e-b)<1500:Math.max(c-a,e-b)>16)edit({d:m.d.map((v,i)=>Math.round(i%2?y+(v-y)*k:x+(v-x)*k))});return;}
+    const kind=sizeKind(m),s=Math.round(Math.min(400,Math.max(14,(m?.s||mem.s[kind])*k)));mem.s[kind]=s;if(m)edit({s});else say(T(`大小 ${s}`,`Size ${s}`));}
   dlg.addEventListener('input',e=>{if(e.target.type==='color')mem[tool==='h'&&!p?.m[sel]?'hc':'c']=e.target.value;});
   dlg.addEventListener('change',e=>{if(e.target.type==='color')setColour(e.target.value);});
   // keep the keyboard open while a colour or size is tapped
@@ -192,6 +194,8 @@ function open(o){
   const down=new Map();let act=null,penSeen=false,wasPinch=false;
   const xy=e=>{const q=stage.getBoundingClientRect();return [e.clientX-q.left,e.clientY-q.top];};
   const toPhoto=(x,y)=>unturned(p,(x-tx)/z,(y-ty)/z);
+  const inside=d=>{let a=1e9,b=1e9,c=-1e9,e=-1e9;for(let i=0;i<d.length;i+=2){a=Math.min(a,d[i]);c=Math.max(c,d[i]);b=Math.min(b,d[i+1]);e=Math.max(e,d[i+1]);}return [a,b,c,e];};
+  const shift=(m,dx,dy)=>m.d?{...m,d:m.d.map((v,i)=>Math.round(v+(i%2?dy:dx)))}:{...m,x:Math.round(m.x+dx),y:Math.round(m.y+dy)};
   const hitAt=(x,y,every)=>{for(let i=p.m.length-1;i>=0;i--)if((every||!p.m[i].d)&&hit(p.m[i],x,y,8/z))return i;return -1;};
   const live=()=>hold.querySelector('.ink-marks');
   const cancel=()=>{if(act?.el)act.el.remove();if(act?.was){p=act.was;paint();}act=null;};
@@ -207,7 +211,7 @@ function open(o){
     if(tool==='p'||tool==='h'){sel=-1;const m={k:tool,c:tool==='h'?mem.hc:mem.c,w:tool==='h'?mem.hw:mem.w,d:[u,v]};
       live().insertAdjacentHTML('beforeend',markSvg(m));act={k:'draw',m,el:live().lastElementChild};return;}
     if(tool==='rub'){act={k:'rub',was:p};rub(u,v);return;}
-    const i=hitAt(u,v);
+    const i=hitAt(u,v,tool==='move');   // the hand can also pick up a line or a circle
     if(i>=0){sel=i;paint();bar();act={k:'drag',i,u,v,was:p,moved:false};return;}
     if(tool==='move'){if(sel>=0){sel=-1;paint();bar();}return pan();}
     act={k:'put',u,v,x,y};
@@ -224,7 +228,7 @@ function open(o){
       act.el.setAttribute('d',pathD(act.m.d));}
     else if(act.k==='rub')rub(u,v);
     else if(act.k==='drag'){if(!act.moved&&Math.hypot(u-act.u,v-act.v)*z<4)return;act.moved=true;
-      p={...act.was,m:act.was.m.map((m,i)=>i===act.i?{...m,x:Math.round(m.x+u-act.u),y:Math.round(m.y+v-act.v)}:m)};paint();}
+      p={...act.was,m:act.was.m.map((m,i)=>i===act.i?shift(m,u-act.u,v-act.v):m)};paint();}
   });
   const up=e=>{
     if(!down.delete(e.pointerId))return;

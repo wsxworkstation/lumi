@@ -774,6 +774,14 @@ begin
   where h.owner = uid and s.status = 'new');
 end;
 $$;
+-- 老师写的和 Claude 圈的放在一起（同一页就接在后面，转的方向照老师的）
+create or replace function public.lumi_hw_joinink(a jsonb, b jsonb)
+returns jsonb language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_object_agg(k, case when a -> k is null then b -> k when b -> k is null then a -> k
+    else (a -> k) || jsonb_build_object('m', coalesce(a -> k -> 'm', '[]'::jsonb) || coalesce(b -> k -> 'm', '[]'::jsonb)) end), '{}'::jsonb)
+  from (select jsonb_object_keys(coalesce(a, '{}'::jsonb)) k union select jsonb_object_keys(coalesce(b, '{}'::jsonb))) x;
+$$;
+revoke all on function public.lumi_hw_joinink(jsonb, jsonb) from public, anon, authenticated;
 -- Claude 写回改好的结果（老师看过才给学生看）
 create or replace function public.lumi_hw_mark(p_key text, p_sub uuid, p_round int, p_feedback jsonb)
 returns boolean language plpgsql security definer set search_path = '' as $$
@@ -783,7 +791,7 @@ begin
   if uid is null then raise exception 'LUMI_HW_KEY'; end if;
   if jsonb_typeof(p_feedback) <> 'object' then raise exception 'LUMI_HW_INVALID'; end if;
   -- 老师已经在照片上写的（ink）要留着
-  update public.lumi_hw_sub s set feedback = case when s.feedback ? 'ink' then p_feedback || jsonb_build_object('ink', s.feedback -> 'ink') else p_feedback end,
+  update public.lumi_hw_sub s set feedback = case when s.feedback ? 'ink' then p_feedback || jsonb_build_object('ink', public.lumi_hw_joinink(s.feedback -> 'ink', p_feedback -> 'ink')) else p_feedback end,
     status = 'checked', checked_at = now()
   where s.id = p_sub and s.round = p_round and s.status = 'new'
     and exists (select 1 from public.lumi_homework h where h.id = s.hw and h.owner = uid);
