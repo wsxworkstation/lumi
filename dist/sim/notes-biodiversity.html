@@ -98,19 +98,22 @@ function picture(k){const im=pic[k];if(!im||!im.naturalWidth)return;g.save();g.b
 function slides(D){
  /* positions are kept per picture: the same part can sit elsewhere in another painting */
  const spots=D.spots.map((s,i)=>{const p=s.pic||D.pic,[x,y,r]=AT[p]?.[s.id]||[0,0,0];return{...s,i,pic:p,x,y,r};});
- const set=k=>{S.k=k;const st=D.steps[k];S.on=(st.on||[]).map(id=>spots.findIndex(s=>s.id==id));S.pic=st.pic||(S.on.length?spots[S.on[0]].pic:D.pic);S.sel=S.on.length==1?S.on[0]:-1;S.arrow=st.arrow;S.time=0;};
+ const set=k=>{S.clean=false;S.k=k;const st=D.steps[k];S.on=(st.on||[]).map(id=>spots.findIndex(s=>s.id==id));S.pic=st.pic||(S.on.length?spots[S.on[0]].pic:D.pic);S.sel=S.on.length==1?S.on[0]:-1;S.arrow=st.arrow;S.time=0;};
  const go_=d=>{set(lim(S.k+d,0,D.steps.length-1));notes();$('aside').scrollTop=0;};
+ /* the painting by itself: no dimming, rings, dots or caption */
+ const bare=()=>{S.on=[];S.sel=-1;S.arrow=null;S.clean=true;mark(-1);};
  return{...D,spots,
   get intro(){const st=D.steps[S.k];return[`${S.k+1}/${D.steps.length} · ${st.text[0]}`,`${S.k+1}/${D.steps.length} · ${st.text[1]}`]},
   cards:spots.map(s=>[s.name,s.say]),
-  controls:[{text:N('‹ Kembali','‹ Back'),f:()=>go_(-1)},{text:N('Seterusnya ›','Next ›'),f:()=>go_(1),style:'background:linear-gradient(var(--a),var(--a2));border-color:#fff8'}],
-  pick(i){S.on=[i];S.pic=spots[i].pic;S.sel=i;S.arrow=null;S.time=0;mark(i);},
-  tap(p){const near=spots.filter(s=>s.pic==S.pic&&dist(p,[s.x,s.y])<s.r).sort((a,b)=>a.r-b.r)[0];if(near){this.pick(near.i);ding(500+near.i*60);}},
+  controls:[{text:N('‹ Kembali','‹ Back'),f:()=>go_(-1)},{text:N('Seterusnya ›','Next ›'),f:()=>go_(1),style:'background:linear-gradient(var(--a),var(--a2));border-color:#fff8'},
+   {text:N('Lihat gambar asal','Show the whole picture'),f:()=>{if(S.clean){set(S.k);notes();}else bare();},on:()=>S.clean,style:'flex-basis:100%'}],
+  pick(i){S.clean=false;state();S.on=[i];S.pic=spots[i].pic;S.sel=i;S.arrow=null;S.time=0;mark(i);},
+  tap(p){const near=spots.filter(s=>s.pic==S.pic&&dist(p,[s.x,s.y])<s.r).sort((a,b)=>a.r-b.r)[0];if(near){this.pick(near.i);ding(500+near.i*60);}else{bare();state();}},
   start(){set(0);},
   update(dt){S.time+=dt;D.update?.(dt);},
   draw(){picture(S.pic);const here=spots.filter(s=>s.pic==S.pic),lit=S.on.map(i=>spots[i]).filter(s=>s.pic==S.pic);
    if(lit.length&&!D.plain)spotlight(lit);
-   for(const s of here){const on=S.on.includes(s.i);if(on){g.beginPath();g.arc(s.x,s.y,s.r+Math.sin(clock*5)*4,0,TAU);g.lineWidth=5;g.strokeStyle=accent();g.shadowColor=accent();g.shadowBlur=22;g.stroke();g.shadowBlur=0;}
+   for(const s of S.clean?[]:here){const on=S.on.includes(s.i);if(on){g.beginPath();g.arc(s.x,s.y,s.r+Math.sin(clock*5)*4,0,TAU);g.lineWidth=5;g.strokeStyle=accent();g.shadowColor=accent();g.shadowBlur=22;g.stroke();g.shadowBlur=0;}
      else{const p=(clock*.9+s.i*.23)%1;g.globalAlpha=1-p;g.beginPath();g.arc(s.x,s.y,10+p*20,0,TAU);g.lineWidth=3;g.strokeStyle='#fff';g.stroke();g.globalAlpha=1;disc(s.x,s.y,9,'#fff',accent());}}
    D.over?.();if(S.sel>=0&&spots[S.sel].pic==S.pic){const s=spots[S.sel];banner(t(s.name),D.plain?566:s.y>420?40:566);}},
  };
