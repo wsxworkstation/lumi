@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Taman Tenaga Gila</title>
+<title>Crazy Energy Park</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -660,7 +660,7 @@ function drawTower(dt){
 /* ================= buttons and touch ================= */
 const b=(label,fn,cls='',id='')=>`<button class="${cls}" ${id?`id="${id}"`:''} onclick="${fn}">${label}</button>`;
 function bars(){
- const top=b('← '+t(['Taman','Park']),'openHome()');
+ const top=b('← '+'Park','openHome()');
  if(mode=='coaster'){
   $('#top').innerHTML=top+LEVELS.map((l,i)=>b(i<3?t(['Tahap ','Level '])+t(l.n):t(l.n),`setLevel(${i})`,i==level?'on':'')).join('');
   const T=(k,n)=>b(t(n),`tool='${k}';bars()`,tool==k?'on':'');
@@ -681,12 +681,13 @@ function bars(){
  }
 }
 function undo(){if(history.length){tracks=history.pop();sfx.tap();}}
+function toggleLang(){lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantungLang',lang)}catch(e){}openHome();}
 function openHome(){
  mode='home';ride=null;hide();say();$('#top').innerHTML=$('#bottom').innerHTML='';
  const h=$('#home');h.className='';h.style.backgroundImage=`linear-gradient(#1c0f2e55,#1c0f2ebb),url(${IMG.bg})`;
  const card_=(m,img,name)=>`<button onclick="openGame('${m}')"><img src="${IMG[img]}" alt="">${t(name)}</button>`;
- h.innerHTML=`<h1>${t(['TAMAN TENAGA GILA','CRAZY ENERGY PARK'])}</h1><div class="picks">${card_('coaster','cart',['Bina Roller Coaster','Build a Coaster'])}${card_('pile','hammer',['Tukul Gergasi','Giant Hammer'])}${card_('smash','car',['Rempuh Kotak','Crate Smash'])}${card_('climb','stairs',['Lumba Tangga','Stair Race'])}${card_('tower','king',['Serang Menara','Smash the Tower'])}</div>
- <div class="picks2" style="display:flex;gap:10px">${b(lang=='ms'?'English':'Bahasa Melayu',"lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantungLang',lang)}catch(e){};openHome()")}<a class="b" href="https://wsxworkstation.github.io/lumi/sim/tenaga.html">${t(['Nota Bab 7','Chapter 7 Notes'])}</a></div>`;
+ h.innerHTML=`<h1>CRAZY ENERGY PARK</h1><div class="picks">${card_('coaster','cart',['Bina Roller Coaster','Build a Coaster'])}${card_('pile','hammer',['Tukul Gergasi','Giant Hammer'])}${card_('smash','car',['Rempuh Kotak','Crate Smash'])}${card_('climb','stairs',['Lumba Tangga','Stair Race'])}${card_('tower','king',['Serang Menara','Smash the Tower'])}</div>
+ <div class="picks2" style="display:flex;gap:10px">${b(lang=='ms'?'English':'Bahasa Melayu','toggleLang()')}<a class="b" href="https://wsxworkstation.github.io/lumi/sim/tenaga.html">${t(['Nota Bab 7','Chapter 7 Notes'])}</a></div>`;
 }
 const START={coaster:()=>setLevel(level),pile:()=>setRound(pile.round),smash:()=>setSmash(smash?smash.round:0),climb:()=>setClimb(),tower:()=>setTower(tw?tw.round:0)};
 function openGame(m){mode=m;$('#home').className='off';START[m]();resize();}
