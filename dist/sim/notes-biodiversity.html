@@ -105,8 +105,8 @@ function slides(D){
  return{...D,spots,
   get intro(){const st=D.steps[S.k];return[`${S.k+1}/${D.steps.length} · ${st.text[0]}`,`${S.k+1}/${D.steps.length} · ${st.text[1]}`]},
   cards:spots.map(s=>[s.name,s.say]),
-  controls:[{text:N('‹ Kembali','‹ Back'),f:()=>go_(-1)},{text:N('Seterusnya ›','Next ›'),f:()=>go_(1),style:'background:linear-gradient(var(--a),var(--a2));border-color:#fff8'},
-   {text:N('Lihat gambar asal','Show the whole picture'),f:()=>{if(S.clean){set(S.k);notes();}else bare();},on:()=>S.clean,style:'flex-basis:100%'}],
+  controls:[{text:N('‹ Kembali','‹ Back'),f:()=>go_(-1)},{text:N('Seterusnya ›','Next ›'),f:()=>go_(1),style:'order:2;background:linear-gradient(var(--a),var(--a2));border-color:#fff8'},
+   {text:N('Gambar asal','Full picture'),f:()=>{if(S.clean){set(S.k);notes();}else bare();},on:()=>S.clean,style:'order:1;flex:0 1 auto;font-size:14px;padding:4px 10px'}],
   pick(i){S.clean=false;state();S.on=[i];S.pic=spots[i].pic;S.sel=i;S.arrow=null;S.time=0;mark(i);},
   tap(p){const near=spots.filter(s=>s.pic==S.pic&&dist(p,[s.x,s.y])<s.r).sort((a,b)=>a.r-b.r)[0];if(near){this.pick(near.i);ding(500+near.i*60);}else{bare();state();}},
   start(){set(0);},
@@ -229,8 +229,12 @@ function header(){$('header').innerHTML=TABS.map((T_,i)=>`<button data-m="${i}" 
  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go(+b.dataset.m));
  $('#lang').onclick=()=>{lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantungLang',lang)}catch(e){}header();notes();controls();};}
 function notes(){const P=cur();$('#notes').innerHTML=`<h2>${t(P.h)}</h2>${P.intro?`<p>${t(P.intro)}</p>`:''}`+P.cards.map((c,i)=>`<div class="card" id="c${i}"><b>${t(c[0])}</b>${t(c[1])}</div>`).join('')
- +(P.keys?.length?`<h3>${t(N('Kata kunci','Keywords'))}</h3><div class="keys">${P.keys.map(k=>`<span>${t(k)}</span>`).join('')}</div>`:'')+(P.exam?.length?`<h3>${t(N('Soalan peperiksaan (tekan untuk jawapan)','Exam questions (tap for the answer)'))}</h3>${P.exam.map(([q,a])=>`<details><summary>${t(q)}</summary><p>${t(a)}</p></details>`).join('')}`:'')+`${P.list?'':`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/rainforest.html">${t(N('Main permainan bab ini','Play the game for this topic'))}</a>`}`;document.querySelectorAll('aside .card').forEach((c,i)=>c.onclick=()=>{P.pick?.(i);ding(600);});mark(S.sel,true);}
-function mark(i,quiet){S.sel=i;document.querySelectorAll('aside .card').forEach((c,j)=>c.classList.toggle('on',j==i));if(!quiet&&i>=0)$('#c'+i)?.scrollIntoView({block:'nearest',behavior:'smooth'});}
+ +(P.keys?.length?`<h3>${t(N('Kata kunci','Keywords'))}</h3><div class="keys">${P.keys.map(k=>`<span>${t(k)}</span>`).join('')}</div>`:'')+(P.exam?.length?`<h3>${t(N('Soalan peperiksaan (tekan untuk jawapan)','Exam questions (tap for the answer)'))}</h3>${P.exam.map(([q,a])=>`<details><summary>${t(q)}</summary><p>${t(a)}</p></details>`).join('')}`:'')+`${P.list?'':`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/rainforest.html">${t(N('Main permainan bab ini','Play the game for this topic'))}</a>`}`;document.querySelectorAll('aside .card').forEach((c,i)=>c.onclick=()=>{P.pick?.(i);ding(600);});mark(S.sel);}
+/* whatever is being explained now moves to the top of the panel, so the student never has to hunt for it */
+function mark(i){S.sel=i;const on=S.on?.length?S.on:i>=0?[i]:[],all=cur().cards.map((c,j)=>j);
+ let ref=$('#notes>p')||$('#notes>h2');
+ for(const j of [...on,...all.filter(j=>!on.includes(j))]){const c=$('#c'+j);if(!c)continue;c.classList.toggle('on',on.includes(j));ref.after(c);ref=c;}
+ $('aside').scrollTop=0;}
 function controls(){const P=cur(),box=$('#ctl');box.innerHTML='';for(const c of P.controls){if(c.cls){}
   if(c.range){const r=document.createElement('input');r.type='range';r.min=c.range[0];r.max=c.range[1];r.value=S[c.key];r.setAttribute('aria-label',t(c.text));r.oninput=()=>{S[c.key]=+r.value;};box.append(r);continue;}
   const b=document.createElement('button');b.textContent=t(c.text);b.onclick=()=>{ding(520);beat=1;c.f();state();};b.on_=c.on;if(c.style)b.style.cssText=c.style;box.append(b);}state();}

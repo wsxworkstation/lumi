@@ -146,8 +146,8 @@ function draw(){
 }
 function pick(i,quiet){
  pin=i;show(true);const x=SCENES[mode].tech[i];
- document.querySelectorAll('.pin').forEach((p,j)=>p.classList.toggle('on',j==i));document.querySelectorAll('aside .card[id]').forEach((p,j)=>p.classList.toggle('on',j==i));
- $('#c'+i).scrollIntoView({block:'nearest',behavior:'smooth'});if(!quiet)ding(520+i*90);
+ document.querySelectorAll('.pin').forEach((p,j)=>p.classList.toggle('on',j==i));const cards=[...document.querySelectorAll('aside .card[id]')].sort((a,b)=>a.id.localeCompare(b.id));let ref=$('aside h3');for(const c of cards){c.classList.toggle('on',c.id=='c'+i);ref.after(c);ref=c;}$('aside h2').after($('#c'+i));
+ $('aside').scrollTop=0;if(!quiet)ding(520+i*90);
 }
 let ac;function ding(f,d=.12){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
 const good=()=>{ding(660);setTimeout(()=>ding(990,.2),90)},bad=()=>ding(150,.3);
