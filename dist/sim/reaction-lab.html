@@ -132,14 +132,24 @@ function finish(win,title,text_,stars=0){if(!S||S.done)return;S.done=win?'win':'
 function setLevel(i){S={i,done:null,end:0,shown:false,msg:null,msgT:0,shout:null};parts=[];$('#home').className='off';hide();bars();G.start(i);}
 function bars(){
  const b=(l,f,c='')=>`<button class="${c}" onclick="${f}">${l}</button>`;
- $('#top').innerHTML=b('← Menu','openHome()')+Array.from({length:G.levels},(_,i)=>b(i+1,`setLevel(${i})`,i==S.i?'on':'')).join('')+b(t(['Bantuan','Help']),'chart()')+b(lang=='ms'?'English':'Bahasa Melayu','toggleLang()');
+ $('#top').innerHTML=b('← Menu','openHome()')+Array.from({length:G.levels},(_,i)=>b(i+1,`setLevel(${i})`,i==S.i?'on':'')).join('')+b(t(['Bantuan','Help']),'chart()')+b('⛶','goFull()')+b(lang=='ms'?'English':'Bahasa Melayu','toggleLang()');
+}
+/* full screen hides the phone's and the app's bars; quiet=true when it happens by itself on START */
+function noFull(){let e=$('#nofull');if(!e){e=document.createElement('div');e.id='nofull';e.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9;background:#7a2a4af5;border:2px solid #fff;border-radius:14px;padding:10px 16px;font-weight:700;font-size:17px;width:max-content;max-width:92%;text-align:center';$('#app').append(e);}
+ e.textContent=t(['Skrin penuh tidak boleh di sini. Buka pautan ini dalam Chrome.','Full screen does not work here. Open this link in Chrome.']);e.hidden=false;clearTimeout(noFull.timer);noFull.timer=setTimeout(()=>e.hidden=true,4000);}
+function goFull(quiet){
+ if(document.fullscreenElement||document.webkitFullscreenElement){if(!quiet)(document.exitFullscreen||document.webkitExitFullscreen).call(document);return;}
+ if(quiet&&!matchMedia('(pointer:coarse)').matches)return;
+ const el=document.documentElement,ask=el.requestFullscreen||el.webkitRequestFullscreen,fail=()=>{if(!quiet)noFull();};
+ if(!ask)return fail();
+ try{Promise.resolve(ask.call(el,{navigationUI:'hide'})).then(()=>screen.orientation?.lock?.('landscape').catch(()=>{})).catch(fail);}catch(e){fail();}
 }
 /* a named function: inside an inline onclick, "lang" means the button's own lang attribute */
 function toggleLang(){lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantungLang',lang)}catch(e){}if(S){bars();if($('#card').className!='off')S.shown?result():(G.recard||chart)();}else openHome();}
 function openHome(){
  S=null;hide();$('#top').innerHTML='';parts=[];
  const h=$('#home');h.className='';h.style.backgroundImage=`linear-gradient(#150c2280,#150c22d0),url(${IMG.bg})`;
- h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="setLevel(0)">${t(['MULA!','START!'])}</button><div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">${t(['Nota','Notes'])}</a>`:''}</div>`;
+ h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="goFull(true);setLevel(0)">${t(['MULA!','START!'])}</button><div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button><button onclick="goFull()">⛶ ${t(['Skrin penuh','Full screen'])}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">${t(['Nota','Notes'])}</a>`:''}</div>`;
 }
 function chart(){$('#card').innerHTML=G.help()+`<button class="on" onclick="hide()">OK</button>`;$('#card').className='';}
 function result(){
