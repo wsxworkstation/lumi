@@ -14,9 +14,9 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #top>*{pointer-events:auto}
 button,a.b{font:700 17px Rajdhani,system-ui,sans-serif;color:#fff;background:#2a1a40dd;border:2px solid #ffffff77;border-radius:14px;padding:6px 13px;min-height:38px;cursor:pointer;text-decoration:none;box-shadow:0 4px 0 #0c0618;display:inline-flex;align-items:center;justify-content:center}
 button:active{transform:translateY(3px);box-shadow:none}
-button.on{background:#1f9d55;border-color:#fff}
+button.on{background:#d92d42;border-color:#fff}
 #card,#home{position:fixed;z-index:4;text-align:center}
-#card{left:50%;top:50%;transform:translate(-50%,-50%);background:#1d1030f5;border:3px solid #1f9d55;border-radius:24px;padding:14px 22px;width:min(92%,470px);max-height:96%;overflow:auto;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+#card{left:50%;top:50%;transform:translate(-50%,-50%);background:#1d1030f5;border:3px solid #d92d42;border-radius:24px;padding:14px 22px;width:min(92%,470px);max-height:96%;overflow:auto;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
 #card h2{font-size:32px;line-height:1.05}
 #card p{font-size:19px;margin:6px 0 10px;color:#ffeccc}
 #card table{width:100%;border-collapse:collapse;margin:8px 0;font-size:17px}
@@ -26,9 +26,9 @@ button.on{background:#1f9d55;border-color:#fff}
 @keyframes pop{from{scale:.2}to{scale:1}}
 #card.off,#home.off{display:none}
 #home{inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;background-size:cover;background-position:center}
-#home h1{font-size:64px;line-height:1;text-shadow:0 5px 0 #3a0f2a,0 0 26px #1f9d55}
+#home h1{font-size:64px;line-height:1;text-shadow:0 5px 0 #3a0f2a,0 0 26px #d92d42}
 #home img{height:36%;max-height:260px;min-height:0}
-#home #start{font-size:30px;padding:8px 46px;background:#1f9d55;border-color:#fff}
+#home #start{font-size:30px;padding:8px 46px;background:#d92d42;border-color:#fff}
 .short button,.short a.b{font-size:14px;padding:4px 10px;min-height:32px}.short #home h1{font-size:38px}.short #home{gap:7px}.short #home img{height:120px}.short #home #start{font-size:22px}.short #card{padding:8px 14px}.short #card h2{font-size:23px}.short #card p{font-size:15px;margin:3px 0 6px}.short #card table{font-size:13px;margin:3px 0}.short #card td,.short #card th{padding:1px 5px}.short #card .face{height:64px}
 </style>
 </head>
@@ -149,7 +149,7 @@ function toggleLang(){lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantun
 function openHome(){
  S=null;hide();$('#top').innerHTML='';parts=[];
  const h=$('#home');h.className='';h.style.backgroundImage=`linear-gradient(#150c2280,#150c22d0),url(${IMG.bg})`;
- h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="goFull(true);setLevel(0)">${t(['MULA!','START!'])}</button>${G.lab>=0?`<button id="lab" onclick="goFull(true);setLevel(G.lab)">🔬 ${t(['Makmal simulasi','Simulation lab'])}</button>`:''}<div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button><button onclick="goFull()">⛶ ${t(['Skrin penuh','Full screen'])}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">📖 ${t(['Nota','Notes'])}</a>`:''}</div>`;
+ h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="goFull(true);setLevel(0)">${t(['MULA!','START!'])}</button>${G.lab>=0?`<button id="lab" onclick="goFull(true);setLevel(G.lab)">${t(['Makmal simulasi','Simulation lab'])}</button>`:''}<div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button><button onclick="goFull()">⛶ ${t(['Skrin penuh','Full screen'])}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">${t(['Nota','Notes'])}</a>`:''}</div>`;
 }
 function chart(){$('#card').innerHTML=G.help()+`<button class="on" onclick="hide()">OK</button>`;$('#card').className='';}
 function result(){
@@ -217,7 +217,7 @@ function drawItem(o){
   if(o.name){const y=o.y+bob+o.w*.6;g.font='700 22px Rajdhani,system-ui,sans-serif';const w=g.measureText(t(o.name)).width+20;pill(o.x-w/2,y-14,w,28,'#1a0a24dd');label(t(o.name),o.x,y+1,22,'#fff','');}}
  else{const h=o.h||90;box_(o.x-o.w/2,o.y+bob-h/2,o.w,h,18,held?'#fff3b0':'#fff','#3a1a60');wrap(t(o.name),o.x,o.y+bob,o.w-18,o.size||24,'#2a1040');}
 }
-function makeG(o){const lab=o.L.findIndex(l=>l.lab);return{levels:o.L.length,lab,name:i=>o.L[i].lab?t(['🔬 Makmal','🔬 Lab']):i+1,msgY:100,shoutY:400,...o,
+function makeG(o){const lab=o.L.findIndex(l=>l.lab);return{levels:o.L.length,lab,name:i=>o.L[i].lab?t(['Makmal','Lab']):i+1,msgY:100,shoutY:400,...o,
  help(){const L=G.L[S.i];return `<h2>${t(L.n)}</h2><p>${t(L.aim)}</p><p>${t(L.how)}</p>`},
  recard(){S.q?showQ():intro()},
  start(i){Object.assign(S,{lives:3,items:[],btns:[],wait:[],held:null,press:null,q:null,t:0});G.L[i].start();intro();},

@@ -116,7 +116,7 @@ const TABS=[
  tap(p){const i=VAL.findIndex(v=>dist(p,[v[1],v[2]])<65);if(i>=0){mark(i);ding(500+i*80);}},
  draw(){bg('bg');VAL.forEach((v,i)=>{const on=S.sel==i;disc(v[1],v[2],on?72:58,on?'#ffe06acc':'#ffffff66','#fff');put(v[0],v[1],v[2]+Math.sin(clock*3+i)*4,on?130:100);});banner(S.sel>=0?t(VAL[S.sel][3]):t(N('Sentuh: apa yang alam berikan?','Tap: what does nature give us?')));}},
 {m:[55,540],tab:N('Ancaman','Threats'),h:N('Aktiviti manusia & pemeliharaan','Human activities and conservation'),
- intro:N('Tekan aktiviti di bawah gambar dan lihat haiwan mana yang hilang.','Press an activity under the picture and see which animals vanish.'),
+ intro:N('Tekan butang aktiviti dan lihat haiwan mana yang hilang.','Press an activity button and see which animals vanish.'),
  cards:[...ACT.map(a=>[a[1],a[3]]),[N('Pertanian tidak terancang','Unplanned farming'),N('Hutan ditebang sesuka hati dan racun berlebihan.','Forest cleared at will and too much pesticide.')],
   [N('Cara memelihara & memulihara','How to conserve and restore'),N('Individu: kitar semula. Komuniti: gotong-royong tanam pokok. Industri: rawat sisa. Pihak berkuasa: kuatkuasa undang-undang, wartakan hutan simpan.','Individual: recycle. Community: plant trees together. Industry: treat waste. Authorities: enforce laws, gazette forest reserves.')]],
  keys:[N('pupus','extinct'),N('memelihara','conserve'),N('memulihara','restore'),N('hutan simpan','forest reserve')],
@@ -135,7 +135,7 @@ const TABS=[
  controls:LEVEL.map((l,i)=>({text:l[0],f:()=>mark(i),on:()=>S.sel==i})),
  draw(){bg('bg');g.beginPath();g.ellipse(690,470,185,105,0,0,TAU);g.fillStyle='#2aa7e0';g.fill();g.lineWidth=8;g.strokeStyle=S.sel==0||S.sel==4?'#ffe06a':'#c9a15a';g.stroke();
   LIFE.forEach((o,i)=>{if(S.sel>=0&&LEVEL[S.sel][2](o,i))disc(o[1],o[2],48,'#ffe06a99','#fff');put(o[0],o[1],o[2]+(o[0]=='rock'?0:Math.sin(clock*3+i)*4),82);});
-  banner(S.sel<0?t(N('Pilih satu perkataan di bawah','Choose a word below')):t(LEVEL[S.sel][0])+(S.sel==0?t(N(': kolam ialah habitat ikan',': the pond is the fish’s habitat')):''),45);}},
+  banner(S.sel<0?t(N('Pilih satu perkataan','Choose a word')):t(LEVEL[S.sel][0])+(S.sel==0?t(N(': kolam ialah habitat ikan',': the pond is the fish’s habitat')):''),45);}},
 {tab:N('Keseimbangan','Balance'),h:N('Keseimbangan ekosistem','Balance of the ecosystem'),
  intro:N('Ramal dahulu, kemudian tekan butang. Anak panah menunjukkan naik atau turun.','Predict first, then press a button. The arrows show up or down.'),
  cards:[[N('Faktor yang mempengaruhi','What affects it'),N('Penyakit, saiz populasi, sumber makanan, perubahan interaksi antara organisma, perubahan iklim.','Disease, population size, food supply, changes in how organisms interact, climate change.')],
