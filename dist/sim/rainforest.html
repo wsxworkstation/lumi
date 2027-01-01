@@ -149,7 +149,7 @@ function toggleLang(){lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantun
 function openHome(){
  S=null;hide();$('#top').innerHTML='';parts=[];
  const h=$('#home');h.className='';h.style.backgroundImage=`linear-gradient(#150c2280,#150c22d0),url(${IMG.bg})`;
- h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="goFull(true);setLevel(0)">${t(['MULA!','START!'])}</button><div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button><button onclick="goFull()">⛶ ${t(['Skrin penuh','Full screen'])}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">${t(['Nota','Notes'])}</a>`:''}</div>`;
+ h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="goFull(true);setLevel(0)">${t(['MULA!','START!'])}</button>${G.lab>=0?`<button id="lab" onclick="goFull(true);setLevel(G.lab)">🔬 ${t(['Makmal simulasi','Simulation lab'])}</button>`:''}<div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button><button onclick="goFull()">⛶ ${t(['Skrin penuh','Full screen'])}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">${t(['Nota','Notes'])}</a>`:''}</div>`;
 }
 function chart(){$('#card').innerHTML=G.help()+`<button class="on" onclick="hide()">OK</button>`;$('#card').className='';}
 function result(){
@@ -217,14 +217,14 @@ function drawItem(o){
   if(o.name){const y=o.y+bob+o.w*.6;g.font='700 22px Rajdhani,system-ui,sans-serif';const w=g.measureText(t(o.name)).width+20;pill(o.x-w/2,y-14,w,28,'#1a0a24dd');label(t(o.name),o.x,y+1,22,'#fff','');}}
  else{const h=o.h||90;box_(o.x-o.w/2,o.y+bob-h/2,o.w,h,18,held?'#fff3b0':'#fff','#3a1a60');wrap(t(o.name),o.x,o.y+bob,o.w-18,o.size||24,'#2a1040');}
 }
-function makeG(o){return{notes:'',levels:o.L.length,msgY:100,shoutY:400,...o,
+function makeG(o){const lab=o.L.findIndex(l=>l.lab);return{notes:'',levels:o.L.length,lab,name:i=>o.L[i].lab?t(['🔬 Makmal','🔬 Lab']):i+1,msgY:100,shoutY:400,...o,
  help(){const L=G.L[S.i];return `<h2>${t(L.n)}</h2><p>${t(L.aim)}</p><p>${t(L.how)}</p>`},
  recard(){S.q?showQ():intro()},
  start(i){Object.assign(S,{lives:3,items:[],btns:[],wait:[],held:null,press:null,q:null,t:0});G.L[i].start();intro();},
  update(dt){S.t+=dt;for(const o of S.items)if(o!==S.held){o.x=ease(o.x,o.hx,dt);o.y=ease(o.y,o.hy,dt);}
   for(const w of [...S.wait]){if((w.s-=dt)<=0){S.wait.splice(S.wait.indexOf(w),1);w.f();if(S.done||S.q)return;}}G.L[S.i].update?.(dt);},
  draw(){const L=G.L[S.i];L.draw?.();for(const o of S.items)if(!o.gone&&o!==S.held)drawItem(o);L.over?.();if(S.held)drawItem(S.held);for(const b of S.btns)drawBtn(b);
-  for(let i=0;i<3;i++)label(i<S.lives?'❤':'♡',34+i*40,40,38,'#ff4d6d');
+  if(!L.lab)for(let i=0;i<3;i++)label(i<S.lives?'❤':'♡',34+i*40,40,38,'#ff4d6d');
   const tip=L.tip?.();if(tip){const w=Math.min(W-330,900);pill(W/2-w/2,14,w,54,'#1a0a24e6','#ffd84d');fitText(t(tip),W/2,42,28,w-36,'#ffe9a0');}},
  down(p){S.press=p;const b=S.btns.find(b=>inside(p,b));if(b){sfx.tap();b.f?.();return;}
   const it=[...S.items].reverse().find(o=>!o.locked&&!o.gone&&(o.k?Math.hypot(p[0]-o.x,p[1]-o.y)<Math.max(60,o.w*.6):inside(p,{x:o.x,y:o.y,w:o.w,h:o.h||90})));
@@ -382,8 +382,56 @@ const L5={n:N('Kawalan biologi','Biological control'),aim:N('Menggunakan pemangs
   if(S.sick>0){g.globalAlpha=Math.min(.5,S.sick/4);box_(0,300,W,500,0,'#8a6a20');g.globalAlpha=1;['frog','butterfly','fish'].forEach((k,i)=>put(k,W*(.3+i*.2),640,110,110,Math.PI));}},
 };
 
-G=makeG({title:'Rainforest Rescue',mascot:'monkey',happy:'bot_happy',sad:'bot_soot',L:[L1,L2,L3,L4,L5],
- bg:()=>S&&(S.i==3||S.i==4)?'farm':'bg'});
+/* ---------- lab: a living food chain the student can disturb ---------- */
+const BASE={paddy:30,grasshopper:16,frog:10,snake:6,eagle:3};
+const SPEED={paddy:.5,grasshopper:.55,frog:.4,snake:.3,eagle:.2};
+/* shortcut: each species eases towards a target set by its food and its hunter, not a real population model */
+function targets(N_,dry){const r=k=>N_[k]/BASE[k];return{
+ paddy:BASE.paddy*(dry?.25:1)*lim(1.6-.6*r('grasshopper'),.15,1.6),
+ grasshopper:BASE.grasshopper*r('paddy')*lim(2-r('frog'),.15,2.2),
+ frog:BASE.frog*r('grasshopper')*lim(2-r('snake'),.15,2.2),
+ snake:BASE.snake*r('frog')*lim(2-r('eagle'),.3,1.6),
+ eagle:BASE.eagle*r('snake')};}
+const field=()=>({x:20,y:80,w:W*.62-30,h:455});
+const graph=()=>({x:W*.62+6,y:80,w:W*.38-26,h:455});
+const COLS={paddy:'#ffe14d',grasshopper:'#ff9a3d',frog:'#3dff8b',snake:'#ff6ad5',eagle:'#7fd8ff'};
+const say=(ms,en)=>msg(N(ms,en),3.5);
+function hit(k,keep){S.num[k]*=keep;if(S.num[k]<.8)S.num[k]=0;shake=14;}
+const EVENTS5=[
+ [N('☀ Kemarau','☀ Drought'),()=>{S.dry=!S.dry;S.dry?say('Perubahan iklim: kurang hujan, padi kurang.','Climate change: less rain, less paddy.'):say('Hujan kembali.','The rain is back.');}],
+ [N('☠ Racun','☠ Pesticide'),()=>{hit('grasshopper',.2);hit('frog',.4);say('Racun membunuh perosak DAN katak.','Poison kills pests AND frogs.');}],
+ [N('🤒 Penyakit','🤒 Disease'),()=>{hit('frog',.2);say('Penyakit menyerang katak.','A disease hits the frogs.');}],
+ [N('🪤 Buru ular','🪤 Hunt snakes'),()=>{hit('snake',0);say('Semua ular diburu!','All the snakes are hunted!');}],
+ [N('↺ Pulih','↺ Reset'),()=>labReset()],
+];
+function labReset(){S.num={...BASE};S.dry=false;S.zoo=Object.fromEntries(CHAIN.map(k=>[k,[]]));S.log=[];S.tick=0;}
+const newborn=k=>{const f=field();return{x:rnd(f.x+50,f.x+f.w-50),y:k=='eagle'?rnd(f.y+40,f.y+150):k=='paddy'?rnd(f.y+320,f.y+420):rnd(f.y+170,f.y+410),vx:rnd(-40,40),vy:rnd(-25,25),age:0};};
+const L6={lab:true,n:N('Makmal rantai makanan','Food chain lab'),aim:N('Cuba sendiri: apa jadi apabila keseimbangan diganggu?','Try it: what happens when the balance is disturbed?'),
+ how:N('Tekan ＋ atau － untuk ubah bilangan, atau cetuskan bencana. Ramal dahulu, kemudian lihat graf.','Press ＋ or － to change numbers, or start a disaster. Predict first, then watch the graph.'),
+ tip:()=>S.dry?N('Makmal · KEMARAU sedang berlaku','Lab · DROUGHT in progress'):N('Ramal dahulu, kemudian ganggu keseimbangan','Predict first, then disturb the balance'),
+ start(){labReset();S.btns=[];CHAIN.forEach((k,i)=>[-1,1].forEach(d=>S.btns.push({k,d,get x(){return W*(i+.5)/5+d*46},y:668,w:78,h:56,size:38,text:d>0?N('＋','＋'):N('－','－'),col:d>0?'#1c9a57':'#b8433a',
+   f:()=>{S.num[k]=lim(Math.round(S.num[k])+d*Math.max(1,Math.round(BASE[k]/5)),0,BASE[k]*2);}})));
+  EVENTS5.forEach(([text,f],i)=>S.btns.push({get x(){return W*(i+.5)/5},y:752,get w(){return W/5-22},h:60,size:26,text,f,col:'#5a3aa8'}));},
+ update(dt){const T_=targets(S.num,S.dry);
+  for(const k of CHAIN){if(S.num[k]>0){S.num[k]+=(T_[k]-S.num[k])*Math.min(1,SPEED[k]*dt);if(S.num[k]<.8&&T_[k]<.8)S.num[k]=0;}
+   const z=S.zoo[k],want=S.num[k]?Math.max(1,Math.round(S.num[k])):0;while(z.length<want)z.push(newborn(k));while(z.length>want){const a=z.pop();burst(a.x,a.y,COLS[k],8);}}
+  const f=field();CHAIN.forEach((k,i)=>{for(const a of S.zoo[k]){a.age+=dt;if(k=='paddy')continue;
+    const food=S.zoo[CHAIN[i-1]],prey=food.length?food[Math.floor(a.vx*a.vx+a.vy*a.vy)%food.length]:null;
+    if(prey){const d=dist([a.x,a.y],[prey.x,prey.y])||1;a.vx+=(prey.x-a.x)/d*60*dt;a.vy+=(prey.y-a.y)/d*60*dt;}
+    a.vx=lim(a.vx+rnd(-200,200)*dt,-80,80);a.vy=lim(a.vy+rnd(-160,160)*dt,-55,55);
+    a.x+=a.vx*dt;a.y+=a.vy*dt;if(a.x<f.x+30||a.x>f.x+f.w-30)a.vx*=-1;if(a.y<f.y+30||a.y>f.y+f.h-40)a.vy*=-1;a.x=lim(a.x,f.x+30,f.x+f.w-30);a.y=lim(a.y,f.y+30,f.y+f.h-40);}});
+  if((S.tick-=dt)<=0){S.tick=.25;S.log.push({...S.num});if(S.log.length>120)S.log.shift();}},
+ draw(){const f=field(),q=graph();if(S.dry){box_(f.x,f.y,f.w,f.h,20,'#c8862a55');}
+  CHAIN.forEach(k=>{for(const a of S.zoo[k]){const s=(k=='paddy'?56:k=='eagle'?96:k=='snake'?82:64)*Math.min(1,.3+a.age*2);put(k,a.x,a.y,s,s,0,a.vx<0?1:-1);}});
+  box_(q.x,q.y,q.w,q.h,20,'#10202ee0','#fff');label(t(N('Bilangan (% daripada asal)','Numbers (% of start)')),q.x+q.w/2,q.y+26,24,'#fff','');
+  const gy=v=>q.y+q.h-70-Math.min(2.2,v)/2.2*(q.h-130);line_([[q.x+10,gy(1)],[q.x+q.w-10,gy(1)]],'#ffffff44',2);
+  CHAIN.forEach((k,i)=>{if(S.log.length>1)line_(S.log.map((r,j)=>[q.x+12+j/119*(q.w-24),gy(r[k]/BASE[k])]),COLS[k],4);
+   const x=q.x+q.w*(i%3+.5)/3,y=q.y+q.h-46+Math.floor(i/3)*28;disc(x-52,y,9,COLS[k]);fitText(t(CNAME[k]),x+6,y,22,90,'#fff');});
+  CHAIN.forEach((k,i)=>{const x=W*(i+.5)/5;box_(x-W/10+8,545,W/5-16,158,18,'#1a0a24cc',COLS[k]);put(k,x-52,590,66);label(String(Math.round(S.num[k])),x+30,590,46,S.num[k]?'#fff':'#ff4d6d');if(i<4)label('➜',x+W/10,590,34,'#ffd84d');});},
+};
+
+G=makeG({title:'Rainforest Rescue',mascot:'monkey',happy:'bot_happy',sad:'bot_soot',L:[L1,L2,L3,L4,L5,L6],
+ bg:()=>S&&S.i>=3?'farm':'bg'});
 
 let last=performance.now(),sized='';
 function frame(now){

@@ -149,7 +149,7 @@ function toggleLang(){lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantun
 function openHome(){
  S=null;hide();$('#top').innerHTML='';parts=[];
  const h=$('#home');h.className='';h.style.backgroundImage=`linear-gradient(#150c2280,#150c22d0),url(${IMG.bg})`;
- h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="goFull(true);setLevel(0)">${t(['MULA!','START!'])}</button><div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button><button onclick="goFull()">⛶ ${t(['Skrin penuh','Full screen'])}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">${t(['Nota','Notes'])}</a>`:''}</div>`;
+ h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="goFull(true);setLevel(0)">${t(['MULA!','START!'])}</button>${G.lab>=0?`<button id="lab" onclick="goFull(true);setLevel(G.lab)">🔬 ${t(['Makmal simulasi','Simulation lab'])}</button>`:''}<div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button><button onclick="goFull()">⛶ ${t(['Skrin penuh','Full screen'])}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">${t(['Nota','Notes'])}</a>`:''}</div>`;
 }
 function chart(){$('#card').innerHTML=G.help()+`<button class="on" onclick="hide()">OK</button>`;$('#card').className='';}
 function result(){
@@ -217,14 +217,14 @@ function drawItem(o){
   if(o.name){const y=o.y+bob+o.w*.6;g.font='700 22px Rajdhani,system-ui,sans-serif';const w=g.measureText(t(o.name)).width+20;pill(o.x-w/2,y-14,w,28,'#1a0a24dd');label(t(o.name),o.x,y+1,22,'#fff','');}}
  else{const h=o.h||90;box_(o.x-o.w/2,o.y+bob-h/2,o.w,h,18,held?'#fff3b0':'#fff','#3a1a60');wrap(t(o.name),o.x,o.y+bob,o.w-18,o.size||24,'#2a1040');}
 }
-function makeG(o){return{notes:'',levels:o.L.length,msgY:100,shoutY:400,...o,
+function makeG(o){const lab=o.L.findIndex(l=>l.lab);return{notes:'',levels:o.L.length,lab,name:i=>o.L[i].lab?t(['🔬 Makmal','🔬 Lab']):i+1,msgY:100,shoutY:400,...o,
  help(){const L=G.L[S.i];return `<h2>${t(L.n)}</h2><p>${t(L.aim)}</p><p>${t(L.how)}</p>`},
  recard(){S.q?showQ():intro()},
  start(i){Object.assign(S,{lives:3,items:[],btns:[],wait:[],held:null,press:null,q:null,t:0});G.L[i].start();intro();},
  update(dt){S.t+=dt;for(const o of S.items)if(o!==S.held){o.x=ease(o.x,o.hx,dt);o.y=ease(o.y,o.hy,dt);}
   for(const w of [...S.wait]){if((w.s-=dt)<=0){S.wait.splice(S.wait.indexOf(w),1);w.f();if(S.done||S.q)return;}}G.L[S.i].update?.(dt);},
  draw(){const L=G.L[S.i];L.draw?.();for(const o of S.items)if(!o.gone&&o!==S.held)drawItem(o);L.over?.();if(S.held)drawItem(S.held);for(const b of S.btns)drawBtn(b);
-  for(let i=0;i<3;i++)label(i<S.lives?'❤':'♡',34+i*40,40,38,'#ff4d6d');
+  if(!L.lab)for(let i=0;i<3;i++)label(i<S.lives?'❤':'♡',34+i*40,40,38,'#ff4d6d');
   const tip=L.tip?.();if(tip){const w=Math.min(W-330,900);pill(W/2-w/2,14,w,54,'#1a0a24e6','#ffd84d');fitText(t(tip),W/2,42,28,w-36,'#ffe9a0');}},
  down(p){S.press=p;const b=S.btns.find(b=>inside(p,b));if(b){sfx.tap();b.f?.();return;}
   const it=[...S.items].reverse().find(o=>!o.locked&&!o.gone&&(o.k?Math.hypot(p[0]-o.x,p[1]-o.y)<Math.max(60,o.w*.6):inside(p,{x:o.x,y:o.y,w:o.w,h:o.h||90})));
@@ -390,7 +390,56 @@ const L5={n:N('Dalam hidup harian','In daily life'),aim:N('Mengaitkan perubahan 
   pill(W*.08,564,W*.84,62,'#fff');fitText(t(d[1]),W/2,596,34,W*.8,'#2a1040');},
 };
 
-G=makeG({title:'Particle Party',mascot:'partyboy',happy:'bot_happy',sad:'bot_soot',L:[L1,L2,L3,L4,L5]});
+/* ---------- lab: heat, squeeze, dye and poke the particles ---------- */
+const cham=()=>({x:W*.4,y:360,w:Math.min(560,W*.42),h:440});
+const bar=()=>({x:cham().x,y:652,w:cham().w,h:60});
+const push=()=>({x:cham().x-cham().w/2-70,y:cham().y,w:80,h:cham().h});
+const SAY={s:[N('Pepejal','Solid'),N('Tersusun padat dan teratur','Packed tight, in order'),N('Bergetar di tempat tetap','Vibrate in place')],
+ l:[N('Cecair','Liquid'),N('Rapat tetapi tidak teratur','Close but not in order'),N('Menggelongsor sesama sendiri','Slide past one another')],
+ g:[N('Gas','Gas'),N('Sangat berjauhan','Very far apart'),N('Bebas, laju, semua arah','Free, fast, in all directions')]};
+const change=(a,b)=>({sl:0,lg:1,ls:4,gl:5,sg:3,gs:6})[a+b];
+function labSet(sub){S.sub=sub;S.T=sub?25:20;S.now=stateAt(S.T,sub);S.sw=swarm(36,S.now);S.squeeze=0;S.dye=[];S.tick=0;S.was=S.now;}
+function dye(){const b=cham();S.dye=Array.from({length:10},(_,i)=>({x:b.x-b.w*.3+rnd(-12,12),y:b.y+b.h/2-40+rnd(-12,12),vx:rnd(-1,1),vy:rnd(-1,1)}));sfx.drop();}
+const L6={lab:true,n:N('Makmal zarah','Particle lab'),aim:N('Cuba sendiri: ubah suhu, tekan dan kacau zarah.','Try it: change the temperature, squeeze and stir the particles.'),
+ how:N('Seret bar suhu di bawah, tarik omboh di kiri, titik pewarna, atau usik zarah dengan jari.','Drag the temperature bar below, pull the piston on the left, add dye, or poke the particles with your finger.'),
+ tip:()=>N('Ramal dahulu, kemudian cuba','Predict first, then try it'),
+ start(){labSet(0);S.drag=null;const x=()=>Math.min(W-150,W*.82);S.btns=[
+  {id:'water',get x(){return x()-66},y:590,w:124,h:66,size:24,text:N('Air','Water'),f:()=>labSet(0),col:'#2f6fd8'},
+  {id:'moth',get x(){return x()+66},y:590,w:124,h:66,size:22,text:N('Ubat gegat','Mothball'),f:()=>labSet(1),col:'#5a3aa8'},
+  {id:'dye',get x(){return x()},y:668,w:256,h:62,size:26,text:N('💧 Titik pewarna','💧 Add dye'),f:dye,col:'#a03a9a'},
+  {id:'fan',get x(){return x()},y:742,w:256,h:62,size:26,text:N('🌀 Tahan: kipas','🌀 Hold: fan'),col:'#1c9a8a'}];},
+ tap(p){const b=cham(),h=bar(),q=push();S.drag=inside(p,{...h,h:110})?'T':inside(p,{...q,w:130})?'P':inside(p,b)?'F':null;},
+ update(dt){const b=cham(),h=bar(),p=S.press;if(!p)S.drag=null;
+  if(p&&S.drag=='T')S.T=lim(-40+(p[0]-(h.x-h.w/2))/h.w*190,-40,150);
+  const most={s:0,l:.08,g:.55}[S.now];
+  if(p&&S.drag=='P')S.squeeze=lim((p[1]-(b.y-b.h/2))/b.h,0,.55);
+  if(S.squeeze>most){if(p&&S.drag=='P')msg(S.now=='s'?N('Pepejal tidak boleh dimampatkan.','A solid cannot be squeezed.'):N('Cecair hampir tidak boleh dimampatkan.','A liquid can hardly be squeezed.'),.6);S.squeeze=most;}
+  const top=b.h*S.squeeze,in_={x:b.x,y:b.y+top/2,w:b.w,h:b.h-top};
+  const want=stateAt(S.T,S.sub),fan=S.btns.find(q=>q.id=='fan'),blow=p&&inside(p,fan)&&!S.sub&&want=='l';
+  if((S.tick+=dt)>.045){S.tick=0;
+   if(blow){const a=[...S.sw].reverse().find(a=>a.s=='l');if(a&&Math.random()<.4){a.s='g';a.vy=-1;}}
+   else if(!(S.blown&&want=='l')){const a=S.sw.find(a=>a.s!=want);if(a){if(want=='g'){a.x=in_.x+rnd(-100,100);a.y=in_.y+rnd(-60,100);}a.s=want;}}}
+  if(blow&&!S.blown){shout(PROC[2]);S.blown=true;}if(want!='l')S.blown=false;
+  const count=k=>S.sw.filter(a=>a.s==k).length;S.now=['s','l','g'].reduce((a,c)=>count(c)>count(a)?c:a,'s');
+  if(S.sw.every(a=>a.s==want)&&S.was!=want){const i=change(S.was,want);if(i!==undefined){shout(PROC[i]);sfx.ok();}S.was=want;}
+  moveSwarm(S.sw,in_,dt,.6+Math.max(0,S.T)/110,18);
+  if(p&&S.drag=='F')for(const a of [...S.sw,...S.dye]){const d=dist([a.x,a.y],p);if(d<80&&d>1){a.x=lim(a.x+(a.x-p[0])/d*500*dt,in_.x-in_.w/2+18,in_.x+in_.w/2-18);a.y=lim(a.y+(a.y-p[1])/d*500*dt,in_.y-in_.h/2+18,in_.y+in_.h/2-18);}}
+  /* dye wanders: not at all in a solid, slowly in a liquid, fast in a gas */
+  const v={s:0,l:40,g:230}[S.now]*(.5+Math.max(0,S.T)/100);
+  for(const a of S.dye){a.vx=lim(a.vx+rnd(-6,6)*dt,-1,1);a.vy=lim(a.vy+rnd(-6,6)*dt,-1,1);a.x+=a.vx*v*dt;a.y+=a.vy*v*dt;
+   if(a.x<in_.x-in_.w/2+14||a.x>in_.x+in_.w/2-14)a.vx*=-1;if(a.y<in_.y-in_.h/2+14||a.y>in_.y+in_.h/2-14)a.vy*=-1;a.x=lim(a.x,in_.x-in_.w/2+14,in_.x+in_.w/2-14);a.y=lim(a.y,in_.y-in_.h/2+14,in_.y+in_.h/2-14);}},
+ draw(){const b=cham(),h=bar(),q=push(),top=b.h*S.squeeze,x=Math.min(W-150,W*.82);glass(b);drawSwarm(S.sw,18);
+  for(const a of S.dye)disc(a.x,a.y,11,'#c23bff','#fff');
+  box_(b.x-b.w/2-8,b.y-b.h/2+top-22,b.w+16,24,10,'#c9ced6','#5a6070');
+  box_(q.x-8,b.y-b.h/2,16,b.h*.55,8,'#0008','#fff');disc(q.x,b.y-b.h/2+top,30,'#c9ced6','#fff');label('⬍',q.x,b.y-b.h/2+top,34,'#2a1040','');fitText(t(N('Omboh','Piston')),q.x,b.y-b.h/2+b.h*.55+24,24,100,'#fff','#1a0a24');
+  const u=(S.T+40)/190;box_(h.x-h.w/2,h.y-16,h.w,32,16,'#fff','#444');const gr=g.createLinearGradient(h.x-h.w/2,0,h.x+h.w/2,0);gr.addColorStop(0,'#2f8fff');gr.addColorStop(1,'#ff3a2a');box_(h.x-h.w/2+4,h.y-12,h.w-8,24,12,gr);
+  disc(h.x-h.w/2+h.w*u,h.y,30,'#fff','#ffd84d');label(Math.round(S.T)+'°C',h.x,h.y+62,40,'#fff');label('❄',h.x-h.w/2-40,h.y,44,'#bfe8ff');label('🔥',h.x+h.w/2+40,h.y,44);
+  box_(x-140,90,280,440,22,'#1a0a24e6','#ffd84d');const s=SAY[S.now];fitText(t(s[0]),x,130,44,260,'#ffd84d');
+  [[N('Susunan','Arrangement'),s[1],200],[N('Pergerakan','Movement'),s[2],320]].forEach(([k,v,y])=>{fitText(t(k),x,y,22,260,'#9fd8ff');wrap(t(v),x,y+46,250,27,'#fff');});
+  fitText(t(S.sub?N('Ubat gegat: bahan yang memejalwap','Mothball: a substance that sublimes'):N('Air: lebur 0°C, didih 100°C','Water: melts 0°C, boils 100°C')),x,470,20,260,'#ccc');},
+};
+
+G=makeG({title:'Particle Party',mascot:'partyboy',happy:'bot_happy',sad:'bot_soot',L:[L1,L2,L3,L4,L5,L6]});
 
 let last=performance.now(),sized='';
 function frame(now){
