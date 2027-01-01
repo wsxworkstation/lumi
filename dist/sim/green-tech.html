@@ -21,14 +21,19 @@ aside{width:390px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;ba
 aside>*{flex:none}
 h2{font-size:24px;color:#8dffc4;line-height:1.1}
 h3{font-size:18px;color:#ffe06a;margin-top:4px}
-.cmp{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px #0008;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.cmp{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px #0008;user-select:none;-webkit-user-select:none}
 .cmp img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.bar{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 10px #000;pointer-events:none}
-.bar::after{content:'◀ ▶';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#0b3a2d;border-radius:30px;padding:8px 10px;font-size:15px;font-weight:700;white-space:nowrap}
-.tag{position:absolute;top:10px;padding:4px 12px;border-radius:20px;font-weight:700;pointer-events:none}
-.pin{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;min-height:0;padding:0;border-radius:50%;background:#ffe06a;color:#3a2a00;border:3px solid #fff;font-size:19px;animation:bob 1.4s infinite alternate}
-.pin.on{background:#fff;color:#0b3a2d;width:46px;height:46px}
-@keyframes bob{to{margin-top:-7px}}
+#after{transition:opacity .5s}
+.tag{position:absolute;top:8px;z-index:2;min-height:40px;border-radius:22px;border:3px solid #fff8;background:#000a;color:#fff}
+.tag.on{background:#ffe06a;border-color:#fff;color:#2c2200}
+/* the numbers stay still so a finger can hit them; only a ring pulses */
+.pin{position:absolute;z-index:1;transform:translate(-50%,-50%);width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:#ffe06a;color:#3a2a00;border:3px solid #fff;font-size:21px;touch-action:manipulation;animation:ring 1.5s infinite}
+.pin::before{content:'';position:absolute;inset:-9px;border-radius:50%}
+.pin:active{transform:translate(-50%,-50%) scale(1.15)}
+.pin.on{background:#159963;color:#fff;width:54px;height:54px;animation:none;box-shadow:0 0 0 6px #ffe06a}
+@keyframes ring{0%{box-shadow:0 0 0 0 #ffe06acc}100%{box-shadow:0 0 0 14px #ffe06a00}}
+.cap{position:absolute;left:8px;right:8px;bottom:8px;background:#04201aee;border:2px solid #ffe06a;border-radius:12px;padding:7px 12px;line-height:1.25;pointer-events:none}
+.cap b{color:#ffe06a;font-size:19px;display:block}
 .card{background:#0f362e;border:2px solid transparent;border-radius:12px;padding:9px 11px;text-align:left;width:100%;display:block;font-weight:500;line-height:1.25;box-shadow:none}
 .card b{display:block;color:#8dffc4;font-size:18px}
 .card.on{border-color:#ffe06a;background:#1a4a3c;color:#eefff6}
@@ -58,7 +63,7 @@ h3{font-size:18px;color:#ffe06a;margin-top:4px}
  aside{width:auto;flex:1;min-height:0;padding:10px 10px 84px}
  h2{font-size:20px}.bins{grid-template-columns:repeat(2,1fr)}.bins button{min-height:58px}.item{font-size:21px;padding:12px 16px}
  main.q #stage{height:auto;flex:1}main.q aside{display:none}
- .pin{width:30px;height:30px;font-size:15px}.pin.on{width:38px;height:38px}.tag{top:6px;font-size:13px;padding:2px 9px}
+ .pin{width:34px;height:34px;font-size:16px}.pin.on{width:40px;height:40px}.tag{top:5px;min-height:32px;font-size:13px;padding:2px 10px}.cap{padding:3px 8px;font-size:12px}.cap span{display:none}.cap b{font-size:14px}
 }
 @media(max-height:480px) and (min-width:761px){header{padding:5px 10px 0}button{min-height:34px;padding:4px 10px;font-size:15px}main{padding:5px 10px 8px}aside{width:300px;padding:9px;font-size:15px}.bins button{min-height:54px}.item{font-size:21px;padding:10px}}
 </style>
@@ -122,31 +127,32 @@ const MCQ=[
 ];
 const STARS=[[2,['Peti sejuk lama','Old fridge']],[5,['Peti sejuk 5 bintang','5-star fridge']]];
 
-let mode='intro',pin=-1,pos=50,sweep=0,sortI=0,sortOk=0,sortMiss=0,mcqI=0,score=0,done=null,drag=null;
+let mode='intro',pin=-1,clean=false,sweep=0,sortI=0,sortOk=0,sortMiss=0,mcqI=0,score=0,done=null,drag=null;
 function header(){
  $('header').innerHTML=[...Object.entries(SCENES).map(([k,s])=>[k,s.tab]),['quiz',['Kuiz','Quiz']]].map(([k,n])=>`<button data-m="${k}" class="${k==mode?'on':''}">${t(n)}</button>`).join('')+`<button id="lang">${lang=='ms'?'English':'Bahasa Melayu'}</button>`;
  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go(b.dataset.m));
  $('#lang').onclick=()=>{lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantungLang',lang)}catch(e){}header();draw();};
 }
-function go(m){mode=m;pin=-1;done=null;document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));$('main').classList.toggle('q',m=='quiz');draw();if(m!='quiz')doSweep();$('aside').scrollTop=0;}
-/* opens on "before", then wipes to half so students see it can be dragged */
-function doSweep(){cancelAnimationFrame(sweep);const t0=performance.now();const f=now=>{const u=Math.min(1,(now-t0)/1200);setPos(100-55*u*u*(3-2*u));if(u<1)sweep=requestAnimationFrame(f);};setPos(100);sweep=requestAnimationFrame(f);}
-function setPos(p){pos=Math.max(0,Math.min(100,p));const a=$('#after'),b=$('.bar');if(!a)return;a.style.clipPath=`inset(0 0 0 ${pos}%)`;b.style.left=pos+'%';
- document.querySelectorAll('.pin').forEach(x=>x.style.display=parseFloat(x.style.left)>=pos?'':'none');}
+function go(m){mode=m;pin=-1;done=null;document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));$('main').classList.toggle('q',m=='quiz');draw();if(m!='quiz')doSweep();else clearTimeout(sweep);$('aside').scrollTop=0;}
+/* two big buttons switch the picture; it opens on "before" and changes to "after" by itself */
+function show(after){clean=after;clearTimeout(sweep);const a=$('#after');if(!a)return;a.style.opacity=after?1:0;$('#bt0').classList.toggle('on',!after);$('#bt1').classList.toggle('on',after);if(!after){const c=$('.cap');if(c)c.remove();}}
+function doSweep(){show(false);sweep=setTimeout(()=>show(true),1400);}
 function fit(){const c=$('.cmp');if(!c)return;const s=$('#stage'),w=Math.min(s.clientWidth,s.clientHeight*1.5);c.style.width=w+'px';c.style.height=w/1.5+'px';}
 function draw(){
  if(mode=='quiz'){drawQuiz();return;}
  const S=SCENES[mode];
- $('#stage').innerHTML=`<div class="cmp"><img src="${IMG[S.img+'_before']}" alt="${T('Sebelum','Before')}"><img id="after" src="${IMG[S.img+'_after']}" alt="${T('Selepas','After')}"><span class="bar"></span><span class="tag" style="left:10px;background:#5a3b2e">${T('SEBELUM','BEFORE')}</span><span class="tag" style="right:10px;background:#1c8a57">${T('SELEPAS','AFTER')} 🌱</span>${S.tech.map((x,i)=>`<button class="pin ${i==pin?'on':''}" style="left:${x[2]*100}%;top:${x[3]*100}%" onclick="pick(${i})" aria-label="${t(x[0])}">${i+1}</button>`).join('')}</div>`;
- const c=$('.cmp');
- c.onpointerdown=e=>{if(e.target.closest('.pin'))return;cancelAnimationFrame(sweep);c.setPointerCapture(e.pointerId);const move=ev=>{const r=c.getBoundingClientRect();setPos((ev.clientX-r.left)/r.width*100)};move(e);c.onpointermove=move;c.onpointerup=c.onpointercancel=()=>c.onpointermove=null;};
+ $('#stage').innerHTML=`<div class="cmp"><img src="${IMG[S.img+'_before']}" alt="${T('Sebelum','Before')}"><img id="after" src="${IMG[S.img+'_after']}" alt="${T('Selepas','After')}"><button class="tag" id="bt0" style="left:8px" onclick="show(false)">${T('SEBELUM','BEFORE')}</button><button class="tag" id="bt1" style="right:8px" onclick="show(true)">${T('SELEPAS','AFTER')} 🌱</button>${S.tech.map((x,i)=>`<button class="pin ${i==pin?'on':''}" style="left:${x[2]*100}%;top:${x[3]*100}%" onclick="pick(${i})" aria-label="${t(x[0])}">${i+1}</button>`).join('')}</div>`;
  $('aside').innerHTML=`<h2>${t(S.h)}</h2><div class="isu"><b>${T('Isu','Problem')}:</b> ${t(S.isu)}</div><h3>${mode=='intro'?T('Perlu tahu','Must know'):T('Teknologi Hijau','Green solutions')} <small style="font-weight:500;color:#bfe8d6">(${T('sentuh nombor pada gambar','tap the numbers on the picture')})</small></h3>${S.tech.map((x,i)=>`<button class="card ${i==pin?'on':''}" id="c${i}" onclick="pick(${i})"><b>${i+1}. ${t(x[0])}</b>${t(x[1])}</button>`).join('')}<h3>${T('Kata kunci peperiksaan','Exam keywords')}</h3><div class="keys">${S.keys.filter((k,i)=>S.keys.length%2?true:i%2==(lang=='ms'?0:1)).map(k=>`<span>${k}</span>`).join('')}</div>${S.extra=='stars'?`<h3>${T('Label cekap tenaga','Energy efficiency label')}</h3><div class="row">${STARS.map(([n,name])=>`<div class="card"><span class="stars">${'★'.repeat(n)}${'☆'.repeat(5-n)}</span><br>${t(name)}</div>`).join('')}</div><p>${T('Lebih banyak bintang = lebih cekap = bil elektrik lebih rendah.','More stars = more efficient = lower electricity bill.')}</p>`:''}${S.extra=='pyramid'?`<h3>${T('Piramid pengangkutan hijau','Green transport pyramid')}</h3><div class="pyr">${[['Berjalan kaki','Walking','#35d98f'],['Basikal','Bicycle','#8fe36a'],['Pengangkutan awam','Public transport','#ffe06a'],['Kenderaan perkhidmatan','Service vehicles','#ffb057'],['Kenderaan persendirian','Private vehicles','#ff6b5a']].map(([a,b,col],i)=>`<div style="width:${55+i*11}%;background:${col}">${i+1}. ${T(a,b)}</div>`).join('')}</div><p>${T('Nombor 1 paling diutamakan; nombor 5 membebaskan gas paling banyak.','Number 1 is preferred; number 5 releases the most gas.')}</p>`:''}`;
- fit();setPos(pos);
+ fit();if(pin>=0)pick(pin,true);else show(clean);
 }
-function pick(i){
- pin=i;cancelAnimationFrame(sweep);setPos(Math.min(pos,SCENES[mode].tech[i][2]*100-6));
- document.querySelectorAll('.pin').forEach((x,j)=>x.classList.toggle('on',j==i));document.querySelectorAll('aside .card[id]').forEach((x,j)=>x.classList.toggle('on',j==i));
- $('#c'+i).scrollIntoView({block:'nearest',behavior:'smooth'});ding(520+i*90);
+function pick(i,quiet){
+ pin=i;show(true);const x=SCENES[mode].tech[i];
+ let c=$('.cap');if(!c){c=document.createElement('div');c.className='cap';$('.cmp').append(c);}
+ c.innerHTML=`<b>${i+1}. ${t(x[0])}</b><span>${t(x[1])}</span>`;
+ /* a number near the bottom would sit under its own caption */
+ c.style.bottom=x[3]>.6?'auto':'8px';c.style.top=x[3]>.6?'58px':'auto';
+ document.querySelectorAll('.pin').forEach((p,j)=>p.classList.toggle('on',j==i));document.querySelectorAll('aside .card[id]').forEach((p,j)=>p.classList.toggle('on',j==i));
+ $('#c'+i).scrollIntoView({block:'nearest',behavior:'smooth'});if(!quiet)ding(520+i*90);
 }
 let ac;function ding(f,d=.12){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
 const good=()=>{ding(660);setTimeout(()=>ding(990,.2),90)},bad=()=>ding(150,.3);
