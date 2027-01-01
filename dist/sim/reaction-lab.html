@@ -132,7 +132,7 @@ function finish(win,title,text_,stars=0){if(!S||S.done)return;S.done=win?'win':'
 function setLevel(i){S={i,done:null,end:0,shown:false,msg:null,msgT:0,shout:null};parts=[];$('#home').className='off';hide();bars();G.start(i);}
 function bars(){
  const b=(l,f,c='')=>`<button class="${c}" onclick="${f}">${l}</button>`;
- $('#top').innerHTML=b('← Menu','openHome()')+Array.from({length:G.levels},(_,i)=>b(i+1,`setLevel(${i})`,i==S.i?'on':'')).join('')+b(t(['Bantuan','Help']),'chart()')+b('⛶','goFull()')+b(lang=='ms'?'English':'Bahasa Melayu','toggleLang()');
+ $('#top').innerHTML=b('← Menu','openHome()')+Array.from({length:G.levels},(_,i)=>b(G.name?.(i)||i+1,`setLevel(${i})`,i==S.i?'on':'')).join('')+b(t(['Bantuan','Help']),'chart()')+b('⛶','goFull()')+b(lang=='ms'?'English':'Bahasa Melayu','toggleLang()');
 }
 /* full screen hides the phone's and the app's bars; quiet=true when it happens by itself on START */
 function noFull(){let e=$('#nofull');if(!e){e=document.createElement('div');e.id='nofull';e.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9;background:#7a2a4af5;border:2px solid #fff;border-radius:14px;padding:10px 16px;font-weight:700;font-size:17px;width:max-content;max-width:92%;text-align:center';$('#app').append(e);}
@@ -243,9 +243,13 @@ const toWorld=(x,y)=>[W/2+(x-10)*BS(),690+(y-690)*BS()];
 const toBench=p=>[(p[0]-W/2)/BS()+10,(p[1]-690)/BS()+690];
 const FX=-190,HX=140,BX=90;
 const flaskAt=()=>S.hot?[HX,505]:[FX,690];
-const inTab=()=>Object.keys(ITEMS).filter(k=>ITEMS[k][0]==S.tab);
-const cellSize=()=>[(PW()-24)/2,S.tab?168:138];
-const cell=id=>{const i=inTab().indexOf(id),[w,h]=cellSize();return [12+w*(i%2)+w/2,78+h*Math.floor(i/2)+h/2];};
+/* each level shows only what it needs plus one wrong item, so the pictures can be big; the free lab shows all */
+const GAS='flask beaker tube burette stand basin watch';
+const SHOW=[GAS+' water chips powder hcl h2so4','flask beaker paper watch thio h2so4 h2o2','flask beaker paper watch burner thermo thio h2so4 h2o2',GAS+' water h2o2 mno2 chips',Object.keys(ITEMS).join(' ')].map(x=>x.split(' '));
+const inTab=()=>Object.keys(ITEMS).filter(k=>ITEMS[k][0]==S.tab&&SHOW[S.i].includes(k));
+const cols=()=>inTab().length>4?2:1;
+const cellSize=()=>[(PW()-24)/cols(),Math.min(230,Math.floor(712/Math.ceil(inTab().length/cols())))];
+const cell=id=>{const i=inTab().indexOf(id),n=cols(),[w,h]=cellSize();return [12+w*(i%n)+w/2,78+h*Math.floor(i/n)+h/2];};
 const BTN={start:[0,752,210,62],wash:[-235,752,190,54],clear:[235,752,190,54]};
 const inBtn=(q,b)=>Math.abs(q[0]-BTN[b][0])<BTN[b][2]/2&&Math.abs(q[1]-BTN[b][1])<BTN[b][3]/2;
 
@@ -531,7 +535,7 @@ function drawRecord(){
  lines.forEach((l,i)=>{const n=(S.phase=='run'&&i==lines.length-1)?Math.min(3,runs.length):Math.max(0,first)+i;const pts=l.map(([a,b])=>[gx+gw*a/maxX,gy+gh-gh*b/maxY]);if(pts.length>1)line_(pts,'#123',8),line_(pts,COL[n],5);disc(...pts[pts.length-1],7,COL[n],'#123');});
 }
 
-G={title:'MAKMAL KADAR',notes:'',mascot:'bot_happy',happy:'bot_wow',sad:'bot_soot',levels:LEVELS.length,shoutY:330,msgY:112,
+G={title:'MAKMAL KADAR',name:i=>i==4?t(['Bebas','Free']):null,notes:'',mascot:'bot_happy',happy:'bot_wow',sad:'bot_soot',levels:LEVELS.length,shoutY:330,msgY:112,
  help:()=>`<h2>${t(['Cara main','How to play'])}</h2><p>${t(['1. SERET radas dan bahan ke meja.<br>2. Sentuh penutup supaya ketat; untuk panaskan, seret kelalang ke atas penunu lalu sentuh penunu.<br>3. Tekan MULA.<br>4. Buat larian 2: ubah SATU benda sahaja.<br>5. Jawab: mana lebih cepat, mengapa.','1. DRAG apparatus and chemicals to the bench.<br>2. Tap the stopper to tighten; to heat, drag the flask onto the burner, then tap the burner.<br>3. Press START.<br>4. Do run 2: change ONE thing only.<br>5. Answer: which is faster, and why.'])}</p><p>${t(['Nilai contoh sahaja.','Example values only.'])}</p>`,
  start(i){Object.assign(S,{L:LEVELS[i],on:{},c:blank(),temp:ROOM,lit:false,hot:false,gas:0,prog:0,tab:0,ask:null,drag:null,runs:[],phase:'set',mist:0,soot:0,puddle:null,note:null,noteT:0,moved:false});aim();},
  recard:()=>S.aim?aim():chart(),
