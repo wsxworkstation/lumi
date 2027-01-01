@@ -129,7 +129,7 @@ const METHODS=[[0,4,['Elektrolisis','Electrolysis']],[6,10,['Penurunan oleh karb
 const STAGES=[
  {n:['Arang kok terbakar','Coke burns'],eq:['karbon + oksigen → karbon dioksida','carbon + oxygen → carbon dioxide'],d:['Udara panas bertindak balas dengan arang kok dan membebaskan haba.','Hot air reacts with the coke and releases heat.']},
  {n:['Karbon monoksida terhasil','Carbon monoxide forms'],eq:['karbon dioksida + karbon → karbon monoksida','carbon dioxide + carbon → carbon monoxide'],d:['Karbon monoksida ialah agen penurunan yang kuat.','Carbon monoxide is a strong reducing agent.']},
- {n:['Besi terhasil','Iron is produced'],eq:['ferum(III) oksida + karbon monoksida → ferum + karbon dioksida','iron(III) oxide + carbon monoxide → iron + carbon dioxide'],d:['Karbon juga menurunkan ferum oksida. Leburan besi mengalir ke bawah.','Carbon also reduces iron oxide. Molten iron flows to the bottom.']},
+ {n:['Besi terhasil','Iron is produced'],eq:['ferum(III) oksida + karbon monoksida → ferum + karbon dioksida','iron(III) oxide + carbon monoxide → iron + carbon dioxide'],d:['Karbon monoksida menurunkan ferum(III) oksida kepada besi (karbon juga boleh). Leburan besi mengalir ke bawah.','Carbon monoxide reduces iron(III) oxide to iron (carbon can too). Molten iron flows to the bottom.']},
  {n:['Batu kapur terurai','Limestone decomposes'],eq:['kalsium karbonat → kalsium oksida + karbon dioksida','calcium carbonate → calcium oxide + carbon dioxide'],d:['Kalsium oksida akan membuang bendasing.','Calcium oxide will remove the impurities.']},
  {n:['Sanga terbentuk','Slag forms'],eq:['kalsium oksida + silikon dioksida → kalsium silikat','calcium oxide + silicon dioxide → calcium silicate'],d:['Sanga kurang tumpat daripada leburan besi, jadi ia terapung di atasnya.','Slag is less dense than molten iron, so it floats on top.']},
 ];
@@ -272,14 +272,14 @@ function drawCalcite(dt){
 }
 
 /* ================= 2. experiments ================= */
-let lab='o2',pick={o2:'Mg',c:'PbO',h2:'CuO'},run=null,seen={o2:{},c:{},h2:{}},guess=null,right=0,tries=0;
+let lab='o2',pick={o2:'Mg',c:'PbO',h2:'CuO'},run=null,seen={o2:{},c:{},h2:{}};
 const IGNITE={o2:2.6,c:2,h2:3.2},LEN={o2:9,c:7,h2:9.5},RACE={ignite:1.5,len:9};
 const vig=n=>`<div class="meter">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'f':''}"></i>`).join('')}</div>`;
 function start(race){
  run={race,t:0,lit:false,done:false};parts=[];sfx.light();
  panelLab();
 }
-function stopRun(){run=null;guess=null;parts=[];shake=flash=0;}
+function stopRun(){run=null;parts=[];shake=flash=0;}
 function panelLab(){
  const head=row([['o2',t(['Oksigen','Oxygen'])],['c',t(['Karbon','Carbon'])],['h2',t(['Hidrogen','Hydrogen'])]],lab,'lab');
  const list={o2:METALS,c:CARBON,h2:HYDRO}[lab],x=list.find(m=>m.k==pick[lab]),busy=run&&!run.done;
@@ -289,14 +289,14 @@ function panelLab(){
   if(run&&run.race){
    h+=card(`<h2>${t(['Lumba 5 logam!','Race of 5 metals!'])}</h2>${run.done?METALS.map(m=>`<b>${m.k}</b> · ${t(m.see)}`).join('<br>')+eq('Mg &gt; Al &gt; Zn &gt; Fe &gt; Pb')+t(['Semakin cergas tindak balas dengan oksigen, semakin reaktif logam itu.','The more vigorous the reaction with oxygen, the more reactive the metal.']):t(['Semua dipanaskan serentak. Siapa paling cergas?','All heated at once. Which reacts most vigorously?'])}`,run.done?'good':'');
   }else{
-   h+=card(`<h2>${t(x.n)} + ${t(['oksigen','oxygen'])}</h2>${!run?t(['Teka dahulu: sehebat mana tindak balasnya? (1 = lemah, 5 = paling hebat)','Guess first: how vigorous will it be? (1 = weak, 5 = strongest)']):''}`);
-   if(!run)h+=row([1,2,3,4,5].map(n=>[n,n]),guess,'g')+btn('bGo',t(['Panaskan!','Heat it!']),'primary big');
+   h+=card(`<h2>${t(x.n)} + ${t(['oksigen','oxygen'])}</h2>`);
+   if(!run)h+=btn('bGo',t(['Panaskan!','Heat it!']),'primary big');
    else if(!run.done)h+=card(run.t<IGNITE.o2?t(['Serbuk logam dipanaskan dahulu, kemudian kalium manganat(VII) membebaskan oksigen…','The metal powder is heated first, then potassium manganate(VII) releases oxygen…']):`<b>${t(x.see)}</b>`)+vig(run.t<IGNITE.o2?0:x.v);
-   else h+=card(`<div class="meta">${t(['Pemerhatian','Observation'])}</div><b>${t(x.see)}.</b><br>${t(x.col)}.${vig(x.v)}${eq(`${t(x.n)} + ${t(['oksigen','oxygen'])} → ${t(x.ox)}`)}${guess?(guess==x.v?t(['Tekaan anda tepat!','Your guess was spot on!']):t([`Tekaan anda ${guess}, sebenarnya ${x.v}.`,`You guessed ${guess}, it is ${x.v}.`])):''}`,'good')+btn('bAgain',t(['Cuba lagi','Again']));
+   else h+=card(`<div class="meta">${t(['Pemerhatian','Observation'])}</div><b>${t(x.see)}.</b><br>${t(x.col)}.${vig(x.v)}${eq(`${t(x.n)} + ${t(['oksigen','oxygen'])} → ${t(x.ox)}`)}`,'good')+btn('bAgain',t(['Cuba lagi','Again']));
   }
   if(!busy)h+=btn('bRace',t(['Bakar 5 logam serentak','Burn all 5 together']),'big');
   const done=METALS.filter(m=>seen.o2[m.k]);
-  if(done.length&&!(run&&run.race))h+=card(`<table>${done.map(m=>`<tr><td><b>${m.k}</b></td><td>${t(m.see)}</td></tr>`).join('')}</table>${tries?`<p>${right} / ${tries} ${t(['tekaan tepat','guesses right'])}</p>`:''}`);
+  if(done.length&&!(run&&run.race))h+=card(`<table>${done.map(m=>`<tr><td><b>${m.k}</b></td><td>${t(m.see)}</td></tr>`).join('')}</table>`);
  }else{
   const c=lab=='c',agent=c?['karbon','carbon']:['hidrogen','hydrogen'],works=x.glow>0,m=x.m;
   h+=card(`<h2>${t(x.n)} + ${t(agent)}</h2>${t(c?['Bolehkah karbon merampas oksigen daripada oksida logam ini?','Can carbon take the oxygen away from this metal oxide?']:['Gas hidrogen kering dialirkan melalui oksida logam yang panas.','Dry hydrogen gas is passed over the hot metal oxide.'])}`);
@@ -312,8 +312,7 @@ function panelLab(){
  panel.innerHTML=h;
  click('[data-lab]',b=>{lab=b.dataset.lab;stopRun();sfx.tap();panelLab();});
  click('[data-p]',b=>{pick[lab]=b.dataset.p;stopRun();sfx.tap();panelLab();});
- click('[data-g]',b=>{guess=+b.dataset.g;sfx.tap();panelLab();});
- click('#bGo',()=>start(false));click('#bRace',()=>{guess=null;start(true);});
+ click('#bGo',()=>start(false));click('#bRace',()=>start(true));
  click('#bAgain',()=>{stopRun();panelLab();});
  const go=panel.querySelector('#bGo,#bAgain');if(go&&run)go.scrollIntoView({block:'nearest'});
 }
@@ -386,9 +385,9 @@ function drawCrucible(dt){
 const STEPS=[['Buat hidrogen','Make hydrogen'],['Keringkan gas','Dry the gas'],['Panaskan','Heat it']];
 const h2Step=T=>T<1.3?0:T<IGNITE.h2?1:2;
 const H2={
- wide:{flask:[40,470,200],u:[305,490,170],tube:[530,306,520,148],pipes:[[[140,474],[140,400],[332,400],[332,494]],[[448,494],[448,380],[540,380]],[[1040,380],[1095,380],[1125,345]]],
-  route:[[140,474],[140,400],[332,400],[332,690],[390,735],[448,690],[448,380],[1095,380],[1125,345]],end:[1125,342],px:790,floor:426,burner:[790,470,230],
-  names:[[150,800],[470,800]],oxide:[790,262],excess:[985,196],step:[[210,60],[600,60],[990,60]],bot:[1110,590,210]},
+ wide:{flask:[35,340,130],u:[240,340,120],tube:[440,332,620,176],pipes:[[[100,344],[100,300],[259,300],[259,346]],[[341,346],[341,300],[400,300],[400,420],[450,420]],[[1050,420],[1100,420],[1130,385]]],
+  route:[[100,344],[100,300],[259,300],[259,470],[300,507],[341,470],[341,300],[400,300],[400,420],[1100,420],[1130,385]],end:[1130,382],px:750,floor:476,burner:[750,520,230],
+  names:[[115,580],[325,580]],oxide:[750,278],excess:[1045,300],step:[[137,150],[413,150],[750,150]],bot:[1110,585,200]},
  tall:{flask:[45,112,210],u:[380,140,180],tube:[90,550,620,176],pipes:[[[150,116],[150,78],[409,78],[409,146]],[[531,146],[531,78],[790,78],[790,638],[700,638]],[[102,638],[55,638],[30,600]]],
   route:[[150,116],[150,78],[409,78],[409,370],[470,410],[531,370],[531,78],[790,78],[790,638],[55,638],[30,600]],end:[30,598],px:400,floor:694,burner:[400,728,200],
   names:[[150,462],[510,462]],oxide:[410,518],excess:[170,815],step:[[145,32],[430,32],[715,32]]}
@@ -414,7 +413,7 @@ function drawH2(dt){
  const [tx,ty,tw,th]=L.tube;art('g_ctube',tx,ty,tw,th);
  if(run&&works&&(run.done||age>1)){ /* water, the other product, condenses near the cooler end */
   const n=run.done?16:Math.floor(16*clamp((age-1)/3)),dir=tall()?-1:1;
-  for(let i=0;i<n;i++){const dx=px+dir*(120+(i*37)%(tw*.18)),dy=y-th*.52+(i*29)%(th*.5);g.fillStyle='#bfe8ffcc';g.beginPath();g.arc(dx,dy,4+i%3*2,0,TAU);g.fill();g.fillStyle='#fff';g.fillRect(dx-2,dy-3,3,3);}
+  for(let i=0;i<n;i++){const dx=px+dir*(70+(i*37)%(tw*.14)),dy=y-th*.52+(i*29)%(th*.5);g.fillStyle='#bfe8ffcc';g.beginPath();g.arc(dx,dy,4+i%3*2,0,TAU);g.fill();g.fillStyle='#fff';g.fillRect(dx-2,dy-3,3,3);}
  }
  if(run&&(run.done||age>3)&&x.after=='#b9c0cc')for(let i=0;i<8;i++){g.fillStyle='#fff';g.fillRect(px-34+(i*29)%68,y-36+(i*7)%14,4,4);}
  if(k*x.glow>0){for(let n=x.glow*38*dt*k;n>0;n--)if(n>=1||Math.random()<n)sparkAt(px,y-30,'#ffb35a',.2+x.glow*.28);if(Math.random()<.6)flameAt(px,y-28,'#ff9a3a',x.glow*.55,26);}
@@ -427,7 +426,7 @@ function drawH2(dt){
  }
  energy=Math.max(energy,k*x.glow,on?.08:0);
  const [a,b]=L.names;
- text(t(['Zink + asid sulfurik cair','Zinc + dilute sulphuric acid']),a[0],a[1],28*big);text(t(['Kalsium klorida kontang','Anhydrous calcium chloride']),b[0],b[1],28*big);
+ [[a,t([['Zink + asid','sulfurik cair'],['Zinc + dilute','sulphuric acid']])],[b,t([['Kalsium klorida','kontang'],['Anhydrous','calcium chloride']])]].forEach(([[nx,ny],lines])=>(tall()?[lines.join(' ')]:lines).forEach((line,i)=>text(line,nx,ny+i*34,28*big)));
  const [ox,oy]=L.oxide;text(t(x.n),ox,oy,40*big,'#ffe9a8');
  g.strokeStyle='#ffe9a8';g.lineWidth=5;g.beginPath();g.moveTo(ox,oy+26);g.lineTo(px,y-66);g.moveTo(px-12,y-80);g.lineTo(px,y-66);g.lineTo(px+12,y-80);g.stroke();
  text(t(['Gas berlebihan dibakar','Excess gas is burned']),L.excess[0],L.excess[1],28*big);
@@ -448,7 +447,7 @@ function drawLab(dt){
   if(run.t>=len){
    run.done=true;
    if(run.race){METALS.forEach(m=>seen.o2[m.k]=1);sfx.win();}
-   else{seen[lab][pick[lab]]=1;if(lab=='o2'&&guess){tries++;if(guess==METALS.find(x=>x.k==pick.o2).v){right++;burst(460,440,'#ffd84d',70,1);sfx.win();}else sfx.ok();}else sfx.ok();}
+   else{seen[lab][pick[lab]]=1;sfx.ok();}
    panelLab();
   }
  }
@@ -504,10 +503,10 @@ function newFurnace(){furn={in:{},blast:false,t:0,stage:0,tap:{},iron:0,slag:0};
 const loaded=()=>LOAD.every(l=>furn.in[l[0]]);
 function panelFurnace(){
  const ready=furn.stage==STAGES.length;
- let h=card(`<h2>${t(['Relau bagas: ekstrak besi','Blast furnace: extracting iron'])}</h2>${!loaded()?t(['1. Masukkan ketiga-tiga bahan dari atas.','1. Add all three materials from the top.']):!furn.blast?t(['2. Pam udara panas dari bawah.','2. Blow hot air in from the bottom.']):ready?t(['3. Keluarkan hasil dari bawah relau.','3. Tap the products from the bottom.']):t(['Tindak balas sedang berlaku…','The reactions are happening…'])}`);
+ let h=card(`<h2>${t(['Relau bagas: ekstrak besi','Blast furnace: extracting iron'])}</h2>${!loaded()?t(['1. Masukkan ketiga-tiga bahan dari atas.','1. Add all three materials from the top.']):!furn.blast?t(['2. Pam udara panas dari bawah.','2. Blow hot air in from the bottom.']):ready?t(['3. Keluarkan hasil dari bawah relau.','3. Tap the products from the bottom.']):t(['Baca tindak balas, kemudian tekan <b>Seterusnya</b>.','Read the reaction, then press <b>Next</b>.'])}`);
  if(!loaded())h+=LOAD.map(([k,n])=>`<button data-l="${k}" class="big ${furn.in[k]?'on':''}" ${furn.in[k]?'disabled':''}>${t(n)}${furn.in[k]?' ✓':''}</button>`).join('');
  else if(!furn.blast)h+=btn('bBlast',t(['Pam udara panas!','Blow the hot air!']),'primary big');
- if(furn.blast&&furn.stage){const s=STAGES[furn.stage-1];h+=card(`<div class="meta">${t(['Peringkat','Stage'])} ${furn.stage} / ${STAGES.length}</div><h2>${t(s.n)}</h2>${eq(t(s.eq))}${t(s.d)}`,'good');}
+ if(furn.blast&&furn.stage){const s=STAGES[furn.stage-1];h+=card(`<div class="meta">${t(['Peringkat','Stage'])} ${furn.stage} / ${STAGES.length}</div><h2>${t(s.n)}</h2>${eq(t(s.eq))}${t(s.d)}`,'good')+`<div class="row"><button id="bPrev" ${furn.stage==1?'disabled':''}>${t(['← Sebelum','← Back'])}</button>${ready?'':`<button id="bStep" class="primary">${t(['Seterusnya →','Next →'])}</button>`}</div>`;}
  if(ready)h+=`<div class="row"><button id="bIron" class="primary">${t(['Keluarkan besi','Tap the iron'])}</button><button id="bSlag" class="primary">${t(['Keluarkan sanga','Tap the slag'])}</button></div>`+
   (furn.tap.iron?card(t(['Leburan besi membeku dalam acuan menjadi <b>besi tuang</b>.','The molten iron sets in moulds as <b>cast iron</b>.'])):'')+(furn.tap.slag?card(t(['<b>Sanga</b> digunakan untuk membuat tapak bangunan dan jalan raya.','<b>Slag</b> is used to make the base of buildings and roads.'])):'')+
   card(`<div class="meta">${t(['Isu perlombongan di Malaysia','Mining issues in Malaysia'])}</div><ul>${MINING.map(m=>`<li>${t(m)}</li>`).join('')}</ul>`)+btn('bReset',t(['Mula semula','Start again']));
@@ -517,9 +516,13 @@ function panelFurnace(){
   for(let i=0;i<60;i++)add({kind:'dot',x:F.cx+rnd(-F.top,F.top),y:rnd(-40,F.y0),vy:rnd(300,520),vx:rnd(-20,20),grav:500,size:rnd(6,12),max:rnd(.6,.95),col:l[2]});
   panelFurnace();
  });
- click('#bBlast',()=>{furn.blast=true;furn.t=0;sfx.light();sfx.boom(.8);sfx.burn(8,1);shake=16;panelFurnace();});
- click('#bIron',()=>tapOut('iron'));click('#bSlag',()=>tapOut('slag'));click('#bReset',newFurnace);
- const s=panel.querySelector('#bBlast,#bIron');if(s)s.scrollIntoView({block:'nearest'});
+ click('#bBlast',()=>{furn.blast=true;furn.t=0;furn.stage=1;sfx.light();sfx.boom(.8);sfx.burn(8,1);shake=16;panelFurnace();});
+ click('#bStep',()=>goStage(1));click('#bPrev',()=>goStage(-1));click('#bIron',()=>tapOut('iron'));click('#bSlag',()=>tapOut('slag'));click('#bReset',newFurnace);
+ const s=panel.querySelector('#bBlast,#bStep,#bIron');if(s)s.scrollIntoView({block:'nearest'});
+}
+function goStage(d){
+ const n=furn.stage+d;if(n<1||n>STAGES.length)return;
+ furn.stage=n;shake=7;d>0?tone(300+n*90,.3,.2,'triangle'):sfx.tap();sfx.burn(2,.4);if(n==STAGES.length&&d>0)sfx.win();panelFurnace();
 }
 function tapOut(k){if(furn.tap[k])return;furn.tap[k]={t:0};sfx.pour();sfx.burn(2,.5);panelFurnace();}
 function wall(y){ /* half-width of the cavity at height y */
@@ -534,8 +537,6 @@ function drawFurnace(dt){
  const f=furn;
  if(f.blast){
   f.t+=dt;
-  const s=Math.min(STAGES.length,1+Math.floor(f.t/2.4));
-  if(s!=f.stage){f.stage=s;tone(300+s*90,.3,.2,'triangle');shake=7;if(s==STAGES.length)sfx.win();panelFurnace();}
  }
  const heat=f.blast?clamp(f.t/3):0;
  image('furnace',F.cx,F.iy,F.ih);
@@ -553,8 +554,9 @@ function drawFurnace(dt){
  }
  /* molten iron settles at the bottom, slag floats on it */
  if(f.blast){
-  f.iron=f.tap.iron?Math.max(0,1-f.tap.iron.t/2.5):clamp((f.t-5)/4);
-  f.slag=f.tap.slag?Math.max(0,1-f.tap.slag.t/2.5):clamp((f.t-9.6)/2);
+  /* iron collects from stage 3, slag from stage 5 */
+  f.iron=f.tap.iron?Math.max(0,1-f.tap.iron.t/2.5):clamp(f.iron+(f.stage>=3?dt/3:-dt));
+  f.slag=f.tap.slag?Math.max(0,1-f.tap.slag.t/2.5):clamp(f.slag+(f.stage>=5?dt/2:-dt));
  }
  const ih=f.iron*40,sh=f.slag*36;
  if(ih>1){band(F.y1-ih,F.y1);g.fillStyle='#ff7a14';g.fill();glow(F.cx,F.y1-ih/2,F.bot,'#ff8a1f',.7);for(let i=0;i<3;i++)if(Math.random()<.2)bubbleAt(F.cx+rnd(-F.bot,F.bot)*.8,F.y1-ih,0,-20,.5);}
