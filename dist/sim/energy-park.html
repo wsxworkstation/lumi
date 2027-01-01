@@ -501,7 +501,7 @@ function drawClimb(dt){
 /* ================= 5. knock down the durian thieves' tower (physics by matter-js) ================= */
 const M_=window.Matter;
 const SPRING={k:250,max:.25}; /* F = kx, energy = ½Fx */
-const VMAX=23; /* fastest shot, world px per physics step */
+const VMAX=26; /* fastest shot, world px per physics step */
 const SLING=()=>({x:230,y:545});
 /* hp in joule-like damage units; glass breaks at a touch, stone needs a big hit */
 const MAT={glass:{hp:45,density:.0008,col:'#bfe8ff'},wood:{hp:170,density:.001,col:'#c98a4a'},stone:{hp:520,density:.0028,col:'#b9b9c4'},
@@ -525,12 +525,14 @@ const STAGES=[
  {ammo:{durian:2,chicken:1,alien:1,fish:1},p:[block(-200,0,'stone'),block(-200,56,'glass'),...hut(-30,0,'stone',190),keg(-30,0),...hut(-30,124,'wood',170),king(-30,248),monkey(-30,124),...hut(160,0,'wood',130),monkey(160,0),keg(160,124),monkey(160,184)]},
 ];
 let tw;
-const towerX=()=>Math.min(W*.68,W-260);
+/* the tower stands far away: the world is wider than the screen and a camera moves over it */
+const FAR=1450, towerX=()=>SLING().x+FAR, WW=()=>towerX()+320;
+const camFit=(x,z)=>Math.max(0,Math.min(WW()-W/z,x));
 function setTower(i){
  const eng=M_.Engine.create({positionIterations:12,velocityIterations:10,constraintIterations:4});
- M_.Composite.add(eng.world,M_.Bodies.rectangle(W/2,GY+60,W*4,120,{isStatic:true,friction:.9,label:'ground'}));
+ M_.Composite.add(eng.world,M_.Bodies.rectangle(WW()/2,GY+60,WW()*3,120,{isStatic:true,friction:.9,label:'ground'}));
  const st=STAGES[i];
- tw={round:i,eng,blocks:[],flying:[],ghost:[],eggs:[],ammo:{...st.ammo},pick:Object.keys(st.ammo)[0],aim:null,age:0,acc:0,done:null,shown:false,quiet:0,slow:0,cam:{z:1,x:W/2,y:H/2},hits:[]};
+ tw={round:i,eng,blocks:[],flying:[],ghost:[],eggs:[],ammo:{...st.ammo},pick:Object.keys(st.ammo)[0],aim:null,age:0,acc:0,done:null,shown:false,quiet:0,slow:0,cam:{z:1,x:WW()-W},intro:2,linger:0,look:null,pan:null,grab:null,hits:[]};
  for(const [type,dx,up,w,h] of st.p){
   const x=towerX()+dx,y=GY-up-h/2,m=MAT[type],round=type=='monkey'||type=='king';
   const body=round?M_.Bodies.circle(x,y,w/2,{density:m.density,friction:.9,restitution:.05}):M_.Bodies.rectangle(x,y,w,h,{density:m.density,friction:.8,restitution:.02,chamfer:{radius:3}});
@@ -575,8 +577,12 @@ function missile(k,x,y,vx,vy,scale=1,extra={}){
  M_.Composite.add(tw.eng.world,b);M_.Body.setVelocity(b,{x:vx,y:vy});
  const f={k,b,age:0,hit:false,used:false,scale,...extra};tw.flying.push(f);return f;
 }
+/* drag distance, not position: the camera zooms out while the finger is down */
+function towerGrab(p){tw.grab=p;tw.aim={x:0,ux:1,uy:0};tw.intro=tw.linger=0;tw.look=null;}
+function towerPan(p){tw.intro=tw.linger=0;tw.pan={from:p[0],x:tw.cam.x};tw.look=tw.cam.x;}
+function towerPanTo(p){tw.look=camFit(tw.pan.x-(p[0]-tw.pan.from)/tw.cam.z,tw.cam.z);}
 function towerPull(p){
- const s=SLING(),dx=s.x-p[0],dy=s.y-p[1],d=Math.hypot(dx,dy)||1,x=Math.min(1,d/190)*SPRING.max,prev=tw.aim;
+ const dx=tw.grab[0]-p[0],dy=tw.grab[1]-p[1],d=Math.hypot(dx,dy)||1,x=Math.min(1,d/220)*SPRING.max,prev=tw.aim;
  tw.aim={x,ux:dx/d,uy:dy/d};
  if(!prev||Math.floor(prev.x*50)!=Math.floor(x*50))tone(120+x*2400,.06,.12,'triangle');
  say([`Tenaga spring: ½ × ${(SPRING.k*x).toFixed(0)} N × ${x.toFixed(2)} m = ${(.5*SPRING.k*x*x).toFixed(1)} J`,`Spring energy: ½ × ${(SPRING.k*x).toFixed(0)} N × ${x.toFixed(2)} m = ${(.5*SPRING.k*x*x).toFixed(1)} J`]);
@@ -606,11 +612,11 @@ function towerTick(){
  for(const f of tw.flying){
   f.age+=1/60;const p=f.b.position,v=M_.Body.getVelocity(f.b),sp=Math.hypot(v.x,v.y);
   if(!f.hit&&sp>6&&Math.random()<.5)add({kind:'smoke',x:p.x,y:p.y,vx:0,vy:0,size:16,max:.5,col:'#fff1c9'});
-  if(p.x>W+120||p.x<-120||p.y>GY+80||f.age>9||f.age>1&&sp<.6)f.dead=true;
+  if(p.x>WW()+120||p.x<-120||p.y>GY+80||f.age>9||f.age>1&&sp<.6)f.dead=true;
  }
  for(const f of tw.flying)if(f.dead){M_.Composite.remove(tw.eng.world,f.b);if(!f.egg)for(let i=0;i<4;i++)smokeAt(f.b.position.x,f.b.position.y);}
  tw.flying=tw.flying.filter(f=>!f.dead);
- for(const b of [...tw.blocks])if(b.position.y>GY+200||b.position.x>W+200||b.position.x<-200)hurt(b,1e9);
+ for(const b of [...tw.blocks])if(b.position.y>GY+200||b.position.x>WW()+200||b.position.x<-200)hurt(b,1e9);
  if(!tw.done){
   if(!thieves()){tw.done='win';tw.quiet=0;sfx.win();party();}
   else if(!shotsLeft()&&!tw.flying.length){tw.quiet+=1/60;if(tw.quiet>2.5){tw.done='lose';tw.quiet=0;sfx.bad();}}
@@ -635,16 +641,24 @@ function drawTower(dt){
  const s=SLING();
  tw.slow=Math.max(0,tw.slow-dt);tw.acc+=dt*(tw.slow>0?.3:1);
  for(let n=0;tw.acc>=1/60&&n<4;n++){tw.acc-=1/60;towerTick();}
- /* the camera leans in on a shot that reaches the tower */
- const f=tw.flying.find(f=>f.b.position.x>W*.4),c=tw.cam,k=Math.min(1,dt*3),z=tw.slow>0?1.3:f?1.13:1;
- c.z+=(z-c.z)*k;const tx=c.z>1.01?towerX():W/2,ty=c.z>1.01?H*.62:H/2;c.x+=(tx-c.x)*k;c.y+=(ty-c.y)*k;
- g.save();if(c.z>1.001){const ox=(c.z-1)*-c.x,oy=(c.z-1)*-c.y;g.translate(ox,oy);g.scale(c.z,c.z);}
- floor_(GY);
+ /* camera: show the tower first, zoom out while aiming, follow the shot, stay on the crash, come back */
+ const c=tw.cam,full=Math.min(1,W/WW()),f=tw.flying[0];
+ let z=1,x=0,speed=4;
+ if(f){tw.linger=1.6;z=tw.slow>0?1.15:.85;x=tw.slow>0?towerX()-W/z/2:f.b.position.x-W/z*.45;speed=7;}
+ else if(tw.done||tw.intro>0){x=WW();tw.intro-=dt;}
+ else if(tw.aim){z=full;}
+ else if(tw.linger>0){tw.linger-=dt;z=.85;x=WW();}
+ else if(tw.look!==null){z=c.z;x=tw.look;speed=30;}
+ z=Math.max(full,z);const k=Math.min(1,dt*speed);
+ c.z+=(z-c.z)*k;c.x+=(camFit(x,z)-c.x)*k;c.x=camFit(c.x,c.z);
+ g.save();g.translate(-c.x*c.z,GY*(1-c.z));g.scale(c.z,c.z);
+ const wide=W/c.z;g.fillStyle='#4a2c10';g.fillRect(c.x-600,GY,wide+1200,500);g.fillStyle='#8a5a2a';g.fillRect(c.x-600,GY,wide+1200,14);
+ for(let m=5;s.x+m*PPM<towerX()-220;m+=5){const mx=s.x+m*PPM;line([[mx,GY],[mx,GY-48]],'#6b4220',10);g.fillStyle='#4a2c10';g.fillRect(mx-46,GY-90,92,46);text(m+' m',mx,GY-66,34,'#fff1c9');}
  put('sling',s.x,s.y+(GY-s.y)/2-18,150,GY-s.y+50);
- const a=tw.aim,pull=a?a.x/SPRING.max*190:0,px=a?s.x-a.ux*pull:s.x,py=a?s.y-a.uy*pull:s.y,L_=[s.x-48,s.y-28],R_=[s.x+48,s.y-28];
+ const a=tw.aim&&tw.aim.x>0?tw.aim:null,pull=a?a.x/SPRING.max*190:0,px=a?s.x-a.ux*pull:s.x,py=a?s.y-a.uy*pull:s.y,L_=[s.x-48,s.y-28],R_=[s.x+48,s.y-28];
  const band=from=>{line([from,[px,py]],'#3a1a0a',15);line([from,[px,py]],'#c0561f',9);};
  band(R_);
- if(a){const v=VMAX*a.x/SPRING.max;for(let n=1;n<=9;n++){const T=n*4;g.fillStyle=`rgba(255,255,255,${1-n/11})`;g.beginPath();g.arc(s.x+a.ux*v*T,s.y+a.uy*v*T+.5*.278*T*T,7,0,TAU);g.fill();}shake=Math.max(shake,a.x*6);}
+ if(a){const v=VMAX*a.x/SPRING.max;for(let n=1;n<=12;n++){const T=n*4;g.fillStyle=`rgba(255,255,255,${1-n/14})`;g.beginPath();g.arc(s.x+a.ux*v*T,s.y+a.uy*v*T+.5*.278*T*T,7,0,TAU);g.fill();}shake=Math.max(shake,a.x*6);}
  if(tw.ammo[tw.pick]&&!tw.done)put(AMMO[tw.pick].k,px,py,88,88,a?Math.sin(clock*34)*a.x*.7:Math.sin(clock*3)*.08);
  band(L_);
  /* what is still waiting its turn */
@@ -653,8 +667,15 @@ function drawTower(dt){
  for(const q of tw.flying){const p=q.b.position;put(q.k,p.x,p.y,(AMMO[q.k]?88:52)*q.scale,(AMMO[q.k]?88:52)*q.scale,q.b.angle);}
  tw.ghost=tw.ghost.filter(q=>(q.life+=dt)<2);
  for(const q of tw.ghost){if(!q.flat){q.vy+=900*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.a+=9*dt;}g.globalAlpha=Math.min(1,2-q.life);put(q.k,q.x,q.y,q.s,q.s,q.a);g.globalAlpha=1;}
+ drawParts();
  g.restore();
  text(t([`Monyet: ${thieves()}`,`Monkeys: ${thieves()}`]),150,80,40,'#ffe9b8');
+ if(!tw.done&&!f&&!tw.aim&&tw.intro<=0&&tw.linger<=0&&tw.look===null&&shotsLeft()){ /* what to do now */
+  const q=Math.sin(clock*5)*12;
+  text(t(['◀ TARIK!','◀ PULL!']),s.x+30+q,s.y-150,44,'#fff1c9');
+  text(t(['Menara jauh ➜','Tower far away ➜']),W-170-q,s.y-150,34,'#fff1c9');
+  text(t(['leret sini untuk tengok','swipe here to look']),W-170,s.y-108,24,'#fff1c9');
+ }
 }
 
 /* ================= buttons and touch ================= */
@@ -698,7 +719,7 @@ cv.addEventListener('pointerdown',e=>{
  if($('#card').className!='off')return;
  if(mode=='climb'){climbTap();return;}
  if(mode=='smash'){if(!smash.run){cv.setPointerCapture(e.pointerId);smash.hold=true;say();}return;}
- if(mode=='tower'){if(!tw.done&&!towerTrick()&&tw.ammo[tw.pick]&&p[0]<W*.5){cv.setPointerCapture(e.pointerId);towerPull(p);}return;}
+ if(mode=='tower'){if(!tw.done&&!towerTrick()){cv.setPointerCapture(e.pointerId);if(p[0]<W*.5){if(tw.ammo[tw.pick])towerGrab(p);}else towerPan(p);}return;}
  if(mode=='pile'){if(!pile.fall&&!pile.done&&Math.abs(p[0]-PILE.x())<200){pile.drag=true;cv.setPointerCapture(e.pointerId);pileMove(p);}return;}
  if(mode!='coaster'||ride)return;
  cv.setPointerCapture(e.pointerId);
@@ -714,7 +735,7 @@ function pileMove(p){const h=Math.max(0,Math.min(PILE.maxH,(PILE.top+pile.depth-
 cv.addEventListener('pointermove',e=>{
  const p=world(e);
  if(mode=='pile'){if(pile.drag)pileMove(p);return;}
- if(mode=='tower'){if(tw.aim)towerPull(p);return;}
+ if(mode=='tower'){if(tw.aim)towerPull(p);else if(tw.pan)towerPanTo(p);return;}
  if(mode!='coaster')return;
  if(sliding!==false){const old=sy;sy=Math.max(190,Math.min(620,Math.round(p[1]-sliding)));if(sy!=old&&tracks.length&&dist(tracks[0][0],[170,old])<5){const c=cum(tracks[0]);tracks=[tracks[0].map((q,i)=>[q[0],q[1]+(sy-old)*Math.max(0,1-c[i]/300)]),...tracks.slice(1)];history=[];}return;}
  if(stroke){
@@ -725,7 +746,7 @@ cv.addEventListener('pointermove',e=>{
 });
 function release(){
  if(mode=='smash'){smashGo();return;}
- if(mode=='tower'){if(tw.aim)towerFire();return;}
+ if(mode=='tower'){tw.pan=null;if(tw.aim)towerFire();return;}
  if(mode=='pile'&&pile.drag){pile.drag=false;if(pile.h>.2){pile.fall={v:0,h:pile.h};noise(.5,.25,1800,200);}else pile.h=0;return;}
  sliding=false;if(stroke){addStroke(stroke);stroke=null;}
 }
@@ -738,7 +759,7 @@ function step(dt){
  const im=mode=='tower'?pic.jungle:pic.bg;if(im.naturalWidth){const s=Math.max(cv.width/im.naturalWidth,cv.height/im.naturalHeight);g.drawImage(im,(cv.width-im.naturalWidth*s)/2,cv.height-im.naturalHeight*s,im.naturalWidth*s,im.naturalHeight*s);g.fillStyle=mode=='tower'?'#0a1a2a22':'#2a0f4a66';g.fillRect(0,0,cv.width,cv.height);}
  g.setTransform(view.s,0,0,view.s,view.x+rnd(-shake,shake)*view.s,view.y+rnd(-shake,shake)*view.s);
  ({coaster:drawCoaster,pile:drawPile,smash:drawSmash,climb:drawClimb,tower:drawTower}[mode]||(()=>{}))(dt);
- drawParts();
+ if(mode!='tower')drawParts();
  if(flash>0){g.setTransform(1,0,0,1,0,0);g.globalAlpha=flash*.7;g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.globalAlpha=1;}
 }
 let last=performance.now(),sized='';
