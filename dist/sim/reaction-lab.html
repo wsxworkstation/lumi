@@ -135,7 +135,7 @@ function bars(){
  $('#top').innerHTML=b('← Menu','openHome()')+Array.from({length:G.levels},(_,i)=>b(i+1,`setLevel(${i})`,i==S.i?'on':'')).join('')+b(t(['Bantuan','Help']),'chart()')+b(lang=='ms'?'English':'Bahasa Melayu','toggleLang()');
 }
 /* a named function: inside an inline onclick, "lang" means the button's own lang attribute */
-function toggleLang(){lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantungLang',lang)}catch(e){}if(S){bars();if($('#card').className!='off')S.shown?result():chart();}else openHome();}
+function toggleLang(){lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantungLang',lang)}catch(e){}if(S){bars();if($('#card').className!='off')S.shown?result():(G.recard||chart)();}else openHome();}
 function openHome(){
  S=null;hide();$('#top').innerHTML='';parts=[];
  const h=$('#home');h.className='';h.style.backgroundImage=`linear-gradient(#150c2280,#150c22d0),url(${IMG.bg})`;
@@ -330,6 +330,25 @@ function runText(run){
  return t(v.solid=='chips'?['ketulan','chips']:v.solid=='powder'?['serbuk','powder']:['campur','mixed']);
 }
 
+/* ---------- the aim of each experiment: what is compared with what ---------- */
+const AIMS=[
+ {aim:['Mengkaji kesan SAIZ bahan tindak balas terhadap kadar tindak balas.','To study the effect of the SIZE of reactant on the rate of reaction.'],
+  vs:[['chips',['Ketulan marmar','Marble chips']],['powder',['Serbuk marmar','Marble powder']]],same:['Jisim 0.2 g · HCl 1.0 mol/dm³','Mass 0.2 g · HCl 1.0 mol/dm³']},
+ {aim:['Mengkaji kesan KEPEKATAN bahan tindak balas terhadap kadar tindak balas.','To study the effect of CONCENTRATION on the rate of reaction.'],
+  vs:[['bottle',['0.08 mol/dm³','0.08 mol/dm³']],['bottle',['0.20 mol/dm³','0.20 mol/dm³']]],same:['H₂SO₄ 1.0 mol/dm³ · suhu 30°C','H₂SO₄ 1.0 mol/dm³ · 30°C']},
+ {aim:['Mengkaji kesan SUHU terhadap kadar tindak balas.','To study the effect of TEMPERATURE on the rate of reaction.'],
+  vs:[['bottle',['Sejuk 30°C','Cool 30°C']],['burner',['Panas 50°C','Hot 50°C']]],same:['Na₂S₂O₃ 0.08 mol/dm³ · H₂SO₄ 1.0 mol/dm³','Na₂S₂O₃ 0.08 mol/dm³ · H₂SO₄ 1.0 mol/dm³']},
+ {aim:['Mengkaji kesan MANGKIN terhadap kadar penguraian hidrogen peroksida.','To study the effect of a CATALYST on the breakdown of hydrogen peroxide.'],
+  vs:[['brown',['Tanpa mangkin','No catalyst']],['mno2',['Dengan MnO₂','With MnO₂']]],same:['H₂O₂ 1.0 mol/dm³','H₂O₂ 1.0 mol/dm³']},
+ {aim:['Pilih sendiri dua keadaan untuk dibandingkan.','Choose your own two conditions to compare.'],vs:[null,null],same:['Ubah SATU benda sahaja.','Change ONE thing only.']},
+];
+function aim(){
+ const A=AIMS[S.i],side=(v,i)=>`<div style="flex:1;border:3px solid ${COL[i]};border-radius:16px;padding:6px">${v?`<img src="${IMG[v[0]]}" alt="" style="height:70px;max-width:100%;object-fit:contain">`:'<div style="font-size:56px;line-height:70px">?</div>'}<br><b>${v?t(v[1]):t(['pilihan anda','your choice'])}</b></div>`;
+ S.aim=true;
+ $('#card').innerHTML=`<h2>${t(['Tujuan','Aim'])}</h2><p>${t(A.aim)}</p><div style="display:flex;gap:8px;align-items:center">${side(A.vs[0],0)}<b style="font-size:34px;color:#ffd84d">VS</b>${side(A.vs[1],1)}</div><p>${t(['Sama: ','Keep the same: '])}${t(A.same)}</p><button class="on" onclick="S.aim=false;hide()">${t(['Mula pasang','Set up'])} →</button>`;
+ $('#card').className='';
+}
+
 /* ---------- the two questions at the end ---------- */
 function quiz(step_,wrong){
  const [a,b]=S.runs,L=S.L;let q,opts;
@@ -346,15 +365,48 @@ function answer(i){
  finish(true,['EKSPERIMEN BERJAYA!','EXPERIMENT SUCCESS!'],S.L.why[0],Math.max(1,3-S.mist));
 }
 
-/* ---------- level 1: what to do next ---------- */
+/* ---------- guidance: the next thing to do, in every level ---------- */
 function hint(){
- if(S.i!=0||S.phase!='set')return null;
- const on=S.on,solid=S.runs.length&&S.runs[0].vars.solid=='chips'?'powder':'chips';
- const order=[['flask',on.flask],['basin',on.basin],['water',on.water],['stand',on.stand],['burette',on.burette],['tube',on.tube],['tight',on.tight],['hcl',S.c.hcl],[solid,S.c.chips||S.c.powder],['watch',on.watch],['start',false]];
- return order.find(o=>!o[1])[0];
+ if(S.phase!='set')return null;
+ const on=S.on,c=S.c,lv=S.i,second=S.runs.length%2==1,a=second?S.runs[0].vars:{};
+ const isX=lv==1||lv==2||(lv==4&&(on.paper||c.thio||a.thio));
+ const steps=[],need=(ok,id,ms,en,amt)=>steps.push({ok,id,say:[ms,en],amt});
+ const item=(id,ok,verb,verbEn,amt,unit='')=>need(ok,id,`${verb} ${ITEMS[id][2][0].toUpperCase()}${amt&&unit?` (${amt} ${unit})`:''}`,`${verbEn} ${ITEMS[id][2][1].toUpperCase()}${amt&&unit?` (${amt} ${unit})`:''}`,amt);
+ const wash=bad=>need(!bad,'wash','Bahan salah: tekan BASUH BEKAS','Wrong chemical: press WASH FLASK');
+ if(isX){
+  const thio=lv==2?a.thio||.08:a.thio?(a.thio==.2?.08:.2):.08,acid=a.acid||1;
+  item('paper',on.paper,'Seret','Drag the');item('flask',on.flask=='flask','Seret','Drag the');
+  if(lv==2)item('thermo',on.thermo,'Seret','Drag the');
+  wash(c.chips||c.powder||c.h2o2||c.mno2);
+  item('thio',c.thio==thio,'Tuang','Pour',thio,'mol/dm³');
+  if(lv==2&&second){
+   if(S.temp<45||(S.lit&&S.temp<48)){
+    item('burner',on.burner,'Seret','Drag the');
+    need(S.hot,'move','SERET kelalang ke atas penunu','DRAG the flask onto the burner');
+    need(S.lit,'fire','SENTUH penunu untuk nyalakan api','TAP the burner to light it');
+    need(false,'wait','Tunggu suhu naik ke 50°C...','Wait for 50°C...');
+   }else{need(!S.lit,'off','SENTUH penunu: PADAM sekarang!','TAP the burner: turn it OFF now!');need(!S.hot,'back','SERET kelalang balik ke kertas X','DRAG the flask back onto the X paper');}
+  }
+  item('h2so4',c.h2so4==acid,'Tuang','Pour',acid,'mol/dm³');
+ }else{
+  const cat=lv==3,solid=a.solid=='chips'?'powder':'chips',mass=a.mass||.2,acid=a.acid||1,per=a.h2o2||1;
+  item('flask',on.flask=='flask','Seret','Drag the');item('basin',on.basin,'Seret','Drag the');item('water',on.water,'Tuang','Pour the');
+  item('stand',on.stand,'Seret','Drag the');item('burette',on.burette,'Seret','Drag the');
+  need(!on.burette||on.filled,'clear','Buret tiada air: tekan KOSONGKAN MEJA','The burette has no water: press CLEAR BENCH');
+  item('tube',on.tube,'Seret','Drag the');need(on.tight,'tight','SENTUH penutup supaya ketat','TAP the stopper to push it tight');
+  if(cat){
+   wash(c.chips||c.powder||c.hcl||c.h2so4||c.thio||(c.mno2&&!(second&&!a.cat)));
+   item('h2o2',c.h2o2==per,'Tuang','Pour',per,'mol/dm³');
+   if(second&&!a.cat)item('mno2',c.mno2,'Masukkan','Add');
+  }else{
+   wash(c.h2o2||c.thio||c.h2so4||c.mno2||c[solid=='chips'?'powder':'chips']);
+   item('hcl',c.hcl==acid,'Tuang','Pour',acid,'mol/dm³');item(solid,c[solid]==mass,'Masukkan','Add',mass,'g');
+  }
+ }
+ item('watch',on.watch,'Seret','Drag the');need(false,'start','Tekan MULA!','Press START!');
+ return steps.find(x=>!x.ok);
 }
-const HINT={flask:['Seret KELALANG KON ke meja','Drag the CONICAL FLASK to the bench'],basin:['Seret BESEN ke meja','Drag the BASIN to the bench'],water:['Tab Bahan: seret AIR ke dalam besen','Chemicals tab: drag WATER into the basin'],stand:['Seret KAKI RETORT','Drag the RETORT STAND'],burette:['Seret BURET ke kaki retort','Drag the BURETTE onto the stand'],tube:['Seret SALUR PENGHANTAR','Drag the DELIVERY TUBE'],tight:['SENTUH penutup supaya ketat','TAP the stopper to push it tight'],hcl:['Seret ASID HIDROKLORIK ke kelalang','Drag HYDROCHLORIC ACID into the flask'],chips:['Seret KETULAN MARMAR','Drag the MARBLE CHIPS'],powder:['Kali ini SERBUK marmar (jisim sama)','This time marble POWDER (same mass)'],watch:['Seret JAM RANDIK','Drag the STOPWATCH'],start:['Tekan MULA!','Press START!']};
-const slotOf=id=>CHEMS.includes(id)?[FX,590]:({flask:[FX,590],basin:[BX,645],water:[BX,645],stand:[215,420],burette:[BX,400],tube:[-60,430],tight:[FX,470],watch:[-300,250],start:[0,752]})[id];
+const slotOf=id=>CHEMS.includes(id)?[FX,590]:({flask:[FX,590],basin:[BX,645],water:[BX,645],stand:[215,420],burette:[BX,400],tube:[-60,430],tight:[FX+4,462],thermo:[FX+30,470],paper:[FX,676],burner:[HX,600],watch:[-300,250],move:[HX,440],fire:[HX,640],off:[HX,640],back:[FX,590],wash:[-235,752],clear:[235,752],start:[0,752]})[id];
 
 /* ---------- drawing ---------- */
 function wrap(text_,x,y,w,size,col='#fff',back='#1d1030e8'){
@@ -378,7 +430,7 @@ function drawFlask(){
  if(liquid&&S.phase=='run'&&S.r.kind=='gas'&&Math.random()<Math.min(1,(S.r.max-S.gas)*S.r.k*.8)){const [wx,wy]=toWorld(x+rnd(-50,50),y-rnd(20,70));bubbleAt(wx,wy,rnd(-12,12),-rnd(30,80),.5);}
  if(on.thermo){if(pic.thermo.naturalWidth){g.save();g.translate(x+30,y-190);g.rotate(.16);g.drawImage(pic.thermo,-14,-115,28,230);g.restore();}pill(x+52,y-262,108,40,'#1d1030ee',S.temp>70?'#ff4d5e':'#fff');label(Math.round(S.temp)+'°C',x+106,y-241,30,S.temp>45?'#ff9a4a':'#fff','');}
 }
-function tubePath(){return [[FX+33,437],[FX+55,430],[FX+64,405],[FX+90,385],[-30,385],[-5,405],[-5,650],[12,668],[BX-14,668],[BX,655],[BX,632]];}
+function tubePath(){return [[FX+57,419],[FX+72,416],[FX+82,398],[FX+102,385],[-30,385],[-5,405],[-5,650],[12,668],[BX-14,668],[BX,655],[BX,632]];}
 /* the stand picture is short: keep clamp and base as painted, stretch only the rod, so it stands on the bench */
 function drawStand(){
  const im=pic.stand;if(!im||!im.naturalWidth)return;
@@ -388,9 +440,9 @@ function drawStand(){
  g.drawImage(im,0,nh*b,nw,nh*(1-b),x,bot-nh*(1-b)*k,w,nh*(1-b)*k);
 }
 function drawTube(){
- if(!S.on.tube||S.hot)return;const p=tubePath(),up=S.on.tight?0:-24;p[0]=[FX+33,437+up];
+ if(!S.on.tube||S.hot)return;const p=tubePath(),up=S.on.tight?0:-24;p[0]=[FX+57,419+up];
  line_(p,'#5a2c16',17);line_(p,'#c9774a',12);g.globalAlpha=.55;line_(p,'#ffd9bd',3);g.globalAlpha=1;
- put('stopper',FX,466+up,70,80,S.on.tight?0:.22);
+ put('stopper',FX+13.5,453+up,90,95,S.on.tight?0:.1);
 }
 function drawBench(){
  const on=S.on,q=clock;
@@ -427,15 +479,15 @@ function drawBench(){
  const face=S.soot>0?'bot_soot':S.phase=='fail'?'bot_think':S.phase=='run'?'bot_wow':'bot_happy';
  put(face,345,620-(S.phase=='done'?Math.abs(Math.sin(S.ft*8))*40:0),130,150,S.soot>0?Math.sin(q*30)*.08:0);
  /* buttons */
- const btn=(b,s,col)=>{const [x,y,w,h]=BTN[b],z=b=='start'&&hint()=='start'?1+Math.sin(q*8)*.07:1;box_(x-w*z/2,y-h*z/2,w*z,h*z,h/2,col,'#fff');label(s,x,y+1,b=='start'?36:25,'#fff','#1a0a24');};
+ const btn=(b,s,col)=>{const [x,y,w,h]=BTN[b],z=hint()?.id==b?1+Math.sin(q*8)*.08:1;box_(x-w*z/2,y-h*z/2,w*z,h*z,h/2,col,'#fff');label(s,x,y+1,b=='start'?36:25,'#fff','#1a0a24');};
  btn('start',t(S.phase=='run'?['BERJALAN…','RUNNING…']:['▶ MULA','▶ START']),S.phase=='set'?'#17a05a':'#556');
  btn('wash',t(['Basuh bekas','Wash flask']),'#2f6fb0');btn('clear',t(['Kosongkan meja','Clear bench']),'#7a4a8a');
- /* level 1 glow */
- const h=hint();if(h&&slotOf(h)){const [x,y]=slotOf(h);g.setLineDash([16,12]);g.lineDashOffset=-q*40;g.lineWidth=7;g.strokeStyle='#ffd84d';g.beginPath();g.arc(x,y,h=='tight'?48:h=='start'?0:72,0,TAU);g.stroke();g.setLineDash([]);
-  if(h!='start')label('▼',x,y-105+Math.sin(q*8)*10,46,'#ffd84d');}
+ /* where the next step goes */
+ const h=hint(),at=h&&slotOf(h.id);
+ if(at&&!['start','wash','clear'].includes(h.id)){const [x,y]=at,r=h.id=='tight'?52:72;g.setLineDash([16,12]);g.lineDashOffset=-q*40;g.lineWidth=7;g.strokeStyle='#ffd84d';g.beginPath();g.arc(x,y,r,0,TAU);g.stroke();g.setLineDash([]);label('▼',x,y-r-28+Math.sin(q*8)*10,46,'#ffd84d');}
 }
 function drawCabinet(){
- const pw=PW(),[cw,ch]=cellSize(),h=hint();
+ const pw=PW(),[cw,ch]=cellSize(),h=hint()?.id;
  box_(6,6,pw-12,790,18,'#1d1030e6','#ffffff66');
  [['Radas','Apparatus'],['Bahan','Chemicals']].forEach((n,i)=>{const x=12+i*(pw-24)/2,w=(pw-24)/2-4,glow=h&&ITEMS[h]&&ITEMS[h][0]==i&&S.tab!=i;box_(x,14,w,52,14,S.tab==i?'#0f8f86':'#3a2a55',glow?'#ffd84d':'#ffffff88');label(t(n),x+w/2,41,25,glow?'#ffd84d':'#fff','');});
  for(const id of inTab()){
@@ -471,11 +523,12 @@ function drawRecord(){
 
 G={title:'MAKMAL KADAR',notes:'',mascot:'bot_happy',happy:'bot_wow',sad:'bot_soot',levels:LEVELS.length,shoutY:330,msgY:112,
  help:()=>`<h2>${t(['Cara main','How to play'])}</h2><p>${t(['1. SERET radas dan bahan ke meja.<br>2. Sentuh penutup supaya ketat; untuk panaskan, seret kelalang ke atas penunu lalu sentuh penunu.<br>3. Tekan MULA.<br>4. Buat larian 2: ubah SATU benda sahaja.<br>5. Jawab: mana lebih cepat, mengapa.','1. DRAG apparatus and chemicals to the bench.<br>2. Tap the stopper to tighten; to heat, drag the flask onto the burner, then tap the burner.<br>3. Press START.<br>4. Do run 2: change ONE thing only.<br>5. Answer: which is faster, and why.'])}</p><p>${t(['Nilai contoh sahaja.','Example values only.'])}</p>`,
- start(i){Object.assign(S,{L:LEVELS[i],on:{},c:blank(),temp:ROOM,lit:false,hot:false,gas:0,prog:0,tab:0,ask:null,drag:null,runs:[],phase:'set',mist:0,soot:0,puddle:null,note:null,noteT:0,moved:false});},
+ start(i){Object.assign(S,{L:LEVELS[i],on:{},c:blank(),temp:ROOM,lit:false,hot:false,gas:0,prog:0,tab:0,ask:null,drag:null,runs:[],phase:'set',mist:0,soot:0,puddle:null,note:null,noteT:0,moved:false});aim();},
+ recard:()=>S.aim?aim():chart(),
  update(dt){
   S.noteT-=dt;S.soot-=dt;if(S.puddle&&(S.puddle.a-=dt*.35)<=0)S.puddle=null;
-  if(S.lit&&S.hot){S.temp+=dt*6;if(Math.random()<.2&&S.temp>60){const [wx,wy]=toWorld(HX,300);smokeAt(wx+rnd(-30,30),wy);}if(S.temp>80){if(S.c.thio||S.c.hcl||S.c.h2so4||S.c.h2o2)erupt();else{S.lit=false;S.temp=80;}}}
-  else if(S.temp>ROOM)S.temp=Math.max(ROOM,S.temp-dt*.15);
+  if(S.lit&&S.hot){S.temp+=dt*4;if(Math.random()<.2&&S.temp>60){const [wx,wy]=toWorld(HX,300);smokeAt(wx+rnd(-30,30),wy);}if(S.temp>80){if(S.c.thio||S.c.hcl||S.c.h2so4||S.c.h2o2)erupt();else{S.lit=false;S.temp=80;}}}
+  else if(S.temp>ROOM)S.temp=Math.max(ROOM,S.temp-dt*.03);
   if(S.phase=='fail'&&(S.ft+=dt)>2.4){S.phase='set';}
   if(S.phase=='run'){
    const r=S.r,old=S.rt;S.rt+=dt*(r.kind=='x'?6:12);
@@ -492,7 +545,8 @@ G={title:'MAKMAL KADAR',notes:'',mascot:'bot_happy',happy:'bot_wow',sad:'bot_soo
   if(S.phase=='quiz'&&$('#card').className=='off')quiz(S.quiz.step);
  },
  down(p){
-  const pw=PW();
+  const pw=PW();S.aim=false;
+  if(!S.ask&&p[1]<100&&p[0]>pw&&p[0]<W-pw){aim();return;}
   if(S.ask){const opts=AMOUNTS[S.ask],i=opts.findIndex((o,i)=>Math.abs(p[0]-W/2)<150&&Math.abs(p[1]-(300+i*70))<32),id=S.ask;S.ask=null;if(i>=0)place(id,opts[i][0]);return;}
   if(p[0]<pw){
    if(p[1]<72){S.tab=p[0]<pw/2?0:1;sfx.tap();return;}
@@ -526,11 +580,16 @@ G={title:'MAKMAL KADAR',notes:'',mascot:'bot_happy',happy:'bot_wow',sad:'bot_soo
   g.save();g.translate(W/2-10*s,690-690*s);g.scale(s,s);drawBench();g.restore();
   drawCabinet();drawRecord();
   const mid=W/2,mw=W-2*PW()-40;
-  const th=wrap(`${S.i+1}. ${t(S.L.n)} — ${t(S.L.task)}`,mid,32,mw,26,'#ffd84d');
-  const h=hint(),line=S.noteT>0&&S.note?t(S.note):h?t(HINT[h]):null;
-  if(line)wrap(line,mid,34+th+10,mw,26,'#fff',S.noteT>0?'#7a2a4ae8':'#0f6f68e8');
+  const A=AIMS[S.i],th=wrap(`${S.i+1}. ${t(['Tujuan','Aim'])}: ${S.i<4?t(['kesan ','effect of '])+t(S.L.n).toLowerCase():t(S.L.n)}  ⓘ`,mid,30,mw,26,'#ffd84d');
+  /* A vs B, coloured like the graph lines; a tick once that run is recorded */
+  const vy=th+40,vw=Math.min(260,(mw-80)/2);
+  [0,1].forEach(i=>{const x=mid+(i?1:-1)*(vw/2+34),r=S.runs[i],v=A.vs[i];pill(x-vw/2,vy-22,vw,44,'#1d1030ee',COL[i]);label(`${r?'✔ ':''}${v?t(v[1]):r?runText(r):'?'}`,x,vy+1,24,'#fff','');});
+  label('VS',mid,vy+1,36,'#ffd84d');
+  const h=hint();let y=vy+54;
+  if(h)y+=wrap('👉 '+t(h.say),mid,y,mw,26,'#fff','#0f6f68e8')+8;
+  if(S.noteT>0&&S.note)wrap(t(S.note),mid,y,mw,24,'#fff','#7a2a4ae8');
   if(S.ask){box_(mid-190,220,380,AMOUNTS[S.ask].length*70+80,24,'#1d1030f8','#ffd84d');label(t(ITEMS[S.ask][2]),mid,250,30,'#ffd84d');
-   AMOUNTS[S.ask].forEach((o,i)=>{pill(mid-150,270+i*70,300,60,'#0f8f86','#fff');label(o[1],mid,301+i*70,30,'#fff','');});}
+   const want=hint();AMOUNTS[S.ask].forEach((o,i)=>{const yes=want&&want.id==S.ask&&want.amt==o[0];pill(mid-150,270+i*70,300,60,yes?'#d98a00':'#0f8f86',yes?'#ffd84d':'#fff');if(yes)label('👉',mid-178,301+i*70,34);label(o[1],mid,301+i*70,30,'#fff','');});}
   const d=S.drag;if(d){if(d.id=='move')put(S.on.flask,d.p[0],d.p[1],170*s,200*s);else{put(ITEMS[d.id][1],d.p[0],d.p[1]-30,120,140);label(t(ITEMS[d.id][2]),d.p[0],d.p[1]+52,24,'#fff');}}
  },
 };
