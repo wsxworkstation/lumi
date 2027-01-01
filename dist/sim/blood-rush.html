@@ -380,5 +380,30 @@ function frame(now){
 }
 openHome();resize();requestAnimationFrame(frame);
 </script>
+<style>/*fullscreen*/button.fsb{min-height:34px}</style>
+<script>/*fullscreen*/(()=>{
+const en=()=>{try{return localStorage.getItem('jantungLang')=='en'}catch(e){return false}};
+let tip,timer;
+function noFull(){if(!tip){tip=document.createElement('div');tip.id='nofull';tip.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99;background:#7a2a4af5;color:#fff;border:2px solid #fff;border-radius:14px;padding:10px 16px;font-weight:700;font-size:17px;width:max-content;max-width:92%;text-align:center';(document.getElementById('app')||document.body).append(tip);}
+ tip.textContent=en()?'Full screen does not work here. Open this link in Chrome.':'Skrin penuh tidak boleh di sini. Buka pautan ini dalam Chrome.';tip.hidden=false;clearTimeout(timer);timer=setTimeout(()=>tip.hidden=true,4000);}
+function goFull(quiet){
+ if(document.fullscreenElement||document.webkitFullscreenElement){if(!quiet)(document.exitFullscreen||document.webkitExitFullscreen).call(document);return;}
+ if(quiet&&!matchMedia('(pointer:coarse)').matches)return;
+ const el=document.documentElement,ask=el.requestFullscreen||el.webkitRequestFullscreen,fail=()=>{if(!quiet)noFull();};
+ if(!ask)return fail();
+ try{Promise.resolve(ask.call(el,{navigationUI:'hide'})).then(()=>screen.orientation?.lock?.(document.querySelector('canvas#cv')?'landscape':'any').catch(()=>{})).catch(fail);}catch(e){fail();}
+}
+function make(){const b=document.createElement('button');b.className='fsb';b.textContent='⛶';b.title='Full screen';b.setAttribute('aria-label','Full screen');b.onclick=()=>goFull();return b;}
+function add(){
+ const l=document.querySelector('header #lang');
+ if(l){if(!document.getElementById('fsb')){const b=make();b.id='fsb';l.after(b);if(getComputedStyle(l).gridRowStart=='1')b.style.cssText='grid-row:1;grid-column:1;justify-self:start';else{const h=l.closest('header');if(getComputedStyle(h).display=='grid')b.style.cssText='position:absolute;right:8px;z-index:3;top:'+(h.offsetTop+h.offsetHeight+6)+'px';}}return;}
+ const top=document.getElementById('top');
+ if(top&&top.children.length&&!top.querySelector('.fsb')){const x=top.querySelector('[onclick="toggleLang()"]');x?x.before(make()):top.append(make());}
+ const h=document.querySelector('#home [onclick="toggleLang()"]');
+ if(h&&!h.parentNode.querySelector('.fsb'))h.after(make());
+}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#start,#home .picks button'))goFull(true);},true);
+new MutationObserver(add).observe(document.body,{childList:true,subtree:true});add();
+})();</script>
 </body>
 </html>
