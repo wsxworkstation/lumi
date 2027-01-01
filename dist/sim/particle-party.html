@@ -149,7 +149,7 @@ function toggleLang(){lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantun
 function openHome(){
  S=null;hide();$('#top').innerHTML='';parts=[];
  const h=$('#home');h.className='';h.style.backgroundImage=`linear-gradient(#150c2280,#150c22d0),url(${IMG.bg})`;
- h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="goFull(true);setLevel(0)">${t(['MULA!','START!'])}</button>${G.lab>=0?`<button id="lab" onclick="goFull(true);setLevel(G.lab)">🔬 ${t(['Makmal simulasi','Simulation lab'])}</button>`:''}<div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button><button onclick="goFull()">⛶ ${t(['Skrin penuh','Full screen'])}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">${t(['Nota','Notes'])}</a>`:''}</div>`;
+ h.innerHTML=`<h1>${G.title}</h1><img src="${IMG[G.mascot]}" alt=""><button id="start" onclick="goFull(true);setLevel(0)">${t(['MULA!','START!'])}</button>${G.lab>=0?`<button id="lab" onclick="goFull(true);setLevel(G.lab)">🔬 ${t(['Makmal simulasi','Simulation lab'])}</button>`:''}<div style="display:flex;gap:10px"><button onclick="toggleLang()">${lang=='ms'?'English':'Bahasa Melayu'}</button><button onclick="goFull()">⛶ ${t(['Skrin penuh','Full screen'])}</button>${G.notes?`<a class="b" href="https://wsxworkstation.github.io/lumi/sim/${G.notes}">📖 ${t(['Nota','Notes'])}</a>`:''}</div>`;
 }
 function chart(){$('#card').innerHTML=G.help()+`<button class="on" onclick="hide()">OK</button>`;$('#card').className='';}
 function result(){
@@ -217,7 +217,7 @@ function drawItem(o){
   if(o.name){const y=o.y+bob+o.w*.6;g.font='700 22px Rajdhani,system-ui,sans-serif';const w=g.measureText(t(o.name)).width+20;pill(o.x-w/2,y-14,w,28,'#1a0a24dd');label(t(o.name),o.x,y+1,22,'#fff','');}}
  else{const h=o.h||90;box_(o.x-o.w/2,o.y+bob-h/2,o.w,h,18,held?'#fff3b0':'#fff','#3a1a60');wrap(t(o.name),o.x,o.y+bob,o.w-18,o.size||24,'#2a1040');}
 }
-function makeG(o){const lab=o.L.findIndex(l=>l.lab);return{notes:'',levels:o.L.length,lab,name:i=>o.L[i].lab?t(['🔬 Makmal','🔬 Lab']):i+1,msgY:100,shoutY:400,...o,
+function makeG(o){const lab=o.L.findIndex(l=>l.lab);return{levels:o.L.length,lab,name:i=>o.L[i].lab?t(['🔬 Makmal','🔬 Lab']):i+1,msgY:100,shoutY:400,...o,
  help(){const L=G.L[S.i];return `<h2>${t(L.n)}</h2><p>${t(L.aim)}</p><p>${t(L.how)}</p>`},
  recard(){S.q?showQ():intro()},
  start(i){Object.assign(S,{lives:3,items:[],btns:[],wait:[],held:null,press:null,q:null,t:0});G.L[i].start();intro();},
@@ -439,7 +439,7 @@ const L6={lab:true,n:N('Makmal zarah','Particle lab'),aim:N('Cuba sendiri: ubah 
   fitText(t(S.sub?N('Ubat gegat: bahan yang memejalwap','Mothball: a substance that sublimes'):N('Air: lebur 0°C, didih 100°C','Water: melts 0°C, boils 100°C')),x,470,20,260,'#ccc');},
 };
 
-G=makeG({title:'Particle Party',mascot:'partyboy',happy:'bot_happy',sad:'bot_soot',L:[L1,L2,L3,L4,L5,L6]});
+G=makeG({notes:'notes-matter.html',title:'Particle Party',mascot:'partyboy',happy:'bot_happy',sad:'bot_soot',L:[L1,L2,L3,L4,L5,L6]});
 
 let last=performance.now(),sized='';
 function frame(now){
