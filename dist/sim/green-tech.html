@@ -16,7 +16,8 @@ button.on{background:linear-gradient(#35d98f,#159963);border-color:#fff;color:#0
 header{display:flex;gap:8px;padding:10px 16px 4px;flex-wrap:wrap}
 #lang{margin-left:auto}
 main{flex:1;display:flex;gap:14px;min-height:0;padding:8px 16px 14px}
-#stage{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+#stage{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;flex-direction:column;gap:6px}
+.bar{display:flex;justify-content:space-between;flex:none}
 aside{width:390px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;background:#08251fee;border:1px solid #4fd8a455;border-top:4px solid #35d98f;border-radius:18px;padding:14px}
 aside>*{flex:none}
 h2{font-size:24px;color:#8dffc4;line-height:1.1}
@@ -24,7 +25,7 @@ h3{font-size:18px;color:#ffe06a;margin-top:4px}
 .cmp{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px #0008;user-select:none;-webkit-user-select:none}
 .cmp img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #after{transition:opacity .5s}
-.tag{position:absolute;top:8px;z-index:2;min-height:40px;border-radius:22px;border:3px solid #fff8;background:#000a;color:#fff}
+.tag{min-height:40px;border-radius:22px;border:3px solid #fff8;background:#000a;color:#fff}
 .tag.on{background:#ffe06a;border-color:#fff;color:#2c2200}
 /* the numbers stay still so a finger can hit them; only a ring pulses */
 .pin{position:absolute;z-index:1;transform:translate(-50%,-50%);width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:#ffe06a;color:#3a2a00;border:3px solid #fff;font-size:21px;touch-action:manipulation;animation:ring 1.5s infinite}
@@ -59,11 +60,11 @@ h3{font-size:18px;color:#ffe06a;margin-top:4px}
  #lang{grid-row:1;grid-column:1/-1;justify-self:end;min-height:34px}
  header [data-m]{min-width:0;font-size:14px}
  main{flex-direction:column;padding:6px 8px 8px;gap:8px}
- #stage{flex:none;height:34%}
+ #stage{flex:none;height:calc(34% + 40px)}
  aside{width:auto;flex:1;min-height:0;padding:10px 10px 84px}
  h2{font-size:20px}.bins{grid-template-columns:repeat(2,1fr)}.bins button{min-height:58px}.item{font-size:21px;padding:12px 16px}
  main.q #stage{height:auto;flex:1}main.q aside{display:none}
- .pin{width:34px;height:34px;font-size:16px}.pin.on{width:40px;height:40px}.tag{top:5px;min-height:32px;font-size:13px;padding:2px 10px}.cap{padding:3px 8px;font-size:12px}.cap span{display:none}.cap b{font-size:14px}
+ .pin{width:34px;height:34px;font-size:16px}.pin.on{width:40px;height:40px}.tag{min-height:34px;font-size:13px;padding:2px 10px}.cap{padding:3px 8px;font-size:12px}.cap span{display:none}.cap b{font-size:14px}
 }
 @media(max-height:480px) and (min-width:761px){header{padding:5px 10px 0}button{min-height:34px;padding:4px 10px;font-size:15px}main{padding:5px 10px 8px}aside{width:300px;padding:9px;font-size:15px}.bins button{min-height:54px}.item{font-size:21px;padding:10px}}
 </style>
@@ -137,11 +138,11 @@ function go(m){mode=m;pin=-1;done=null;document.querySelectorAll('[data-m]').for
 /* two big buttons switch the picture; it opens on "before" and changes to "after" by itself */
 function show(after){clean=after;clearTimeout(sweep);const a=$('#after');if(!a)return;a.style.opacity=after?1:0;$('#bt0').classList.toggle('on',!after);$('#bt1').classList.toggle('on',after);if(!after){const c=$('.cap');if(c)c.remove();}}
 function doSweep(){show(false);sweep=setTimeout(()=>show(true),1400);}
-function fit(){const c=$('.cmp');if(!c)return;const s=$('#stage'),w=Math.min(s.clientWidth,s.clientHeight*1.5);c.style.width=w+'px';c.style.height=w/1.5+'px';}
+function fit(){const c=$('.cmp');if(!c)return;const s=$('#stage'),b=$('.bar'),w=Math.min(s.clientWidth,(s.clientHeight-b.offsetHeight-6)*1.5);b.style.width=c.style.width=w+'px';c.style.height=w/1.5+'px';}
 function draw(){
  if(mode=='quiz'){drawQuiz();return;}
  const S=SCENES[mode];
- $('#stage').innerHTML=`<div class="cmp"><img src="${IMG[S.img+'_before']}" alt="${T('Sebelum','Before')}"><img id="after" src="${IMG[S.img+'_after']}" alt="${T('Selepas','After')}"><button class="tag" id="bt0" style="left:8px" onclick="show(false)">${T('SEBELUM','BEFORE')}</button><button class="tag" id="bt1" style="right:8px" onclick="show(true)">${T('SELEPAS','AFTER')} 🌱</button>${S.tech.map((x,i)=>`<button class="pin ${i==pin?'on':''}" style="left:${x[2]*100}%;top:${x[3]*100}%" onclick="pick(${i})" aria-label="${t(x[0])}">${i+1}</button>`).join('')}</div>`;
+ $('#stage').innerHTML=`<div class="bar"><button class="tag" id="bt0" onclick="show(false)">${T('SEBELUM','BEFORE')}</button><button class="tag" id="bt1" onclick="show(true)">${T('SELEPAS','AFTER')} 🌱</button></div><div class="cmp"><img src="${IMG[S.img+'_before']}" alt="${T('Sebelum','Before')}"><img id="after" src="${IMG[S.img+'_after']}" alt="${T('Selepas','After')}">${S.tech.map((x,i)=>`<button class="pin ${i==pin?'on':''}" style="left:${x[2]*100}%;top:${x[3]*100}%" onclick="pick(${i})" aria-label="${t(x[0])}">${i+1}</button>`).join('')}</div>`;
  $('aside').innerHTML=`<h2>${t(S.h)}</h2><div class="isu"><b>${T('Isu','Problem')}:</b> ${t(S.isu)}</div><h3>${mode=='intro'?T('Perlu tahu','Must know'):T('Teknologi Hijau','Green solutions')} <small style="font-weight:500;color:#bfe8d6">(${T('sentuh nombor pada gambar','tap the numbers on the picture')})</small></h3>${S.tech.map((x,i)=>`<button class="card ${i==pin?'on':''}" id="c${i}" onclick="pick(${i})"><b>${i+1}. ${t(x[0])}</b>${t(x[1])}</button>`).join('')}<h3>${T('Kata kunci peperiksaan','Exam keywords')}</h3><div class="keys">${S.keys.filter((k,i)=>S.keys.length%2?true:i%2==(lang=='ms'?0:1)).map(k=>`<span>${k}</span>`).join('')}</div>${S.extra=='stars'?`<h3>${T('Label cekap tenaga','Energy efficiency label')}</h3><div class="row">${STARS.map(([n,name])=>`<div class="card"><span class="stars">${'★'.repeat(n)}${'☆'.repeat(5-n)}</span><br>${t(name)}</div>`).join('')}</div><p>${T('Lebih banyak bintang = lebih cekap = bil elektrik lebih rendah.','More stars = more efficient = lower electricity bill.')}</p>`:''}${S.extra=='pyramid'?`<h3>${T('Piramid pengangkutan hijau','Green transport pyramid')}</h3><div class="pyr">${[['Berjalan kaki','Walking','#35d98f'],['Basikal','Bicycle','#8fe36a'],['Pengangkutan awam','Public transport','#ffe06a'],['Kenderaan perkhidmatan','Service vehicles','#ffb057'],['Kenderaan persendirian','Private vehicles','#ff6b5a']].map(([a,b,col],i)=>`<div style="width:${55+i*11}%;background:${col}">${i+1}. ${T(a,b)}</div>`).join('')}</div><p>${T('Nombor 1 paling diutamakan; nombor 5 membebaskan gas paling banyak.','Number 1 is preferred; number 5 releases the most gas.')}</p>`:''}`;
  fit();if(pin>=0)pick(pin,true);else show(clean);
 }
@@ -150,7 +151,7 @@ function pick(i,quiet){
  let c=$('.cap');if(!c){c=document.createElement('div');c.className='cap';$('.cmp').append(c);}
  c.innerHTML=`<b>${i+1}. ${t(x[0])}</b><span>${t(x[1])}</span>`;
  /* a number near the bottom would sit under its own caption */
- c.style.bottom=x[3]>.6?'auto':'8px';c.style.top=x[3]>.6?'58px':'auto';
+ c.style.bottom=x[3]>.6?'auto':'8px';c.style.top=x[3]>.6?'8px':'auto';
  document.querySelectorAll('.pin').forEach((p,j)=>p.classList.toggle('on',j==i));document.querySelectorAll('aside .card[id]').forEach((p,j)=>p.classList.toggle('on',j==i));
  $('#c'+i).scrollIntoView({block:'nearest',behavior:'smooth'});if(!quiet)ding(520+i*90);
 }
