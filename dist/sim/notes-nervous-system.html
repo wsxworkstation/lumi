@@ -14,7 +14,7 @@ button,a.b{font:700 17px Rajdhani,system-ui,sans-serif;color:#fff;background:lin
 button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--deep)}
 button.on,#play{background:linear-gradient(var(--a),var(--a2));border-color:#fff8;box-shadow:0 0 20px var(--a),0 4px 0 var(--deep)}
 header{display:flex;gap:12px;padding:12px 20px 4px;flex-wrap:wrap}
-header [data-m]{min-width:0}#lang{margin-left:auto}
+header [data-m]{min-width:0}#lang{margin-left:0}
 @keyframes hint{50%{filter:brightness(1.35);box-shadow:0 0 26px var(--a),0 4px 0 var(--deep)}}
 #play{margin-left:auto}
 main{flex:1;display:flex;gap:16px;min-height:0;padding:8px 20px 16px}
@@ -52,7 +52,7 @@ details p{margin-top:6px;color:#fff3b8}
 }
 @media(max-height:480px) and (min-width:761px){header{padding:4px 10px 0;gap:6px}header [data-m]{min-width:0}button,a.b{min-height:30px;padding:3px 9px;font-size:13px}main{padding:5px 10px 6px}aside{width:300px;padding:0 8px 8px;font-size:15px}#ecg{display:none}#ctl{padding-top:7px;gap:5px}aside.quiz h2{display:none}aside.quiz #notes>p{font-size:14px;padding:6px 8px;margin-top:6px}aside.quiz #ctl button{min-height:28px}}
 .card[hidden]{display:none}.card u{text-decoration:none;color:#ffe06a;font-weight:700}
-@media(max-width:760px){header [data-m]{font-size:13px;padding:4px 3px}}
+@media(max-width:760px){header [data-m]{font-size:13px;padding:4px 3px}}@media(max-height:480px) and (min-width:761px){header{gap:4px}header button,header a.b{font-size:12px;padding:2px 6px}}
 </style>
 </head>
 <body>
@@ -315,7 +315,7 @@ quiz({tab:N('Kes','Cases'),h:N('Kes bilik kecemasan','Emergency room cases'),pic
 const cases=TABS.at(-1),drawCase=cases.draw;cases.draw=()=>{drawCase();if(cases.list[S.k]?.pic=='eye')disc(AT.eye.x,AT.eye.y,(S.got?2.5:5)/12*AT.eye.r,'#050303');};
 
 const cur=()=>TABS[mode];
-function header(){$('header').innerHTML=TABS.map((T_,i)=>`<button data-m="${i}" class="${i==mode?'on':''}">${t(T_.tab)}</button>`).join('')+`<button id="lang">${lang=='ms'?'English':'Bahasa Melayu'}</button>`;
+function header(){$('header').innerHTML=TABS.map((T_,i)=>`<button data-m="${i}" class="${i==mode?'on':''}">${t(T_.tab)}</button>`).join('')+`<a class="b" id="play" href="https://wsxworkstation.github.io/lumi/sim/notes-sense-organs.html">${t(N('1.2 Organ deria ›','1.2 Sensory organs ›'))}</a><button id="lang">${lang=='ms'?'English':'Bahasa Melayu'}</button>`;
  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go(+b.dataset.m));
  $('#lang').onclick=()=>{lang=lang=='ms'?'en':'ms';try{localStorage.setItem('jantungLang',lang)}catch(e){}header();notes();controls();};}
 function notes(){const P=cur();$('#notes').innerHTML=`<h2>${t(P.h)}</h2>${P.intro?`<p>${t(P.intro)}</p>`:''}`+P.cards.map((c,i)=>`<div class="card" id="c${i}"><b>${t(c[0])}</b>${t(c[1])}</div>`).join('')
@@ -330,7 +330,7 @@ function controls(){const P=cur(),box=$('#ctl');box.innerHTML='';for(const c of 
   const b=document.createElement('button');b.textContent=t(c.text);b.onclick=()=>{ding(520);beat=1;c.f();state();};b.on_=c.on;if(c.style)b.style.cssText=c.style;box.append(b);}state();}
 function state(){[...$('#ctl').children].forEach(b=>b.on_&&b.classList.toggle('on',!!b.on_()));}
 function fit(){const s=$('#stage'),w=Math.min(s.clientWidth,s.clientHeight*1.5),d=Math.min(2,devicePixelRatio||1);cv.style.width=w+'px';cv.style.height=w/1.5+'px';cv.width=w*d;cv.height=w/1.5*d;}
-function go(i){mode=i;S={sel:-1};cur().start?.();$('aside').classList.toggle('quiz',!!cur().list);header();controls();notes();fit();$('aside').scrollTop=0;}
+function go(i){mode=i;S={sel:-1};cur().start?.();$('aside').classList.toggle('quiz',!!cur().list);header();controls();notes();size='';$('aside').scrollTop=0;}
 cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();cur().tap?.([(e.clientX-r.left)/r.width*900,(e.clientY-r.top)/r.height*600]);});
 function step(dt){clock+=dt;cur().update?.(dt);g.setTransform(cv.width/900,0,0,cv.height/600,0,0);g.clearRect(0,0,900,600);cur().draw();const m=cur().m;if(m)put('mascot',m[0],m[1]+Math.sin(clock*3)*5-beat*40,115);monitor();}
 let last=performance.now(),size='';
