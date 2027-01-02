@@ -270,8 +270,8 @@ slides({tab:N('Sistem saraf','Nervous system'),h:N('Sistem saraf manusia','Human
   P_('cranial',N('Saraf kranium (12 pasang)','Cranial nerves (12 pairs)'),N('Menghubungkan otak dengan organ deria dan organ dalaman.','Connect the brain to the sensory and internal organs.')),
   P_('spinal',N('Saraf spina (31 pasang)','Spinal nerves (31 pairs)'),N('Menghubungkan saraf tunjang dengan otot rangka.','Connect the spinal cord to the skeletal muscles.')),
   P_('f1',N('1 · Mengesan rangsangan','1 · Detects stimuli'),N('Mata mengesan pergerakan bulu tangkis.','The eye detects the moving shuttlecock.'),'badminton'),
-  P_('f3',N('3 · Mentafsir impuls','3 · Interprets impulses'),N('Otak menganggar laju dan arah bulu tangkis.','The brain estimates the speed and direction of the shuttlecock.'),'badminton'),
   P_('f2',N('2 · Menghantar impuls','2 · Sends impulses'),N('Maklumat bergerak sebagai impuls saraf.','Information travels as nerve impulses.'),'badminton'),
+  P_('f3',N('3 · Mentafsir impuls','3 · Interprets impulses'),N('Otak menganggar laju dan arah bulu tangkis.','The brain estimates the speed and direction of the shuttlecock.'),'badminton'),
   P_('f4',N('4 · Menghasilkan gerak balas','4 · Produces responses'),N('Otot tangan bergerak memukul bulu tangkis.','The hand muscles move to hit the shuttlecock.'),'badminton')],
  steps:[St('Sistem saraf <b>mengawal dan menyelaras</b> organ dan bahagian badan. Tekan titik putih atau Seterusnya.','The nervous system <b>controls and coordinates</b> the organs and parts of the body. Tap a white dot or Next.',[]),
   St('<b>Sistem saraf pusat</b> = otak + saraf tunjang.','<b>Central nervous system</b> = brain + spinal cord.',['brain','cord']),
@@ -311,6 +311,8 @@ quiz({tab:N('Kes','Cases'),h:N('Kes bilik kecemasan','Emergency room cases'),pic
  Q('voluntary',N('Yang manakah tindakan terkawal?','Which is a voluntary action?'),[N('Menulis nota','Writing notes'),N('Bersin','Sneezing'),N('Peristalsis','Peristalsis')],N('Menulis dilakukan secara sedar dan dikawal oleh otak.','Writing is done consciously and is controlled by the brain.')),
  Q('body',N('Yang manakah membentuk sistem saraf pusat?','Which form the central nervous system?'),[N('Otak dan saraf tunjang','Brain and spinal cord'),N('Saraf kranium dan saraf spina','Cranial and spinal nerves'),N('Otak dan saraf kranium','Brain and cranial nerves')],N('Saraf kranium dan saraf spina ialah sistem saraf periferi.','Cranial and spinal nerves are the peripheral nervous system.'))]}),
 ];
+/* the painted eye has only a dot for a pupil: give the eye in the case question a normal one */
+const cases=TABS.at(-1),drawCase=cases.draw;cases.draw=()=>{drawCase();if(cases.list[S.k]?.pic=='eye')disc(AT.eye.x,AT.eye.y,(S.got?2.5:5)/12*AT.eye.r,'#050303');};
 
 const cur=()=>TABS[mode];
 function header(){$('header').innerHTML=TABS.map((T_,i)=>`<button data-m="${i}" class="${i==mode?'on':''}">${t(T_.tab)}</button>`).join('')+`<button id="lang">${lang=='ms'?'English':'Bahasa Melayu'}</button>`;
